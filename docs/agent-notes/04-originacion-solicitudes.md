@@ -100,10 +100,19 @@ El alcance completo y las decisiones de producto permanecen en Notion.
 - Límites: la aceptación financiera de captura histórica, pagos, mora, reversos y ambas
   políticas Bullet mantiene su seguimiento propio; el despliegue en VPS y la QA manual
   quedan pendientes tras integrar.
-- Estado y siguiente paso: PR #103 rebasada sobre `6aa6254`, pendiente de CI verde e
-  integración en `main`; tras desplegar en QA, verificar en navegador la propuesta de fecha
-  empresarial, la firma con fecha anterior a hoy y cotejo, y el desembolso día 10 registrado
-  el día 15.
+- Integrado en `main` el 29/11/2026 mediante el
+  [commit `e454374`](https://github.com/jata-imk/kronik/commit/e454374578c7deacf798afd07b33005cbd897f33)
+  (squash de la [PR #103](https://github.com/jata-imk/kronik/pull/103), rama
+  `feat/solicitudes-fechas-captura`, head revisado `938c6b6`), con
+  [CI aprobado](https://github.com/jata-imk/kronik/actions/runs/46244968661).
+  Despliegue en VPS y validación manual en QA pendientes.
+- Siguiente paso: tras desplegar en QA, verificar en navegador la propuesta de fecha
+  empresarial (`FechaEmpresa::hoy()`), la conservación al editar/reabrir/fallar validación,
+  la firma con fecha anterior a hoy y cotejo explícito con errores junto al campo, y el
+  desembolso histórico día 10 registrado el día 15 siguiendo
+  [qa-credito-simple](../how-to/qa-credito-simple.md#3-crear-y-completar-la-solicitud) y
+  [qa-desembolsos-historicos](../how-to/qa-desembolsos-historicos.md). La ficha de Notion
+  permanece en `Doing` hasta completar la QA manual de la captura histórica.
 
 ### Entrega 4 · Política de originación dentro del producto
 
