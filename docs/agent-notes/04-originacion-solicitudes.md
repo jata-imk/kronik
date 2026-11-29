@@ -81,7 +81,11 @@ El alcance completo y las decisiones de producto permanecen en Notion.
 - Límites: los perfiles no traen valores operativos hasta que operación los apruebe.
   La herencia ofrece y acepta solo la versión anterior más reciente con política. El
   aviso de tope compara en el navegador con el rango de la versión; el servidor decide.
-- Siguiente paso: PR, CI e integración. Después, desplegar y seguir
+- [PR #102](https://github.com/jata-imk/kronik/pull/102), commits `953f2f3` y `d869013`.
+- CI de `d869013`: falló solo la medición de desborde a 390 px en Linux, tomada mientras
+  el sidebar animaba el cambio a móvil (la captura lo muestra a medio cerrar). La prueba
+  ahora espera el layout estable con `expect.poll`; si el desborde fuera real, seguiría fallando.
+- Siguiente paso: CI e integración. Después, desplegar y seguir
   [los casos de QA](../how-to/qa-credito-simple.md#13-política-de-originación-dentro-del-producto).
 
 ### Entrega 3 · Destino del crédito opcional

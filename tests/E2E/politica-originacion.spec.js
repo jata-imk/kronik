@@ -18,10 +18,13 @@ async function capturarImporte(page, valor) {
 }
 
 async function sinDesbordeHorizontal(page, width) {
-    const anchos = await page.evaluate(() => ({ total: document.documentElement.scrollWidth,
+    // The layout animates the sidebar when crossing the mobile breakpoint; wait until it settles.
+    const medir = () => page.evaluate(() => ({ total: document.documentElement.scrollWidth,
         culpables: [...document.querySelectorAll("body *")].filter(e => e.getBoundingClientRect().right > window.innerWidth + 1)
             .slice(0, 5).map(e => `${e.tagName}.${e.className}`) }));
-    expect(anchos.total, JSON.stringify(anchos.culpables)).toBeLessThanOrEqual(width);
+    await expect.poll(async () => (await medir()).total, { timeout: 10_000 }).toBeLessThanOrEqual(width).catch(async (error) => {
+        throw new Error(`${error.message}\n${JSON.stringify((await medir()).culpables)}`);
+    });
 }
 
 test("configura la primera política desde la pestaña Originación con perfil dual, ayuda accesible e instrucciones vacías", async ({ page }, testInfo) => {
