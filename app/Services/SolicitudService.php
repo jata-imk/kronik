@@ -220,7 +220,9 @@ class SolicitudService
         // Methodology and sources are no longer captured; historical records keep them untouched.
         $data = Arr::only($data, ['lock_version', 'tipo_dictamen', 'resultado', 'fundamento', 'nivel_riesgo']);
         if (is_string($data['fundamento'] ?? null)) {
-            $data['fundamento'] = trim($data['fundamento']) === '' ? null : trim($data['fundamento']);
+            // Unicode-aware trim so a non-breaking space cannot pass as an explanation.
+            $comentario = preg_replace('/^[\s\p{Z}]+|[\s\p{Z}]+$/u', '', $data['fundamento']) ?? trim($data['fundamento']);
+            $data['fundamento'] = $comentario === '' ? null : $comentario;
         }
         $adverso = $pld ? 'bloqueada' : 'desfavorable';
         $data = Validator::make($data, [
@@ -234,7 +236,7 @@ class SolicitudService
                 ? 'Escribe un comentario que explique por qué la revisión PLD queda Bloqueada.'
                 : 'Escribe un comentario que explique por qué la evaluación es Desfavorable.',
             'nivel_riesgo.prohibited' => 'El nivel de riesgo se registra únicamente en la revisión PLD.',
-        ])->validate();
+        ], ['fundamento' => 'comentario', 'nivel_riesgo' => 'riesgo'])->validate();
         if ($pld && $data['resultado'] === 'sin_observaciones' && $data['nivel_riesgo'] === 'sin_determinar') {
             $this->error('nivel_riesgo', 'Determina el nivel de riesgo antes de concluir sin observaciones.');
         }

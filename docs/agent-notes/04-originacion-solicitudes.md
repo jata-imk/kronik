@@ -50,6 +50,11 @@ El alcance completo y las decisiones de producto permanecen en Notion.
   ayuda con Enter y Escape, ancho de 390 px sin desplazamiento horizontal y
   antecedente sin selección. [Escritorio](../assets/dictamenes-captura-breve/dictamen-captura-desktop.png)
   y [móvil](../assets/dictamenes-captura-breve/dictamen-antecedente-mobile.png).
+- `/review medium` contra `origin/main` sin hallazgos bloqueantes. Se corrigieron
+  errores que seguían visibles tras corregir el campo, el recorte Unicode del
+  servidor, una consulta innecesaria y los nombres globales de atributos. No se
+  añadió mínimo al comentario obligatorio: la especificación pide aceptar una
+  explicación breve sin mínimo artificial.
 - Límites: en móvil la ayuda se abrió con puntero emulado, no con un dispositivo
   táctil. `pest --parallel` falla en pruebas SIC que usan helpers de otro archivo;
   la ejecución secuencial pasa. En Windows, el servidor E2E no aplica

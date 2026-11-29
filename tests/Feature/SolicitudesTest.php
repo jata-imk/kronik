@@ -669,7 +669,7 @@ test('captura breve guarda resultados ordinarios sin comentario', function (stri
 test('captura breve exige un comentario no vacío para desfavorable y bloqueada', function (string $tipo, string $resultado, string $mensaje) {
     $solicitud = solicitudEnRevisionParaDictamen($this);
     $datos = ['lock_version' => 1, 'tipo_dictamen' => $tipo, 'resultado' => $resultado, ...($tipo === 'pld' ? ['nivel_riesgo' => 'alto'] : [])];
-    foreach ([[], ['fundamento' => ''], ['fundamento' => "   \n\t "]] as $comentario) {
+    foreach ([[], ['fundamento' => ''], ['fundamento' => "   \n\t "], ['fundamento' => "\u{00A0}\u{2003} \u{00A0}"]] as $comentario) {
         $this->post(route('solicitudes.dictaminar', $solicitud), [...$datos, ...$comentario])->assertSessionHasErrors(['fundamento' => $mensaje]);
     }
     $this->assertDatabaseCount('solicitud_dictamenes', 0);

@@ -103,8 +103,11 @@ class SolicitudController extends Controller
         $ultimaAprobacion = $solicitud->estado === SolicitudEstado::Aprobada
             ? $solicitud->resoluciones()->where('accion', 'aprobar')->latest('id')->first() : null;
         $dictamenes = [];
-        $numerosRevision = $solicitud->revisiones()->pluck('numero', 'id');
+        $numerosRevision = null;
         foreach (['evaluacion' => 'viewEvaluation', 'pld' => 'viewCompliance'] as $tipo => $ability) {
+            if (Gate::allows($ability, $solicitud)) {
+                $numerosRevision ??= $solicitud->revisiones()->pluck('numero', 'id');
+            }
             $dictamenes[$tipo] = Gate::allows($ability, $solicitud)
                 ? $solicitud->dictamenes()->where('tipo', $tipo)->with('actor:id,name')->latest('id')->limit(20)->get()
                     ->map(fn ($item) => [...$item->toArray(), 'contenido' => $item->contenido,

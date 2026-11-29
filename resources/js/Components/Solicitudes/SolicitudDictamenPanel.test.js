@@ -20,8 +20,9 @@ vi.mock("@inertiajs/vue3", () => ({
             reset() {
                 Object.assign(form, inicial);
             },
-            clearErrors() {
-                form.errors = {};
+            clearErrors(...campos) {
+                if (!campos.length) form.errors = {};
+                for (const campo of campos) delete form.errors[campo];
             },
         });
         formularios.push(form);
@@ -193,6 +194,10 @@ describe("Captura breve", () => {
             "Escribe un comentario que explique por qué la evaluación es Desfavorable.",
         );
         await wrapper.get("textarea").setValue("  No acredita ingresos.  ");
+        // The error leaves as soon as the comment is corrected, before submitting again.
+        expect(wrapper.find("#evaluacion-comentario-error").exists()).toBe(
+            false,
+        );
         await wrapper.get("form").trigger("submit");
         const form = ultimoFormulario();
         expect(form.post).toHaveBeenCalledOnce();
@@ -248,6 +253,9 @@ describe("Captura breve", () => {
         expect(
             wrapper.get("textarea").attributes("aria-describedby"),
         ).toContain("pld-comentario-error");
+        await wrapper.get("textarea").setValue("Explicación corregida.");
+        expect(wrapper.find("#pld-comentario-error").exists()).toBe(false);
+        expect(wrapper.text()).toContain("La solicitud cambió.");
     });
     it("consulta el antecedente sin seleccionar su resultado, riesgo ni comentario", () => {
         const previo = {

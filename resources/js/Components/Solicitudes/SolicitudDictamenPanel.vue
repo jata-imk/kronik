@@ -73,11 +73,27 @@ watch(
         editando.value = false;
     },
 );
+// Errors disappear as soon as the field that caused them is corrected, not on the next submit.
+function quitarError(campo) {
+    delete errores.value[campo];
+    form.clearErrors(campo);
+}
 watch(
     () => form.resultado,
     () => {
-        delete errores.value.resultado;
-        if (!comentarioObligatorio.value) delete errores.value.fundamento;
+        quitarError("resultado");
+        if (!comentarioObligatorio.value) quitarError("fundamento");
+        if (form.nivel_riesgo && !(form.resultado === "sin_observaciones" && form.nivel_riesgo === "sin_determinar")) quitarError("nivel_riesgo");
+    },
+);
+watch(
+    () => form.nivel_riesgo,
+    () => quitarError("nivel_riesgo"),
+);
+watch(
+    () => form.fundamento,
+    valor => {
+        if (valor.trim()) quitarError("fundamento");
     },
 );
 </script>
