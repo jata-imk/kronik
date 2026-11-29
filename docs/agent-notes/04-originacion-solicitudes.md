@@ -27,7 +27,7 @@ El alcance completo y las decisiones de producto permanecen en Notion.
 
 - Corte del 28/11/2026. Rama `feat/dictamenes-captura-breve`, base `origin/main`
   `8cc1852` (Entrega 1 integrada). [Tarea de Notion](https://app.notion.com/p/42761db7db7f8119bf52c48d59d524ab).
-  Commit y PR: PENDIENTE_COMMIT.
+  Commits `ce01576` y `763b842` (revisión). [PR #100](https://github.com/jata-imk/kronik/pull/100).
 - Implementado: Evaluación captura Resultado y Comentario; PLD, Resultado, Riesgo
   y Comentario. El comentario se recorta y solo es obligatorio para Desfavorable
   o Bloqueada, sin mínimo y con máximo de 4000. PLD Sin observaciones conserva
