@@ -61,8 +61,11 @@ El alcance completo y las decisiones de producto permanecen en Notion.
   `LARAVEL_STORAGE_PATH` y el checklist documental exige que la imagen sintética
   del fixture exista en `storage/framework/testing/dual/checklist`. Ninguno de
   estos límites procede de esta entrega.
-- Integración, despliegue y validación en QA pendientes.
-- Siguiente paso: PR con `/review medium`. Después de desplegar en QA, recorrer con
+- Integrado en `main` el 29/11/2026 mediante el
+  [commit `e9e6396`](https://github.com/jata-imk/kronik/commit/e9e6396d3f46946166777734e07c43b1a29ac911)
+  (squash de la PR #100) con [CI aprobado](https://github.com/jata-imk/kronik/actions/runs/46231527293).
+  Despliegue y validación en QA pendientes.
+- Siguiente paso: después de desplegar en QA, recorrer con
   roles separados de Evaluación y PLD: Favorable y Sin observaciones sin comentario,
   Desfavorable y Bloqueada con explicación breve, sustitución de un documento y
   nueva revisión con consulta del antecedente, en escritorio y móvil.
