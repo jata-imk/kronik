@@ -29,7 +29,8 @@ describe("Paquete contractual QA", () => {
         expect(wrapper.text()).toContain("Se validará al preparar");
         expect(wrapper.text()).toContain("Generar el PDF no equivale a firmar");
         expect(wrapper.text()).toContain("Aún no hay contratos preparados");
-        expect(wrapper.text()).toContain("Recibir y revisar la firma");
+        expect(wrapper.text()).toContain("Recibir y revisar la copia firmada");
+        expect(wrapper.text()).not.toContain("Tu siguiente paso");
         wrapper.unmount();
     });
     it("muestra el bloqueo con explicación y deshabilita la preparación", () => {

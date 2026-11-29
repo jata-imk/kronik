@@ -3,9 +3,10 @@ import { Link } from "@inertiajs/vue3";
 import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 import AppLayout from "@sakai-vue/layout/AppLayout.vue";
 import PageHeader from "@/Components/PageHeader.vue";
+import SolicitudRecorrido from "@/Components/Solicitudes/SolicitudRecorrido.vue";
 import { computed, ref } from "vue";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
-const props = defineProps({ solicitud: Object, preparacion: Object, puedeRegistrar: Boolean });
+const props = defineProps({ solicitud: Object, preparacion: Object, puedeRegistrar: Boolean, recorrido: { type: Object, default: null } });
 const drawer = ref(false);
 const pendientes = computed(() => props.preparacion.requisitos.filter(r => !r.cumplido));
 const resumen = computed(() => props.preparacion.resumen);
@@ -35,7 +36,7 @@ function registrar() {
 
 <template>
     <AppLayout title="Registrar desembolso QA">
-        <template #card-header><PageHeader eyebrow="Operación · Cartera" title="Registrar desembolso" :description="`${solicitud.cliente.primer_nombre} ${solicitud.cliente.apellido_paterno} · ${solicitud.sucursal.nombre}`" /></template>
+        <template #card-header><PageHeader eyebrow="Operación · Cartera" title="Registrar desembolso" :description="`${solicitud.cliente.primer_nombre} ${solicitud.cliente.apellido_paterno} · ${solicitud.sucursal.nombre}`"><SolicitudRecorrido v-if="recorrido" :recorrido="recorrido" /></PageHeader></template>
         <template #card-content>
             <div class="space-y-6 p-4 md:p-6">
                 <nav class="flex flex-wrap gap-4 text-sm" aria-label="Contexto del desembolso">

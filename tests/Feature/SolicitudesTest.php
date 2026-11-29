@@ -460,7 +460,7 @@ test('aprobación individual conserva evidencia política y vigencia sin duplica
         ->and($resolucion->evidencia['documentos'])->toHaveCount(1)
         ->and($resolucion->vigente_hasta->toDateString())->toBe(app(FechaEmpresa::class)->hoy()->addDays(14)->toDateString());
     $this->travel(16)->days();
-    $this->get(route('solicitudes.show', $solicitud))->assertInertia(fn (Assert $page) => $page->where('aprobacionVencida', true));
+    $this->get(route('solicitudes.show', $solicitud))->assertInertia(fn (Assert $page) => $page->where('recorrido.etapas.2.estado', 'vencida')->where('recorrido.actual.aviso.tipo', 'vencida'));
     $this->travelBack();
     $this->post(route('solicitudes.aprobar', $solicitud), $data)->assertSessionHasErrors('solicitud');
     $this->post(route('solicitudes.aprobar', $solicitud), [...$data, 'lock_version' => 4])->assertSessionHasErrors('aprobacion');

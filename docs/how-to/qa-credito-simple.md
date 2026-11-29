@@ -739,6 +739,33 @@ bandera `ORIGINACION_APROBACIONES_HABILITADAS` esté intencionalmente activa en 
 no intentes resolverla cambiando PLD o documentos. Apagarla debe bloquear nuevas
 aprobaciones, no borrar resoluciones anteriores.
 
+### 5.1 Comprobar el recorrido de la solicitud
+
+Cada pantalla de captura, detalle, contrato y desembolso muestra el recorrido
+**Solicitud → Revisión → Aprobación → Formalización y firma → Desembolso**
+([contrato](../reference/originacion-solicitudes.md#recorrido-de-la-solicitud-entrega-5)).
+Registra fecha, folio, perfil, ancho y tema de cada comprobación:
+
+1. **Revisión con documento faltante:** como operador, la acción principal abre el
+   documento exacto; «Volver a la solicitud» enfoca el checklist con requisitos
+   recalculados. «Registrar evaluación» y «Registrar PLD» enfocan su panel.
+2. **Perfil de consulta:** sin «Siguiente paso»; solo estado, íconos y enlaces de
+   consulta autorizados, sin nombres de puestos. Las etapas pendientes no responden.
+3. **Devolución tras aprobar:** el aviso indica «Devuelta desde Aprobación» y
+   «Consultar motivo» enfoca las resoluciones. En la corrección, salir con cambios
+   desde el recorrido pide confirmación.
+4. **Aprobación vencida:** el vencimiento aparece una vez y la etapa siguiente queda
+   bloqueada hasta devolver y reenviar.
+5. **Firma por revisar, firma aceptada y desembolso registrado:** cada estado se
+   distingue en el encabezado y su acción abre el contrato, el desembolso o el crédito.
+6. **Cierre:** rechazo y cancelación marcan la etapa donde se detuvo, sin acciones.
+7. **SIC requerido:** sin consentimiento vigente, el frente SIC abre la pestaña de
+   consentimientos del expediente; con consentimiento, abre la consulta QA con la
+   revisión vigente preseleccionada.
+8. Revisa 390, 768 y 1440 px (y una laptop con sidebar abierto) en claro y oscuro:
+   sin desplazamiento horizontal; en móvil la etapa actual y su acción aparecen
+   antes de «Ver las 5 etapas».
+
 ## 6. Preparar contrato y recibir/revisar firma QA
 
 En la solicitud aprobada, abre **Contrato y tabla de pagos** y genera el paquete con

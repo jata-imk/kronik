@@ -12,13 +12,14 @@ const props = defineProps({
     servicios: Array,
     consentimientos: Array,
     revisiones: Array,
+    revisionInicial: { type: Number, default: null },
     motivoNoDisponible: String,
 });
 const form = useForm({
     api: "",
     escenario_qa: null,
     consentimiento_id: null,
-    solicitud_revision_id: null,
+    solicitud_revision_id: props.revisionInicial,
     idempotency_key: crypto.randomUUID(),
     confirmacion_qa: false,
 });

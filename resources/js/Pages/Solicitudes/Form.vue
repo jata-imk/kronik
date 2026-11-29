@@ -2,6 +2,7 @@
 import FieldHelp from "@/Components/FieldHelp.vue";
 import OriginacionAyuda from "@/Components/Products/OriginacionAyuda.vue";
 import PageHeader from "@/Components/PageHeader.vue";
+import SolicitudRecorrido from "@/Components/Solicitudes/SolicitudRecorrido.vue";
 import { Link } from "@inertiajs/vue3";
 import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 import AppLayout from "@sakai-vue/layout/AppLayout.vue";
@@ -10,7 +11,7 @@ import { computed, ref, watch } from "vue";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
 import "../../../css/originacion.css";
 
-const props = defineProps({ solicitud: { type: Object, default: null }, productos: Array, capacidadesCredito: { type: Object, required: true }, clienteInicial: { type: Object, default: null }, fechaEstimadaInicial: { type: String, default: "" } });
+const props = defineProps({ solicitud: { type: Object, default: null }, productos: Array, capacidadesCredito: { type: Object, required: true }, clienteInicial: { type: Object, default: null }, fechaEstimadaInicial: { type: String, default: "" }, recorrido: { type: Object, default: null } });
 const selectedClient = ref(props.clienteInicial ? { ...props.clienteInicial, label: [props.clienteInicial.primer_nombre, props.clienteInicial.apellido_paterno, props.clienteInicial.apellido_materno].filter(Boolean).join(" ") } : null);
 const suggestions = ref([]);
 const searchError = ref("");
@@ -79,7 +80,7 @@ function save() {
 
 <template>
     <AppLayout :title="solicitud ? 'Editar borrador' : 'Nueva solicitud'">
-        <template #card-header><PageHeader eyebrow="Operación · Captura" :title="solicitud ? `Editar ${solicitud.folio ?? `SOL-${solicitud.id}`}` : 'Nueva solicitud'" description="Relaciona un cliente y un producto para comenzar su evaluación." /></template>
+        <template #card-header><PageHeader eyebrow="Operación · Captura" :title="solicitud ? `Editar ${solicitud.folio ?? `SOL-${solicitud.id}`}` : 'Nueva solicitud'" description="Relaciona un cliente y un producto para comenzar su evaluación."><SolicitudRecorrido v-if="recorrido" :recorrido="recorrido" /></PageHeader></template>
         <template #card-content>
             <form class="originacion-content originacion-captura space-y-5 p-4 md:p-6" @submit.prevent="save">
                 <Message severity="info" :closable="false">Solo se muestran clientes de tu sucursal activa. Guarda un borrador con el cliente y completa las condiciones después. Evaluación y PLD se habilitan al enviar a revisión, no al guardar.</Message>

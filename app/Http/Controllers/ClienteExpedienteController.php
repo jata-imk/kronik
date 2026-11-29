@@ -26,11 +26,22 @@ use Inertia\Inertia;
 
 class ClienteExpedienteController extends Controller
 {
+    private const PESTANAS = ['perfil', 'documentos', 'referencias', 'vinculados', 'garantias', 'consentimientos'];
+
     public function show(Cliente $cliente)
     {
         Gate::authorize('view', $cliente);
+        $pestana = request()->query('pestana');
+        $solicitud = request()->integer('solicitud') ? Solicitud::find(request()->integer('solicitud'), ['id', 'folio', 'cliente_id']) : null;
+        // Return link only for an authorized request of this same client (link from the request stepper).
+        $volver = $solicitud && $solicitud->cliente_id === $cliente->id && Gate::allows('view', $solicitud)
+            ? ['url' => route('solicitudes.show', ['solicitud' => $solicitud, 'enfocar' => 'requisitos']), 'folio' => $solicitud->folio ?? 'SOL-'.$solicitud->id]
+            : null;
 
-        return $this->expediente($cliente);
+        return $this->expediente($cliente, null, [
+            'pestanaInicial' => is_string($pestana) && in_array($pestana, self::PESTANAS, true) ? $pestana : null,
+            'volverSolicitud' => $volver,
+        ]);
     }
 
     public function documentoSolicitud(
@@ -84,7 +95,7 @@ class ClienteExpedienteController extends Controller
         ]);
     }
 
-    private function expediente(Cliente $cliente, ?array $documentoSolicitud = null)
+    private function expediente(Cliente $cliente, ?array $documentoSolicitud = null, array $contexto = [])
     {
         $cliente->load([
             'paisNacimiento',
@@ -128,6 +139,8 @@ class ClienteExpedienteController extends Controller
         return Inertia::render('Clientes/Expediente', [
             'cliente' => $cliente,
             'documentoSolicitud' => $documentoSolicitud,
+            'pestanaInicial' => $contexto['pestanaInicial'] ?? null,
+            'volverSolicitud' => $contexto['volverSolicitud'] ?? null,
             'relaciones' => $relaciones,
             'clientesDisponibles' => $this->candidatos($cliente, ''),
             'resumen' => [

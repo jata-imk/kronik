@@ -9,6 +9,7 @@ sus documentos específicos.
 - [Recorrido integral QA](../how-to/qa-credito-simple.md).
 - [Solicitudes, evaluación, aprobación y Mi trabajo](../reference/originacion-solicitudes.md).
 - [Resolver documentos desde el checklist](../reference/originacion-solicitudes.md#resolver-documentos-desde-el-checklist).
+- [Recorrido de la solicitud a desembolso (stepper)](../reference/originacion-solicitudes.md#recorrido-de-la-solicitud-entrega-5) y [cómo comprobarlo en QA](../how-to/qa-credito-simple.md#51-comprobar-el-recorrido-de-la-solicitud).
 - [Paquete contractual](../how-to/qa-paquete-contractual.md).
 - [Firma digitalizada](../how-to/qa-firma-digitalizada.md).
 - [Desembolso manual QA](../how-to/qa-desembolso.md).

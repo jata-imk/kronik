@@ -23,6 +23,90 @@ El alcance completo y las decisiones de producto permanecen en Notion.
 
 ## Estado actual
 
+### Entrega 5 · Recorrido de solicitud a desembolso (stepper)
+
+- Corte del 29/11/2026. Rama `feat/solicitudes-recorrido`, base `origin/main` `f6e3ed5`
+  (Entregas 1–4 y 6 integradas), worktree aislado `output/recorrido-solicitud/worktree`.
+  Commits `0e1af55` (implementación) y `1c86568` (revisión).
+  [PR #105](https://github.com/jata-imk/kronik/pull/105). [Ficha de Notion](https://app.notion.com/p/42761db7db7f815e9f63ed56c8c4598b).
+- Implementado: `SolicitudRecorridoService` deriva en el servidor las cinco etapas,
+  el aviso único (devolución, bloqueo, vencimiento, cierre), la acción principal
+  autorizada y «Quién lo resuelve»; en revisión publica los frentes paralelos de
+  Documentos, SIC, Evaluación y PLD. Distingue aprobada, firma recibida, firma
+  aceptada y desembolso registrado, y la etapa de origen de devoluciones y cierres.
+  La política de la revisión sale de `evaluar()` (política conservada); `resumen()`
+  solo orienta el enlace de configuración. `SolicitudRecorrido.vue` se integra en
+  `PageHeader` (nuevo espacio inferior) de captura, detalle, contrato y desembolso.
+  El detalle acepta `?enfocar=` con lista cerrada y enfoca checklist, dictámenes,
+  resolución, resoluciones, revisión o estado. Se retiraron duplicados: «Siguiente
+  paso» y aviso de vencimiento del detalle, CTA documental repetido, enlaces de
+  crédito/desembolso y la lista «Tu siguiente paso» del contrato.
+  Accesos nuevos: consulta SIC con la revisión exacta preseleccionada y pestaña de
+  consentimientos del expediente con regreso a la solicitud.
+  Contrato en [originación](../reference/originacion-solicitudes.md#recorrido-de-la-solicitud-entrega-5)
+  y casos de QA en [la guía](../how-to/qa-credito-simple.md#51-comprobar-el-recorrido-de-la-solicitud).
+- Auditoría: sin eventos nuevos; la derivación, la preselección y la pestaña son
+  lecturas. Justificado en la [matriz](../reference/auditoria-eventos.md#acciones-sin-evento-adicional).
+- Sin migraciones ni variables de entorno. Seeder E2E nuevo `E2eRecorridoSolicitudSeeder`
+  (bandera `E2E_RECORRIDO_SOLICITUD`, base propia, incompatible con otros fixtures de
+  originación) y paso de CI.
+- Pruebas locales del 29/11/2026 en el worktree:
+  - Pest: `SolicitudRecorridoTest` (16 casos tras la revisión: matriz de estados, dictamen adverso, lector, sucursal
+    ajena, dual, revisión sin política aunque el producto ya la tenga, SIC y
+    expediente, `enfocar`, sin actividad al consultar). Pest completo: 1063 pasadas
+    y 2 omitidas (49 125 aserciones).
+  - Vitest completo: 260 pasadas. `npm run build` y `vendor/bin/pint` correctos.
+  - Playwright (`E2E_PORT=8018`): `recorrido-solicitud` 6/6 (acción documental y
+    regreso al checklist con teclado, foco de dictámenes, vencida/devuelta/cierres,
+    contrato→desembolso→crédito, cambios sin guardar, lector y matriz 390/768/1024/1440
+    claro/oscuro sin desbordes). Regresiones: `solicitudes`, `solicitudes-dual`,
+    `politica-originacion`, `bullet-ciclo`, `historico-ciclo` y
+    `solicitudes-checklist-documental` en verde. `solicitudes-dual` ahora comprueba
+    «Aprobada · firma pendiente» en el encabezado del contrato.
+  - Capturas: [revisión 1440](../assets/recorrido-solicitud/recorrido-revision-1440-claro.png),
+    [revisión 1024 con sidebar](../assets/recorrido-solicitud/recorrido-revision-1024-claro.png),
+    [revisión 768 oscuro](../assets/recorrido-solicitud/recorrido-revision-768-oscuro.png),
+    [revisión 390](../assets/recorrido-solicitud/recorrido-revision-390-claro.png),
+    [vencida 390 oscuro](../assets/recorrido-solicitud/recorrido-vencida-390-oscuro.png),
+    [devuelta 1440 oscuro](../assets/recorrido-solicitud/recorrido-devuelta-1440-oscuro.png),
+    [contrato 1440](../assets/recorrido-solicitud/recorrido-paquete-1440-claro.png),
+    [contrato 390 oscuro](../assets/recorrido-solicitud/recorrido-paquete-390-oscuro.png),
+    [desembolso 768](../assets/recorrido-solicitud/recorrido-desembolso-768-claro.png) y
+    [cancelada 1440](../assets/recorrido-solicitud/recorrido-cancelada-1440-claro.png).
+- Observaciones del entorno local (Windows/XAMPP): `variables_order=GPCS` impide que
+  `php -S` reciba `LARAVEL_STORAGE_PATH`, por lo que el fixture del checklist documental
+  solo pasa con un ini adicional `variables_order=EGPCS` (`PHP_INI_SCAN_DIR`); es
+  previo a esta entrega. Una corrida de la matriz mostró una página en blanco
+  transitoria del servidor embebido; la repetición pasó completa.
+- Límites: los perfiles reales de QA (capturista, revisor, especialistas) se cubren con
+  permisos sintéticos; las etiquetas del recorrido son textos de producto pendientes
+  de validación con operación.
+- `/review medium` sobre `0e1af55` contra `origin/main`: 1 hallazgo importante y 6 menores,
+  todos corregidos. Importante: un dictamen desfavorable (o PLD bloqueada) se mostraba como
+  faltante y ofrecía registrar otro; ahora bloquea Revisión y orienta a devolver o rechazar.
+  Menores: sin enlace al desembolso con aprobación vencida; tipo de acción documental
+  explícito (`tipo`) en lugar de comparar la etiqueta; el enlace SIC exige también
+  `viewAny` de clientes; «Administrador de la empresa» cuando falla `empresa`; ids sin
+  `useId` (el rango de Vue admite < 3.5); se retiró `creditoId` sin uso del detalle y del
+  contrato. Pest dirigido 143 casos, Vitest 260, build y E2E `recorrido-solicitud`,
+  `solicitudes-dual` y `solicitudes-checklist-documental` reejecutados en verde.
+- Ajustes de diseño pedidos por el usuario el 29/11/2026 tras revisar las capturas:
+  banda propia a todo el ancho dentro de `PageHeader` (superficie de la tarjeta con
+  borde superior); estado breve sin repetir la etapa ni el número de revisión
+  («Faltan N tareas para aprobar»); «Siguiente paso» como enlace compacto con
+  indicador; estados de una palabra y títulos más pequeños (una línea a 1024 px con
+  sidebar); tareas como tarjetas con borde y sombra, estado solo con ícono y tooltip;
+  colores unificados; avisos con `Message` de PrimeVue y textos cortos (sin
+  variables de entorno); más área de hover en las etapas e íconos menores en móvil.
+  Se retiraron los nombres de puestos fijos («Quién lo resuelve») del recorrido, del
+  checklist de aprobación y del expediente, y el pendiente del checklist pasó a gris.
+  Commit `0ed4436`. Pruebas tras los ajustes: Pest completo (hook pre-push) 1065 pasadas y
+  2 omitidas, Vitest 262, E2E `recorrido-solicitud` 6/6,
+  `solicitudes-dual` y `solicitudes-checklist-documental` en verde. La matriz recarga una
+  vez si el servidor PHP local pierde un recurso (`ERR_NO_BUFFER_SPACE` en Windows).
+- Siguiente paso: CI de la PR #105 e integración; después desplegar y seguir la sección 5.1 de la
+  guía de QA registrando fecha, folio, perfil y resultado.
+
 ### Entrega 6 · Fechas editables del recorrido
 
 - Corte del 29/11/2026. Rama `feat/solicitudes-fechas-captura`, base rebasada sobre

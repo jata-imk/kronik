@@ -16,5 +16,8 @@ defineProps({
         <div v-if="$slots.actions" class="k-module-header-actions">
             <slot name="actions" />
         </div>
+        <div v-if="$slots.default" class="k-module-header-extra">
+            <slot />
+        </div>
     </header>
 </template>

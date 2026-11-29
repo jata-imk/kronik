@@ -6,12 +6,13 @@ import PageHeader from "@/Components/PageHeader.vue";
 import PrivateDocumentViewer from "@/Components/Documents/PrivateDocumentViewer.vue";
 import SimulationTaxSummary from "@/Components/Products/SimulationTaxSummary.vue";
 import SolicitudFirmaPanel from "@/Components/Solicitudes/SolicitudFirmaPanel.vue";
+import SolicitudRecorrido from "@/Components/Solicitudes/SolicitudRecorrido.vue";
 import { useAsyncPolling } from "@/Composables/useAsyncPolling";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
 import axios from "axios";
 import { computed, ref, watch } from "vue";
 
-const props = defineProps({ solicitud: Object, creditoId: Number, preparacion: Object, actual: Object, paquetes: Object, plantillas: Array, can: Object, firmas: Object, formalizacion: Object, firmaRequisitos: Object, firmaPendiente: Boolean, fechaFirmaMin: String, fechaFirmaMax: String, maxArchivoKb: Number });
+const props = defineProps({ solicitud: Object, preparacion: Object, actual: Object, paquetes: Object, plantillas: Array, can: Object, firmas: Object, formalizacion: Object, firmaRequisitos: Object, firmaPendiente: Boolean, fechaFirmaMin: String, fechaFirmaMax: String, maxArchivoKb: Number, recorrido: { type: Object, default: null } });
 const conImpuestos = computed(() => props.actual?.tabla?.fiscalidad?.estado === "proyeccion");
 const columnas = computed(() => [{field:"capital",label:"Capital"},{field:"interes",label:"Interés"},{field:"comisiones",label:"Comisiones"}, ...(conImpuestos.value ? [{field:"impuestos",label:"Impuestos"}] : []), {field:"pago_total",label: conImpuestos.value ? "Total con impuestos" : "Total sin impuestos"},{field:"saldo_final",label:"Saldo"}]);
 const drawer = ref(false);
@@ -27,7 +28,7 @@ const titulos = { habilitacion: "Habilitación operativa", estado: "Solicitud ap
 const fecha = (value) => new Date(value).toLocaleString("es-MX");
 const { start, stop } = useAsyncPolling(async () => {
     const states = await Promise.all(enProceso.value.map((p) => axios.get(p.documento.status_url)));
-    if (states.some((r) => ["generado", "fallido"].includes(r.data.estado))) router.reload({ only: ["actual", "paquetes", "preparacion", "solicitud", "firmaRequisitos", "fechaFirmaMin", "fechaFirmaMax"] });
+    if (states.some((r) => ["generado", "fallido"].includes(r.data.estado))) router.reload({ only: ["actual", "paquetes", "preparacion", "solicitud", "firmaRequisitos", "fechaFirmaMin", "fechaFirmaMax", "recorrido"] });
     return enProceso.value.length > 0;
 }, { onTimeout: () => { aviso.value = "La generación sigue pendiente. Puedes volver más tarde o actualizar; no prepares otro contrato."; }, onError: () => { aviso.value = "No pudimos consultar el estado. Revisa tu conexión y actualiza la página."; } });
 watch(enProceso, (items) => { if (items.length) start(); else stop(); }, { immediate: true });
@@ -41,12 +42,10 @@ function reintentar(paquete) { retry.post(route("solicitudes.paquete.retry", [pr
 
 <template>
     <AppLayout :title="`Contrato · ${solicitud.folio ?? `SOL-${solicitud.id}`}`">
-        <template #card-header><PageHeader eyebrow="Operación · Formalización" title="Contrato y tabla de pagos" description="Conserva el contrato, la tabla de pagos y la copia firmada."><template #actions><Button v-if="can.preparar && !actual" v-empresa-operacion="'documentar'" label="Preparar contrato QA" icon="pi pi-plus" :disabled="!preparacion.puede_preparar" @click="drawer = true" /></template></PageHeader></template>
+        <template #card-header><PageHeader eyebrow="Operación · Formalización" title="Contrato y tabla de pagos" description="Conserva el contrato, la tabla de pagos y la copia firmada."><template #actions><Button v-if="can.preparar && !actual" v-empresa-operacion="'documentar'" label="Preparar contrato QA" icon="pi pi-plus" :disabled="!preparacion.puede_preparar" @click="drawer = true" /></template><SolicitudRecorrido v-if="recorrido" :recorrido="recorrido" /></PageHeader></template>
         <template #card-content>
             <div class="space-y-6 p-4 md:p-6">
                 <nav class="flex flex-wrap gap-4 text-sm" aria-label="Contexto del contrato">
-                    <Link v-if="creditoId" :href="route('creditos.show', creditoId)" class="font-semibold text-primary hover:underline"><i class="pi pi-wallet mr-2" />Abrir crédito CR-{{ creditoId }}</Link>
-                    <Link v-else-if="can.desembolso && solicitud.estado === 'formalizada'" :href="route('solicitudes.desembolso.create', solicitud.id)" class="font-semibold text-primary hover:underline"><i class="pi pi-send mr-2" aria-hidden="true" />Registrar desembolso QA</Link>
                     <Link :href="route('solicitudes.show', solicitud.id)" class="text-primary hover:underline"><i class="pi pi-arrow-left mr-2" aria-hidden="true" />Solicitud {{ solicitud.folio ?? `SOL-${solicitud.id}` }}</Link>
                     <Link :href="route('clientes.expediente.show', solicitud.cliente_id)" class="text-primary hover:underline"><i class="pi pi-folder-open mr-2" aria-hidden="true" />Expediente del cliente</Link>
                 </nav>
@@ -55,8 +54,7 @@ function reintentar(paquete) { retry.post(route("solicitudes.paquete.retry", [pr
                         <div><Tag value="Solo pruebas QA" severity="warn" /><h2 class="mt-4 text-xl font-semibold text-white">{{ solicitud.cliente }}</h2><p class="mt-1 text-white/80">{{ solicitud.folio ?? `SOL-${solicitud.id}` }} · {{ solicitud.sucursal }}</p></div>
                         <i class="pi pi-file-check text-4xl text-white/70" aria-hidden="true" />
                     </div>
-                    <div class="mt-5 grid gap-3 sm:grid-cols-3">
-                        <div class="rounded-xl bg-white/10 p-4"><p class="text-sm text-white/80">Solicitud</p><p class="mt-1 font-semibold">{{ solicitud.estado === 'desembolsada' ? 'Desembolsada · QA' : formalizacion ? 'Formalizada · QA' : solicitud.estado === 'aprobada' ? 'Aprobada · sin formalizar' : 'Pendiente de aprobación vigente' }}</p></div>
+                    <div class="mt-5 grid gap-3 sm:grid-cols-2">
                         <div class="rounded-xl bg-white/10 p-4"><p class="text-sm text-white/80">Contrato de esta aprobación</p><p class="mt-1 font-semibold">{{ actual ? estados[actual.documento?.estado]?.[0] : 'Todavía no preparado' }}</p></div>
                         <div class="rounded-xl bg-white/10 p-4"><p class="text-sm text-white/80">Tratamiento fiscal</p><p class="mt-1 font-semibold">{{ actual ? (conImpuestos ? "Proyección fiscal congelada" : "Histórico anterior a impuestos") : "Se validará al preparar" }}</p></div>
                     </div>
@@ -65,8 +63,8 @@ function reintentar(paquete) { retry.post(route("solicitudes.paquete.retry", [pr
                 <Message v-if="aviso" severity="info" :closable="false">{{ aviso }} <Button label="Actualizar estado" text size="small" @click="router.reload()" /></Message>
                 <Message v-for="(error, key) in retry.errors" :key="key" severity="error" :closable="false">{{ error }}</Message>
 
-                <div v-if="!formalizacion" class="grid gap-5 lg:grid-cols-3">
-                    <section class="rounded-2xl border border-surface-200 p-5 dark:border-surface-700 lg:col-span-2">
+                <div v-if="!formalizacion">
+                    <section class="rounded-2xl border border-surface-200 p-5 dark:border-surface-700">
                         <div class="flex items-center gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary dark:bg-primary-900"><i class="pi pi-shield" aria-hidden="true" /></span><div><h2 class="font-semibold">Antes de preparar</h2><p class="text-sm text-surface-500">Se comprueba de nuevo la aprobación y su evidencia.</p></div></div>
                         <Message v-if="!pendientes.length" class="mt-4" severity="success" :closable="false">Los requisitos están completos. {{ actual ? 'El contrato ya conserva los datos de esta aprobación.' : 'Selecciona una plantilla activa para preparar el contrato QA.' }}</Message>
                         <ul v-if="!pendientes.length" class="mt-5 grid gap-4 sm:grid-cols-2" aria-label="Comprobaciones completas">
@@ -77,15 +75,6 @@ function reintentar(paquete) { retry.post(route("solicitudes.paquete.retry", [pr
                             <li v-for="item in pendientes" :key="item.clave" class="flex gap-3 py-3"><i class="pi pi-exclamation-circle mt-1 text-amber-600" aria-hidden="true" /><div><h3 class="font-semibold">{{ titulos[item.clave] ?? item.clave.replace('documento_', 'Documento: ').replaceAll('_', ' ') }}</h3><p class="mt-1 text-sm text-surface-600 dark:text-surface-300">{{ item.mensaje }}</p><Link v-if="item.accion" :href="route(item.accion.ruta,item.accion.parametros)" class="mt-2 inline-block text-primary underline">{{ item.accion.etiqueta }}</Link></div></li>
                         </ul>
                     </section>
-                    <aside class="rounded-2xl border border-surface-200 bg-surface-50 p-5 dark:border-surface-700 dark:bg-surface-900">
-                        <h2 class="font-semibold"><i class="pi pi-compass mr-2 text-primary" aria-hidden="true" />Tu siguiente paso</h2>
-                        <ol class="mt-4 space-y-4 text-sm">
-                            <li><p class="font-semibold text-primary">1. Preparar y revisar el PDF QA</p><p class="mt-1">Comprueba cliente, versión y tabla. Un contrato por aprobación evita copias accidentales.</p></li>
-                            <li><p class="font-semibold">2. Recibir y revisar la firma</p><p class="mt-1 text-surface-500">Adjunta la copia completa y pide a un responsable autorizado compararla con el original. Un rechazo permite enviar una corrección.</p></li>
-                            <li><p class="font-semibold">3. Registrar desembolso QA</p><p class="mt-1 text-surface-500">Después de aceptar la firma, revisa la fecha e importe y registra una transferencia sintética desde la solicitud. Pagos es el siguiente incremento.</p></li>
-                        </ol>
-                        <p class="mt-5 text-sm">¿Cambió algo? Devuelve y reenvía desde la solicitud. Una nueva aprobación permite otro contrato sin borrar el anterior.</p>
-                    </aside>
                 </div>
 
                 <section class="rounded-2xl border border-surface-200 p-5 dark:border-surface-700">

@@ -12,6 +12,15 @@ const props = defineProps({
     // Optional reading aid from the preserved origination policy; never required to register.
     instrucciones: { type: String, default: "" },
 });
+const tituloRef = ref(null);
+defineExpose({
+    enfocar() {
+        if (!tituloRef.value) return false;
+        tituloRef.value.focus();
+        tituloRef.value.scrollIntoView?.({ block: "start" });
+        return true;
+    },
+});
 const pld = computed(() => props.tipo === "pld");
 const editando = ref(false);
 const actual = computed(() => props.registros.find(item => item.revision_actual));
@@ -100,7 +109,7 @@ watch(
 
 <template>
     <section :aria-labelledby="`${tipo}-titulo`" class="space-y-3 rounded border border-surface-200 p-4 dark:border-surface-700">
-        <h2 :id="`${tipo}-titulo`" class="text-lg font-semibold"><i :class="pld ? 'pi pi-shield mr-2 text-primary' : 'pi pi-chart-bar mr-2 text-primary'" aria-hidden="true" />{{ pld ? "Revisión PLD" : "Evaluación manual preliminar" }}</h2>
+        <h2 :id="`${tipo}-titulo`" ref="tituloRef" tabindex="-1" class="text-lg font-semibold"><i :class="pld ? 'pi pi-shield mr-2 text-primary' : 'pi pi-chart-bar mr-2 text-primary'" aria-hidden="true" />{{ pld ? "Revisión PLD" : "Evaluación manual preliminar" }}</h2>
         <p>{{ pld ? "Dictamen humano y reservado. No consulta listas automáticamente ni acredita cumplimiento legal." : "Dictamen humano y reservado sobre la capacidad de pago. No genera score, no sustituye una consulta SIC requerida y no aprueba el crédito." }}</p>
         <Message v-if="!registros.length" severity="info" :closable="false">No hay dictámenes registrados en esta especialidad.</Message>
         <p v-else-if="solicitud.estado === 'en_revision' && !registros.some(item => item.revision_actual)" role="status">Pendiente: los dictámenes anteriores no corresponden a una revisión actualmente evaluable.</p>

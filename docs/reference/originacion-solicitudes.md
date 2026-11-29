@@ -164,9 +164,10 @@ cambia la evidencia: conviene validar documentos antes de emitir ambos dictámen
 
 En revisión, el checklist ofrece **Cargar**, **Revisar** o **Sustituir** para
 los tipos requeridos por la política conservada en la revisión. La primera
-acción disponible aparece también antes de Evaluación y PLD. La consulta
-autorizada ofrece **Ver** cuando hay archivo y señala al responsable del
-expediente. Las acciones de gestión usan el permiso existente de actualización
+acción disponible aparece también en el frente **Documentos** del
+[recorrido de la solicitud](#recorrido-de-la-solicitud-entrega-5) y, si es la
+primera resoluble, como su acción principal. La consulta
+autorizada ofrece **Ver** cuando hay archivo, sin nombrar puestos. Las acciones de gestión usan el permiso existente de actualización
 del cliente en su sucursal.
 
 El enlace abre **Documentos** con la revisión de origen, el tipo y la versión
@@ -406,3 +407,97 @@ política aplicable a una solicitud es la conservada en su revisión
 (`snapshot.politica_originacion`) y los requisitos `politica` y
 `politica_vigente` de `SolicitudRequisitosService` indican si hay que devolver y
 reenviar. No debe inferir la política de la revisión desde `resumen()`.
+
+Implementado por `SolicitudRecorridoService` (Entrega 5): consume `evaluar()` con
+la política conservada y no lee `resumen()` para la revisión; ver la sección siguiente.
+
+## Recorrido de la solicitud (Entrega 5)
+
+Encabezado compartido **Solicitud → Revisión → Aprobación → Formalización y firma →
+Desembolso** en captura (`Solicitudes/Form`), detalle (`Solicitudes/Show`), contrato
+(`Solicitudes/Paquete`) y desembolso (`Creditos/Desembolso`). Lo calcula
+`App\Services\SolicitudRecorridoService` (`nueva()` y
+`construir($solicitud, $actor, $pagina, $evaluacion)`) y lo dibuja
+`Components/Solicitudes/SolicitudRecorrido.vue` en una banda propia de `PageHeader`
+(debajo del título, a todo el ancho, con la superficie de la tarjeta y borde
+superior). Es una lectura derivada: no persiste nada ni emite actividad.
+
+### Contrato del prop `recorrido`
+
+| Clave | Contenido |
+| --- | --- |
+| `etapas[]` | `clave`, `titulo`, `icono` (PrimeIcons), `estado` (`completada`, `en_curso`, `pendiente`, `devuelta`, `bloqueada`, `cerrada`, `vencida`), `actual` (una sola etapa), `detalle` y `destino`. |
+| `actual` | `etapa`, `estado_label` (texto breve que no repite la etapa, por ejemplo «Faltan 3 tareas para aprobar» o «Firma por revisar»), `aviso` (`devolucion`, `bloqueo`, `vencida`, `cierre`, `info`, con `accion` opcional) y `accion_principal`. |
+| `revision` | Solo en revisión: `pistas` **Documentos**, **SIC**, **Evaluación** y **PLD** (`cumplido`, `pendiente`, `bloqueado`, `no_aplica`), cada una con `detalle` corto, `accion` y `tipo_accion` (`resolver` o `consultar`). |
+
+No se muestran nombres de puestos («quién lo resuelve»): cada empresa nombra sus
+roles distinto. Sin permiso para actuar solo se ven el estado y su ícono. Tampoco
+se muestra el número de revisión; se consulta en «Revisión N conservada».
+
+Un `destino` es `{ruta, parametros, etiqueta}` o, en el detalle, `{ancla, etiqueta}`.
+Fuera del detalle, las anclas se convierten en `solicitudes.show?enfocar=…`.
+`enfocar` admite solo `estado`, `envio`, `requisitos`, `evaluacion`, `pld`,
+`resolucion`, `resoluciones` y `revision`; cualquier otro valor se ignora y, si la
+sección no está disponible para el usuario, el foco vuelve al estado.
+
+### Derivación
+
+| Estado persistido y hechos | Etapa actual | Acción principal (si está autorizada) |
+| --- | --- | --- |
+| Nueva o `borrador` | Solicitud · en curso | Completar captura o ir al envío. |
+| `devuelta` | Solicitud · devuelta; el aviso indica desde qué etapa se devolvió (último evento de estado previo). | Ir a corregir la captura; «Consultar motivo». |
+| `en_revision` con requisito que exige reenviar (`politica`, `politica_vigente`, `producto`, `cliente`, `persona_fisica`, `monto`, `fecha`) | Revisión · bloqueada | Devolver para corrección. |
+| `en_revision` con Evaluación desfavorable o PLD bloqueada en la revisión | Revisión · bloqueada; el frente queda «Bloqueado» | Devolver o rechazar (no registrar otro dictamen). |
+| `en_revision` con tareas pendientes | Revisión · en curso («Faltan N tareas para aprobar») | Primera tarea resoluble: documentos → SIC → evaluación → PLD. |
+| `en_revision` con tareas completas | Aprobación · en curso (bloqueada si falla `empresa` o `habilitacion`, con aviso breve) | Ir a la aprobación; en modalidad dual, quien capturó no recibe la acción. |
+| `aprobada` | Formalización y firma: sin contrato, generando, contrato con error (bloqueada), firma pendiente o firma por revisar. | Preparar, ver avance, reintentar, recibir o revisar la firma en la página del contrato. |
+| `aprobada` o `formalizada` con aprobación vencida | Aprobación · vencida y la etapa siguiente bloqueada (sin enlace al desembolso); el vencimiento se avisa una sola vez. | Devolver para nueva revisión. |
+| `formalizada` | Desembolso · en curso («Firma aceptada»). | Registrar desembolso QA. |
+| `desembolsada` | Todas completadas («Desembolso registrado»). | Abrir crédito. |
+| `rechazada` / `cancelada` | Cerrada en la etapa donde se detuvo (rechazo en Revisión; cancelación según el último estado previo). | Solo «Consultar motivo». |
+
+Después de aprobar, la derivación usa hechos de dominio (última resolución y su
+vigencia, contrato de esa resolución, estado de su PDF, última firma y crédito); no
+ejecuta las comprobaciones contractuales costosas, que siguen en cada página.
+
+### Permisos y destinos
+
+- Las acciones principales exigen la sucursal responsable y la habilidad de la
+  política (`update`, `review`, `approve`, `evaluate`, `compliance`,
+  `preparePackage`, `receiveSignature`, `reviewSignature`, `disburse`), igual que
+  los indicadores `can` del detalle. Sin permiso no se ofrece acción.
+- Las etapas pendientes no son interactivas. Las demás enlazan solo destinos de
+  consulta autorizados (`viewPackage`, `viewAny` de créditos, `viewEvaluation`,
+  `viewCompliance`) y nunca la página actual.
+- SIC requerido: con `create circulo-credito`, actualización del cliente y su
+  sucursal, ofrece `circulo-credito.create` con `solicitud_revision_id` de la
+  revisión exacta si hay consentimiento vigente, o el expediente con
+  `pestana=consentimientos&solicitud=…` si falta. Con solo lectura enlaza el
+  historial SIC.
+- `CirculoCreditoController::create` preselecciona `solicitud_revision_id` solo si
+  es la última revisión de una solicitud del cliente. `ClienteExpedienteController::show`
+  acepta `pestana` de una lista cerrada y `solicitud` del mismo cliente con
+  permiso de consulta para mostrar «Volver a la solicitud» (`enfocar=requisitos`).
+- La protección de cambios sin guardar de `useGuardedForm` cubre los enlaces del
+  recorrido en la captura.
+
+### Presentación
+
+Escritorio: estado breve y **Siguiente paso** (enlace compacto con indicador) en
+una línea; debajo, cinco etapas conectadas con detalle. Tableta y escritorio con
+sidebar (contenedor de 36 a 60 rem): fila compacta sin detalle, títulos de una
+línea. Móvil (menos de 36 rem): etapa actual y siguiente paso primero; «Ver las 5
+etapas» despliega la lista vertical (`aria-expanded`, `aria-controls`). Cada
+etapa indica su estado con una palabra (Completada, Actual, Pendiente, Devuelta,
+Bloqueada, Vencida, Cerrada). Las tareas para aprobar son tarjetas cuyo estado se
+indica solo con ícono, tooltip y texto para lector de pantalla. Los colores
+coinciden en etapas y tareas: verde completado, gris pendiente, ámbar bloqueo o
+devolución, rojo cierre; el primario se reserva para la etapa actual en curso y el
+siguiente paso. Los avisos usan `Message` de PrimeVue (`size="small"`). Semántica:
+`nav` con título, `ol` y `aria-current="step"`. Funciona en tema claro y oscuro,
+con foco visible y transiciones solo sin movimiento reducido.
+
+Pruebas: `SolicitudRecorridoTest`, `SolicitudRecorrido.test.js` y
+`tests/E2E/recorrido-solicitud.spec.js` (`E2E_RECORRIDO_SOLICITUD=true`, seeder
+`E2eRecorridoSolicitudSeeder` con un folio sintético por estado y los usuarios
+`operador.recorrido@example.test` y `lector.recorrido@example.test`).

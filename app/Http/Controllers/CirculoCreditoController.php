@@ -20,6 +20,12 @@ class CirculoCreditoController extends Controller
             abort_unless($request->user()->operaEnSucursal($selected->sucursal_id), 403, 'Selecciona la sucursal responsable del cliente.');
         }
 
+        $revisiones = $selected ? \App\Models\SolicitudRevision::whereIn('solicitud_id', \App\Models\Solicitud::where('cliente_id', $selected->id)->select('id'))
+            ->whereRaw('numero = (select max(r.numero) from solicitud_revisiones r where r.solicitud_id = solicitud_revisiones.solicitud_id)')
+            ->get(['id', 'solicitud_id', 'numero']) : collect();
+        // Preselect only a latest revision of this client (link from the request stepper); otherwise ignore it.
+        $revisionInicial = $revisiones->firstWhere('id', $request->integer('solicitud_revision_id'))?->id;
+
         return Inertia::render('HistorialCrediticio/CirculoDeCredito/Create', [
             'cliente' => $selected?->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']),
             'motivoNoDisponible' => ConsultaSicNoDisponible::MENSAJE,
@@ -28,9 +34,8 @@ class CirculoCreditoController extends Controller
                 ? collect(array_keys(config('sic.servicios')))->mapWithKeys(fn ($api) => [$api => app(\App\Services\SICs\SicEscenariosQa::class)->opciones($api)]) : [],
             'servicios' => collect(config('sic.servicios'))->map(fn ($v, $key) => ['clave' => $key, 'nombre' => $v['nombre']])->values(),
             'consentimientos' => $selected?->consentimientosSic()->whereNull('revocado_en')->get(['id', 'otorgado_en', 'vence_en']) ?? [],
-            'revisiones' => $selected ? \App\Models\SolicitudRevision::whereIn('solicitud_id', \App\Models\Solicitud::where('cliente_id', $selected->id)->select('id'))
-                ->whereRaw('numero = (select max(r.numero) from solicitud_revisiones r where r.solicitud_id = solicitud_revisiones.solicitud_id)')
-                ->get(['id', 'solicitud_id', 'numero']) : [],
+            'revisiones' => $selected ? $revisiones : [],
+            'revisionInicial' => $revisionInicial,
         ]);
     }
 
