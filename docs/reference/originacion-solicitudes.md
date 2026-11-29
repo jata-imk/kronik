@@ -443,10 +443,11 @@ sección no está disponible para el usuario, el foco vuelve al estado.
 | Nueva o `borrador` | Solicitud · en curso | Completar captura o ir al envío. |
 | `devuelta` | Solicitud · devuelta; el aviso indica desde qué etapa se devolvió (último evento de estado previo). | Ir a corregir la captura; «Consultar motivo». |
 | `en_revision` con requisito que exige reenviar (`politica`, `politica_vigente`, `producto`, `cliente`, `persona_fisica`, `monto`, `fecha`) | Revisión · bloqueada | Devolver para corrección. |
+| `en_revision` con Evaluación desfavorable o PLD bloqueada en la revisión | Revisión · bloqueada; el frente queda «Bloqueado» | Devolver o rechazar (no registrar otro dictamen). |
 | `en_revision` con frentes pendientes | Revisión · en curso | Primer frente resoluble: documentos → SIC → evaluación → PLD. |
 | `en_revision` con frentes completos | Aprobación · en curso (bloqueada si falla `empresa` o `habilitacion`) | Ir a la aprobación; en modalidad dual, quien capturó ve que debe aprobar otra persona. |
 | `aprobada` | Formalización y firma: sin contrato, generando, contrato con error (bloqueada), firma pendiente o firma por revisar. | Preparar, ver avance, reintentar, recibir o revisar la firma en la página del contrato. |
-| `aprobada` o `formalizada` con aprobación vencida | Aprobación · vencida y la etapa siguiente bloqueada; el vencimiento se avisa una sola vez. | Devolver para nueva revisión. |
+| `aprobada` o `formalizada` con aprobación vencida | Aprobación · vencida y la etapa siguiente bloqueada (sin enlace al desembolso); el vencimiento se avisa una sola vez. | Devolver para nueva revisión. |
 | `formalizada` | Desembolso · en curso («Firma aceptada»). | Registrar desembolso QA. |
 | `desembolsada` | Todas completadas («Desembolso registrado»). | Abrir crédito. |
 | `rechazada` / `cancelada` | Cerrada en la etapa donde se detuvo (rechazo en Revisión; cancelación según el último estado previo). | Solo «Consultar motivo». |

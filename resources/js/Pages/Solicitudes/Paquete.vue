@@ -12,7 +12,7 @@ import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/prod
 import axios from "axios";
 import { computed, ref, watch } from "vue";
 
-const props = defineProps({ solicitud: Object, creditoId: Number, preparacion: Object, actual: Object, paquetes: Object, plantillas: Array, can: Object, firmas: Object, formalizacion: Object, firmaRequisitos: Object, firmaPendiente: Boolean, fechaFirmaMin: String, fechaFirmaMax: String, maxArchivoKb: Number, recorrido: { type: Object, default: null } });
+const props = defineProps({ solicitud: Object, preparacion: Object, actual: Object, paquetes: Object, plantillas: Array, can: Object, firmas: Object, formalizacion: Object, firmaRequisitos: Object, firmaPendiente: Boolean, fechaFirmaMin: String, fechaFirmaMax: String, maxArchivoKb: Number, recorrido: { type: Object, default: null } });
 const conImpuestos = computed(() => props.actual?.tabla?.fiscalidad?.estado === "proyeccion");
 const columnas = computed(() => [{field:"capital",label:"Capital"},{field:"interes",label:"Interés"},{field:"comisiones",label:"Comisiones"}, ...(conImpuestos.value ? [{field:"impuestos",label:"Impuestos"}] : []), {field:"pago_total",label: conImpuestos.value ? "Total con impuestos" : "Total sin impuestos"},{field:"saldo_final",label:"Saldo"}]);
 const drawer = ref(false);

@@ -12,7 +12,7 @@ import SolicitudAprobacion from "@/Components/Solicitudes/SolicitudAprobacion.vu
 import SolicitudRecorrido from "@/Components/Solicitudes/SolicitudRecorrido.vue";
 import "../../../css/originacion.css";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
-const props = defineProps({ solicitud: Object, creditoId: Number, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
+const props = defineProps({ solicitud: Object, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
 const estadoSolicitud = ref(null);
 const checklist = ref(null);
 const evaluacionPanel = ref(null);

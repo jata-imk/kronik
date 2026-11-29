@@ -123,7 +123,6 @@ class SolicitudController extends Controller
             'solicitud' => $solicitud,
             'enfocar' => is_string($enfocar) && in_array($enfocar, SolicitudRecorridoService::ENFOQUES, true) ? $enfocar : null,
             'recorrido' => app(SolicitudRecorridoService::class)->construir($solicitud, auth()->user(), 'detalle', $evaluacion),
-            'creditoId' => Gate::allows('viewAny', \App\Models\Credito::class) ? $solicitud->credito()->value('id') : null,
             'revision' => $revision,
             'dictamenes' => $dictamenes,
             'aprobacion' => collect($evaluacion)->only(['requisitos', 'puede_aprobar', 'politica']),

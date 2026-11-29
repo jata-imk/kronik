@@ -1,12 +1,15 @@
 <script setup>
 import { Link } from "@inertiajs/vue3";
-import { computed, ref, useId } from "vue";
+import { computed, ref } from "vue";
+
+// Module counter instead of useId(): package.json still allows Vue versions before 3.5.
+let secuencia = 0;
 
 // Stepper derived on the server (SolicitudRecorridoService); this component only renders it.
 const props = defineProps({ recorrido: { type: Object, required: true } });
 const emit = defineEmits(["enfocar"]);
 
-const uid = useId();
+const uid = ++secuencia;
 const tituloId = `recorrido-titulo-${uid}`;
 const pasosId = `recorrido-pasos-${uid}`;
 const expandido = ref(false);

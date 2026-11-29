@@ -297,3 +297,33 @@ test('SIC requerido ofrece consentimiento o consulta de la revisión exacta y pr
     $this->get(route('circulo-credito.create', ['cliente' => $cliente->id, 'solicitud_revision_id' => $anterior->id]))
         ->assertInertia(fn (Assert $page) => $page->where('revisionInicial', null));
 });
+
+test('un dictamen adverso bloquea la revisión y orienta a devolver o rechazar en lugar de registrar otro', function () {
+    [$admin, $solicitud] = solicitudEnviadaRecorrido($this);
+    $this->post(route('solicitudes.dictaminar', $solicitud), [...solicitudDictamenDatos(1), 'resultado' => 'desfavorable'])->assertSessionHasNoErrors();
+    $recorrido = recorridoDe($this, route('solicitudes.show', $solicitud));
+    expect(estadosRecorrido($recorrido)['revision'])->toBe('bloqueada')
+        ->and(pistaRecorrido($recorrido, 'evaluacion')['estado'])->toBe('bloqueado')
+        ->and(pistaRecorrido($recorrido, 'evaluacion')['accion'])->toBe(['ancla' => 'resolucion', 'etiqueta' => 'Devolver o rechazar'])
+        ->and(pistaRecorrido($recorrido, 'evaluacion'))->not->toHaveKey('adverso')
+        ->and($recorrido['actual']['aviso']['texto'])->toContain('Evaluación desfavorable')
+        ->and($recorrido['actual']['accion_principal'])->toBe(['ancla' => 'resolucion', 'etiqueta' => 'Devolver o rechazar']);
+
+    $lector = usuarioRecorrido($admin, ['read clientes', 'read solicitudes']);
+    $this->actingAs($lector);
+    $recorrido = recorridoDe($this, route('solicitudes.show', $solicitud));
+    expect($recorrido['actual']['accion_principal'])->toBeNull()
+        ->and($recorrido['actual']['quien_resuelve'])->toBe('Revisor de solicitudes');
+});
+
+test('con la aprobación vencida tras formalizar el desembolso queda bloqueado y sin enlace', function () {
+    [$admin, $solicitud, $paquete] = prepararContratoParaFirma($this);
+    $this->post(route('solicitudes.firmas.store', [$solicitud, $paquete]), datosFirma())->assertSessionHasNoErrors();
+    $firma = \App\Models\SolicitudFirma::firstOrFail();
+    $this->post(route('solicitudes.firmas.review', [$solicitud, $firma]), datosRevisionFirma())->assertSessionHasNoErrors();
+    $this->travel(16)->days();
+    $recorrido = recorridoDe($this, route('solicitudes.show', $solicitud));
+    expect(estadosRecorrido($recorrido))->toMatchArray(['aprobacion' => 'vencida', 'formalizacion' => 'completada', 'desembolso' => 'bloqueada'])
+        ->and(etapasRecorrido($recorrido)['desembolso']['destino'])->toBeNull()
+        ->and($recorrido['actual']['aviso']['texto'])->toContain('firma aceptada');
+});

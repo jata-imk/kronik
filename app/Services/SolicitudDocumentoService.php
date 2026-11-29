@@ -88,6 +88,7 @@ class SolicitudDocumentoService
                 ...($accion === 'cargar' && $documento ? ['carga' => 'pendiente'] : []),
             ],
             'etiqueta' => $verbo.' '.$nombre,
+            'tipo' => $accion,
         ];
     }
 

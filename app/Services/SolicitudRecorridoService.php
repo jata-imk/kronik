@@ -131,7 +131,7 @@ final class SolicitudRecorridoService
         $global = collect(self::GLOBALES)->first($falla);
         $pistas = $this->pistas($ctx, $revision, $evaluacion, $items);
         $pendientes = collect($pistas)->whereIn('estado', ['pendiente', 'bloqueado']);
-        $revisionData = ['numero' => $revision?->numero, 'pistas' => $pistas];
+        $revisionData = ['numero' => $revision?->numero, 'pistas' => collect($pistas)->map(fn ($p) => collect($p)->except('adverso')->all())->all()];
         $destinos = $this->destinos($ctx, 'revision');
         $avisoGlobal = $global ? ['tipo' => 'bloqueo', 'texto' => $items[$global]['mensaje']] : null;
 
@@ -144,6 +144,18 @@ final class SolicitudRecorridoService
                 'aviso' => ['tipo' => 'bloqueo', 'texto' => $item['mensaje'], 'accion' => $item['accion'] ?? null],
                 ...($this->puede($ctx, 'review')
                     ? ['accion_principal' => $this->ancla($ctx, 'resolucion', 'Devolver para corrección')]
+                    : ['quien_resuelve' => 'Revisor de solicitudes']),
+            ], $destinos, $revisionData);
+        }
+
+        $adversa = collect($pistas)->first(fn ($p) => $p['adverso'] ?? false);
+        if ($adversa) {
+            return $this->respuesta('revision', ['solicitud' => 'completada', 'revision' => 'bloqueada', 'aprobacion' => $global ? 'bloqueada' : 'pendiente'], [
+                'estado_label' => 'En revisión · dictamen adverso',
+                'mensaje' => 'La revisión '.$revision?->numero.' no puede aprobarse con el dictamen registrado.',
+                'aviso' => ['tipo' => 'bloqueo', 'texto' => $adversa['detalle']],
+                ...($this->puede($ctx, 'review')
+                    ? ['accion_principal' => $this->ancla($ctx, 'resolucion', 'Devolver o rechazar')]
                     : ['quien_resuelve' => 'Revisor de solicitudes']),
             ], $destinos, $revisionData);
         }
@@ -170,7 +182,7 @@ final class SolicitudRecorridoService
             'estado_label' => 'Lista para aprobación',
             'mensaje' => 'Documentos, SIC y dictámenes de la revisión '.$revision?->numero.' están completos. Falta la resolución de aprobación.',
             'aviso' => $aviso,
-            ...($global ? ['quien_resuelve' => 'Administrador técnico']
+            ...($global ? ['quien_resuelve' => $global === 'habilitacion' ? 'Administrador técnico' : 'Administrador de la empresa']
                 : ($puedeAprobar && ($evaluacion['puede_aprobar'] ?? false)
                     ? ['accion_principal' => $this->ancla($ctx, 'requisitos', 'Ir a la aprobación')]
                     : ['quien_resuelve' => $separacion && $puedeAprobar ? 'Otra persona con permiso de aprobación' : 'Aprobador con permiso de aprobación'])),
@@ -297,6 +309,10 @@ final class SolicitudRecorridoService
     {
         $hasta = $resolucion?->vigente_hasta ? ' el '.$resolucion->vigente_hasta->format('d/m/Y') : '';
         $destinos['detalles']['aprobacion'] = 'Vigencia terminada'.$hasta.'.';
+        if ($actual === 'desembolso') {
+            // The disbursement page would only report the expired approval.
+            $destinos['destinos']['desembolso'] = null;
+        }
 
         return $this->respuesta($actual, $estados, [
             'estado_label' => 'Aprobación vencida',
@@ -321,7 +337,7 @@ final class SolicitudRecorridoService
         $documentos = $items->filter(fn ($item, $clave) => str_starts_with($clave, 'documento_'));
         $faltantes = $documentos->where('cumplido', false);
         $primero = $faltantes->first(fn ($item) => isset($item['accion']));
-        $gestiona = $primero && ! str_starts_with($primero['accion']['etiqueta'], 'Ver ');
+        $gestiona = $primero && ($primero['accion']['tipo'] ?? 'ver') !== 'ver';
         $pistas = [[
             'clave' => 'documentos', 'titulo' => 'Documentos',
             'estado' => $documentos->isEmpty() ? 'no_aplica' : ($faltantes->isEmpty() ? 'cumplido' : 'pendiente'),
@@ -334,18 +350,37 @@ final class SolicitudRecorridoService
 
         $pistas[] = $this->pistaSic($ctx, $revision, $politica['condiciones'] ?? [], $items['sic']['cumplido'] ?? false);
 
-        foreach (['evaluacion' => ['Evaluación', 'evaluate', 'viewEvaluation', 'Analista de evaluación', 'evaluación'],
-            'pld' => ['PLD', 'compliance', 'viewCompliance', 'Responsable de cumplimiento', 'PLD']] as $clave => [$titulo, $ability, $consulta, $rol, $nombre]) {
-            $emitido = $items[$clave]['cumplido'] ?? false;
-            $vigente = $items[$clave.'_vigente']['cumplido'] ?? false;
-            $cumplido = $emitido && $vigente;
+        // Latest opinion per type of this revision (ordered so the newest wins in pluck).
+        $resultados = $ctx->solicitud->dictamenes()->where('solicitud_revision_id', $revision->id)
+            ->orderBy('id')->get(['tipo', 'resultado'])->pluck('resultado', 'tipo');
+        $revisa = $this->puede($ctx, 'review');
+        foreach (['evaluacion' => ['Evaluación', 'evaluate', 'viewEvaluation', 'Analista de evaluación', 'evaluación', 'desfavorable'],
+            'pld' => ['PLD', 'compliance', 'viewCompliance', 'Responsable de cumplimiento', 'PLD', 'bloqueada']] as $clave => [$titulo, $ability, $consulta, $rol, $nombre, $adverso]) {
+            $resultado = $resultados[$clave] ?? null;
+            $cumplido = ($items[$clave]['cumplido'] ?? false) && ($items[$clave.'_vigente']['cumplido'] ?? false);
+            $puedeConsultar = Gate::forUser($ctx->actor)->allows($consulta, $ctx->solicitud);
+            if ($resultado === $adverso) {
+                // An adverse opinion is not a missing one: the request must be returned or rejected.
+                $pistas[] = ['clave' => $clave, 'titulo' => $titulo, 'estado' => 'bloqueado', 'adverso' => true,
+                    'detalle' => ($clave === 'pld' ? 'PLD bloqueó' : 'Evaluación desfavorable en').' la revisión '.$revision->numero.'. Corresponde devolver o rechazar la solicitud.',
+                    'accion' => $revisa ? $this->ancla($ctx, 'resolucion', 'Devolver o rechazar')
+                        : ($puedeConsultar ? $this->ancla($ctx, $clave, 'Consultar '.$nombre) : null),
+                    'tipo_accion' => $revisa ? 'resolver' : ($puedeConsultar ? 'consultar' : null),
+                    'quien_resuelve' => $revisa ? null : 'Revisor de solicitudes'];
+
+                continue;
+            }
             $resolver = ! $cumplido && $this->puede($ctx, $ability);
-            $consultar = ! $cumplido && ! $resolver && Gate::forUser($ctx->actor)->allows($consulta, $ctx->solicitud);
+            $consultar = ! $cumplido && ! $resolver && $puedeConsultar;
             $pistas[] = [
                 'clave' => $clave, 'titulo' => $titulo,
                 'estado' => $cumplido ? 'cumplido' : 'pendiente',
                 'detalle' => $cumplido ? 'Dictamen vigente de la revisión '.$revision->numero.'.'
-                    : ($emitido ? 'El expediente cambió después del dictamen; debe renovarse.' : 'Falta dictamen de la revisión '.$revision->numero.'.'),
+                    : match (true) {
+                        $resultado === null => 'Falta dictamen de la revisión '.$revision->numero.'.',
+                        $resultado === 'pendiente' => 'Dictamen en análisis; falta su conclusión.',
+                        default => 'El expediente cambió después del dictamen; debe renovarse.',
+                    },
                 'accion' => $resolver ? $this->ancla($ctx, $clave, 'Registrar '.$nombre)
                     : ($consultar ? $this->ancla($ctx, $clave, 'Consultar '.$nombre) : null),
                 'tipo_accion' => $resolver ? 'resolver' : ($consultar ? 'consultar' : null),
@@ -371,7 +406,8 @@ final class SolicitudRecorridoService
         }
         $cliente = Cliente::find($ctx->solicitud->cliente_id, ['id', 'sucursal_id']);
         $gate = Gate::forUser($ctx->actor);
-        if ($cliente && $gate->allows('create circulo-credito') && $gate->allows('update', $cliente)
+        // Same checks as CirculoCreditoController::create, so the link never ends in a 403.
+        if ($cliente && $gate->allows('create circulo-credito') && $gate->allows('viewAny', Cliente::class) && $gate->allows('update', $cliente)
             && $ctx->actor->operaEnSucursal($cliente->sucursal_id)) {
             $hoy = $this->fecha->hoy()->toDateString();
             $consentimiento = ClienteConsentimientoSic::where('cliente_id', $cliente->id)->whereNull('revocado_en')
