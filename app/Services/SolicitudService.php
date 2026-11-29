@@ -216,20 +216,25 @@ class SolicitudService
         $pld = ($data['tipo_dictamen'] ?? null) === 'pld';
         $ability = $pld ? 'compliance' : 'evaluate';
         Gate::forUser($actor)->authorize($ability, $solicitud);
-        foreach (['fundamento', 'fuentes', 'metodologia'] as $field) {
-            if (is_string($data[$field] ?? null)) {
-                $data[$field] = trim($data[$field]);
-            }
+        // Brief capture: the comment is the only free text and is required only to explain an adverse result.
+        // Methodology and sources are no longer captured; historical records keep them untouched.
+        $data = Arr::only($data, ['lock_version', 'tipo_dictamen', 'resultado', 'fundamento', 'nivel_riesgo']);
+        if (is_string($data['fundamento'] ?? null)) {
+            $data['fundamento'] = trim($data['fundamento']) === '' ? null : trim($data['fundamento']);
         }
+        $adverso = $pld ? 'bloqueada' : 'desfavorable';
         $data = Validator::make($data, [
             'lock_version' => 'required|integer|min:0',
             'tipo_dictamen' => ['required', Rule::in(['evaluacion', 'pld'])],
             'resultado' => ['required', Rule::in($pld ? ['sin_observaciones', 'pendiente', 'bloqueada'] : ['favorable', 'pendiente', 'desfavorable'])],
-            'fundamento' => 'required|string|min:20|max:4000',
-            'fuentes' => 'required|string|min:10|max:2000',
-            'metodologia' => 'required|string|min:5|max:500',
+            'fundamento' => [Rule::requiredIf(($data['resultado'] ?? null) === $adverso), 'nullable', 'string', 'max:4000'],
             'nivel_riesgo' => $pld ? ['required', Rule::in(['bajo', 'medio', 'alto', 'sin_determinar'])] : ['prohibited'],
-        ], ['nivel_riesgo.prohibited' => 'El nivel de riesgo se registra únicamente en la revisión PLD.'])->validate();
+        ], [
+            'fundamento.required' => $pld
+                ? 'Escribe un comentario que explique por qué la revisión PLD queda Bloqueada.'
+                : 'Escribe un comentario que explique por qué la evaluación es Desfavorable.',
+            'nivel_riesgo.prohibited' => 'El nivel de riesgo se registra únicamente en la revisión PLD.',
+        ])->validate();
         if ($pld && $data['resultado'] === 'sin_observaciones' && $data['nivel_riesgo'] === 'sin_determinar') {
             $this->error('nivel_riesgo', 'Determina el nivel de riesgo antes de concluir sin observaciones.');
         }
@@ -245,7 +250,7 @@ class SolicitudService
             $dictamen = $solicitud->dictamenes()->create([
                 'solicitud_revision_id' => $revision->id, 'actor_id' => $actor->id,
                 'tipo' => $data['tipo_dictamen'], 'resultado' => $data['resultado'],
-                'contenido' => [...Arr::only($data, ['fundamento', 'fuentes', 'metodologia', 'nivel_riesgo']),
+                'contenido' => [...Arr::only($data, ['fundamento', 'nivel_riesgo']),
                     'expediente_hash' => app(SolicitudExpedienteService::class)->huella($cliente)],
             ]);
             $solicitud->update(['lock_version' => $solicitud->lock_version + 1]);

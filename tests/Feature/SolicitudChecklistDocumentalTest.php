@@ -128,6 +128,23 @@ test('carga y revisa distintos requisitos, vuelve al folio y registra ambos dict
     expect(requisitoChecklist($respuesta, 'evaluacion_vigente')['cumplido'])->toBeFalse()
         ->and(requisitoChecklist($respuesta, 'pld_vigente')['cumplido'])->toBeFalse()
         ->and($this->solicitud->dictamenes()->pluck('tipo')->sort()->values()->all())->toBe(['evaluacion', 'pld']);
+    $previos = $this->solicitud->dictamenes()->get()->mapWithKeys(fn ($item) => [$item->id => $item->contenido]);
+
+    // Brief capture renews both assessments over the replaced evidence without retyping methodology or sources.
+    $version = $this->solicitud->fresh()->lock_version;
+    $this->post(route('solicitudes.dictaminar', $this->solicitud), [
+        'lock_version' => $version, 'tipo_dictamen' => 'evaluacion', 'resultado' => 'favorable', 'fundamento' => '',
+    ])->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.dictaminar', $this->solicitud), [
+        'lock_version' => $version + 1, 'tipo_dictamen' => 'pld', 'resultado' => 'sin_observaciones', 'nivel_riesgo' => 'bajo',
+    ])->assertSessionHasNoErrors();
+    $respuesta = $this->get($volver)->assertOk();
+    expect(requisitoChecklist($respuesta, 'evaluacion_vigente')['cumplido'])->toBeTrue()
+        ->and(requisitoChecklist($respuesta, 'pld_vigente')['cumplido'])->toBeTrue();
+    foreach ($previos as $id => $contenido) {
+        expect(\App\Models\SolicitudDictamen::findOrFail($id)->contenido)->toBe($contenido)
+            ->and($contenido['fundamento'])->toBe(solicitudDictamenDatos(1)['fundamento']);
+    }
 });
 
 test('el lector solo consulta y los vínculos ajenos no exponen documentos', function () {

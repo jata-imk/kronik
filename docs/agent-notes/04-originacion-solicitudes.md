@@ -23,6 +23,45 @@ El alcance completo y las decisiones de producto permanecen en Notion.
 
 ## Estado actual
 
+### Entrega 2 · Evaluación y PLD con captura breve
+
+- Corte del 28/11/2026. Rama `feat/dictamenes-captura-breve`, base `origin/main`
+  `8cc1852` (Entrega 1 integrada). [Tarea de Notion](https://app.notion.com/p/42761db7db7f8119bf52c48d59d524ab).
+  Commit y PR: PENDIENTE_COMMIT.
+- Implementado: Evaluación captura Resultado y Comentario; PLD, Resultado, Riesgo
+  y Comentario. El comentario se recorta y solo es obligatorio para Desfavorable
+  o Bloqueada, sin mínimo y con máximo de 4000. PLD Sin observaciones conserva
+  la exigencia de riesgo determinado. Metodología y Fuentes salen de la captura y
+  el servidor las ignora; los históricos las conservan y muestran con permiso.
+- El formulario parte vacío, muestra el antecedente en lectura con autor, fecha
+  y revisión, y la ayuda «?» de `FieldHelp`. La sugerencia cambia con el resultado
+  sin tocar lo escrito. Si la política conserva criterio de capacidad, Evaluación
+  lo muestra como ayuda. Contrato en [originación](../reference/originacion-solicitudes.md#captura-del-dictamen).
+- Auditoría: sin eventos nuevos. La acción sigue siendo `solicitud.assessment_recorded`
+  con `dictamen_id` y revisión; las pruebas confirman que el comentario, la
+  metodología y las fuentes no llegan a la bitácora ni a las props operativas.
+- Sin migraciones, seeders operativos ni configuración. El seeder E2E dual y los
+  fixtures dejaron de enviar metodología y fuentes.
+- Pruebas locales del 28/11/2026 sobre el árbol de trabajo de la rama: Pest completo,
+  1031 pasadas y 2 omitidas (48 425 aserciones); Vitest completo, 223 pasadas
+  (15 del panel). Build correcto. Playwright con SQLite aislada pasó
+  `solicitudes`, `bullet-ciclo`, `historico-ciclo`, `solicitudes-dual` y
+  `solicitudes-checklist-documental`. Cubre comentario vacío y solo espacios,
+  ayuda con Enter y Escape, ancho de 390 px sin desplazamiento horizontal y
+  antecedente sin selección. [Escritorio](../assets/dictamenes-captura-breve/dictamen-captura-desktop.png)
+  y [móvil](../assets/dictamenes-captura-breve/dictamen-antecedente-mobile.png).
+- Límites: en móvil la ayuda se abrió con puntero emulado, no con un dispositivo
+  táctil. `pest --parallel` falla en pruebas SIC que usan helpers de otro archivo;
+  la ejecución secuencial pasa. En Windows, el servidor E2E no aplica
+  `LARAVEL_STORAGE_PATH` y el checklist documental exige que la imagen sintética
+  del fixture exista en `storage/framework/testing/dual/checklist`. Ninguno de
+  estos límites procede de esta entrega.
+- Integración, despliegue y validación en QA pendientes.
+- Siguiente paso: PR con `/review medium`. Después de desplegar en QA, recorrer con
+  roles separados de Evaluación y PLD: Favorable y Sin observaciones sin comentario,
+  Desfavorable y Bloqueada con explicación breve, sustitución de un documento y
+  nueva revisión con consulta del antecedente, en escritorio y móvil.
+
 ### Entrega 1 · Checklist accionable para documentos requeridos
 
 - Corte del 28/11/2026. Rama `feat/solicitudes-checklist-documental`, base

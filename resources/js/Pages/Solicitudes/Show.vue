@@ -96,7 +96,7 @@ function asignar() {
                     {{ accionDocumental.etiqueta }}
                 </Link>
                 <div class="originacion-dictamenes grid items-start gap-4 xl:grid-cols-2">
-                    <SolicitudDictamenPanel v-if="dictamenes.evaluacion !== null" tipo="evaluacion" :solicitud="solicitud" :registros="dictamenes.evaluacion" :puede-registrar="can.evaluate" />
+                    <SolicitudDictamenPanel v-if="dictamenes.evaluacion !== null" tipo="evaluacion" :solicitud="solicitud" :registros="dictamenes.evaluacion" :puede-registrar="can.evaluate" :instrucciones="aprobacion?.politica?.condiciones?.criterio_capacidad ?? ''" />
                     <SolicitudDictamenPanel v-if="dictamenes.pld !== null" tipo="pld" :solicitud="solicitud" :registros="dictamenes.pld" :puede-registrar="can.compliance" />
                 </div>
                 <SolicitudAprobacion ref="checklist" :solicitud="solicitud" :estado="aprobacion" :puede-aprobar="can.approve" />

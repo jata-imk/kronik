@@ -103,10 +103,12 @@ class SolicitudController extends Controller
         $ultimaAprobacion = $solicitud->estado === SolicitudEstado::Aprobada
             ? $solicitud->resoluciones()->where('accion', 'aprobar')->latest('id')->first() : null;
         $dictamenes = [];
+        $numerosRevision = $solicitud->revisiones()->pluck('numero', 'id');
         foreach (['evaluacion' => 'viewEvaluation', 'pld' => 'viewCompliance'] as $tipo => $ability) {
             $dictamenes[$tipo] = Gate::allows($ability, $solicitud)
                 ? $solicitud->dictamenes()->where('tipo', $tipo)->with('actor:id,name')->latest('id')->limit(20)->get()
                     ->map(fn ($item) => [...$item->toArray(), 'contenido' => $item->contenido,
+                        'revision_numero' => $numerosRevision[$item->solicitud_revision_id] ?? null,
                         'revision_actual' => $item->solicitud_revision_id === $revision?->id && $solicitud->estado === SolicitudEstado::EnRevision])
                 : null;
         }
@@ -194,7 +196,7 @@ class SolicitudController extends Controller
 
     public function dictaminar(Request $request, Solicitud $solicitud, SolicitudService $service)
     {
-        $service->dictaminar($solicitud, $request->only(['tipo_dictamen', 'resultado', 'fundamento', 'fuentes', 'metodologia', 'nivel_riesgo', 'lock_version']), $request->user());
+        $service->dictaminar($solicitud, $request->only(['tipo_dictamen', 'resultado', 'fundamento', 'nivel_riesgo', 'lock_version']), $request->user());
 
         return back();
     }

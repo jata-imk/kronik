@@ -604,8 +604,10 @@ test('notas reservadas y bandejas requieren permisos específicos independientes
     $this->post(route('solicitudes.dictaminar', $solicitud), solicitudDictamenDatos(1, 'pld'))->assertSessionHasNoErrors();
     $user->forceFill(['is_super_admin' => false])->save();
     $user->givePermissionTo(['read clientes', 'read solicitudes', 'update solicitudes']);
-    $this->get(route('solicitudes.show', $solicitud))->assertInertia(fn (Assert $page) => $page
+    $operativa = $this->get(route('solicitudes.show', $solicitud))->assertInertia(fn (Assert $page) => $page
         ->where('dictamenes.pld', null)->where('dictamenes.evaluacion', null));
+    // Operational props (requirements, timeline, resolutions) never carry the reserved comment.
+    expect(json_encode($operativa->viewData('page')['props']))->not->toContain('Dictamen reservado');
     $this->get(route('cumplimiento.index'))->assertForbidden();
     $this->get(route('evaluacion-solicitudes.index'))->assertForbidden();
     $this->post(route('solicitudes.dictaminar', $solicitud), solicitudDictamenDatos(2, 'pld'))->assertForbidden();
@@ -619,18 +621,88 @@ test('notas reservadas y bandejas requieren permisos específicos independientes
     $this->post(route('solicitudes.dictaminar', $solicitud), solicitudDictamenDatos(2, 'pld'))->assertSessionHasNoErrors();
 });
 
-test('dictamen exige fundamento y riesgo determinado para concluir sin observaciones', function () {
+function solicitudEnRevisionParaDictamen($test): Solicitud
+{
     $user = actingAsSuperAdmin();
     $cliente = Cliente::factory()->create(['sucursal_id' => $user->current_sucursal_id]);
-    $this->actingAs($user)->post(route('solicitudes.store'), solicitudDatos($cliente, solicitudProducto($user->id)));
+    $test->actingAs($user)->post(route('solicitudes.store'), solicitudDatos($cliente, solicitudProducto($user->id)));
     $solicitud = Solicitud::firstOrFail();
-    $this->post(route('solicitudes.enviar', $solicitud), ['lock_version' => 0]);
+    $test->post(route('solicitudes.enviar', $solicitud), ['lock_version' => 0])->assertSessionHasNoErrors();
+
+    return $solicitud->fresh();
+}
+
+test('dictamen exige resultado y riesgo determinado para concluir sin observaciones', function () {
+    $solicitud = solicitudEnRevisionParaDictamen($this);
     $this->post(route('solicitudes.dictaminar', $solicitud), ['lock_version' => 1, 'tipo_dictamen' => 'evaluacion'])
-        ->assertSessionHasErrors(['fundamento' => 'El campo fundamento del dictamen es obligatorio.']);
-    $this->post(route('solicitudes.dictaminar', $solicitud), [...solicitudDictamenDatos(1, 'pld'), 'resultado' => 'sin_observaciones', 'nivel_riesgo' => 'sin_determinar'])
+        ->assertSessionHasErrors(['resultado' => 'El campo resultado de revisión es obligatorio.'])->assertSessionDoesntHaveErrors('fundamento');
+    $this->post(route('solicitudes.dictaminar', $solicitud), ['lock_version' => 1, 'tipo_dictamen' => 'pld', 'resultado' => 'sin_observaciones', 'nivel_riesgo' => 'sin_determinar'])
         ->assertSessionHasErrors(['nivel_riesgo' => 'Determina el nivel de riesgo antes de concluir sin observaciones.']);
-    $this->post(route('solicitudes.dictaminar', $solicitud), [...solicitudDictamenDatos(1), 'nivel_riesgo' => 'alto'])->assertSessionHasErrors('nivel_riesgo');
+    $this->post(route('solicitudes.dictaminar', $solicitud), ['lock_version' => 1, 'tipo_dictamen' => 'pld', 'resultado' => 'pendiente'])
+        ->assertSessionHasErrors(['nivel_riesgo' => 'El campo riesgo es obligatorio.']);
+    $this->post(route('solicitudes.dictaminar', $solicitud), [...solicitudDictamenDatos(1), 'nivel_riesgo' => 'alto'])
+        ->assertSessionHasErrors(['nivel_riesgo' => 'El nivel de riesgo se registra únicamente en la revisión PLD.']);
+    $this->post(route('solicitudes.dictaminar', $solicitud), [...solicitudDictamenDatos(1), 'fundamento' => str_repeat('a', 4001)])
+        ->assertSessionHasErrors(['fundamento' => 'El campo comentario no debe exceder 4000 caracteres.']);
     $this->assertDatabaseCount('solicitud_dictamenes', 0);
+});
+
+test('captura breve guarda resultados ordinarios sin comentario', function (string $tipo, string $resultado, ?string $riesgo) {
+    $solicitud = solicitudEnRevisionParaDictamen($this);
+    $this->post(route('solicitudes.dictaminar', $solicitud), [
+        'lock_version' => 1, 'tipo_dictamen' => $tipo, 'resultado' => $resultado, 'fundamento' => '',
+        ...($riesgo ? ['nivel_riesgo' => $riesgo] : []),
+    ])->assertSessionHasNoErrors();
+    $dictamen = $solicitud->dictamenes()->sole();
+    expect($dictamen->resultado)->toBe($resultado)
+        ->and($dictamen->contenido['fundamento'] ?? null)->toBeNull()
+        ->and($dictamen->contenido['nivel_riesgo'] ?? null)->toBe($riesgo)
+        ->and($dictamen->contenido['expediente_hash'])->not->toBeEmpty()
+        ->and($dictamen->contenido)->not->toHaveKeys(['fuentes', 'metodologia']);
+})->with([
+    'evaluación favorable' => ['evaluacion', 'favorable', null],
+    'evaluación pendiente' => ['evaluacion', 'pendiente', null],
+    'PLD sin observaciones con riesgo determinado' => ['pld', 'sin_observaciones', 'bajo'],
+    'PLD pendiente' => ['pld', 'pendiente', 'sin_determinar'],
+]);
+
+test('captura breve exige un comentario no vacío para desfavorable y bloqueada', function (string $tipo, string $resultado, string $mensaje) {
+    $solicitud = solicitudEnRevisionParaDictamen($this);
+    $datos = ['lock_version' => 1, 'tipo_dictamen' => $tipo, 'resultado' => $resultado, ...($tipo === 'pld' ? ['nivel_riesgo' => 'alto'] : [])];
+    foreach ([[], ['fundamento' => ''], ['fundamento' => "   \n\t "]] as $comentario) {
+        $this->post(route('solicitudes.dictaminar', $solicitud), [...$datos, ...$comentario])->assertSessionHasErrors(['fundamento' => $mensaje]);
+    }
+    $this->assertDatabaseCount('solicitud_dictamenes', 0);
+    // Direct service calls (imports, fixtures) must not bypass the trimmed requirement.
+    expect(fn () => app(\App\Services\SolicitudService::class)->dictaminar($solicitud, [...$datos, 'fundamento' => '    '], auth()->user()))
+        ->toThrow(ValidationException::class);
+    $this->post(route('solicitudes.dictaminar', $solicitud), [...$datos, 'fundamento' => '  No acredita ingresos.  '])->assertSessionHasNoErrors();
+    expect($solicitud->dictamenes()->sole()->contenido['fundamento'])->toBe('No acredita ingresos.');
+})->with([
+    'evaluación desfavorable' => ['evaluacion', 'desfavorable', 'Escribe un comentario que explique por qué la evaluación es Desfavorable.'],
+    'PLD bloqueada' => ['pld', 'bloqueada', 'Escribe un comentario que explique por qué la revisión PLD queda Bloqueada.'],
+]);
+
+test('captura breve ignora metodología y fuentes y conserva el contenido de dictámenes históricos', function () {
+    $solicitud = solicitudEnRevisionParaDictamen($this);
+    $revision = $solicitud->revisiones()->latest('numero')->firstOrFail();
+    $historico = $solicitud->dictamenes()->create([
+        'solicitud_revision_id' => $revision->id, 'actor_id' => auth()->id(), 'tipo' => 'evaluacion', 'resultado' => 'favorable',
+        'contenido' => ['fundamento' => 'Fundamento histórico reservado.', 'fuentes' => 'Fuente histórica reservada.',
+            'metodologia' => 'Metodología histórica v1', 'expediente_hash' => 'huella-anterior'],
+    ]);
+    $this->post(route('solicitudes.dictaminar', $solicitud), [...solicitudDictamenDatos(1), 'fundamento' => '',
+        'fuentes' => 'No debe guardarse.', 'metodologia' => 'Tampoco debe guardarse.'])->assertSessionHasNoErrors();
+    $nuevo = $solicitud->dictamenes()->latest('id')->firstOrFail();
+    expect($nuevo->contenido)->not->toHaveKeys(['fuentes', 'metodologia'])
+        ->and($historico->fresh()->contenido)->toBe($historico->contenido);
+    $this->get(route('solicitudes.show', $solicitud))->assertInertia(fn (Assert $page) => $page
+        ->where('dictamenes.evaluacion.0.id', $nuevo->id)->where('dictamenes.evaluacion.0.resultado', 'favorable')
+        ->where('dictamenes.evaluacion.1.contenido.metodologia', 'Metodología histórica v1')
+        ->where('dictamenes.evaluacion.1.contenido.fuentes', 'Fuente histórica reservada.')
+        ->where('dictamenes.evaluacion.1.contenido.fundamento', 'Fundamento histórico reservado.'));
+    expect(json_encode(\Spatie\Activitylog\Models\Activity::all()->toArray()).json_encode($solicitud->eventos()->get()->toArray()))
+        ->not->toContain('No debe guardarse')->not->toContain('histórica reservada')->not->toContain('Fundamento histórico');
 });
 
 test('devolver corregir y reenviar conserva ambas revisiones y cifra el motivo', function () {

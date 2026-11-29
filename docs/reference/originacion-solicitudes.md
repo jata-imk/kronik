@@ -25,8 +25,8 @@ en [Notion](https://app.notion.com/p/3e161db7db7f817a8c89ec30767d4666).
 5. Asignar responsable autorizado de la sucursal. **Mi trabajo** muestra las
    solicitudes asignadas; aún no se emiten notificaciones externas.
 6. Desde **Evaluación** o **Cumplimiento**, abrir la misma solicitud y registrar
-   resultado, fundamento, fuentes y metodología/versionado usados. PLD exige
-   riesgo; no permite concluir sin observaciones con riesgo sin determinar.
+   el dictamen con captura breve (ver [Captura del dictamen](#captura-del-dictamen)).
+   PLD exige riesgo; no permite concluir sin observaciones con riesgo sin determinar.
 7. Devolver con motivo operativo y responsable activo con permiso de edición.
    El responsable corrige y reenvía: se genera otra revisión, sin alterar la previa.
    Los dictámenes anteriores quedan históricos, no aplicables a la nueva revisión.
@@ -76,6 +76,32 @@ de registrar un dictamen se muestra su resumen y el formulario se abre mediante
 Los requisitos distinguen ausencia de dictamen, evidencia antigua y expediente
 modificado, e indican quién resuelve cada pendiente. Validar un documento también
 cambia la evidencia: conviene validar documentos antes de emitir ambos dictámenes.
+
+### Captura del dictamen
+
+| Especialidad | Campos | Comentario obligatorio |
+| --- | --- | --- |
+| Evaluación | Resultado · Comentario | Solo con resultado Desfavorable |
+| PLD | Resultado · Riesgo · Comentario | Solo con resultado Bloqueada |
+
+- «Comentario» es el único texto libre y se guarda cifrado en `contenido.fundamento`.
+  Se eliminan espacios antes de validar; vacío se guarda como ausente. Máximo
+  4000 caracteres, sin mínimo. Favorable, Pendiente y Sin observaciones admiten
+  comentario vacío.
+- PLD exige seleccionar riesgo en todos sus resultados. Sin observaciones con
+  riesgo «Sin determinar» se rechaza en servidor y en el formulario.
+- La captura nueva ya no pide ni guarda Metodología y Fuentes; si se envían, el
+  servidor las ignora. Los dictámenes históricos conservan y muestran esos textos
+  a quienes pueden consultar su especialidad.
+- Cada dictamen nuevo parte con Resultado, Riesgo y Comentario vacíos. El
+  antecedente más reciente de la especialidad se muestra en lectura con autor,
+  fecha y revisión, sin copiar ningún valor.
+- La sugerencia junto a Comentario cambia según especialidad y resultado. No
+  modifica lo ya escrito. El botón «?» ofrece ayuda con teclado, puntero o toque.
+- Si la política conservada en la revisión tiene criterio de capacidad, Evaluación
+  lo muestra como ayuda de lectura. No es requisito para registrar.
+- El comentario sigue separado del motivo operativo de aprobación. El evento
+  `solicitud.assessment_recorded` conserva solo `dictamen_id` y número de revisión.
 
 ### Resolver documentos desde el checklist
 
@@ -212,7 +238,8 @@ acredita por sí misma validación jurídica. P4 debe revalidar aprobación/expe
 antes de formalizar. Esa revalidación está implementada en el paquete QA y sus
 etapas de firma/desembolso; véanse las guías QA correspondientes.
 El criterio de capacidad se evalúa por una persona; no hay cálculo automático de
-umbral ni score. Las fuentes son referencias documentadas, no nuevos adjuntos del dictamen.
+umbral ni score. El dictamen no adjunta evidencia: la huella del expediente
+identifica los datos y documentos evaluados.
 Pendientes: tareas por especialidad/asignación independiente, requisitos calculados,
 consulta paginada de toda la historia y prueba concurrente multi-conexión.
 Sin SIC productivo, selección de comisiones opcionales, exportación, acción masiva,
