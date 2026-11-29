@@ -57,6 +57,7 @@ class CreditoController extends Controller
             'solicitud' => $solicitud->load(['cliente:id,primer_nombre,apellido_paterno', 'sucursal:id,nombre']),
             'preparacion' => $service->requisitos($solicitud, request()->user()),
             'puedeRegistrar' => request()->user()->operaEnSucursal($solicitud->sucursal_id) && Gate::allows('disburse', $solicitud),
+            'recorrido' => app(\App\Services\SolicitudRecorridoService::class)->construir($solicitud, request()->user(), 'desembolso'),
         ]);
     }
 

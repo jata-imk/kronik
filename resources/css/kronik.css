@@ -171,9 +171,15 @@ select {
     opacity: 0.24;
 }
 .k-module-header-copy,
-.k-module-header-actions {
+.k-module-header-actions,
+.k-module-header-extra {
     position: relative;
     z-index: 1;
+}
+/* Full-width band below the title, e.g. the request stepper. */
+.k-module-header-extra {
+    flex: 1 0 100%;
+    min-width: 0;
 }
 .k-module-header-copy {
     min-width: 0;

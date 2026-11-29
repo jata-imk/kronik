@@ -25,7 +25,7 @@ class SolicitudService
     private const CAMPOS = ['producto_version_id', 'monto', 'plazo', 'periodicidad', 'metodo', 'destino', 'fecha_estimada'];
 
     // Destino is complementary: it is stored and frozen in the snapshot, but not required to submit.
-    private const REQUERIDOS_ENVIO = ['producto_version_id', 'monto', 'plazo', 'periodicidad', 'metodo', 'fecha_estimada'];
+    public const REQUERIDOS_ENVIO = ['producto_version_id', 'monto', 'plazo', 'periodicidad', 'metodo', 'fecha_estimada'];
 
     public function __construct(
         private readonly FechaEmpresa $fecha,

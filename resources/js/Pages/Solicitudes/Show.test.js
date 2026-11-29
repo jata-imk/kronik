@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import Show from "./Show.vue";
 import { router } from "@inertiajs/vue3";
@@ -21,25 +21,44 @@ const solicitud = {
 };
 function render(overrides = {}, can = { update: true, assign: true, sic: true }, extra = {}) {
     return mount(Show, {
-        attachTo: extra.enfocarRequisitos ? document.body : undefined,
+        attachTo: extra.enfocar || extra.recorrido ? document.body : undefined,
         props: { solicitud: { ...solicitud, ...overrides }, can, responsables: [], ...extra },
         global: { mocks: { route: (name) => name }, stubs: { AppLayout: layout, Button: button, Message: passthrough, Select: true, DataTable: true, Column: true } },
     });
 }
 
 describe("Detalle de solicitud", () => {
-    it("enfoca el checklist al volver y repite la primera acción documental autorizada", async () => {
+    it("enfoca la sección pedida por el recorrido y conserva la acción documental en el checklist", async () => {
         const accion = { ruta: "solicitudes.documentos.show", parametros: {}, etiqueta: "Ver comprobante de domicilio" };
         const wrapper = render({ estado: "en_revision" }, {}, {
-            enfocarRequisitos: true,
+            enfocar: "requisitos",
             aprobacion: { requisitos: [
                 { clave: "documento_ine", cumplido: false },
                 { clave: "documento_comprobante_domicilio", cumplido: false, accion },
             ] },
         });
-        await wrapper.vm.$nextTick();
+        await flushPromises();
         expect(document.activeElement.textContent).toContain("Requisitos para aprobación");
-        expect(wrapper.findAll("a").filter(link => link.text() === accion.etiqueta)).toHaveLength(2);
+        expect(wrapper.findAll("a").filter(link => link.text() === accion.etiqueta)).toHaveLength(1);
+        wrapper.unmount();
+    });
+    it("vuelve al estado cuando la sección pedida no está disponible", async () => {
+        const wrapper = render({ estado: "en_revision" }, {}, { enfocar: "evaluacion" });
+        await flushPromises();
+        expect(document.activeElement.textContent).toContain("En revisión");
+        wrapper.unmount();
+    });
+    it("muestra el recorrido en el encabezado y atiende sus anclas", async () => {
+        const recorrido = {
+            etapas: [{ clave: "solicitud", titulo: "Solicitud", icono: "pi pi-file-edit", estado: "completada", actual: false, detalle: null, destino: null },
+                { clave: "revision", titulo: "Revisión", icono: "pi pi-search", estado: "en_curso", actual: true, detalle: null, destino: null }],
+            actual: { etapa: "revision", estado_label: "En revisión", mensaje: "Frentes pendientes.", aviso: null, accion_principal: { ancla: "resoluciones", etiqueta: "Ir a resoluciones" }, quien_resuelve: null },
+            revision: null,
+        };
+        const wrapper = render({ estado: "en_revision" }, {}, { recorrido, resoluciones: [{ id: 1, accion: "devolver", actor: { name: "Revisor" }, created_at: "2026-11-01T12:00:00Z", motivo: "Corregir monto." }] });
+        await wrapper.findAll("button").find(b => b.text().includes("Ir a resoluciones")).trigger("click");
+        await flushPromises();
+        expect(document.activeElement.textContent).toContain("Resoluciones recientes");
         wrapper.unmount();
     });
     it("describe el desembolso en la bitácora sin claves internas", () => {
@@ -105,7 +124,6 @@ describe("Detalle de solicitud", () => {
         expect(wrapper.text()).toContain("En revisión");
         expect(wrapper.text()).not.toContain("Enviar a revisión");
         expect(wrapper.text()).not.toContain("Editar solicitud");
-        expect(wrapper.text()).toContain("no hay aprobación ni autorización de desembolso");
     });
     it("orienta la corrección de una devolución", () => {
         const wrapper = render({ estado: "devuelta" });

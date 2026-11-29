@@ -102,7 +102,7 @@ test('carga y revisa distintos requisitos, vuelve al folio y registra ambos dict
     ])->assertSessionHasNoErrors();
 
     $respuesta = $this->get($volver)->assertInertia(fn (Assert $page) => $page->component('Solicitudes/Show')
-        ->where('solicitud.folio', $this->solicitud->folio)->where('enfocarRequisitos', true));
+        ->where('solicitud.folio', $this->solicitud->folio)->where('enfocar', 'requisitos'));
     foreach (['documento_ine', 'documento_comprobante_domicilio'] as $clave) {
         expect(requisitoChecklist($respuesta, $clave))->toHaveKey('cumplido', true)->not->toHaveKey('accion');
     }

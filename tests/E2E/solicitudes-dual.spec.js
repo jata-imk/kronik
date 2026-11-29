@@ -35,7 +35,7 @@ test("dual bloquea capturista y permite aprobar a otra persona sin superadmin", 
         await aprobador.getByRole("checkbox").check();
         await aprobador.getByRole("button", { name: "Confirmar preparación QA" }).click();
         await expect(aprobador.getByRole("button", { name: "Ver PDF QA" })).toBeVisible({ timeout: 60000 });
-        await expect(aprobador.getByText("Aprobada · sin formalizar", { exact: true })).toBeVisible();
+        await expect(aprobador.getByText("Aprobada · firma pendiente", { exact: true })).toBeVisible();
         await expect(aprobador.getByRole("heading", { name: "Tabla congelada · con impuestos proyectados" })).toBeVisible();
         await expect(aprobador.getByRole("columnheader", { name: "Impuestos", exact: true })).toBeVisible();
         await aprobador.getByText("Ver desglose fiscal por periodo y concepto", { exact: true }).click();

@@ -66,6 +66,7 @@ class SolicitudPaqueteController extends Controller
             'fechaFirmaMin' => $actual?->documento?->generado_en?->timezone($fechaEmpresa->zonaHoraria())->toDateString(),
             'fechaFirmaMax' => $fechaEmpresa->hoy()->toDateString(),
             'maxArchivoKb' => config('documentos.max_upload_kb'),
+            'recorrido' => app(\App\Services\SolicitudRecorridoService::class)->construir($solicitud, $request->user(), 'paquete'),
             'paquetes' => $paquetes->through($serialize),
             'plantillas' => ($request->user()->operaEnSucursal($solicitud->sucursal_id) && Gate::allows('preparePackage', $solicitud)) ? DocumentoPlantillaVersion::with('plantilla:id,nombre')
                 ->where('estado', DocumentoPlantillaVersionEstado::Activa)

@@ -8,6 +8,7 @@ use App\Models\Cliente;
 use App\Models\ProductoVersion;
 use App\Models\Solicitud;
 use App\Services\FechaEmpresa;
+use App\Services\SolicitudRecorridoService;
 use App\Services\SolicitudService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -69,7 +70,8 @@ class SolicitudController extends Controller
 
         return Inertia::render('Solicitudes/Form', ['solicitud' => null, 'productos' => $this->productos(), 'capacidadesCredito' => \App\Services\Credito\CatalogoCapacidadesCredito::paraVue(),
             'clienteInicial' => $cliente?->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']),
-            'fechaEstimadaInicial' => app(FechaEmpresa::class)->hoy()->toDateString()]);
+            'fechaEstimadaInicial' => app(FechaEmpresa::class)->hoy()->toDateString(),
+            'recorrido' => app(SolicitudRecorridoService::class)->nueva()]);
     }
 
     public function clientes(Request $request)
@@ -101,8 +103,8 @@ class SolicitudController extends Controller
         $solicitud->load($this->relations());
         $solicitud->load(['eventos' => fn ($q) => $q->latest('id')->limit(30)->with('actor:id,name')]);
         $revision = $solicitud->revisiones()->latest('numero')->first();
-        $ultimaAprobacion = $solicitud->estado === SolicitudEstado::Aprobada
-            ? $solicitud->resoluciones()->where('accion', 'aprobar')->latest('id')->first() : null;
+        $evaluacion = app(\App\Services\SolicitudRequisitosService::class)->evaluar($solicitud, auth()->user());
+        $enfocar = request()->query('enfocar');
         $dictamenes = [];
         $numerosRevision = null;
         foreach (['evaluacion' => 'viewEvaluation', 'pld' => 'viewCompliance'] as $tipo => $ability) {
@@ -119,12 +121,12 @@ class SolicitudController extends Controller
 
         return Inertia::render('Solicitudes/Show', [
             'solicitud' => $solicitud,
-            'enfocarRequisitos' => request()->query('enfocar') === 'requisitos',
+            'enfocar' => is_string($enfocar) && in_array($enfocar, SolicitudRecorridoService::ENFOQUES, true) ? $enfocar : null,
+            'recorrido' => app(SolicitudRecorridoService::class)->construir($solicitud, auth()->user(), 'detalle', $evaluacion),
             'creditoId' => Gate::allows('viewAny', \App\Models\Credito::class) ? $solicitud->credito()->value('id') : null,
             'revision' => $revision,
             'dictamenes' => $dictamenes,
-            'aprobacionVencida' => $ultimaAprobacion && $ultimaAprobacion->vigente_hasta->toDateString() < app(FechaEmpresa::class)->hoy()->toDateString(),
-            'aprobacion' => collect(app(\App\Services\SolicitudRequisitosService::class)->evaluar($solicitud, auth()->user()))->only(['requisitos', 'puede_aprobar', 'politica']),
+            'aprobacion' => collect($evaluacion)->only(['requisitos', 'puede_aprobar', 'politica']),
             // Current policy state of the selected product version; drives the pre-submit notice.
             'originacion' => $solicitud->producto_version_id && ($versionProducto = \App\Models\ProductoVersion::with('producto:id,nombre')->find($solicitud->producto_version_id))
                 ? app(\App\Services\OriginacionPoliticaService::class)->resumen($versionProducto, auth()->user()) : null,
@@ -166,6 +168,7 @@ class SolicitudController extends Controller
 
         return Inertia::render('Solicitudes/Form', [
             'solicitud' => $solicitud->load($this->relations()), 'productos' => $this->productos(), 'capacidadesCredito' => \App\Services\Credito\CatalogoCapacidadesCredito::paraVue(),
+            'recorrido' => app(SolicitudRecorridoService::class)->construir($solicitud, auth()->user(), 'captura'),
         ]);
     }
 

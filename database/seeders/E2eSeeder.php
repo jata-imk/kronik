@@ -220,6 +220,9 @@ class E2eSeeder extends Seeder
         if (filter_var(env('E2E_POLITICA_ORIGINACION'), FILTER_VALIDATE_BOOL)) {
             $this->call(E2ePoliticaOriginacionSeeder::class);
         }
+        if (filter_var(env('E2E_RECORRIDO_SOLICITUD'), FILTER_VALIDATE_BOOL)) {
+            $this->call(E2eRecorridoSolicitudSeeder::class);
+        }
         if (filter_var(env('E2E_TABLERO_FIXTURES'), FILTER_VALIDATE_BOOL)) {
             $this->call(E2eTableroSeeder::class);
         }

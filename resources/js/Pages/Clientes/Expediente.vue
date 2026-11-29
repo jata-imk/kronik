@@ -42,6 +42,8 @@ const props = defineProps({
     opciones: { type: Object, required: true },
     can: { type: Object, required: true },
     documentoSolicitud: { type: Object, default: null },
+    pestanaInicial: { type: String, default: null },
+    volverSolicitud: { type: Object, default: null },
     plantillasDocumentos: { type: Array, default: () => [] },
     documentosGenerados: {
         type: Object,
@@ -52,7 +54,7 @@ const props = defineProps({
 const toast = useToast();
 const page = usePage();
 const confirm = useConfirm();
-const activeTab = ref("perfil");
+const activeTab = ref(props.pestanaInicial ?? "perfil");
 const viewerVisible = ref(false);
 const viewer = ref({ url: "", downloadUrl: "", name: "" });
 const contextoTitulo = ref(null);
@@ -893,6 +895,10 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                 </aside>
 
                 <main class="dossier-content">
+                    <section v-if="volverSolicitud && !documentoSolicitud" class="workspace-section flex flex-wrap items-center justify-between gap-3" aria-label="Contexto de la solicitud">
+                        <p class="min-w-0">Llegaste desde la solicitud {{ volverSolicitud.folio }}. Al volver se recalculan sus requisitos.</p>
+                        <Link :href="volverSolicitud.url" class="shrink-0 text-primary underline">Volver a la solicitud</Link>
+                    </section>
                     <section v-if="documentoSolicitud" class="workspace-section space-y-4" aria-labelledby="documento-solicitud-titulo">
                         <div class="section-heading items-start">
                             <div class="min-w-0">

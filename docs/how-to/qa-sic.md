@@ -26,7 +26,10 @@ La guía siguiente describe la modalidad anterior con datos del cliente, aplicab
    Consentimiento vigente y
    evidencia privada en expediente.
 2. **Consultas SIC → nueva consulta**: servicio, consentimiento y revisión vigente
-   si será evidencia de originación. Confirmar sandbox.
+   si será evidencia de originación. Confirmar sandbox. Desde el frente SIC del
+   [recorrido de la solicitud](../reference/originacion-solicitudes.md#recorrido-de-la-solicitud-entrega-5)
+   la revisión vigente llega preseleccionada; sin consentimiento vigente, el
+   enlace abre la pestaña de consentimientos del expediente con regreso a la solicitud.
 3. Revisar estado, servicio, procedencia, fecha, scores y razones.
 4. RC + FICO agrega gráficas según secciones presentes. Revisar monedas separadas,
    cobertura, fechas de actualización y detalle completo. Cada gráfica tiene

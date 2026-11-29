@@ -21,6 +21,7 @@ destinos de las rutas donde se activa cada entrada.
 - [Validar el tablero en escritorio, móvil y temas](../how-to/validar-tablero.md).
 
 - [Sistema de diseño UI/UX](../reference/diseno-ui-ux.md).
+- [Recorrido compartido de solicitud a desembolso en el encabezado](../reference/originacion-solicitudes.md#recorrido-de-la-solicitud-entrega-5).
 - [Detalle técnico de MenubarItems](../menubar-items.md).
 - [ADR 0021: identidad y navegación](../explanation/adr-0021-identidad-visual-kronik.md).
 - [Auditoría visual QA de octubre de 2026](../explanation/auditoria-ui-qa-2026-10.md).
