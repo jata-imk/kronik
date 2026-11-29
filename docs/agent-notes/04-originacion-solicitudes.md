@@ -26,25 +26,26 @@ El alcance completo y las decisiones de producto permanecen en Notion.
 ### Entrega 1 · Checklist accionable para documentos requeridos
 
 - Corte del 28/11/2026. Rama `feat/solicitudes-checklist-documental`, base
-  `217acef`, código verificado en `21b430b`. [Tarea de Notion](https://app.notion.com/p/42761db7db7f815e9f63ed56c8c4598b).
+  `217acef`, código verificado en `61d9879`. [Tarea de Notion](https://app.notion.com/p/42761db7db7f815e9f63ed56c8c4598b).
   [PR #99 en borrador](https://github.com/jata-imk/kronik/pull/99).
 - Implementado el acceso desde la revisión a cualquier tipo requerido por la
   política conservada, con carga, revisión o consulta según estado y permiso.
   El regreso solicita el mismo folio al servidor y enfoca los requisitos.
 - Se reutilizan los eventos de recepción, visualización y validación. El regreso
   y la apertura de la sección por sí solos no representan nuevos actos de negocio.
-- Pest dirigido en `21b430b` pasó 6 casos y 261 aserciones. Cubre carga,
+- Pest dirigido en `61d9879` pasó 6 casos y 282 aserciones. Cubre carga,
   autorización, documento ajeno, vigencia, versiones sustituidas, revisión
   archivada, auditoría y conservación de ambos dictámenes. La suite completa
   en `706892e` pasó 1023 pruebas, 2 omitidas y 48 267 aserciones.
 - Vitest pasó 211 pruebas en `6af70bc`. Build en `1f795bd` y Playwright en
-  `21b430b` pasaron con SQLite y archivos aislados, folio sintético `MTZ-SOL-000001`,
+  `61d9879` pasaron con SQLite y archivos aislados, folio sintético `MTZ-SOL-000001`,
   operador y lector, teclado y móvil a 390 px. Playwright MCP confirmó la lectura
   y el foco de retorno en el escenario móvil. [Escritorio](../assets/checklist-documental/checklist-escritorio.png)
   y [móvil](../assets/checklist-documental/comprobante-validado-movil.png).
 - La revisión `medium` contra `217acef` motivó correcciones de permisos y
   versiones bajo bloqueo, anclaje a la revisión de origen, aislamiento E2E
-  y consulta de faltantes históricos. La sustitución concurrente se verificó
+  y consulta de faltantes históricos. La revisión final de `61d9879` no dejó
+  hallazgos abiertos. La sustitución concurrente se verificó
   por intercalado en SQLite. Queda la comprobación con dos sesiones en MySQL
   de QA.
 - Integración en `main`, despliegue y validación en QA pendientes. No requiere
