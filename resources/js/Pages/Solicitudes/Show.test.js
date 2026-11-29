@@ -79,8 +79,14 @@ describe("Detalle de solicitud", () => {
         const wrapper = render(completa);
         expect(wrapper.text()).toContain("Captura: 6/6 datos obligatorios");
         expect(wrapper.text()).not.toContain("Pendiente:");
-        expect(wrapper.findAll("li").map(item => item.text())).not.toContain(expect.stringContaining("Destino"));
+        expect(wrapper.findAll("li").some(item => item.text().includes("Destino"))).toBe(false);
         expect(wrapper.text()).not.toContain("Destino:");
+    });
+    it("cuenta como pendientes los datos ausentes o con solo espacios", () => {
+        const wrapper = render({ producto_version_id: 3, monto: "  ", plazo: undefined, periodicidad: "mensual", metodo: "cuota_nivelada", fecha_estimada: "2026-12-01" });
+        expect(wrapper.text()).toContain("Captura: 4/6 datos obligatorios");
+        expect(wrapper.text()).toContain("Pendiente: Monto");
+        expect(wrapper.text()).toContain("Pendiente: Número de pagos");
     });
     it("muestra el destino en las condiciones solo cuando existe", () => {
         const wrapper = render({ destino: "Compra de herramienta para el taller." });

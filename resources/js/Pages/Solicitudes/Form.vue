@@ -115,8 +115,9 @@ function save() {
                         <span id="sol-destino-opcional" class="rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-600 dark:bg-surface-800 dark:text-surface-300">Opcional</span>
                         <FieldHelp title="Destino del crédito" description="Dato complementario: puedes guardar y enviar la solicitud sin capturarlo. Si lo escribes, queda conservado en la revisión que envíes." example="Compra de herramientas para el taller." />
                     </div>
-                    <Textarea id="sol-destino" v-model="form.destino" rows="3" maxlength="2000" aria-describedby="sol-destino-opcional sol-destino-ayuda" />
+                    <Textarea id="sol-destino" v-model="form.destino" rows="3" maxlength="2000" :invalid="!!form.errors.destino" :aria-invalid="form.errors.destino ? 'true' : undefined" :aria-describedby="form.errors.destino ? 'sol-destino-opcional sol-destino-ayuda sol-destino-error' : 'sol-destino-opcional sol-destino-ayuda'" />
                     <small id="sol-destino-ayuda">Explica para qué se utilizarán los recursos. Máximo 2000 caracteres.</small>
+                    <small v-if="form.errors.destino" id="sol-destino-error" class="text-red-600 dark:text-red-400">{{ form.errors.destino }}</small>
                 </div>
                 <div class="flex items-center gap-4"><Button type="submit" v-empresa-operacion="'capturar'" label="Guardar borrador" :loading="form.processing" /><Link :href="solicitud ? route('solicitudes.show', solicitud.id) : route('solicitudes.index')" class="text-primary underline">Volver</Link></div>
             </form>

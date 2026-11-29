@@ -26,7 +26,9 @@ const choices = useOpcionesRemotas(() => [...(props.responsables ?? []), ...(pro
 // Required capture only: destino is optional and shown with the conditions when present.
 const campos = { producto_version_id: "Producto y versión", monto: "Monto", plazo: "Número de pagos", periodicidad: "Periodicidad", metodo: "Amortización", fecha_estimada: "Fecha estimada" };
 const totalCampos = Object.keys(campos).length;
-const completos = computed(() => Object.keys(campos).filter((k) => props.solicitud[k] !== null && props.solicitud[k] !== "").length);
+// Mirrors SolicitudService::REQUERIDOS_ENVIO and Laravel's blank(); the server remains authoritative on submit.
+const capturado = (valor) => valor !== null && valor !== undefined && String(valor).trim() !== "";
+const completos = computed(() => Object.keys(campos).filter((k) => capturado(props.solicitud[k])).length);
 const actualizando = ref(false);
 const actualizacion = ref("");
 function actualizar() {
@@ -67,7 +69,7 @@ function asignar() {
                     <p>Responsable: {{ solicitud.responsable.name }}</p>
                     <p>Siguiente paso: {{ solicitudEstados[solicitud.estado]?.siguiente }}</p>
                     <p class="mt-3">Captura: {{ completos }}/{{ totalCampos }} datos obligatorios. No representa avance de aprobación.</p>
-                    <ul class="mt-3 grid gap-2 md:grid-cols-2"><li v-for="(label, field) in campos" :key="field" class="flex items-center gap-2"><i :class="solicitud[field] !== null && solicitud[field] !== '' ? 'pi pi-check-circle text-green-600' : 'pi pi-clock text-amber-600'" aria-hidden="true" /><span><span class="sr-only">{{ solicitud[field] !== null && solicitud[field] !== '' ? 'Completo:' : 'Pendiente:' }}</span> {{ label }}</span></li></ul>
+                    <ul class="mt-3 grid gap-2 md:grid-cols-2"><li v-for="(label, field) in campos" :key="field" class="flex items-center gap-2"><i :class="capturado(solicitud[field]) ? 'pi pi-check-circle text-green-600' : 'pi pi-clock text-amber-600'" aria-hidden="true" /><span><span class="sr-only">{{ capturado(solicitud[field]) ? 'Completo:' : 'Pendiente:' }}</span> {{ label }}</span></li></ul>
                 </section>
                 <div class="flex flex-wrap gap-4">
                     <Link v-if="creditoId" :href="route('creditos.show', creditoId)" class="rounded-lg bg-primary px-4 py-2 font-semibold text-primary-contrast"><i class="pi pi-wallet mr-2" />Abrir crédito CR-{{ creditoId }}</Link>

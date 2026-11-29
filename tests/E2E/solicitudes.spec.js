@@ -124,14 +124,19 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await expect(page).toHaveURL(/\/solicitudes\/\d+\/edit$/);
     const correccion = page.url();
     const touchContext = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
-    const touch = await touchContext.newPage();
-    await login(touch);
-    await touch.goto(correccion);
-    await touch.getByRole("button", { name: "Ayuda: Destino del crédito", exact: true }).tap();
-    await expect(touch.getByText("puedes guardar y enviar la solicitud sin capturarlo", { exact: false })).toBeVisible();
-    expect(await touch.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await touch.screenshot({ path: testInfo.outputPath("solicitud-destino-ayuda-mobile.png"), animations: "disabled" });
-    await touchContext.close();
+    try {
+        const touch = await touchContext.newPage();
+        const assertNoTouchConsoleErrors = await failOnConsoleErrors(touch);
+        await login(touch);
+        await touch.goto(correccion);
+        await touch.getByRole("button", { name: "Ayuda: Destino del crédito", exact: true }).tap();
+        await expect(touch.getByText("puedes guardar y enviar la solicitud sin capturarlo", { exact: false })).toBeVisible();
+        expect(await touch.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        await touch.screenshot({ path: testInfo.outputPath("solicitud-destino-ayuda-mobile.png"), animations: "disabled" });
+        assertNoTouchConsoleErrors();
+    } finally {
+        await touchContext.close();
+    }
     await page.getByLabel("Destino del crédito", { exact: true }).fill("Compra de herramienta y equipo de taller E2E.");
     await page.getByRole("button", { name: "Guardar borrador", exact: true }).click();
     await expect(page.getByText("Destino: Compra de herramienta y equipo de taller E2E.", { exact: true })).toBeVisible();

@@ -191,5 +191,13 @@ describe("destino del crédito opcional", () => {
             "El campo destino del crédito no debe exceder 2000 caracteres.",
         );
         expect(wrapper.text()).not.toContain("validation.");
+        const campo = wrapper.get("#sol-destino");
+        expect(campo.attributes("aria-invalid")).toBe("true");
+        expect(campo.attributes("aria-describedby")).toBe(
+            "sol-destino-opcional sol-destino-ayuda sol-destino-error",
+        );
+        expect(wrapper.get("#sol-destino-error").text()).toBe(
+            "El campo destino del crédito no debe exceder 2000 caracteres.",
+        );
     });
 });
