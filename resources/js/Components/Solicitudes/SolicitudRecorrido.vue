@@ -14,9 +14,10 @@ const tituloId = `recorrido-titulo-${uid}`;
 const pasosId = `recorrido-pasos-${uid}`;
 const expandido = ref(false);
 
+// One word per state; color and icon say the same in stages and tracks.
 const estados = {
     completada: { texto: "Completada", icono: "pi pi-check" },
-    en_curso: { texto: "En curso", icono: null },
+    en_curso: { texto: "Actual", icono: null },
     pendiente: { texto: "Pendiente", icono: null },
     devuelta: { texto: "Devuelta", icono: "pi pi-replay" },
     bloqueada: { texto: "Bloqueada", icono: "pi pi-lock" },
@@ -30,25 +31,22 @@ const pistasEstado = {
     no_aplica: { texto: "No aplica", icono: "pi pi-minus-circle" },
 };
 const avisos = {
-    devolucion: "pi pi-replay",
-    bloqueo: "pi pi-lock",
-    vencida: "pi pi-calendar-times",
-    cierre: "pi pi-times-circle",
-    info: "pi pi-info-circle",
+    devolucion: { severity: "warn", icono: "pi pi-replay" },
+    bloqueo: { severity: "warn", icono: "pi pi-lock" },
+    vencida: { severity: "warn", icono: "pi pi-calendar-times" },
+    cierre: { severity: "error", icono: "pi pi-times-circle" },
+    info: { severity: "info", icono: "pi pi-info-circle" },
 };
 
 const etapas = computed(() => props.recorrido.etapas ?? []);
 const indiceActual = computed(() => Math.max(0, etapas.value.findIndex((e) => e.actual)));
 const etapaActual = computed(() => etapas.value[indiceActual.value] ?? null);
 const actual = computed(() => props.recorrido.actual ?? {});
-const revision = computed(() => props.recorrido.revision ?? null);
+const aviso = computed(() => (actual.value.aviso ? { ...(avisos[actual.value.aviso.tipo] ?? avisos.info), ...actual.value.aviso } : null));
+const pistas = computed(() => props.recorrido.revision?.pistas ?? []);
 
 const marca = (etapa) => estados[etapa.estado]?.icono ?? etapa.icono;
-const textoEstado = (etapa) => {
-    const texto = estados[etapa.estado]?.texto ?? etapa.estado;
-    if (!etapa.actual) return texto;
-    return etapa.estado === "en_curso" ? "Etapa actual" : `Etapa actual · ${texto}`;
-};
+const textoEstado = (etapa) => estados[etapa.estado]?.texto ?? etapa.estado;
 const href = (destino) => route(destino.ruta, destino.parametros);
 const enfocar = (destino) => emit("enfocar", destino.ancla);
 </script>
@@ -63,32 +61,29 @@ const enfocar = (destino) => emit("enfocar", destino.ancla);
                 <div class="k-recorrido-resumen-copia">
                     <p class="k-recorrido-kicker">Etapa {{ indiceActual + 1 }} de {{ etapas.length }} · {{ etapaActual?.titulo }}</p>
                     <p class="k-recorrido-estado">{{ actual.estado_label }}</p>
-                    <p class="k-recorrido-mensaje">{{ actual.mensaje }}</p>
-                    <p v-if="actual.quien_resuelve" class="k-recorrido-quien"><i class="pi pi-user" aria-hidden="true" />Quién lo resuelve: {{ actual.quien_resuelve }}</p>
                 </div>
                 <div v-if="actual.accion_principal" class="k-recorrido-accion">
-                    <Link v-if="actual.accion_principal.ruta" :href="href(actual.accion_principal)" class="k-recorrido-boton">
+                    <span class="k-recorrido-siguiente-label"><i class="pi pi-bolt" aria-hidden="true" />Siguiente paso</span>
+                    <Link v-if="actual.accion_principal.ruta" :href="href(actual.accion_principal)" class="k-recorrido-siguiente">
                         {{ actual.accion_principal.etiqueta }}<i class="pi pi-arrow-right" aria-hidden="true" />
                     </Link>
-                    <button v-else type="button" class="k-recorrido-boton" @click="enfocar(actual.accion_principal)">
+                    <button v-else type="button" class="k-recorrido-siguiente" @click="enfocar(actual.accion_principal)">
                         {{ actual.accion_principal.etiqueta }}<i class="pi pi-arrow-down" aria-hidden="true" />
                     </button>
                 </div>
-                <div v-if="actual.aviso" class="k-recorrido-aviso" :data-tipo="actual.aviso.tipo">
-                    <i :class="avisos[actual.aviso.tipo] ?? avisos.info" aria-hidden="true" />
-                    <p>
-                        {{ actual.aviso.texto }}
-                        <template v-if="actual.aviso.accion">
-                            <Link v-if="actual.aviso.accion.ruta" :href="href(actual.aviso.accion)" class="k-recorrido-enlace">{{ actual.aviso.accion.etiqueta }}</Link>
-                            <button v-else type="button" class="k-recorrido-enlace" @click="enfocar(actual.aviso.accion)">{{ actual.aviso.accion.etiqueta }}</button>
-                        </template>
-                    </p>
-                </div>
             </div>
+
+            <Message v-if="aviso" :severity="aviso.severity" size="small" :icon="aviso.icono" class="k-recorrido-aviso" :data-tipo="aviso.tipo">
+                {{ aviso.texto }}
+                <template v-if="aviso.accion">
+                    <Link v-if="aviso.accion.ruta" :href="href(aviso.accion)" class="k-recorrido-enlace">{{ aviso.accion.etiqueta }}</Link>
+                    <button v-else type="button" class="k-recorrido-enlace" @click="enfocar(aviso.accion)">{{ aviso.accion.etiqueta }}</button>
+                </template>
+            </Message>
 
             <button type="button" class="k-recorrido-toggle" :aria-expanded="expandido ? 'true' : 'false'" :aria-controls="pasosId" @click="expandido = !expandido">
                 <span class="k-recorrido-mini" aria-hidden="true"><span v-for="etapa in etapas" :key="etapa.clave" :data-estado="etapa.estado" :data-actual="etapa.actual ? 'true' : 'false'" /></span>
-                <span>{{ expandido ? "Ocultar etapas" : `Ver las ${etapas.length} etapas` }}</span>
+                <span class="k-recorrido-toggle-texto">{{ expandido ? "Ocultar etapas" : `Ver las ${etapas.length} etapas` }}</span>
                 <i :class="expandido ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" aria-hidden="true" />
             </button>
 
@@ -107,7 +102,7 @@ const enfocar = (destino) => emit("enfocar", destino.ancla);
                         <span class="k-recorrido-paso-texto">
                             <span class="sr-only">Etapa {{ i + 1 }} de {{ etapas.length }}:</span>
                             <span class="k-recorrido-paso-titulo">{{ etapa.titulo }}</span>
-                            <span class="k-recorrido-paso-estado"><span class="sr-only">, </span>{{ textoEstado(etapa) }}</span>
+                            <span class="k-recorrido-paso-estado"><span class="sr-only">, </span>{{ textoEstado(etapa) }}<span v-if="etapa.actual && etapa.estado !== 'en_curso'" class="sr-only">, etapa actual</span></span>
                             <span v-if="etapa.detalle" class="k-recorrido-paso-detalle"><span class="sr-only">. </span>{{ etapa.detalle }}</span>
                             <span v-if="etapa.destino" class="sr-only">. {{ etapa.destino.etiqueta }}</span>
                         </span>
@@ -115,19 +110,21 @@ const enfocar = (destino) => emit("enfocar", destino.ancla);
                 </li>
             </ol>
 
-            <section v-if="revision" class="k-recorrido-pistas" :aria-labelledby="`${tituloId}-pistas`">
-                <h3 :id="`${tituloId}-pistas`" class="k-recorrido-pistas-titulo">Revisión {{ revision.numero }} · frentes en paralelo</h3>
+            <section v-if="pistas.length" class="k-recorrido-pistas" :aria-labelledby="`${tituloId}-pistas`">
+                <h3 :id="`${tituloId}-pistas`" class="k-recorrido-pistas-titulo">Tareas para aprobar</h3>
                 <ul>
-                    <li v-for="pista in revision.pistas" :key="pista.clave" class="k-recorrido-pista" :data-estado="pista.estado">
-                        <i :class="pistasEstado[pista.estado]?.icono" aria-hidden="true" />
+                    <li v-for="pista in pistas" :key="pista.clave" class="k-recorrido-pista" :data-estado="pista.estado">
+                        <span v-tooltip.top="pistasEstado[pista.estado]?.texto" class="k-recorrido-pista-icono">
+                            <i :class="pistasEstado[pista.estado]?.icono" aria-hidden="true" />
+                            <span class="sr-only">{{ pistasEstado[pista.estado]?.texto }}:</span>
+                        </span>
                         <div class="min-w-0">
-                            <p class="k-recorrido-pista-titulo">{{ pista.titulo }} <span class="k-recorrido-pista-estado">· {{ pistasEstado[pista.estado]?.texto }}</span></p>
+                            <p class="k-recorrido-pista-titulo">{{ pista.titulo }}</p>
                             <p class="k-recorrido-pista-detalle">{{ pista.detalle }}</p>
                             <template v-if="pista.accion">
                                 <Link v-if="pista.accion.ruta" :href="href(pista.accion)" class="k-recorrido-enlace">{{ pista.accion.etiqueta }}</Link>
                                 <button v-else type="button" class="k-recorrido-enlace" @click="enfocar(pista.accion)">{{ pista.accion.etiqueta }}</button>
                             </template>
-                            <p v-else-if="pista.quien_resuelve" class="k-recorrido-pista-quien">Lo resuelve: {{ pista.quien_resuelve }}</p>
                         </div>
                     </li>
                 </ul>
@@ -142,47 +139,43 @@ const enfocar = (destino) => emit("enfocar", destino.ancla);
     width: 100%;
     min-width: 0;
 }
+/* The band that hosts it (PageHeader) provides surface and padding. */
 .k-recorrido {
     --r-ok: var(--p-green-700, #15803d);
     --r-warn: var(--p-amber-700, #b45309);
     --r-danger: var(--p-red-700, #b91c1c);
-    --r-muted-line: var(--p-surface-300, #cbd5e1);
+    --r-neutral: var(--p-surface-500, #64748b);
+    --r-line: var(--p-surface-300, #cbd5e1);
     display: grid;
-    gap: .9rem;
-    padding: 1rem;
-    border: 1px solid var(--k-line);
-    border-radius: var(--k-radius);
-    background: var(--p-content-background, #fff);
-    box-shadow: var(--k-shadow-panel);
+    gap: .75rem;
     color: var(--k-ink);
 }
 .app-dark .k-recorrido {
     --r-ok: var(--p-green-300, #86efac);
     --r-warn: var(--p-amber-300, #fcd34d);
     --r-danger: var(--p-red-300, #fca5a5);
-    --r-muted-line: var(--p-surface-600, #475569);
+    --r-neutral: var(--p-surface-400, #94a3b8);
+    --r-line: var(--p-surface-600, #475569);
 }
 
-/* Current stage summary: first thing read on every width. */
+/* Current status and main action. */
 .k-recorrido-resumen {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    gap: .35rem .85rem;
-    align-items: start;
+    gap: .5rem .7rem;
+    align-items: center;
 }
 .k-recorrido-resumen-marca {
     display: grid;
     place-items: center;
-    width: 2.6rem;
-    height: 2.6rem;
+    width: 2rem;
+    height: 2rem;
     border-radius: 999px;
     background: var(--p-primary-color);
     color: var(--p-primary-contrast-color);
-    font-size: 1.1rem;
+    font-size: .85rem;
 }
-.k-recorrido-resumen[data-estado="bloqueada"] .k-recorrido-resumen-marca,
-.k-recorrido-resumen[data-estado="vencida"] .k-recorrido-resumen-marca,
-.k-recorrido-resumen[data-estado="devuelta"] .k-recorrido-resumen-marca {
+.k-recorrido-resumen:is([data-estado="bloqueada"], [data-estado="vencida"], [data-estado="devuelta"]) .k-recorrido-resumen-marca {
     background: color-mix(in srgb, var(--r-warn), transparent 85%);
     color: var(--r-warn);
     box-shadow: inset 0 0 0 2px var(--r-warn);
@@ -202,95 +195,86 @@ const enfocar = (destino) => emit("enfocar", destino.ancla);
 }
 .k-recorrido-kicker {
     color: var(--k-brand);
-    font-size: .75rem;
+    font-size: .7rem;
     font-weight: 700;
     letter-spacing: .08em;
     text-transform: uppercase;
 }
 .k-recorrido-estado {
-    margin-top: .1rem;
-    font-size: 1.15rem;
+    font-size: 1rem;
     font-weight: 700;
     line-height: 1.25;
     overflow-wrap: anywhere;
 }
-.k-recorrido-mensaje {
-    margin-top: .2rem;
-    color: var(--k-muted);
-    overflow-wrap: anywhere;
-}
-.k-recorrido-quien {
-    display: flex;
-    gap: .4rem;
-    align-items: baseline;
-    margin-top: .35rem;
-    font-size: .9rem;
-    font-weight: 600;
-}
 .k-recorrido-accion {
     grid-column: 1 / -1;
 }
-.k-recorrido-boton {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: .55rem;
-    width: 100%;
-    min-height: 44px;
-    padding: .6rem 1rem;
-    border: 0;
-    border-radius: var(--k-radius-control);
-    background: var(--p-primary-color);
-    color: var(--p-primary-contrast-color);
-    font-weight: 700;
-    text-align: center;
-    text-decoration: none;
-    cursor: pointer;
-}
-.k-recorrido-boton:hover {
-    background: var(--p-primary-hover-color, var(--p-primary-color));
-}
-.k-recorrido-aviso {
-    grid-column: 1 / -1;
+/* Quickest next step: a compact link with an indicator, not a big button. */
+.k-recorrido-accion {
     display: flex;
-    gap: .6rem;
-    align-items: baseline;
-    padding: .7rem .85rem;
-    border-left: 4px solid var(--r-warn);
-    border-radius: .6rem;
-    background: color-mix(in srgb, var(--r-warn), transparent 90%);
-    overflow-wrap: anywhere;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .15rem .5rem;
 }
-.k-recorrido-aviso i {
-    color: var(--r-warn);
-}
-.k-recorrido-aviso[data-tipo="cierre"] {
-    border-left-color: var(--r-danger);
-    background: color-mix(in srgb, var(--r-danger), transparent 91%);
-}
-.k-recorrido-aviso[data-tipo="cierre"] i {
-    color: var(--r-danger);
-}
-.k-recorrido-aviso[data-tipo="info"] {
-    border-left-color: var(--k-line);
-    background: var(--k-canvas);
-}
-.k-recorrido-aviso[data-tipo="info"] i {
-    color: var(--k-muted);
-}
-.k-recorrido-enlace {
+.k-recorrido-siguiente-label {
     display: inline-flex;
     align-items: center;
-    min-height: 32px;
+    gap: .3rem;
+    padding: .1rem .45rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--p-primary-color), transparent 88%);
+    color: var(--k-brand);
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+.k-recorrido-siguiente-label i {
+    font-size: .65rem;
+}
+.k-recorrido-siguiente {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    min-height: 44px;
     padding: 0;
     border: 0;
     background: none;
     color: var(--k-brand);
+    font: inherit;
+    font-size: .9rem;
+    font-weight: 700;
+    text-align: left;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+.k-recorrido-siguiente:hover {
+    text-decoration-thickness: 2px;
+}
+.k-recorrido-siguiente i {
+    font-size: .75rem;
+}
+.k-recorrido-aviso :deep(.p-message-text) {
+    overflow-wrap: anywhere;
+}
+.k-recorrido-enlace {
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--k-brand);
+    font: inherit;
     font-weight: 600;
     text-align: left;
     text-decoration: underline;
     text-underline-offset: 2px;
     cursor: pointer;
+}
+.k-recorrido-aviso .k-recorrido-enlace {
+    margin-left: .25rem;
+    color: inherit;
 }
 
 /* Mobile-first: collapsible vertical list. */
@@ -300,7 +284,7 @@ const enfocar = (destino) => emit("enfocar", destino.ancla);
     gap: .55rem;
     width: 100%;
     min-height: 44px;
-    padding: .55rem .8rem;
+    padding: .5rem .75rem;
     border: 1px solid var(--k-line);
     border-radius: var(--k-radius-control);
     background: var(--k-canvas);
@@ -308,16 +292,40 @@ const enfocar = (destino) => emit("enfocar", destino.ancla);
     font-weight: 600;
     cursor: pointer;
 }
-.k-recorrido-toggle span {
+.k-recorrido-toggle-texto {
     flex: 1;
     text-align: left;
+}
+.k-recorrido-mini {
+    display: inline-flex;
+    gap: 3px;
+}
+.k-recorrido-mini span {
+    width: 12px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--r-line);
+}
+.k-recorrido-mini span[data-estado="completada"] {
+    background: var(--r-ok);
+}
+.k-recorrido-mini span:is([data-estado="devuelta"], [data-estado="bloqueada"], [data-estado="vencida"]) {
+    background: var(--r-warn);
+}
+.k-recorrido-mini span[data-estado="cerrada"] {
+    background: var(--r-danger);
+}
+.k-recorrido-mini span[data-actual="true"][data-estado="en_curso"] {
+    background: var(--p-primary-color);
+}
+.k-recorrido-mini span[data-actual="true"] {
+    width: 20px;
 }
 .k-recorrido[data-expandido="false"] .k-recorrido-pasos {
     display: none;
 }
 .k-recorrido-pasos {
     display: grid;
-    gap: 0;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -329,24 +337,24 @@ const enfocar = (destino) => emit("enfocar", destino.ancla);
 .k-recorrido-paso + .k-recorrido-paso::before {
     content: "";
     position: absolute;
-    top: -.5rem;
-    left: calc(.55rem + 1rem - 1px);
+    top: -.35rem;
+    left: calc(.5rem + .875rem - 1px);
     width: 2px;
-    height: 1rem;
-    background: var(--r-muted-line);
+    height: .7rem;
+    background: var(--r-line);
 }
 .k-recorrido-paso[data-estado="completada"] + .k-recorrido-paso::before {
     background: var(--r-ok);
 }
 .k-recorrido-paso-cuerpo {
     display: flex;
-    gap: .75rem;
-    align-items: flex-start;
+    gap: .65rem;
+    align-items: center;
     width: 100%;
     min-height: 44px;
-    padding: .5rem .55rem;
+    padding: .35rem .5rem;
     border: 0;
-    border-radius: .7rem;
+    border-radius: .6rem;
     background: none;
     color: inherit;
     font: inherit;
@@ -367,13 +375,13 @@ const enfocar = (destino) => emit("enfocar", destino.ancla);
     display: grid;
     flex: 0 0 auto;
     place-items: center;
-    width: 2rem;
-    height: 2rem;
-    border: 2px solid var(--r-muted-line);
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 2px solid var(--r-line);
     border-radius: 999px;
     background: var(--p-content-background, #fff);
-    color: var(--k-muted);
-    font-size: .85rem;
+    color: var(--r-neutral);
+    font-size: .75rem;
 }
 .k-recorrido-paso[data-estado="completada"] .k-recorrido-marca {
     border-color: var(--r-ok);
@@ -390,26 +398,23 @@ const enfocar = (destino) => emit("enfocar", destino.ancla);
     background: color-mix(in srgb, var(--r-danger), transparent 90%);
     color: var(--r-danger);
 }
-/* Primary color is reserved for the current stage. */
+/* Primary color is reserved for the current stage in progress. */
 .k-recorrido-paso[data-actual="true"][data-estado="en_curso"] .k-recorrido-marca {
     border-color: var(--p-primary-color);
     background: var(--p-primary-color);
     color: var(--p-primary-contrast-color);
 }
 .k-recorrido-paso[data-actual="true"] .k-recorrido-marca {
-    box-shadow: 0 0 0 4px color-mix(in srgb, currentColor, transparent 80%);
+    box-shadow: 0 0 0 3px color-mix(in srgb, currentColor, transparent 80%);
 }
 .k-recorrido-paso-texto {
     display: grid;
     min-width: 0;
-    gap: .05rem;
-    padding-top: .15rem;
 }
 .k-recorrido-paso-titulo {
+    font-size: .8rem;
     font-weight: 600;
-    line-height: 1.25;
-    overflow-wrap: break-word;
-    hyphens: auto;
+    line-height: 1.2;
 }
 .k-recorrido-paso[data-actual="true"] .k-recorrido-paso-titulo {
     font-weight: 700;
@@ -422,8 +427,8 @@ const enfocar = (destino) => emit("enfocar", destino.ancla);
     font-weight: 500;
 }
 .k-recorrido-paso-estado {
-    color: var(--k-muted);
-    font-size: .8rem;
+    color: var(--r-neutral);
+    font-size: .7rem;
     font-weight: 600;
 }
 .k-recorrido-paso[data-estado="completada"] .k-recorrido-paso-estado {
@@ -440,117 +445,88 @@ const enfocar = (destino) => emit("enfocar", destino.ancla);
 }
 .k-recorrido-paso-detalle {
     color: var(--k-muted);
-    font-size: .8rem;
+    font-size: .7rem;
     overflow-wrap: anywhere;
 }
 
-/* Compact progress inside the mobile toggle. */
-.k-recorrido-mini {
-    display: inline-flex;
-    gap: 3px;
-}
-.k-recorrido-mini span {
-    width: 12px;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--r-muted-line);
-}
-.k-recorrido-mini span[data-estado="completada"] {
-    background: var(--r-ok);
-}
-.k-recorrido-mini span:is([data-estado="devuelta"], [data-estado="bloqueada"], [data-estado="vencida"]) {
-    background: var(--r-warn);
-}
-.k-recorrido-mini span[data-estado="cerrada"] {
-    background: var(--r-danger);
-}
-.k-recorrido-mini span[data-actual="true"][data-estado="en_curso"] {
-    background: var(--p-primary-color);
-}
-.k-recorrido-mini span[data-actual="true"] {
-    width: 20px;
-}
-
-/* Parallel review tracks. */
+/* Parallel review tracks: the icon carries the status (tooltip + screen-reader text). */
 .k-recorrido-pistas {
-    padding-top: .85rem;
+    padding-top: .75rem;
     border-top: 1px dashed var(--k-line);
 }
 .k-recorrido-pistas-titulo {
-    margin-bottom: .55rem;
-    font-size: .9rem;
+    margin-bottom: .4rem;
+    color: var(--k-muted);
+    font-size: .7rem;
     font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
 }
 .k-recorrido-pistas ul {
     display: grid;
-    gap: 0;
+    gap: .5rem;
     margin: 0;
     padding: 0;
     list-style: none;
 }
-/* Mobile: compact rows; the stage detail is secondary to the action. */
 .k-recorrido-pista {
     display: flex;
     gap: .6rem;
     align-items: flex-start;
     min-width: 0;
-    padding: .45rem 0;
+    padding: .6rem .7rem;
+    border: 1px solid var(--k-line);
+    border-radius: .7rem;
+    background: var(--p-content-background, #fff);
+    box-shadow: 0 1px 3px rgb(15 23 42 / 6%);
 }
-.k-recorrido-pista + .k-recorrido-pista {
-    border-top: 1px solid var(--k-line);
+.app-dark .k-recorrido-pista {
+    box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
 }
-.k-recorrido-pista .k-recorrido-pista-detalle {
-    display: none;
+.k-recorrido-pista-icono {
+    display: inline-grid;
+    flex: 0 0 auto;
+    place-items: center;
+    margin-top: .1rem;
+    color: var(--r-neutral);
 }
-.k-recorrido-pista-quien {
-    color: var(--k-muted);
-    font-size: .85rem;
-}
-.k-recorrido-pista > i {
-    margin-top: .2rem;
-    color: var(--k-muted);
-}
-.k-recorrido-pista[data-estado="cumplido"] > i,
-.k-recorrido-pista[data-estado="cumplido"] .k-recorrido-pista-estado {
+.k-recorrido-pista[data-estado="cumplido"] .k-recorrido-pista-icono {
     color: var(--r-ok);
 }
-.k-recorrido-pista:is([data-estado="pendiente"], [data-estado="bloqueado"]) > i,
-.k-recorrido-pista:is([data-estado="pendiente"], [data-estado="bloqueado"]) .k-recorrido-pista-estado {
+.k-recorrido-pista[data-estado="bloqueado"] .k-recorrido-pista-icono {
     color: var(--r-warn);
 }
 .k-recorrido-pista-titulo {
+    font-size: .875rem;
     font-weight: 600;
-}
-.k-recorrido-pista-estado {
-    font-size: .85rem;
-    font-weight: 600;
+    line-height: 1.25;
 }
 .k-recorrido-pista-detalle {
     color: var(--k-muted);
-    font-size: .85rem;
+    font-size: .8rem;
     overflow-wrap: anywhere;
 }
+.k-recorrido-pista .k-recorrido-enlace {
+    font-size: .85rem;
+}
 
-:is(.k-recorrido-boton, .k-recorrido-enlace, .k-recorrido-toggle, .k-recorrido-paso-interactivo):focus-visible {
+:is(.k-recorrido-siguiente, .k-recorrido-enlace, .k-recorrido-toggle, .k-recorrido-paso-interactivo):focus-visible {
     outline: 2px solid var(--p-primary-color);
     outline-offset: 2px;
 }
 
-/* Tablet and laptop with sidebar: compact connected row. */
+/* Tablet and laptop with sidebar: one row of stages, no detail. */
 @container recorrido (min-width: 36rem) {
-    .k-recorrido {
-        padding: 1.1rem 1.25rem;
-    }
     .k-recorrido-resumen {
-        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .k-recorrido-resumen-marca,
+    .k-recorrido-kicker {
+        display: none;
     }
     .k-recorrido-accion {
-        grid-column: 3;
+        grid-column: 2;
         grid-row: 1;
-        align-self: center;
-    }
-    .k-recorrido-boton {
-        width: auto;
     }
     .k-recorrido-toggle {
         display: none;
@@ -558,57 +534,53 @@ const enfocar = (destino) => emit("enfocar", destino.ancla);
     .k-recorrido[data-expandido] .k-recorrido-pasos {
         display: grid;
         grid-template-columns: repeat(5, minmax(0, 1fr));
-        gap: .25rem;
-        padding-top: .25rem;
+        gap: .15rem;
     }
     .k-recorrido-paso + .k-recorrido-paso::before {
-        top: calc(.5rem + 1rem - 1px);
+        top: calc(.6rem + 1rem - 1px);
         left: calc(-50% + 1.25rem);
         width: calc(100% - 2.5rem);
         height: 2px;
     }
     .k-recorrido-paso-cuerpo {
         flex-direction: column;
-        align-items: center;
-        gap: .45rem;
-        padding: .5rem .3rem;
+        gap: .35rem;
+        padding: .6rem .15rem;
         text-align: center;
+    }
+    .k-recorrido-paso-titulo {
+        font-size: .75rem;
+    }
+    .k-recorrido-marca {
+        width: 2rem;
+        height: 2rem;
+        font-size: .85rem;
     }
     .k-recorrido-paso-texto {
         justify-items: center;
-        padding-top: 0;
     }
     .k-recorrido-paso-detalle {
         display: none;
     }
     .k-recorrido-pistas ul {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: .55rem;
-    }
-    .k-recorrido-pista {
-        padding: .6rem .7rem;
-        border: 1px solid var(--k-line);
-        border-radius: .7rem;
-    }
-    .k-recorrido-pista + .k-recorrido-pista {
-        border-top: 1px solid var(--k-line);
-    }
-    .k-recorrido-pista .k-recorrido-pista-detalle {
-        display: block;
     }
 }
 
-/* Wide desktop: full labels and stage detail. */
+/* Wide desktop: stage detail and four tracks in a row. */
 @container recorrido (min-width: 60rem) {
     .k-recorrido-marca {
-        width: 2.35rem;
-        height: 2.35rem;
-        font-size: .95rem;
+        width: 2.25rem;
+        height: 2.25rem;
+        font-size: .9rem;
     }
     .k-recorrido-paso + .k-recorrido-paso::before {
-        top: calc(.5rem + 1.175rem - 1px);
-        left: calc(-50% + 1.45rem);
-        width: calc(100% - 2.9rem);
+        top: calc(.6rem + 1.125rem - 1px);
+        left: calc(-50% + 1.4rem);
+        width: calc(100% - 2.8rem);
+    }
+    .k-recorrido-paso-titulo {
+        font-size: .8rem;
     }
     .k-recorrido-paso-detalle {
         display: block;
@@ -620,7 +592,6 @@ const enfocar = (destino) => emit("enfocar", destino.ancla);
 
 @media (prefers-reduced-motion: no-preference) {
     .k-recorrido-paso-interactivo,
-    .k-recorrido-boton,
     .k-recorrido-toggle {
         transition: background-color .15s ease;
     }

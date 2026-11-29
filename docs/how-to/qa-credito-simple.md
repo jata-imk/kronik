@@ -749,8 +749,8 @@ Registra fecha, folio, perfil, ancho y tema de cada comprobación:
 1. **Revisión con documento faltante:** como operador, la acción principal abre el
    documento exacto; «Volver a la solicitud» enfoca el checklist con requisitos
    recalculados. «Registrar evaluación» y «Registrar PLD» enfocan su panel.
-2. **Perfil de consulta:** sin acciones principales; se muestra «Quién lo resuelve»
-   y solo hay enlaces de consulta autorizados. Las etapas pendientes no responden.
+2. **Perfil de consulta:** sin «Siguiente paso»; solo estado, íconos y enlaces de
+   consulta autorizados, sin nombres de puestos. Las etapas pendientes no responden.
 3. **Devolución tras aprobar:** el aviso indica «Devuelta desde Aprobación» y
    «Consultar motivo» enfoca las resoluciones. En la corrección, salir con cambios
    desde el recorrido pide confirmación.

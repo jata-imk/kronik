@@ -8,8 +8,17 @@ const fixture = () => JSON.parse(readFileSync(new URL("../../storage/framework/t
 const operador = { email: "operador.recorrido@example.test", password: "password" };
 const lector = { email: "lector.recorrido@example.test", password: "password" };
 const recorrido = (page) => page.locator("nav.k-recorrido");
-const accionPrincipal = (page) => recorrido(page).locator(".k-recorrido-boton");
+const accionPrincipal = (page) => recorrido(page).locator(".k-recorrido-siguiente");
 const etapaActual = (page) => recorrido(page).locator('[aria-current="step"]');
+
+async function abrir(page, url) {
+    // The single-threaded local PHP server can drop an asset under load (Windows ERR_NO_BUFFER_SPACE); reload once.
+    await page.goto(url);
+    if (!(await recorrido(page).waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false))) {
+        await page.reload();
+    }
+    await expect(recorrido(page)).toBeAttached();
+}
 
 async function sinDesbordeHorizontal(page, width) {
     // The layout animates the sidebar when crossing the mobile breakpoint; wait until it settles.
@@ -28,7 +37,8 @@ test("en revisión la acción principal abre el documento exacto y el regreso en
     await page.goto(`/solicitudes/${ids.revision}`);
     await expect(etapaActual(page)).toHaveCount(1);
     await expect(etapaActual(page)).toContainText("Revisión");
-    await expect(recorrido(page).getByText("Revisión 1 · frentes en paralelo")).toBeVisible();
+    await expect(recorrido(page).getByText("Tareas para aprobar", { exact: true })).toBeVisible();
+    await expect(recorrido(page)).not.toContainText("resuelve");
     await expect(accionPrincipal(page)).toHaveText(/Cargar comprobante de domicilio/);
     // Pending stages are not interactive.
     await expect(recorrido(page).locator("li.k-recorrido-paso").nth(2).locator("a, button")).toHaveCount(0);
@@ -80,12 +90,12 @@ test("formalización, desembolso y crédito abren el recurso correcto sin enlaza
     await login(page, operador);
 
     await page.goto(`/solicitudes/${ids.firma_recibida}/paquete`);
-    await expect(recorrido(page).getByText("Aprobada · firma por revisar", { exact: true })).toBeVisible();
+    await expect(recorrido(page).getByText("Firma por revisar", { exact: true })).toBeVisible();
     await expect(accionPrincipal(page)).toHaveCount(0);
     await expect(etapaActual(page).locator("xpath=self::div")).toHaveCount(1);
 
     await page.goto(`/solicitudes/${ids.formalizada}`);
-    await expect(recorrido(page).locator("li.k-recorrido-paso").nth(3)).toContainText("Firma aceptada.");
+    await expect(recorrido(page).locator("li.k-recorrido-paso").nth(3)).toContainText("Firma aceptada");
     await page.getByRole("link", { name: "Registrar desembolso QA", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/solicitudes/${ids.formalizada}/desembolso$`));
     await expect(etapaActual(page)).toContainText("Desembolso");
@@ -128,12 +138,12 @@ test("el rol de solo lectura consulta el recorrido sin acciones de mutación", a
     await login(page, lector);
     await page.goto(`/solicitudes/${ids.revision}`);
     await expect(accionPrincipal(page)).toHaveCount(0);
-    await expect(recorrido(page)).toContainText("Quién lo resuelve:");
+    await expect(recorrido(page)).not.toContainText("resuelve");
     await expect(recorrido(page).locator(".k-recorrido-pistas a, .k-recorrido-pistas button")).toHaveCount(0);
 
     await page.goto(`/solicitudes/${ids.formalizada}`);
     await expect(accionPrincipal(page)).toHaveCount(0);
-    await expect(recorrido(page)).toContainText("Quién lo resuelve: Responsable de desembolsos");
+    await expect(recorrido(page).getByText("Desembolso pendiente", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Registrar desembolso QA" })).toHaveCount(0);
     await recorrido(page).locator("li.k-recorrido-paso").nth(3).locator("a").click();
     await expect(page).toHaveURL(new RegExp(`/solicitudes/${ids.formalizada}/paquete$`));
@@ -158,7 +168,7 @@ test("se adapta a 390, 768, 1024 y 1440 px en claro y oscuro sin desplazamiento 
         await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
         for (const oscuro of [false, true]) {
             for (const [nombre, url] of vistas) {
-                await page.goto(url);
+                await abrir(page, url);
                 await page.evaluate((dark) => document.documentElement.classList.toggle("app-dark", dark), oscuro);
                 await sinDesbordeHorizontal(page, width);
                 await expect(etapaActual(page)).toHaveCount(1);

@@ -90,6 +90,19 @@ El alcance completo y las decisiones de producto permanecen en Notion.
   `useId` (el rango de Vue admite < 3.5); se retiró `creditoId` sin uso del detalle y del
   contrato. Pest dirigido 143 casos, Vitest 260, build y E2E `recorrido-solicitud`,
   `solicitudes-dual` y `solicitudes-checklist-documental` reejecutados en verde.
+- Ajustes de diseño pedidos por el usuario el 29/11/2026 tras revisar las capturas:
+  banda propia a todo el ancho dentro de `PageHeader` (superficie de la tarjeta con
+  borde superior); estado breve sin repetir la etapa ni el número de revisión
+  («Faltan N tareas para aprobar»); «Siguiente paso» como enlace compacto con
+  indicador; estados de una palabra y títulos más pequeños (una línea a 1024 px con
+  sidebar); tareas como tarjetas con borde y sombra, estado solo con ícono y tooltip;
+  colores unificados; avisos con `Message` de PrimeVue y textos cortos (sin
+  variables de entorno); más área de hover en las etapas e íconos menores en móvil.
+  Se retiraron los nombres de puestos fijos («Quién lo resuelve») del recorrido, del
+  checklist de aprobación y del expediente, y el pendiente del checklist pasó a gris.
+  Pruebas tras los ajustes: Pest dirigido 152, Vitest 262, E2E `recorrido-solicitud` 6/6,
+  `solicitudes-dual` y `solicitudes-checklist-documental` en verde. La matriz recarga una
+  vez si el servidor PHP local pierde un recurso (`ERR_NO_BUFFER_SPACE` en Windows).
 - Siguiente paso: CI de la PR #105 e integración; después desplegar y seguir la sección 5.1 de la
   guía de QA registrando fecha, folio, perfil y resultado.
 

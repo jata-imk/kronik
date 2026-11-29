@@ -918,7 +918,6 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                         <Message v-else-if="contextoError" severity="error" :closable="false">{{ contextoError }}</Message>
                         <p v-if="!documentoSolicitud.archivo_disponible">El archivo de este requisito no está disponible.</p>
                         <p v-if="documentoSolicitud.fecha_vencida">La vigencia de este documento terminó.</p>
-                        <p v-if="!can.update && !documentoSolicitud.historico">El responsable del expediente puede resolver el pendiente.</p>
                         <div class="flex flex-wrap gap-2">
                             <Button v-if="documentoSolicitud.archivo_disponible" type="button" outlined label="Ver archivo" @click="verDocumentoSolicitud" />
                             <Button v-if="documentoSolicitud.accion === 'revisar'" type="button" label="Revisar documento" @click="openReview(documentoSolicitud.documento)" />

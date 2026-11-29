@@ -113,13 +113,15 @@ test('en revisión muestra los frentes paralelos y orienta según el permiso de 
         ->and(pistaRecorrido($recorrido, 'evaluacion')['accion'])->toBe(['ancla' => 'evaluacion', 'etiqueta' => 'Registrar evaluación'])
         ->and(pistaRecorrido($recorrido, 'pld')['accion'])->toBe(['ancla' => 'pld', 'etiqueta' => 'Registrar PLD'])
         ->and($recorrido['actual']['accion_principal'])->toBe(['ancla' => 'evaluacion', 'etiqueta' => 'Registrar evaluación'])
-        ->and($recorrido['revision']['numero'])->toBe(1);
+        ->and($recorrido['actual']['estado_label'])->toBe('Faltan 2 tareas para aprobar')
+        ->and($recorrido['revision'])->not->toHaveKey('numero')
+        ->and($recorrido['actual'])->not->toHaveKey('quien_resuelve');
 
     $lector = usuarioRecorrido($admin, ['read clientes', 'read solicitudes']);
     $this->actingAs($lector);
     $recorrido = recorridoDe($this, $detalle);
     expect($recorrido['actual']['accion_principal'])->toBeNull()
-        ->and($recorrido['actual']['quien_resuelve'])->toBe('Analista de evaluación, Responsable de cumplimiento')
+        ->and(collect($recorrido['revision']['pistas'])->every(fn ($p) => ! array_key_exists('quien_resuelve', $p)))->toBeTrue()
         ->and(pistaRecorrido($recorrido, 'evaluacion')['accion'])->toBeNull()
         ->and(etapasRecorrido($recorrido)['revision']['destino'])->toBe(['ancla' => 'requisitos', 'etiqueta' => 'Ver requisitos de la revisión'])
         ->and(etapasRecorrido($recorrido)['aprobacion']['destino'])->toBeNull();
@@ -145,12 +147,12 @@ test('con dictámenes completos la etapa actual es Aprobación y respeta la sepa
         ->and($recorrido['actual']['accion_principal'])->toBe(['ancla' => 'requisitos', 'etiqueta' => 'Ir a la aprobación']);
 });
 
-test('en modalidad dual quien capturó ve que debe aprobar otra persona', function () {
+test('en modalidad dual quien capturó no recibe la acción de aprobar', function () {
     [$admin, $solicitud] = prepararSolicitudAprobable($this, modalidad: 'dual');
     $recorrido = recorridoDe($this, route('solicitudes.show', $solicitud));
     expect($recorrido['actual']['accion_principal'])->toBeNull()
         ->and($recorrido['actual']['aviso'])->toBeNull()
-        ->and($recorrido['actual']['quien_resuelve'])->toBe('Otra persona con permiso de aprobación');
+        ->and($recorrido['actual']['estado_label'])->toBe('Lista para aprobar');
 });
 
 test('la revisión sin política conservada queda bloqueada aunque el producto ya tenga política', function () {
@@ -168,9 +170,9 @@ test('una solicitud aprobada orienta al contrato y la página del contrato no se
     [$admin, $solicitud] = prepararSolicitudConContrato($this);
     $recorrido = recorridoDe($this, route('solicitudes.show', $solicitud));
     expect(estadosRecorrido($recorrido))->toMatchArray(['aprobacion' => 'completada', 'formalizacion' => 'en_curso'])
-        ->and($recorrido['actual']['estado_label'])->toBe('Aprobada · sin formalizar')
+        ->and($recorrido['actual']['estado_label'])->toBe('Contrato por preparar')
         ->and($recorrido['actual']['accion_principal']['ruta'])->toBe('solicitudes.paquete.show')
-        ->and(etapasRecorrido($recorrido)['aprobacion']['detalle'])->toStartWith('Vigente hasta el ');
+        ->and(etapasRecorrido($recorrido)['aprobacion']['detalle'])->toStartWith('Vigente al ');
     $paquete = recorridoDe($this, route('solicitudes.paquete.show', $solicitud));
     expect($paquete['actual']['accion_principal'])->toBeNull()
         ->and(etapasRecorrido($paquete)['formalizacion']['destino'])->toBeNull()
@@ -192,7 +194,7 @@ test('la firma recibida y la aceptada distinguen formalización de desembolso', 
     [$admin, $solicitud, $paquete] = prepararContratoParaFirma($this);
     $this->post(route('solicitudes.firmas.store', [$solicitud, $paquete]), datosFirma())->assertSessionHasNoErrors();
     $recorrido = recorridoDe($this, route('solicitudes.show', $solicitud));
-    expect($recorrido['actual']['estado_label'])->toBe('Aprobada · firma por revisar')
+    expect($recorrido['actual']['estado_label'])->toBe('Firma por revisar')
         ->and($recorrido['actual']['accion_principal']['etiqueta'])->toBe('Ir a revisar firma');
 
     $firma = \App\Models\SolicitudFirma::firstOrFail();
@@ -200,8 +202,8 @@ test('la firma recibida y la aceptada distinguen formalización de desembolso', 
     config(['originacion.desembolsos_qa_habilitados' => true]);
     $recorrido = recorridoDe($this, route('solicitudes.show', $solicitud));
     expect(estadosRecorrido($recorrido))->toMatchArray(['formalizacion' => 'completada', 'desembolso' => 'en_curso'])
-        ->and(etapasRecorrido($recorrido)['formalizacion']['detalle'])->toBe('Firma aceptada.')
-        ->and($recorrido['actual']['estado_label'])->toBe('Firma aceptada · desembolso pendiente')
+        ->and(etapasRecorrido($recorrido)['formalizacion']['detalle'])->toBe('Firma aceptada')
+        ->and($recorrido['actual']['estado_label'])->toBe('Desembolso pendiente')
         ->and($recorrido['actual']['accion_principal'])->toBe(['ruta' => 'solicitudes.desembolso.create', 'parametros' => ['solicitud' => $solicitud->id], 'etiqueta' => 'Registrar desembolso QA']);
     $desembolso = recorridoDe($this, route('solicitudes.desembolso.create', $solicitud));
     expect($desembolso['actual']['accion_principal'])->toBeNull()
@@ -211,7 +213,6 @@ test('la firma recibida y la aceptada distinguen formalización de desembolso', 
     $this->actingAs($lector);
     $recorrido = recorridoDe($this, route('solicitudes.show', $solicitud));
     expect($recorrido['actual']['accion_principal'])->toBeNull()
-        ->and($recorrido['actual']['quien_resuelve'])->toBe('Responsable de desembolsos')
         ->and(etapasRecorrido($recorrido)['formalizacion']['destino'])->toBeNull();
 });
 
@@ -221,7 +222,7 @@ test('el desembolso registrado completa el recorrido y enlaza el crédito autori
     $credito = \App\Models\Credito::firstOrFail();
     $recorrido = recorridoDe($this, route('solicitudes.show', $solicitud));
     expect(array_unique(array_values(estadosRecorrido($recorrido))))->toBe(['completada'])
-        ->and($recorrido['actual']['estado_label'])->toBe('Desembolso registrado · QA')
+        ->and($recorrido['actual']['estado_label'])->toBe('Desembolso registrado')
         ->and($recorrido['actual']['accion_principal'])->toBe(['ruta' => 'creditos.show', 'parametros' => ['credito' => $credito->id], 'etiqueta' => 'Abrir crédito CR-'.$credito->id]);
 });
 
@@ -235,7 +236,7 @@ test('la devolución tras aprobar indica la etapa de origen y el motivo', functi
         ->and($recorrido['actual']['aviso']['texto'])->toStartWith('Devuelta desde Aprobación')
         ->and($recorrido['actual']['aviso']['accion'])->toBe(['ancla' => 'resoluciones', 'etiqueta' => 'Consultar motivo'])
         ->and($recorrido['actual']['accion_principal']['etiqueta'])->toBe('Ir a corregir la captura')
-        ->and(etapasRecorrido($recorrido)['aprobacion']['detalle'])->toStartWith('Se devolvió desde esta etapa');
+        ->and(etapasRecorrido($recorrido)['aprobacion']['detalle'])->toBe('Devuelta desde aquí');
 });
 
 test('rechazo y cancelación cierran la etapa en la que se detuvo la solicitud', function () {
@@ -291,7 +292,7 @@ test('SIC requerido ofrece consentimiento o consulta de la revisión exacta y pr
         'evidencia_nombre_original' => 'consentimiento.pdf', 'evidencia_mime_type' => 'application/pdf', 'evidencia_tamano_bytes' => 10]);
     $sic = pistaRecorrido(recorridoDe($this, $detalle), 'sic');
     expect($sic['accion'])->toBe(['ruta' => 'circulo-credito.create',
-        'parametros' => ['cliente' => $cliente->id, 'solicitud_revision_id' => $revision->id], 'etiqueta' => 'Consultar SIC de la revisión 2']);
+        'parametros' => ['cliente' => $cliente->id, 'solicitud_revision_id' => $revision->id], 'etiqueta' => 'Consultar SIC']);
     $this->get(route($sic['accion']['ruta'], $sic['accion']['parametros']))->assertInertia(fn (Assert $page) => $page->where('revisionInicial', $revision->id));
     $anterior = $solicitud->revisiones()->where('numero', 1)->firstOrFail();
     $this->get(route('circulo-credito.create', ['cliente' => $cliente->id, 'solicitud_revision_id' => $anterior->id]))
@@ -306,14 +307,14 @@ test('un dictamen adverso bloquea la revisión y orienta a devolver o rechazar e
         ->and(pistaRecorrido($recorrido, 'evaluacion')['estado'])->toBe('bloqueado')
         ->and(pistaRecorrido($recorrido, 'evaluacion')['accion'])->toBe(['ancla' => 'resolucion', 'etiqueta' => 'Devolver o rechazar'])
         ->and(pistaRecorrido($recorrido, 'evaluacion'))->not->toHaveKey('adverso')
-        ->and($recorrido['actual']['aviso']['texto'])->toContain('Evaluación desfavorable')
+        ->and($recorrido['actual']['aviso']['texto'])->toContain('La evaluación fue desfavorable')
         ->and($recorrido['actual']['accion_principal'])->toBe(['ancla' => 'resolucion', 'etiqueta' => 'Devolver o rechazar']);
 
     $lector = usuarioRecorrido($admin, ['read clientes', 'read solicitudes']);
     $this->actingAs($lector);
     $recorrido = recorridoDe($this, route('solicitudes.show', $solicitud));
     expect($recorrido['actual']['accion_principal'])->toBeNull()
-        ->and($recorrido['actual']['quien_resuelve'])->toBe('Revisor de solicitudes');
+        ->and($recorrido['actual'])->not->toHaveKey('quien_resuelve');
 });
 
 test('con la aprobación vencida tras formalizar el desembolso queda bloqueado y sin enlace', function () {

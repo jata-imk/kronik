@@ -138,7 +138,9 @@ select {
     justify-content: space-between;
     flex-wrap: wrap;
     gap: var(--k-space-4) var(--k-space-8);
-    padding: var(--k-space-6);
+    --k-header-px: var(--k-space-6);
+    --k-header-py: var(--k-space-6);
+    padding: var(--k-header-py) var(--k-header-px);
     border-bottom: 1px solid var(--k-line);
     border-radius: var(--k-radius) var(--k-radius) 0 0;
     background: var(--p-primary-50, #ecfdf5);
@@ -176,10 +178,14 @@ select {
     position: relative;
     z-index: 1;
 }
-/* Full-width band below the title, e.g. the request stepper. */
+/* Full-bleed band below the title (e.g. the request stepper): own surface, separated by a border. */
 .k-module-header-extra {
     flex: 1 0 100%;
     min-width: 0;
+    margin: 0 calc(-1 * var(--k-header-px)) calc(-1 * var(--k-header-py));
+    padding: 1rem var(--k-header-px);
+    border-top: 1px solid var(--k-line);
+    background: var(--p-content-background, #fff);
 }
 .k-module-header-copy {
     min-width: 0;
@@ -1404,7 +1410,8 @@ select {
         border-radius: .85rem;
     }
     .k-module-header {
-        padding: 1.25rem 1rem;
+        --k-header-px: 1rem;
+        --k-header-py: 1.25rem;
     }
     .k-module-header-actions {
         width: 100%;
