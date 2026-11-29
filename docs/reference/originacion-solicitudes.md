@@ -77,6 +77,30 @@ Los requisitos distinguen ausencia de dictamen, evidencia antigua y expediente
 modificado, e indican quién resuelve cada pendiente. Validar un documento también
 cambia la evidencia: conviene validar documentos antes de emitir ambos dictámenes.
 
+### Resolver documentos desde el checklist
+
+En revisión, el checklist ofrece **Cargar**, **Revisar** o **Sustituir** para
+los tipos requeridos por la política conservada en la revisión. La primera
+acción disponible aparece también antes de Evaluación y PLD. La consulta
+autorizada ofrece **Ver** cuando hay archivo y señala al responsable del
+expediente. Las acciones de gestión usan el permiso existente de actualización
+del cliente en su sucursal.
+
+El enlace abre **Documentos** con el tipo y la versión exacta cuando existe.
+La carga usa ese tipo y abre la versión recibida. Si alguien sustituyó el
+documento mientras estaba abierto, el enlace conserva la versión anterior en
+lectura. **Volver a la solicitud** carga otra vez el mismo folio, recalcula sus
+requisitos y enfoca su encabezado. Los dictámenes conservan su vigencia según
+la huella de la evidencia revisada.
+
+Para reproducir el recorrido local, compilar con `npm run build`, activar
+`E2E_CHECKLIST_DOCUMENTAL=true` y ejecutar
+`npm run test:e2e -- solicitudes-checklist-documental.spec.js`. El harness
+crea una SQLite E2E nueva con un operador, un lector, una INE sintética
+recibida y un comprobante de domicilio faltante.
+
+### Actualización de requisitos
+
 «Actualizar datos de la solicitud» recarga y comprueba requisitos, muestra carga
 y confirma el resultado; no edita captura ni renueva dictámenes. La habilitación
 operativa corresponde al administrador técnico: no se resuelve cambiando PLD.

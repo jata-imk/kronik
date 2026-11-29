@@ -1,5 +1,5 @@
 <script setup>
-import { router, usePage } from "@inertiajs/vue3";
+import { Link, router, usePage } from "@inertiajs/vue3";
 import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 import { discardMessage } from "@/Utils/unsavedChanges";
 import axios from "axios";
@@ -24,7 +24,7 @@ import {
 } from "lucide-vue-next";
 import { useConfirm } from "primevue/useconfirm";
 import { useToast } from "primevue/usetoast";
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 
 import DocumentFileInput from "@/Components/Documents/DocumentFileInput.vue";
 import DocumentVersionStatus from "@/Components/Documents/DocumentVersionStatus.vue";
@@ -41,6 +41,7 @@ const props = defineProps({
     resumen: { type: Object, required: true },
     opciones: { type: Object, required: true },
     can: { type: Object, required: true },
+    documentoSolicitud: { type: Object, default: null },
     plantillasDocumentos: { type: Array, default: () => [] },
     documentosGenerados: {
         type: Object,
@@ -54,6 +55,8 @@ const confirm = useConfirm();
 const activeTab = ref("perfil");
 const viewerVisible = ref(false);
 const viewer = ref({ url: "", downloadUrl: "", name: "" });
+const contextoTitulo = ref(null);
+const contextoError = ref("");
 const generationDialog = ref(false);
 
 const nombreCompleto = computed(() =>
@@ -483,13 +486,16 @@ const saveProfile = () => {
 
 const openDocumentUpload = (documento = null) => {
     selectedDocument.value = documento;
-    documentForm.defaults({ tipo: documento?.tipo ?? "adicional", nombre: documento?.nombre ?? "", archivo: null, reemplaza_documento_id: documento?.id ?? null, vence_en: null, notas: "" });
+    documentForm.defaults({ tipo: props.documentoSolicitud?.tipo ?? documento?.tipo ?? "adicional", nombre: documento?.nombre ?? "", archivo: null, reemplaza_documento_id: documento?.id ?? null, vence_en: null, notas: "" });
     documentForm.reset();
     documentForm.clearErrors();
     documentDialog.value = true;
 };
 const uploadDocument = () => {
-    documentForm.post(route("clientes.documentos.store", props.cliente.id), {
+    const contexto = props.documentoSolicitud;
+    if (contexto && !contexto.carga_url) return;
+    documentForm.transform(data => contexto ? { ...data, accion_documental: contexto.accion } : data);
+    documentForm.post(contexto?.carga_url ?? route("clientes.documentos.store", props.cliente.id), {
         ...formOptions("Documento recibido", () => {
             documentDialog.value = false;
             documentForm.reset();
@@ -507,16 +513,52 @@ const openReview = (documento) => {
 };
 
 const updateDocumentStatus = () => {
+    const contexto = props.documentoSolicitud;
+    if (contexto && (contexto.accion !== "revisar" || contexto.documento?.id !== selectedDocument.value?.id)) return;
     reviewForm.patch(
         route("clientes.documentos.estado.update", [
             props.cliente.id,
             selectedDocument.value.id,
         ]),
-        formOptions("Estado documental actualizado", () => {
-            reviewDialog.value = false;
-        }),
+        {
+            ...formOptions("Estado documental actualizado", () => {
+                reviewDialog.value = false;
+                if (contexto) nextTick(() => contextoTitulo.value?.focus());
+            }),
+            onError: errors => {
+                if (contexto && props.documentoSolicitud?.accion !== "revisar") {
+                    contextoError.value = errors.estado ?? "";
+                    reviewDialog.value = false;
+                    reviewForm.reset();
+                    nextTick(() => contextoTitulo.value?.focus());
+                }
+            },
+        },
     );
 };
+
+function verDocumentoSolicitud() {
+    const documento = props.documentoSolicitud?.documento;
+    if (!documento || !props.documentoSolicitud.archivo_disponible) return;
+    const parametros = [props.cliente.id, documento.id];
+    openViewer(route("clientes.documentos.view", parametros), route("clientes.documentos.download", parametros), documento.nombre_original);
+}
+
+watch(
+    [() => props.cliente.id, () => props.documentoSolicitud?.volver_url,
+        () => props.documentoSolicitud?.tipo, () => props.documentoSolicitud?.documento?.id,
+        () => props.documentoSolicitud?.archivo_disponible],
+    async () => {
+        viewerVisible.value = false;
+        viewer.value = { url: "", downloadUrl: "", name: "" };
+        contextoError.value = "";
+        if (!props.documentoSolicitud) return;
+        await nextTick();
+        contextoTitulo.value?.focus();
+        verDocumentoSolicitud();
+    },
+    { immediate: true, flush: "post" },
+);
 
 const openReference = (reference = null) => {
     editingReference.value = reference;
@@ -800,7 +842,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                         <div><span>Vinculados</span><strong>{{ cliente.vinculos.length }}</strong></div>
                         <div><span>Garantías</span><strong>{{ cliente.garantias.length }}</strong></div>
                     </div>
-                    <nav class="rail-nav" aria-label="Secciones del expediente">
+                    <nav v-if="!documentoSolicitud" class="rail-nav" aria-label="Secciones del expediente">
                         <button :class="{ active: activeTab === 'perfil' }" @click="activeTab = 'perfil'">
                             <WalletCards :size="18" /> Perfil económico
                         </button>
@@ -823,6 +865,31 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                 </aside>
 
                 <main class="dossier-content">
+                    <section v-if="documentoSolicitud" class="workspace-section space-y-4" aria-labelledby="documento-solicitud-titulo">
+                        <div class="section-heading items-start">
+                            <div class="min-w-0">
+                                <p class="section-kicker">Documentos del cliente</p>
+                                <h2 id="documento-solicitud-titulo" ref="contextoTitulo" tabindex="-1">{{ optionLabel(opciones.documentos, documentoSolicitud.tipo) }}</h2>
+                                <p v-if="documentoSolicitud.folio" class="mt-1 text-sm">Solicitud {{ documentoSolicitud.folio }}</p>
+                            </div>
+                            <Link :href="documentoSolicitud.volver_url" class="shrink-0 text-primary underline">Volver a la solicitud</Link>
+                        </div>
+                        <div v-if="documentoSolicitud.documento" class="space-y-2">
+                            <p><Tag :value="optionLabel(opciones.estados_documento, documentoSolicitud.documento.estado)" /> · Versión {{ documentoSolicitud.documento.version }}</p>
+                            <p v-if="documentoSolicitud.documento.nombre_original" class="break-all">{{ documentoSolicitud.documento.nombre_original }}</p>
+                            <p v-if="documentoSolicitud.documento.motivo_rechazo" class="break-words">{{ documentoSolicitud.documento.motivo_rechazo }}</p>
+                        </div>
+                        <Message v-if="documentoSolicitud.historico" severity="warn" :closable="false">La versión enlazada dejó de ser la actual. Está disponible para consulta.</Message>
+                        <Message v-else-if="contextoError" severity="error" :closable="false">{{ contextoError }}</Message>
+                        <p v-if="!documentoSolicitud.archivo_disponible">El archivo de este requisito no está disponible.</p>
+                        <p v-if="!can.update && !documentoSolicitud.historico">El responsable del expediente puede resolver el pendiente.</p>
+                        <div class="flex flex-wrap gap-2">
+                            <Button v-if="documentoSolicitud.archivo_disponible" type="button" outlined label="Ver archivo" @click="verDocumentoSolicitud" />
+                            <Button v-if="documentoSolicitud.accion === 'revisar'" type="button" label="Revisar documento" @click="openReview(documentoSolicitud.documento)" />
+                            <Button v-if="documentoSolicitud.carga_url" type="button" :label="documentoSolicitud.accion === 'cargar' ? 'Cargar documento' : 'Sustituir documento'" @click="openDocumentUpload(documentoSolicitud.documento)" />
+                        </div>
+                    </section>
+                    <template v-else>
                     <section v-show="activeTab === 'perfil'" class="workspace-section">
                         <div class="section-heading">
                             <div><p class="section-kicker">Capacidad declarada</p><h2>Perfil económico</h2></div>
@@ -1010,13 +1077,15 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                         </div>
                         <div v-else class="empty-state"><ShieldCheck :size="30" /><strong>Sin consentimiento SIC</strong></div>
                     </section>
+                    </template>
                 </main>
             </div>
         </div>
 
-        <Dialog :visible="documentDialog" @update:visible="visible => !visible && closeEditor('document')" modal :header="selectedDocument?.nombre_original ? 'Sustituir documento' : 'Recibir documento'" class="responsive-dialog">
+        <Dialog :visible="documentDialog" @update:visible="visible => !visible && closeEditor('document')" modal :header="(documentoSolicitud ? documentoSolicitud.accion === 'sustituir' : selectedDocument?.nombre_original) ? 'Sustituir documento' : 'Recibir documento'" class="responsive-dialog">
             <form class="dialog-form" @submit.prevent="uploadDocument">
-                <div><label>Tipo</label><Select v-model="documentForm.tipo" :options="opciones.documentos" optionLabel="label" optionValue="value" fluid :disabled="selectedDocument !== null" /></div>
+                <div v-if="documentoSolicitud"><p>Tipo de documento</p><p>{{ optionLabel(opciones.documentos, documentoSolicitud.tipo) }}</p></div>
+                <div v-else><label>Tipo</label><Select v-model="documentForm.tipo" :options="opciones.documentos" optionLabel="label" optionValue="value" fluid :disabled="selectedDocument !== null" /></div>
                 <div v-if="documentForm.tipo === 'adicional'"><label>Nombre del documento</label><InputText v-model="documentForm.nombre" fluid /></div>
                 <div><label>Fecha de vencimiento</label><DatePicker v-model="documentForm.vence_en" dateFormat="dd-mm-yy" showIcon fluid /></div>
                 <div><label>Archivo privado</label><DocumentFileInput v-model="documentForm.archivo" :error="documentForm.errors.archivo" @clear-error="documentForm.clearErrors('archivo')" /></div>

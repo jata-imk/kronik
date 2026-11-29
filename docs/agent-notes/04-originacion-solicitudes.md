@@ -23,6 +23,22 @@ El alcance completo y las decisiones de producto permanecen en Notion.
 
 ## Estado actual
 
+### Entrega 1 · Checklist accionable para documentos requeridos
+
+- Tarea de [Notion](https://app.notion.com/p/42761db7db7f815e9f63ed56c8c4598b). Rama `feat/solicitudes-checklist-documental`, base `217acef`.
+- Implementado el acceso desde la revisión a cualquier tipo requerido por la
+  política conservada, con carga, revisión o consulta según estado y permiso.
+  El regreso solicita el mismo folio al servidor y enfoca los requisitos.
+- Se reutilizan los eventos de recepción, visualización y validación. El regreso
+  y la apertura de la sección por sí solos no representan nuevos actos de negocio.
+- Integración en `main`, despliegue y validación en QA pendientes. No requiere
+  migraciones, seeders operativos ni configuración de producción.
+- Siguiente paso tras integrar y desplegar el commit en QA. Repetir con operador
+  y lector el recorrido de una INE recibida y un comprobante faltante. Registrar
+  el folio sintético, la fecha y el resultado en esta nota y en Notion.
+
+### Seguimiento previo del backlog
+
 - Actualización 10/10/2026: P0–P6 integrados (P5 PR #28, P6 PR #29). Base main b988273. Continúa P7 SIC QA y P8 anticipos/liquidación; 2FA y revisión manual aprobadas. Las entradas siguientes son históricas.
 
 ## Seguimiento histórico

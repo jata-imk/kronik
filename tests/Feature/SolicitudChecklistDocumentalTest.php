@@ -1,0 +1,176 @@
+<?php
+
+use App\Enums\ActivityEvent;
+use App\Models\Cliente;
+use App\Models\RegimenFiscal;
+use App\Models\Solicitud;
+use App\Models\User;
+use App\Services\OriginacionPoliticaService;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Activitylog\Models\Activity;
+
+beforeEach(function () {
+    config(['app.key' => 'base64:'.base64_encode(str_repeat('c', 32)), 'originacion.aprobaciones_habilitadas' => true]);
+    activarEmpresaPrueba();
+    Storage::fake('local');
+    $admin = actingAsSuperAdmin();
+    $this->cliente = Cliente::factory()->create(['sucursal_id' => $admin->current_sucursal_id]);
+    $regimen = RegimenFiscal::create(['clave' => '612', 'descripcion' => 'Régimen sintético', 'fisica' => true,
+        'moral' => false, 'fecha_inicio_vigencia' => '2020-01-01', 'fecha_fin_vigencia' => '2099-12-31']);
+    $this->cliente->datosFiscales()->create(['tipo_persona' => 'fisica', 'regimen_fiscal_id' => $regimen->id,
+        'curp' => 'GODE561231HDFRRN09', 'rfc' => 'GODE561231GR8', 'razon_social' => 'Persona sintética']);
+    $producto = solicitudProducto($admin->id);
+    app(OriginacionPoliticaService::class)->crear($producto, [
+        ...politicaSolicitudDatos(), 'documentos' => ['ine', 'comprobante_domicilio', 'adicional'],
+    ], $admin);
+    $this->actingAs($admin)->post(route('solicitudes.store'), solicitudDatos($this->cliente, $producto))->assertSessionHasNoErrors();
+    $this->solicitud = Solicitud::firstOrFail();
+    $this->post(route('solicitudes.enviar', $this->solicitud), ['lock_version' => 0])->assertSessionHasNoErrors();
+    $this->ine = app(\App\Services\ClienteDocumentoService::class)->upload($this->cliente, ['tipo' => 'ine'], pdfChecklist('ine.pdf'));
+    foreach (['operador', 'lector', 'sinAcceso'] as $perfil) {
+        $usuario = User::factory()->create([
+            'current_team_id' => $admin->current_team_id,
+            'current_sucursal_id' => $admin->current_sucursal_id,
+            'sucursal_principal_id' => $admin->current_sucursal_id,
+        ]);
+        $admin->currentTeam->users()->attach($usuario);
+        $usuario->sucursales()->attach($admin->current_sucursal_id);
+        $permisos = match ($perfil) {
+            'operador' => ['read clientes', 'read solicitudes', 'update clientes',
+                'read evaluacion-solicitudes', 'create evaluacion-solicitudes', 'read cumplimiento', 'create cumplimiento'],
+            'lector' => ['read clientes', 'read solicitudes'],
+            'sinAcceso' => ['read clientes'],
+        };
+        grantTeamPermissions($usuario, $admin->currentTeam, $permisos);
+        $this->{$perfil} = $usuario;
+    }
+});
+
+function pdfChecklist(string $nombre): UploadedFile
+{
+    return UploadedFile::fake()->createWithContent($nombre, "%PDF-1.4\nSintético\n%%EOF");
+}
+
+function requisitoChecklist($response, string $clave): array
+{
+    return collect($response->viewData('page')['props']['aprobacion']['requisitos'])->firstWhere('clave', $clave);
+}
+
+test('carga y revisa distintos requisitos, vuelve al folio y registra ambos dictámenes una vez', function () {
+    $detalle = route('solicitudes.show', $this->solicitud);
+    $volver = route('solicitudes.show', ['solicitud' => $this->solicitud, 'enfocar' => 'requisitos']);
+    $this->actingAs($this->operador);
+    $respuesta = $this->get($detalle)->assertOk();
+    $accionIne = requisitoChecklist($respuesta, 'documento_ine')['accion'];
+    $accionDomicilio = requisitoChecklist($respuesta, 'documento_comprobante_domicilio')['accion'];
+    expect($accionIne['etiqueta'])->toBe('Revisar identificación')
+        ->and($accionDomicilio['etiqueta'])->toBe('Cargar comprobante de domicilio')
+        ->and(requisitoChecklist($respuesta, 'documento_adicional')['accion']['etiqueta'])->toBe('Cargar documento adicional');
+    $urlIne = route($accionIne['ruta'], $accionIne['parametros']);
+    $urlDomicilio = route($accionDomicilio['ruta'], $accionDomicilio['parametros']);
+    $this->get($urlIne)->assertInertia(fn (Assert $page) => $page->component('Clientes/Expediente')
+        ->where('documentoSolicitud.documento.id', $this->ine->id)
+        ->where('documentoSolicitud.accion', 'revisar')->where('documentoSolicitud.volver_url', $volver));
+    $this->get(route('clientes.documentos.view', [$this->cliente, $this->ine]))->assertOk();
+    $this->from($urlIne)->patch(route('clientes.documentos.estado.update', [$this->cliente, $this->ine]), [
+        'estado' => 'validado',
+    ])->assertSessionHasNoErrors()->assertRedirect($urlIne);
+
+    $this->get($urlDomicilio)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento', null)
+        ->where('documentoSolicitud.accion', 'cargar'));
+    $carga = ['accion_documental' => 'cargar', 'tipo' => 'comprobante_domicilio', 'archivo' => pdfChecklist('domicilio.pdf')];
+    $respuesta = $this->from($urlDomicilio)->post($urlDomicilio, $carga)->assertSessionHasNoErrors();
+    $comprobante = $this->cliente->documentos()->where('tipo', 'comprobante_domicilio')->sole();
+    $urlVersion = $urlDomicilio.'/'.$comprobante->id;
+    $respuesta->assertRedirect($urlVersion);
+    $this->get($urlVersion)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento.id', $comprobante->id)
+        ->where('documentoSolicitud.accion', 'revisar'));
+    $this->from($urlDomicilio)->post($urlDomicilio, [...$carga, 'archivo' => pdfChecklist('otra-carga.pdf')])->assertSessionHasErrors('archivo');
+    expect($comprobante->fresh()->es_actual)->toBeTrue();
+    $this->from($urlVersion)->patch(route('clientes.documentos.estado.update', [$this->cliente, $comprobante]), [
+        'estado' => 'validado',
+    ])->assertSessionHasNoErrors();
+
+    $respuesta = $this->get($volver)->assertInertia(fn (Assert $page) => $page->component('Solicitudes/Show')
+        ->where('solicitud.folio', $this->solicitud->folio)->where('enfocarRequisitos', true));
+    foreach (['documento_ine', 'documento_comprobante_domicilio'] as $clave) {
+        expect(requisitoChecklist($respuesta, $clave))->toHaveKey('cumplido', true)->not->toHaveKey('accion');
+    }
+    $this->post(route('solicitudes.dictaminar', $this->solicitud), solicitudDictamenDatos(1))->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.dictaminar', $this->solicitud), [
+        ...solicitudDictamenDatos(2, 'pld'), 'resultado' => 'sin_observaciones', 'nivel_riesgo' => 'bajo',
+    ])->assertSessionHasNoErrors();
+    $respuesta = $this->get($volver)->assertOk();
+    expect(requisitoChecklist($respuesta, 'evaluacion_vigente')['cumplido'])->toBeTrue()
+        ->and(requisitoChecklist($respuesta, 'pld_vigente')['cumplido'])->toBeTrue();
+
+    foreach ([[ActivityEvent::ClientDocumentViewed, $this->ine], [ActivityEvent::ClientDocumentStatusUpdated, $this->ine],
+        [ActivityEvent::ClientDocumentReceived, $comprobante]] as [$evento, $documento]) {
+        $actividad = Activity::where('event', $evento->value)->where('causer_id', $this->operador->id)
+            ->where('properties->related->id', $documento->id)->sole();
+        expect($actividad->subject_id)->toBe($this->cliente->id)
+            ->and($actividad->properties->get('related'))->toBe(['type' => 'cliente_documento', 'id' => $documento->id]);
+    }
+    $this->post(route('clientes.documentos.store', $this->cliente), [
+        'tipo' => 'ine', 'archivo' => pdfChecklist('ine-nueva.pdf'),
+    ])->assertSessionHasNoErrors();
+    $respuesta = $this->get($volver)->assertOk();
+    expect(requisitoChecklist($respuesta, 'evaluacion_vigente')['cumplido'])->toBeFalse()
+        ->and(requisitoChecklist($respuesta, 'pld_vigente')['cumplido'])->toBeFalse()
+        ->and($this->solicitud->dictamenes()->pluck('tipo')->sort()->values()->all())->toBe(['evaluacion', 'pld']);
+});
+
+test('el lector solo consulta y los vínculos ajenos no exponen documentos', function () {
+    $url = route('solicitudes.documentos.show', [$this->solicitud, $this->cliente, 'ine', $this->ine]);
+    $respuesta = $this->actingAs($this->lector)->get(route('solicitudes.show', $this->solicitud))->assertOk();
+    expect(requisitoChecklist($respuesta, 'documento_ine')['accion']['etiqueta'])->toBe('Ver identificación')
+        ->and(requisitoChecklist($respuesta, 'documento_comprobante_domicilio'))->not->toHaveKey('accion');
+    $this->get($url)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento.id', $this->ine->id)
+        ->where('documentoSolicitud.accion', null)->where('documentoSolicitud.carga_url', null));
+    $this->get(route('clientes.documentos.view', [$this->cliente, $this->ine]))->assertOk();
+    $this->patch(route('clientes.documentos.estado.update', [$this->cliente, $this->ine]), ['estado' => 'validado'])->assertForbidden();
+    $this->post(route('solicitudes.documentos.store', [$this->solicitud, $this->cliente, 'comprobante_domicilio']), [
+        'tipo' => 'comprobante_domicilio', 'archivo' => pdfChecklist('domicilio.pdf'), 'accion_documental' => 'cargar',
+    ])->assertForbidden();
+    $this->actingAs($this->sinAcceso)->get($url)->assertForbidden();
+
+    $otro = Cliente::factory()->create(['sucursal_id' => $this->cliente->sucursal_id]);
+    $ajeno = $otro->documentos()->create($this->ine->getAttributes());
+    $this->actingAs($this->operador)->get(route('solicitudes.documentos.show', [$this->solicitud, $this->cliente, 'ine', $ajeno]))->assertNotFound();
+    $this->get(route('solicitudes.documentos.show', [$this->solicitud, $otro, 'ine', $ajeno]))->assertNotFound();
+    $this->get(route('solicitudes.documentos.show', [$this->solicitud, $this->cliente, 'comprobante_domicilio', $this->ine]))->assertNotFound();
+    $this->get(route('solicitudes.documentos.show', [$this->solicitud, $this->cliente, 'constancia_fiscal']))->assertNotFound();
+});
+
+test('sustituye un rechazo y la revisión concurrente conserva exactamente la versión enlazada', function () {
+    $this->actingAs($this->operador);
+    $urlAnterior = route('solicitudes.documentos.show', [$this->solicitud, $this->cliente, 'ine', $this->ine]);
+    $estadoAnterior = route('clientes.documentos.estado.update', [$this->cliente, $this->ine]);
+    $this->get($urlAnterior)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.accion', 'revisar'));
+    $this->patch($estadoAnterior, ['estado' => 'rechazado', 'motivo_rechazo' => 'La copia sintética no se puede leer.'])->assertSessionHasNoErrors();
+    $respuesta = $this->get(route('solicitudes.show', $this->solicitud))->assertOk();
+    expect(requisitoChecklist($respuesta, 'documento_ine')['accion']['etiqueta'])->toBe('Sustituir identificación');
+    $this->from($urlAnterior)->post($urlAnterior, ['tipo' => 'ine', 'accion_documental' => 'sustituir',
+        'archivo' => pdfChecklist('ine-v2.pdf')])->assertSessionHasNoErrors()
+        ->assertRedirect(route('solicitudes.documentos.show', [$this->solicitud, $this->cliente, 'ine',
+            $this->cliente->documentos()->where('es_actual', true)->sole()]));
+    $nueva = $this->cliente->documentos()->where('es_actual', true)->sole();
+    $this->from($urlAnterior)->patch($estadoAnterior, ['estado' => 'validado'])
+        ->assertSessionHasErrors(['estado' => 'Esta versión fue sustituida y solo está disponible para consulta.']);
+    $this->get($urlAnterior)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.historico', true)
+        ->where('documentoSolicitud.documento.id', $this->ine->id)->where('documentoSolicitud.accion', null));
+    expect($this->ine->fresh()->estado->value)->toBe('rechazado')->and($nueva->fresh()->estado->value)->toBe('recibido');
+});
+
+test('ofrece sustituir un documento validado cuya fecha de vigencia venció', function () {
+    $this->ine->update(['estado' => 'validado', 'vence_en' => '2000-01-01']);
+    $respuesta = $this->actingAs($this->operador)->get(route('solicitudes.show', $this->solicitud))->assertOk();
+    $requisito = requisitoChecklist($respuesta, 'documento_ine');
+    expect($requisito['cumplido'])->toBeFalse()
+        ->and($requisito['accion']['etiqueta'])->toBe('Sustituir identificación');
+    $this->get(route($requisito['accion']['ruta'], $requisito['accion']['parametros']))
+        ->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento.id', $this->ine->id)
+            ->where('documentoSolicitud.accion', 'sustituir'));
+});

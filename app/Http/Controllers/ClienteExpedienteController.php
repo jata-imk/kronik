@@ -12,10 +12,14 @@ use App\Enums\DocumentoPlantillaTipo;
 use App\Enums\DocumentoPlantillaVersionEstado;
 use App\Http\Requests\Clientes\UpdateClienteKycRequest;
 use App\Models\Cliente;
+use App\Models\ClienteDocumento;
 use App\Models\DocumentoGenerado;
 use App\Models\DocumentoPlantilla;
 use App\Models\EmpresaConfiguracion;
+use App\Models\Solicitud;
+use App\Services\ClienteDocumentoService;
 use App\Services\ClienteExpedienteService;
+use App\Services\SolicitudDocumentoService;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 
@@ -25,6 +29,42 @@ class ClienteExpedienteController extends Controller
     {
         Gate::authorize('view', $cliente);
 
+        return $this->expediente($cliente);
+    }
+
+    public function documentoSolicitud(
+        SolicitudDocumentoService $contexto,
+        ClienteDocumentoService $documentos,
+        Solicitud $solicitud,
+        Cliente $cliente,
+        ClienteDocumentoTipo $tipo,
+        ?ClienteDocumento $documento = null,
+    ) {
+        $contexto->autorizar($solicitud, $cliente, $tipo, $documento);
+        $actual = $documentos->actual($cliente, $tipo->value);
+        $documento ??= $actual;
+        $historico = $documento !== null && $documento->id !== $actual?->id;
+        $disponible = $documentos->archivoDisponible($documento);
+        $accion = ! $historico && $contexto->puedeGestionar($solicitud, $cliente, request()->user())
+            ? $documentos->accionPendiente($documento, $disponible)
+            : null;
+
+        return $this->expediente($cliente, [
+            'tipo' => $tipo->value,
+            'folio' => $solicitud->folio,
+            'documento' => $documento?->only(['id', 'nombre', 'nombre_original', 'estado', 'version', 'motivo_rechazo']),
+            'historico' => $historico,
+            'archivo_disponible' => $disponible,
+            'accion' => $accion,
+            'carga_url' => in_array($accion, ['cargar', 'sustituir'], true)
+                ? route('solicitudes.documentos.store', $contexto::parametros($solicitud, $cliente, $tipo->value, $documento))
+                : null,
+            'volver_url' => route('solicitudes.show', ['solicitud' => $solicitud, 'enfocar' => 'requisitos']),
+        ]);
+    }
+
+    private function expediente(Cliente $cliente, ?array $documentoSolicitud = null)
+    {
         $cliente->load([
             'paisNacimiento',
             'datosFiscales.regimenFiscal',
@@ -66,6 +106,7 @@ class ClienteExpedienteController extends Controller
 
         return Inertia::render('Clientes/Expediente', [
             'cliente' => $cliente,
+            'documentoSolicitud' => $documentoSolicitud,
             'relaciones' => $relaciones,
             'clientesDisponibles' => $this->candidatos($cliente, ''),
             'resumen' => [

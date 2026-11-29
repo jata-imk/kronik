@@ -77,6 +77,8 @@ Route::middleware([
     Route::get('cumplimiento', [\App\Http\Controllers\SolicitudController::class, 'index'])->name('cumplimiento.index');
     Route::get('solicitudes/clientes', [\App\Http\Controllers\SolicitudController::class, 'clientes'])->name('solicitudes.clientes');
     Route::get('solicitudes/{solicitud}/responsables', [\App\Http\Controllers\SolicitudController::class, 'responsables'])->name('solicitudes.responsables.index');
+    Route::get('solicitudes/{solicitud}/clientes/{cliente}/documentos/{tipo}/{documento?}', [ClienteExpedienteController::class, 'documentoSolicitud'])->name('solicitudes.documentos.show');
+    Route::post('solicitudes/{solicitud}/clientes/{cliente}/documentos/{tipo}/{documento?}', [ClienteDocumentoController::class, 'storeParaSolicitud'])->name('solicitudes.documentos.store');
     Route::get('solicitudes/{solicitud}/paquete', [\App\Http\Controllers\SolicitudPaqueteController::class, 'show'])->name('solicitudes.paquete.show');
     Route::post('solicitudes/{solicitud}/paquete', [\App\Http\Controllers\SolicitudPaqueteController::class, 'store'])->name('solicitudes.paquete.store');
     Route::post('solicitudes/{solicitud}/paquetes/{paquete}/reintentar', [\App\Http\Controllers\SolicitudPaqueteController::class, 'retry'])->name('solicitudes.paquete.retry');

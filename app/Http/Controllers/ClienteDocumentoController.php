@@ -4,14 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Enums\ActivityEvent;
 use App\Enums\ClienteDocumentoEstado;
+use App\Enums\ClienteDocumentoTipo;
 use App\Http\Requests\Clientes\StoreClienteDocumentoRequest;
 use App\Http\Requests\Clientes\UpdateClienteDocumentoEstadoRequest;
 use App\Models\Cliente;
 use App\Models\ClienteDocumento;
+use App\Models\Solicitud;
 use App\Services\ActivityLogService;
 use App\Services\ClienteDocumentoService;
 use App\Services\Documentos\RespuestaArchivoPrivado;
+use App\Services\SolicitudDocumentoService;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class ClienteDocumentoController extends Controller
 {
@@ -20,6 +24,30 @@ class ClienteDocumentoController extends Controller
         $service->upload($cliente, $request->safe()->except('archivo'), $request->file('archivo'));
 
         return back()->with('success', 'Documento recibido');
+    }
+
+    public function storeParaSolicitud(
+        StoreClienteDocumentoRequest $request,
+        ClienteDocumentoService $service,
+        SolicitudDocumentoService $contexto,
+        Solicitud $solicitud,
+        Cliente $cliente,
+        ClienteDocumentoTipo $tipo,
+        ?ClienteDocumento $documento = null,
+    ) {
+        $contexto->autorizar($solicitud, $cliente, $tipo, $documento);
+        abort_unless($contexto->puedeGestionar($solicitud, $cliente, $request->user()), 403);
+        if ($request->validated('tipo') !== $tipo->value) {
+            throw ValidationException::withMessages(['tipo' => 'El tipo de documento debe coincidir con el requisito de la solicitud.']);
+        }
+
+        $recibido = $service->upload($cliente, [
+            ...$request->safe()->except('archivo', 'accion_documental'),
+            'reemplaza_documento_id' => $documento?->id,
+        ], $request->file('archivo'), $request->validated('accion_documental'));
+
+        return redirect()->route('solicitudes.documentos.show', $contexto::parametros($solicitud, $cliente, $tipo->value, $recibido))
+            ->with('success', 'Documento recibido');
     }
 
     public function updateStatus(

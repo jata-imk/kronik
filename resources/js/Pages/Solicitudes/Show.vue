@@ -4,14 +4,22 @@ import PageHeader from "@/Components/PageHeader.vue";
 import { Link, router } from "@inertiajs/vue3";
 import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 import AppLayout from "@sakai-vue/layout/AppLayout.vue";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { solicitudEstados, solicitudEditable } from "@/Utils/solicitudEstados";
 import SolicitudResolucionForm from "@/Components/Solicitudes/SolicitudResolucionForm.vue";
 import SolicitudDictamenPanel from "@/Components/Solicitudes/SolicitudDictamenPanel.vue";
 import SolicitudAprobacion from "@/Components/Solicitudes/SolicitudAprobacion.vue";
 import "../../../css/originacion.css";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
-const props = defineProps({ solicitud: Object, creditoId: Number, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, aprobacionVencida: Boolean });
+const props = defineProps({ solicitud: Object, creditoId: Number, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, aprobacionVencida: Boolean, enfocarRequisitos: Boolean });
+const estadoSolicitud = ref(null);
+const checklist = ref(null);
+const accionDocumental = computed(() => props.solicitud.estado === "en_revision"
+    ? props.aprobacion?.requisitos.find(item => item.clave.startsWith("documento_") && !item.cumplido && item.accion)?.accion
+    : null);
+watch([() => props.enfocarRequisitos, checklist, estadoSolicitud], ([enfocar, requisitos, estado]) => {
+    if (enfocar && !requisitos?.enfocar()) estado?.focus();
+}, { flush: "post" });
 const envio = useForm({ lock_version: props.solicitud.lock_version });
 const assignment = useForm({ lock_version: props.solicitud.lock_version, responsable_id: props.solicitud.responsable_id });
 const choices = useOpcionesRemotas(() => [...(props.responsables ?? []), ...(props.solicitud.responsable ? [props.solicitud.responsable] : [])], () => route("solicitudes.responsables.index", props.solicitud.id), () => assignment.responsable_id);
@@ -53,7 +61,7 @@ function asignar() {
                 <Message severity="info" :closable="false">{{ solicitudEditable(solicitud.estado) ? 'Siguiente paso: completa la captura y envía a revisión. Guardar el borrador todavía no habilita Evaluación ni PLD.' : solicitudEstados[solicitud.estado]?.siguiente }}</Message>
                 <Message v-if="aprobacionVencida" severity="warn" :closable="false">La aprobación venció. Devuelve y reenvía para obtener nuevos dictámenes y resolución antes de formalizar.</Message>
                 <section class="rounded border border-surface-200 p-4 dark:border-surface-700">
-                    <h2 class="text-lg font-semibold">{{ solicitudEstados[solicitud.estado]?.label }}</h2>
+                    <h2 ref="estadoSolicitud" tabindex="-1" class="text-lg font-semibold">{{ solicitudEstados[solicitud.estado]?.label }}</h2>
                     <p>Responsable: {{ solicitud.responsable.name }}</p>
                     <p>Siguiente paso: {{ solicitudEstados[solicitud.estado]?.siguiente }}</p>
                     <p class="mt-3">Captura: {{ completos }}/7 datos. No representa avance de aprobación.</p>
@@ -84,11 +92,14 @@ function asignar() {
                     <Button type="submit" label="Asignar responsable" :loading="assignment.processing" class="w-full sm:w-auto" />
                     <Message v-for="(error, key) in assignment.errors" :key="key" severity="error" :closable="false">{{ error }}</Message>
                 </form>
+                <Link v-if="accionDocumental" :href="route(accionDocumental.ruta, accionDocumental.parametros)" class="inline-block rounded-lg bg-primary px-4 py-2 font-semibold text-primary-contrast">
+                    {{ accionDocumental.etiqueta }}
+                </Link>
                 <div class="originacion-dictamenes grid items-start gap-4 xl:grid-cols-2">
                     <SolicitudDictamenPanel v-if="dictamenes.evaluacion !== null" tipo="evaluacion" :solicitud="solicitud" :registros="dictamenes.evaluacion" :puede-registrar="can.evaluate" />
                     <SolicitudDictamenPanel v-if="dictamenes.pld !== null" tipo="pld" :solicitud="solicitud" :registros="dictamenes.pld" :puede-registrar="can.compliance" />
                 </div>
-                <SolicitudAprobacion :solicitud="solicitud" :estado="aprobacion" :puede-aprobar="can.approve" />
+                <SolicitudAprobacion ref="checklist" :solicitud="solicitud" :estado="aprobacion" :puede-aprobar="can.approve" />
                 <SolicitudResolucionForm :solicitud="solicitud" :can="can" :responsables="responsables" />
                 <section v-if="resoluciones.length">
                     <h2 class="text-lg font-semibold">Resoluciones recientes</h2>

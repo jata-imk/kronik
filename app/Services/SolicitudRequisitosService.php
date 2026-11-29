@@ -5,17 +5,20 @@ namespace App\Services;
 use App\Enums\ClienteDocumentoEstado;
 use App\Enums\SolicitudEstado;
 use App\Models\Cliente;
-use App\Models\ClienteDocumento;
 use App\Models\ProductoVersion;
 use App\Models\Solicitud;
 use App\Models\User;
 use App\Support\Decimal;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 
 class SolicitudRequisitosService
 {
-    public function __construct(private readonly FechaEmpresa $fecha, private readonly SolicitudExpedienteService $expediente) {}
+    public function __construct(
+        private readonly FechaEmpresa $fecha,
+        private readonly SolicitudExpedienteService $expediente,
+        private readonly ClienteDocumentoService $documentos,
+        private readonly SolicitudDocumentoService $documentoSolicitud,
+    ) {}
 
     /** Call inside the application/client/product transaction when used for approval. */
     public function evaluar(Solicitud $solicitud, User $actor, bool $paraPaquete = false, string $permisoPaquete = 'preparePackage', ?SolicitudEstado $estadoEsperado = null): array
@@ -87,11 +90,15 @@ class SolicitudRequisitosService
             $evidencia[$tipo.'_id'] = $dictamen?->id;
         }
         foreach ($reglas['documentos'] as $tipo) {
-            $documento = ClienteDocumento::where('cliente_id', $cliente->id)->where('tipo', $tipo)->where('es_actual', true)->latest('version')->latest('id')->first();
-            $valido = $documento && $documento->estado === ClienteDocumentoEstado::Validado
-                && (! $documento->vence_en || $documento->vence_en->toDateString() >= $this->fecha->hoy()->toDateString())
-                && $this->archivoDisponible($documento);
-            $add('documento_'.$tipo, (bool) $valido, 'Documento requerido pendiente, vencido o sin archivo: '.str_replace('_', ' ', $tipo).'.');
+            $documento = $this->documentos->actual($cliente, $tipo);
+            $disponible = $this->documentos->archivoDisponible($documento);
+            $valido = $documento?->estado === ClienteDocumentoEstado::Validado
+                && $this->documentos->vigente($documento) && $disponible;
+            $accion = ! $valido && ! $paraPaquete
+                ? $this->documentoSolicitud->accion($solicitud, $cliente, $tipo, $documento, $disponible, $actor)
+                : null;
+            $add('documento_'.$tipo, $valido, 'Documento requerido pendiente, vencido o sin archivo: '.str_replace('_', ' ', $tipo).'.',
+                $accion ? ['accion' => $accion] : []);
             if ($valido) {
                 $evidencia['documentos'][] = $documento->only(['id', 'tipo', 'version', 'revisado_en', 'vence_en']);
             }
@@ -108,18 +115,5 @@ class SolicitudRequisitosService
         }
 
         return ['requisitos' => $items, 'puede_aprobar' => ! collect($items)->contains('cumplido', false), 'evidencia' => $evidencia, 'politica' => $politica];
-    }
-
-    private function archivoDisponible(ClienteDocumento $documento): bool
-    {
-        if (! $documento->path || ! $documento->disk) {
-            return false;
-        }
-        try {
-            return Storage::disk($documento->disk)->exists($documento->path);
-        } catch (\Throwable) {
-            // An unavailable evidence store blocks approval without exposing paths.
-            return false;
-        }
     }
 }
