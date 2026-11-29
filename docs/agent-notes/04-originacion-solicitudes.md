@@ -27,7 +27,8 @@ El alcance completo y las decisiones de producto permanecen en Notion.
 
 - Corte del 29/11/2026. Rama `feat/solicitudes-recorrido`, base `origin/main` `f6e3ed5`
   (Entregas 1–4 y 6 integradas), worktree aislado `output/recorrido-solicitud/worktree`.
-  Commit de implementación `0e1af55`. [Ficha de Notion](https://app.notion.com/p/42761db7db7f815e9f63ed56c8c4598b).
+  Commits `0e1af55` (implementación) y `1c86568` (revisión).
+  [PR #105](https://github.com/jata-imk/kronik/pull/105). [Ficha de Notion](https://app.notion.com/p/42761db7db7f815e9f63ed56c8c4598b).
 - Implementado: `SolicitudRecorridoService` deriva en el servidor las cinco etapas,
   el aviso único (devolución, bloqueo, vencimiento, cierre), la acción principal
   autorizada y «Quién lo resuelve»; en revisión publica los frentes paralelos de
@@ -89,7 +90,7 @@ El alcance completo y las decisiones de producto permanecen en Notion.
   `useId` (el rango de Vue admite < 3.5); se retiró `creditoId` sin uso del detalle y del
   contrato. Pest dirigido 143 casos, Vitest 260, build y E2E `recorrido-solicitud`,
   `solicitudes-dual` y `solicitudes-checklist-documental` reejecutados en verde.
-- Siguiente paso: PR, CI e integración; después desplegar y seguir la sección 5.1 de la
+- Siguiente paso: CI de la PR #105 e integración; después desplegar y seguir la sección 5.1 de la
   guía de QA registrando fecha, folio, perfil y resultado.
 
 ### Entrega 6 · Fechas editables del recorrido
