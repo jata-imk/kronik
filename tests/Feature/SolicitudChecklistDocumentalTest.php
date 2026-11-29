@@ -88,9 +88,14 @@ test('carga y revisa distintos requisitos, vuelve al folio y registra ambos dict
     $comprobante = $this->cliente->documentos()->where('tipo', 'comprobante_domicilio')->sole();
     $urlVersion = $urlDomicilio.'/'.$comprobante->id;
     $respuesta->assertRedirect($urlVersion);
+    $this->get($urlDomicilio)->assertRedirect($urlVersion);
     $this->get($urlVersion)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento.id', $comprobante->id)
         ->where('documentoSolicitud.accion', 'revisar'));
-    $this->from($urlDomicilio)->post($urlDomicilio, [...$carga, 'archivo' => pdfChecklist('otra-carga.pdf')])->assertSessionHasErrors('archivo');
+    $this->followingRedirects()->from($urlDomicilio)
+        ->post($urlDomicilio, [...$carga, 'archivo' => pdfChecklist('otra-carga.pdf')])
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('documentoSolicitud.documento.id', $comprobante->id)
+            ->where('errors.archivo', 'El requisito documental cambió. Vuelve a la solicitud para consultar el pendiente actualizado.'));
     expect($comprobante->fresh()->es_actual)->toBeTrue();
     $this->from($urlVersion)->patch($urlVersion, [
         'estado' => 'validado',
