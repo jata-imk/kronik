@@ -115,8 +115,6 @@ function solicitudDictamenDatos(int $lockVersion, string $tipo = 'evaluacion'): 
         'lock_version' => $lockVersion, 'tipo_dictamen' => $tipo,
         'resultado' => $tipo === 'pld' ? 'bloqueada' : 'favorable',
         'fundamento' => 'Dictamen reservado sustentado en las evidencias revisadas.',
-        'fuentes' => 'Expediente y evidencia documental identificada por el revisor.',
-        'metodologia' => 'Manual interno de pruebas versión 1',
         ...($tipo === 'pld' ? ['nivel_riesgo' => 'alto'] : []),
     ];
 }

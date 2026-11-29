@@ -601,14 +601,15 @@ crea evidencia para aprobar esta solicitud.
 ### Evaluación
 
 Con el analista asignado, revisa solicitud, expediente, ingreso/deuda declarados,
-capacidad y condiciones del producto. Registra el dictamen manual con resultado,
-fundamento, fuente/metodología y datos mínimos sintéticos. Confirma que el resumen
-muestre el último dictamen y que el formulario anterior no siga abierto como si
-pudiera editarse: un dictamen nuevo crea evidencia nueva.
+capacidad y condiciones del producto. Registra el dictamen con **Resultado** y,
+cuando haga falta, **Comentario** ([contrato de captura](../reference/originacion-solicitudes.md#captura-del-dictamen)).
+Confirma que el resumen muestre el último dictamen y que el formulario anterior
+no siga abierto como si pudiera editarse: un dictamen nuevo crea evidencia nueva.
 
-Para el recorrido positivo elige **Favorable**; completa fundamento, fuentes y
-metodología explicando el criterio de capacidad configurado. No existe un umbral
-automático que reemplace ese análisis humano.
+Para el recorrido positivo elige **Favorable**. El comentario es opcional; el
+criterio de capacidad de la política aparece como ayuda de lectura. Prueba también
+**Desfavorable** sin comentario o solo con espacios: debe pedir una explicación
+breve y aceptarla. No existe un umbral automático que reemplace el análisis humano.
 
 Prueba un escenario separado que se devuelva para corregir datos y reenviar. El
 dictamen de la revisión previa debe quedar histórico y no satisfacer automáticamente
@@ -617,19 +618,25 @@ la revisión nueva. No cargues reportes de crédito reales ni notas innecesarias
 ### Cumplimiento/PLD
 
 Con el responsable de cumplimiento, revisa las fuentes y evidencias que la instalación
-realmente tenga configuradas. Registra nivel de riesgo, resultado, fundamento y
-seguimiento manual. Si no existe proveedor/lista conectado, no interpretes la
+realmente tenga configuradas. Registra resultado, riesgo y
+comentario cuando aplique. Si no existe proveedor/lista conectado, no interpretes la
 ausencia de coincidencias como una búsqueda realizada: documenta que la comprobación
 fue manual y limitada a las fuentes revisadas.
 
 Para continuar al crédito, el resultado debe ser **Sin observaciones** con nivel
-de riesgo determinado y fundamentos/fuentes/metodología completos. “Pendiente”,
-“Bloqueada” o riesgo “Sin determinar” no habilitan la aprobación.
+de riesgo determinado; el comentario es opcional. **Bloqueada** exige comentario.
+“Pendiente”, “Bloqueada” o riesgo “Sin determinar” no habilitan la aprobación.
 
 Comprueba que:
 
 - Los campos requeridos impiden cerrar un dictamen incompleto y explican cómo
-  completarlo.
+  completarlo junto al control.
+- Al cambiar de resultado, la sugerencia del comentario cambia y el texto escrito
+  se conserva. La ayuda «?» abre con Enter, cierra con Escape y responde al toque
+  en móvil.
+- En una revisión posterior, el antecedente se consulta en lectura y el nuevo
+  dictamen parte sin resultado, riesgo ni comentario seleccionados.
+- Los dictámenes anteriores con metodología y fuentes siguen mostrando esos textos.
 - El usuario operativo sin permiso de cumplimiento no ve notas reservadas ni las
   obtiene alterando una URL o inspeccionando el detalle que recibe.
 - Un resultado pendiente/desfavorable o riesgo sin determinar no se presenta como

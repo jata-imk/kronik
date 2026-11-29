@@ -99,8 +99,7 @@ final class BulletScenario
                 'lock_version' => $solicitud->lock_version, 'tipo_dictamen' => $tipo,
                 'resultado' => $tipo === 'pld' ? 'sin_observaciones' : 'favorable',
                 ...($tipo === 'pld' ? ['nivel_riesgo' => 'bajo'] : []),
-                'fundamento' => 'Revisión sintética del ciclo Bullet.', 'fuentes' => 'Expediente aislado de pruebas.',
-                'metodologia' => 'Fixture Bullet versión 1',
+                'fundamento' => 'Revisión sintética del ciclo Bullet.',
             ], $actor);
         }
 
