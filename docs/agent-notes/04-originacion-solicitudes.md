@@ -100,7 +100,8 @@ El alcance completo y las decisiones de producto permanecen en Notion.
   variables de entorno); más área de hover en las etapas e íconos menores en móvil.
   Se retiraron los nombres de puestos fijos («Quién lo resuelve») del recorrido, del
   checklist de aprobación y del expediente, y el pendiente del checklist pasó a gris.
-  Pruebas tras los ajustes: Pest dirigido 152, Vitest 262, E2E `recorrido-solicitud` 6/6,
+  Commit `0ed4436`. Pruebas tras los ajustes: Pest completo (hook pre-push) 1065 pasadas y
+  2 omitidas, Vitest 262, E2E `recorrido-solicitud` 6/6,
   `solicitudes-dual` y `solicitudes-checklist-documental` en verde. La matriz recarga una
   vez si el servidor PHP local pierde un recurso (`ERR_NO_BUFFER_SPACE` en Windows).
 - Siguiente paso: CI de la PR #105 e integración; después desplegar y seguir la sección 5.1 de la
