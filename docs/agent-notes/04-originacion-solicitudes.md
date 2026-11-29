@@ -104,8 +104,13 @@ El alcance completo y las decisiones de producto permanecen en Notion.
   2 omitidas, Vitest 262, E2E `recorrido-solicitud` 6/6,
   `solicitudes-dual` y `solicitudes-checklist-documental` en verde. La matriz recarga una
   vez si el servidor PHP local pierde un recurso (`ERR_NO_BUFFER_SPACE` en Windows).
-- Siguiente paso: CI de la PR #105 e integración; después desplegar y seguir la sección 5.1 de la
-  guía de QA registrando fecha, folio, perfil y resultado.
+- Integrado en `main` el 29/11/2026 mediante el
+  [commit `bf1c17d`](https://github.com/jata-imk/kronik/commit/bf1c17d)
+  (squash de la [PR #105](https://github.com/jata-imk/kronik/pull/105), head revisado `24340e6`),
+  con [CI aprobado](https://github.com/jata-imk/kronik/actions/runs/46320136033). `main` no había
+  avanzado desde `f6e3ed5`, así que no hubo rebase. Sin migraciones. Despliegue y validación en QA pendientes.
+- Siguiente paso: desplegar (`npm run build` en el servidor; sin migraciones) y seguir la sección 5.1
+  de la guía de QA registrando fecha, folio, perfil y resultado.
 
 ### Entrega 6 · Fechas editables del recorrido
 
