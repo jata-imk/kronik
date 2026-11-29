@@ -10,7 +10,7 @@ import { computed, ref, watch } from "vue";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
 import "../../../css/originacion.css";
 
-const props = defineProps({ solicitud: { type: Object, default: null }, productos: Array, capacidadesCredito: { type: Object, required: true }, clienteInicial: { type: Object, default: null } });
+const props = defineProps({ solicitud: { type: Object, default: null }, productos: Array, capacidadesCredito: { type: Object, required: true }, clienteInicial: { type: Object, default: null }, fechaEstimadaInicial: { type: String, default: "" } });
 const selectedClient = ref(props.clienteInicial ? { ...props.clienteInicial, label: [props.clienteInicial.primer_nombre, props.clienteInicial.apellido_paterno, props.clienteInicial.apellido_materno].filter(Boolean).join(" ") } : null);
 const suggestions = ref([]);
 const searchError = ref("");
@@ -25,7 +25,7 @@ const form = useForm({
     periodicidad: props.solicitud?.periodicidad ?? null,
     metodo: props.solicitud?.metodo ?? null,
     destino: props.solicitud?.destino ?? "",
-    fecha_estimada: props.solicitud?.fecha_estimada ?? "",
+    fecha_estimada: props.solicitud ? (props.solicitud.fecha_estimada ?? "") : (props.fechaEstimadaInicial || ""),
 });
 const productos = computed(() => props.productos.map((p) => ({ ...p, label: `${p.producto.nombre} — versión ${p.numero}` })));
 const selectedProduct = computed(() => props.productos.find((p) => p.id === form.producto_version_id));
@@ -107,7 +107,12 @@ function save() {
                     <div class="flex flex-col gap-1"><label for="sol-periodicidad">{{ bullet ? "Frecuencia para definir duración" : "Periodicidad" }}</label><Select input-id="sol-periodicidad" aria-label="Periodicidad" v-model="form.periodicidad" :disabled="!periodicidades.length" :options="periodicidades" option-label="label" option-value="value" /><small>{{ ayuda(periodicidades, form.periodicidad) || "Selecciona la frecuencia de pagos del producto." }}</small></div>
                     <div class="flex flex-col gap-1"><label for="sol-plazo">{{ bullet ? "Número de periodos hasta vencer el capital" : "Número de pagos" }}</label><InputText id="sol-plazo" v-model="form.plazo" :disabled="!selectedProduct" inputmode="numeric" maxlength="3" /><small>{{ bullet ? "Define la duración, no el número de abonos de capital. El capital vence al final." : "Cantidad de pagos, no días. Debe estar dentro del plazo permitido por el producto." }}</small><small v-if="politicaBullet">{{ politicaBullet.label }}. {{ politicaBullet.ayuda }}</small></div>
                     <div class="flex flex-col gap-1"><label for="sol-metodo">Amortización</label><Select input-id="sol-metodo" aria-label="Amortización" v-model="form.metodo" :disabled="!metodos.length" :options="metodos" option-label="label" option-value="value" /><small>{{ ayuda(metodos, form.metodo) || "Selecciona un método autorizado por esta versión." }}</small></div>
-                    <div class="flex flex-col gap-1"><label for="sol-fecha">Fecha estimada de desembolso</label><input id="sol-fecha" type="date" v-model="form.fecha_estimada" class="rounded border border-surface-300 bg-surface-0 p-2 text-surface-900 dark:bg-surface-900 dark:text-surface-0" /><small>Es la fecha efectiva del escenario y debe respetar la vigencia de la versión. Puede ser pasada en QA para reconstruir pagos cronológicos; no programa una transferencia ni cambia la fecha real de captura.</small></div>
+                    <div class="flex flex-col gap-1">
+                        <label for="sol-fecha">Fecha estimada de desembolso</label>
+                        <InputText id="sol-fecha" v-model="form.fecha_estimada" type="date" :invalid="!!form.errors.fecha_estimada" :aria-invalid="form.errors.fecha_estimada ? 'true' : undefined" :aria-describedby="form.errors.fecha_estimada ? 'sol-fecha-ayuda sol-fecha-error' : 'sol-fecha-ayuda'" fluid />
+                        <small id="sol-fecha-ayuda">En solicitudes nuevas se propone la fecha de hoy según la zona horaria de la empresa; puedes editarla respetando la vigencia de la versión. Puede ser pasada en QA para reconstruir pagos cronológicos; no programa una transferencia ni cambia la fecha real de captura.</small>
+                        <small v-if="form.errors.fecha_estimada" id="sol-fecha-error" class="text-red-600 dark:text-red-400">{{ form.errors.fecha_estimada }}</small>
+                    </div>
                 </div>
                 <div class="flex flex-col gap-1">
                     <div class="flex flex-wrap items-center gap-2">

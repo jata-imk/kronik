@@ -6,7 +6,36 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     page.setDefaultTimeout(15_000);
     await login(page);
     const assertNoConsoleErrors = await failOnConsoleErrors(page);
+    const hoyEn = (timeZone) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+    const hoyEmpresa = hoyEn("America/Mexico_City");
+    const tzDistinta = hoyEn("Pacific/Kiritimati") !== hoyEmpresa ? "Pacific/Kiritimati" : "Pacific/Pago_Pago";
+    expect(hoyEn(tzDistinta)).not.toBe(hoyEmpresa);
+
+    // Navegador en una zona garantizada en otro día calendario que la Empresa: el valor inicial viene del servidor y se conserva ante error de validación.
+    const tzContext = await browser.newContext({ baseURL: new URL(page.url()).origin, timezoneId: tzDistinta, viewport: { width: 390, height: 844 } });
+    try {
+        const tzPage = await tzContext.newPage();
+        const assertTzConsole = await failOnConsoleErrors(tzPage);
+        await login(tzPage);
+        await tzPage.goto("/solicitudes/create");
+        const fechaTz = tzPage.getByLabel("Fecha estimada de desembolso", { exact: true });
+        await expect(fechaTz).toHaveValue(hoyEmpresa);
+        await fechaTz.focus();
+        await expect(fechaTz).toBeFocused();
+        await fechaTz.fill("2026-11-10");
+        await tzPage.getByRole("button", { name: "Guardar borrador", exact: true }).click();
+        await expect(tzPage.getByText("El campo cliente es obligatorio.", { exact: true })).toBeVisible();
+        await expect(fechaTz).toHaveValue("2026-11-10");
+        expect(await tzPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        await tzPage.screenshot({ path: testInfo.outputPath("solicitud-fecha-captura-mobile.png"), fullPage: true, animations: "disabled" });
+        assertTzConsole();
+    } finally {
+        await tzContext.close();
+    }
+
     await page.goto("/solicitudes/create");
+    await expect(page.getByLabel("Fecha estimada de desembolso", { exact: true })).toHaveValue(hoyEmpresa);
+    await page.getByLabel("Fecha estimada de desembolso", { exact: true }).fill("");
     await page.getByLabel("Cliente (obligatorio)").fill("Ma");
     await page.getByRole("option").first().click();
     await page.getByRole("button", { name: "Guardar borrador", exact: true }).click();
@@ -17,6 +46,8 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await page.getByRole("button", { name: "Enviar a revisión", exact: true }).click();
     await expect(page.getByText("Completa este dato antes de enviar la solicitud a revisión.")).toBeVisible();
     await page.getByRole("link", { name: "Editar solicitud", exact: true }).click();
+    // Reabrir un borrador guardado sin fecha no propone hoy al editar.
+    await expect(page.getByLabel("Fecha estimada de desembolso", { exact: true })).toHaveValue("");
     await page.getByLabel("Producto y versión", { exact: true }).click();
     await page.getByRole("option", { name: /Crédito Simple Esencial/ }).click();
     await page.getByLabel("Monto solicitado (MXN)").pressSequentially("10000.00");
@@ -29,7 +60,8 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await page.getByRole("option", { name: "Cuota nivelada", exact: true }).click();
     const date = new Date();
     date.setDate(date.getDate() + 7);
-    await page.getByLabel("Fecha estimada de desembolso").fill(date.toISOString().slice(0, 10));
+    const fechaPersonalizada = date.toISOString().slice(0, 10);
+    await page.getByLabel("Fecha estimada de desembolso", { exact: true }).fill(fechaPersonalizada);
     // Destino is optional: the first revision is submitted without it.
     const destino = page.getByLabel("Destino del crédito", { exact: true });
     await expect(destino).toHaveValue("");
@@ -120,6 +152,7 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await page.getByRole("link", { name: "Corregir solicitud", exact: true }).click();
     // Touch at 390 px: the help opens with a tap and the form has no horizontal scroll.
     await expect(page).toHaveURL(/\/solicitudes\/\d+\/edit$/);
+    await expect(page.getByLabel("Fecha estimada de desembolso", { exact: true })).toHaveValue(fechaPersonalizada);
     const correccion = page.url();
     const touchContext = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
     try {

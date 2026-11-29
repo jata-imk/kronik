@@ -68,7 +68,8 @@ class SolicitudController extends Controller
         }
 
         return Inertia::render('Solicitudes/Form', ['solicitud' => null, 'productos' => $this->productos(), 'capacidadesCredito' => \App\Services\Credito\CatalogoCapacidadesCredito::paraVue(),
-            'clienteInicial' => $cliente?->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno'])]);
+            'clienteInicial' => $cliente?->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']),
+            'fechaEstimadaInicial' => app(FechaEmpresa::class)->hoy()->toDateString()]);
     }
 
     public function clientes(Request $request)
