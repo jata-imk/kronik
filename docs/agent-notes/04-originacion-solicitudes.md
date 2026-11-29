@@ -23,6 +23,50 @@ El alcance completo y las decisiones de producto permanecen en Notion.
 
 ## Estado actual
 
+### Entrega 3 · Destino del crédito opcional
+
+- Corte del 29/11/2026. Rama `feat/solicitudes-destino-opcional`, base `origin/main`
+  `4e1b774` (Entregas 1 y 2 integradas). [Tarea de Notion](https://app.notion.com/p/42761db7db7f8158b124e6dcd1bfc36f).
+  Commits `29ba68d` y revisión posterior. [PR #101](https://github.com/jata-imk/kronik/pull/101).
+- Implementado: `SolicitudService::enviar()` exige `REQUERIDOS_ENVIO` (sin destino).
+  `CAMPOS` conserva destino para guardar, para el hash de idempotencia y para
+  `snapshot.condiciones`, donde la clave existe con `null` si falta. La validación
+  `nullable|string|max:2000` y su mensaje en español no cambian. El detalle cuenta
+  6/6 datos obligatorios y muestra «Destino: …» solo con valor. El anexo QA omite
+  la línea vacía. El formulario mantiene la etiqueta, añade «Opcional» y la ayuda
+  `FieldHelp`. Contrato en [originación](../reference/originacion-solicitudes.md#destino-del-crédito).
+- Auditoría: sin eventos nuevos. Envío y reenvío siguen emitiendo `solicitud.submitted`.
+  Captura y corrección emiten `solicitud.updated`; devolución, `solicitud.returned`.
+  La opcionalidad no crea una acción ni cambia los metadatos, y el destino no llega
+  a la bitácora. La matriz no cambia.
+- Sin migraciones, seeders ni configuración.
+- Pruebas locales del 29/11/2026 sobre el árbol de trabajo de la rama. Las
+  regresiones de Pest fallaban antes del cambio del servicio: recorrido sin
+  destino, destino tras devolución, dato requerido faltante y anexo. Pest completo:
+  1036 pasadas y 2 omitidas (48 533 aserciones). Vitest completo: 228 pasadas
+  (229 tras la revisión).
+  Build correcto. Playwright con SQLite aislada pasó `solicitudes`, `contexto-sucursal`,
+  `bullet-ciclo` y `historico-ciclo`.
+- Cobertura de Playwright: revisión 1 sin destino, 6/6, ayuda con Enter y Escape
+  y retorno del foco. A 390 px usa un contexto táctil: toque en «?» sin desplazamiento
+  horizontal. Tras la devolución, captura el destino y lo muestra en el detalle.
+  `bullet-ciclo` e `historico-ciclo` usan ahora `exact: true` porque «Ayuda: Destino
+  del crédito» también coincide con la etiqueta. [Escritorio](../assets/destino-opcional/solicitud-captura-desktop.png)
+  y [móvil](../assets/destino-opcional/solicitud-destino-ayuda-mobile.png).
+- `/review medium` contra `origin/main` dejó 4 hallazgos menores, todos corregidos.
+  El contexto táctil del E2E ahora usa los stubs externos y la verificación de
+  consola, y se cierra en `finally`. Se reforzó una aserción de Vitest que no podía
+  fallar. El indicador trata como pendientes los valores ausentes o con solo espacios,
+  igual que `blank()`. El error de longitud aparece junto al campo con `aria-invalid`
+  y `aria-describedby`. La lista de campos obligatorios del detalle sigue duplicando
+  la del servidor, que es el que decide al enviar; queda señalado en el código.
+- Límites: el exceso de 2000 caracteres solo se prueba en el servidor y en el
+  componente, porque el `maxlength` del navegador impide escribirlo. El toque usa
+  emulación táctil de Chromium, no un dispositivo físico.
+- Coordinación: la Entrega 6 · Fechas retoma `Solicitudes/Form.vue` después de
+  integrar esta entrega.
+- Siguiente paso: abrir la PR, ejecutar `/review medium`, integrar y desplegar en QA.
+
 ### Entrega 2 · Evaluación y PLD con captura breve
 
 - Corte del 28/11/2026. Rama `feat/dictamenes-captura-breve`, base `origin/main`

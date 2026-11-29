@@ -18,7 +18,8 @@ en [Notion](https://app.notion.com/p/3e161db7db7f817a8c89ec30767d4666).
    devuelta muestra **Corregir solicitud**. Ambas acciones requieren permiso de
    edición y conservan las restricciones del estado.
 3. Completar versión vigente de producto, monto, periodicidad, número de pagos,
-   método, fecha estimada y destino. Este incremento usa solo comisiones obligatorias;
+   método y fecha estimada. El destino es opcional (ver [Destino del crédito](#destino-del-crédito)).
+   Este incremento usa solo comisiones obligatorias;
    la selección de opcionales sigue disponible en el simulador de productos.
 4. Enviar a revisión. El servidor verifica condiciones con el simulador existente,
    fotografía cliente/términos/producto y conserva el uso de producto por revisión.
@@ -55,9 +56,29 @@ fecha no vencida y archivo disponible. Si el almacén falla, se bloquea sin reve
 La huella es de metadatos, no una firma del contenido binario: conservar controles
 de escritura del almacén. La aprobación vencida se señala; debe devolverse/reenviarse.
 
-La captura 0/7–7/7 no representa aprobación ni cumplimiento documental. El
+La captura 0/6–6/6 cuenta solo los datos obligatorios para enviar y no representa
+aprobación ni cumplimiento documental. El
 expediente y las consultas SIC tienen enlaces propios. La tabla de revisión es
 informativa, sin IVA; no constituye formalización ni saldo real.
+
+### Destino del crédito
+
+- Dato complementario: crear, editar, enviar, devolver y reenviar no lo exigen.
+  El formulario muestra la etiqueta «Destino del crédito», la indicación «Opcional»
+  y la ayuda «?» (`FieldHelp`), que abre con clic, toque o Enter y cierra con Escape.
+- Validación sin cambios: texto de hasta 2000 caracteres. El servidor recorta
+  espacios y guarda `null` si queda vacío; el exceso muestra «El campo destino del
+  crédito no debe exceder 2000 caracteres.».
+- Cada envío congela `snapshot.condiciones.destino`. La clave siempre existe y vale
+  `null` cuando no se capturó. Las revisiones anteriores conservan su valor; un
+  destino capturado, editado o quitado tras una devolución solo afecta a la nueva revisión.
+- El detalle y el anexo del contrato QA muestran «Destino: …» solo cuando hay valor.
+  Los paquetes ya generados no se regeneran.
+- Auditoría sin eventos nuevos: siguen `solicitud.created`, `solicitud.updated`,
+  `solicitud.submitted` (envío y reenvío) y `solicitud.returned`; el texto del destino
+  no entra en la bitácora.
+- La opcionalidad corresponde a la captura actual. Los requisitos por tipo de
+  operación se siguen en el backlog de PLD y en la futura captura configurable.
 
 ## Acceso
 

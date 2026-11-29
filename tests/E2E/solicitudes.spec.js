@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { failOnConsoleErrors, login } from "./support/auth.js";
 
-test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async ({ page }, testInfo) => {
-    test.setTimeout(240_000);
+test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async ({ browser, page }, testInfo) => {
+    test.setTimeout(300_000);
     page.setDefaultTimeout(15_000);
     await login(page);
     const assertNoConsoleErrors = await failOnConsoleErrors(page);
@@ -30,11 +30,24 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     const date = new Date();
     date.setDate(date.getDate() + 7);
     await page.getByLabel("Fecha estimada de desembolso").fill(date.toISOString().slice(0, 10));
-    await page.getByLabel("Destino del crédito").fill("Equipo de trabajo E2E.");
+    // Destino is optional: the first revision is submitted without it.
+    const destino = page.getByLabel("Destino del crédito", { exact: true });
+    await expect(destino).toHaveValue("");
+    await expect(destino).toHaveAttribute("maxlength", "2000");
+    await expect(page.locator("#sol-destino-opcional")).toHaveText("Opcional");
+    const ayudaDestino = page.getByRole("button", { name: "Ayuda: Destino del crédito", exact: true });
+    await ayudaDestino.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("puedes guardar y enviar la solicitud sin capturarlo", { exact: false })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("puedes guardar y enviar la solicitud sin capturarlo", { exact: false })).toBeHidden();
+    await expect(ayudaDestino).toBeFocused();
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: testInfo.outputPath("solicitud-captura-desktop.png"), fullPage: true });
     await page.getByRole("button", { name: "Guardar borrador", exact: true }).click();
     await expect(page).toHaveURL(detail);
+    await expect(page.getByText("Captura: 6/6 datos obligatorios.", { exact: false })).toBeVisible();
+    await expect(page.getByText(/^Destino:/)).toHaveCount(0);
     await page.getByRole("button", { name: "Actualizar datos de la solicitud", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "Información actualizada" })).toBeVisible();
     await page.getByRole("link", { name: "Configurar política de originación", exact: true }).click();
@@ -107,8 +120,26 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await page.getByRole("button", { name: "Confirmar devolución", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Devuelta para corrección", exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Corregir solicitud", exact: true }).click();
-    await page.getByLabel("Destino del crédito").fill("Compra de herramienta y equipo de taller E2E.");
+    // Touch at 390 px: the help opens with a tap and the form has no horizontal scroll.
+    await expect(page).toHaveURL(/\/solicitudes\/\d+\/edit$/);
+    const correccion = page.url();
+    const touchContext = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+    try {
+        const touch = await touchContext.newPage();
+        const assertNoTouchConsoleErrors = await failOnConsoleErrors(touch);
+        await login(touch);
+        await touch.goto(correccion);
+        await touch.getByRole("button", { name: "Ayuda: Destino del crédito", exact: true }).tap();
+        await expect(touch.getByText("puedes guardar y enviar la solicitud sin capturarlo", { exact: false })).toBeVisible();
+        expect(await touch.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        await touch.screenshot({ path: testInfo.outputPath("solicitud-destino-ayuda-mobile.png"), animations: "disabled" });
+        assertNoTouchConsoleErrors();
+    } finally {
+        await touchContext.close();
+    }
+    await page.getByLabel("Destino del crédito", { exact: true }).fill("Compra de herramienta y equipo de taller E2E.");
     await page.getByRole("button", { name: "Guardar borrador", exact: true }).click();
+    await expect(page.getByText("Destino: Compra de herramienta y equipo de taller E2E.", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Enviar a revisión", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Revisión 2 conservada", exact: true })).toBeVisible();
     for (const summary of await page.getByText("Últimos 20 dictámenes, del más reciente al más antiguo", { exact: true }).all()) await summary.click();

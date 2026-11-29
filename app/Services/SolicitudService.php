@@ -24,6 +24,9 @@ class SolicitudService
 {
     private const CAMPOS = ['producto_version_id', 'monto', 'plazo', 'periodicidad', 'metodo', 'destino', 'fecha_estimada'];
 
+    // Destino is complementary: it is stored and frozen in the snapshot, but not required to submit.
+    private const REQUERIDOS_ENVIO = ['producto_version_id', 'monto', 'plazo', 'periodicidad', 'metodo', 'fecha_estimada'];
+
     public function __construct(
         private readonly FechaEmpresa $fecha,
         private readonly ProductoVersionService $productos,
@@ -95,7 +98,7 @@ class SolicitudService
             if (! $solicitud->estado->editable()) {
                 $this->error('solicitud', 'Esta solicitud ya fue enviada a revisión.');
             }
-            foreach (self::CAMPOS as $field) {
+            foreach (self::REQUERIDOS_ENVIO as $field) {
                 if (blank($solicitud->$field)) {
                     $this->error($field, 'Completa este dato antes de enviar la solicitud a revisión.');
                 }

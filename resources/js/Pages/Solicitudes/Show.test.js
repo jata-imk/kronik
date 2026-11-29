@@ -68,11 +68,30 @@ describe("Detalle de solicitud", () => {
     });
     it("orienta la captura sin representar aprobación", () => {
         const wrapper = render();
-        expect(wrapper.text()).toContain("Captura: 0/7 datos");
+        expect(wrapper.text()).toContain("Captura: 0/6 datos obligatorios");
         expect(wrapper.text()).toContain("No representa avance de aprobación");
         expect(wrapper.text()).toContain("Enviar a revisión");
         expect(wrapper.text()).toContain("Expediente y documentos del cliente");
         expect(wrapper.get('a[href="solicitudes.edit"]').text()).toBe("Editar solicitud");
+    });
+    it("completa la captura sin destino y no lo lista como pendiente", () => {
+        const completa = { producto_version_id: 3, monto: "10000.00", plazo: 12, periodicidad: "mensual", metodo: "cuota_nivelada", fecha_estimada: "2026-12-01" };
+        const wrapper = render(completa);
+        expect(wrapper.text()).toContain("Captura: 6/6 datos obligatorios");
+        expect(wrapper.text()).not.toContain("Pendiente:");
+        expect(wrapper.findAll("li").some(item => item.text().includes("Destino"))).toBe(false);
+        expect(wrapper.text()).not.toContain("Destino:");
+    });
+    it("cuenta como pendientes los datos ausentes o con solo espacios", () => {
+        const wrapper = render({ producto_version_id: 3, monto: "  ", plazo: undefined, periodicidad: "mensual", metodo: "cuota_nivelada", fecha_estimada: "2026-12-01" });
+        expect(wrapper.text()).toContain("Captura: 4/6 datos obligatorios");
+        expect(wrapper.text()).toContain("Pendiente: Monto");
+        expect(wrapper.text()).toContain("Pendiente: Número de pagos");
+    });
+    it("muestra el destino en las condiciones solo cuando existe", () => {
+        const wrapper = render({ destino: "Compra de herramienta para el taller." });
+        expect(wrapper.findAll("p").map(item => item.text()).filter(text => text.startsWith("Destino:"))).toEqual(["Destino: Compra de herramienta para el taller."]);
+        expect(wrapper.text()).toContain("Captura: 0/6 datos obligatorios");
     });
     it("oculta acciones no autorizadas", () => {
         const wrapper = render({}, { update: false, assign: false, sic: false });
