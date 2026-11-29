@@ -231,7 +231,8 @@ test('un enlace abierto para cargar conserva su versión si otra persona la reci
     $pendiente = $this->cliente->documentos()->create([
         'tipo' => 'comprobante_domicilio', 'estado' => 'pendiente', 'es_actual' => true, 'version' => 1,
     ]);
-    $url = route('solicitudes.documentos.show', [$this->solicitud, $this->revision, $this->cliente, 'comprobante_domicilio', $pendiente, 'carga' => 'pendiente']);
+    $urlVersion = route('solicitudes.documentos.show', [$this->solicitud, $this->revision, $this->cliente, 'comprobante_domicilio', $pendiente]);
+    $url = $urlVersion.'?carga=pendiente';
     $this->actingAs($this->operador)->get($url)->assertInertia(fn (Assert $page) => $page
         ->where('documentoSolicitud.documento.id', $pendiente->id)->where('documentoSolicitud.accion', 'cargar'));
     foreach (['primera-copia.pdf', 'segunda-copia.pdf'] as $nombre) {
@@ -239,7 +240,15 @@ test('un enlace abierto para cargar conserva su versión si otra persona la reci
             'tipo' => 'comprobante_domicilio', 'archivo' => pdfChecklist($nombre),
         ])->assertSessionHasNoErrors();
     }
-    $this->get($url)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento.id', $pendiente->id)
+    $this->get($url)->assertRedirect($urlVersion);
+    $this->get($urlVersion)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento.id', $pendiente->id)
         ->where('documentoSolicitud.documento.nombre_original', 'primera-copia.pdf')
         ->where('documentoSolicitud.historico', true)->where('documentoSolicitud.accion', null));
+    $this->actingAs($this->admin)->post(route('solicitudes.resolver', $this->solicitud), [
+        'accion' => 'devolver', 'lock_version' => 1, 'responsable_id' => $this->admin->id,
+        'motivo' => 'Verificar la conservación de la evidencia original.',
+    ])->assertSessionHasNoErrors();
+    $this->actingAs($this->operador)->get($urlVersion)->assertInertia(fn (Assert $page) => $page
+        ->where('documentoSolicitud.documento.id', $pendiente->id)->where('documentoSolicitud.revision_vigente', false));
+    $this->get($url)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento', null));
 });

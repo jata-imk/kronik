@@ -45,16 +45,19 @@ class ClienteExpedienteController extends Controller
         $contexto->autorizar($solicitud, $revision, $cliente, $tipo, $documento);
         $revisionVigente = $contexto->revisionVigente($solicitud, $revision);
         $actual = $documentos->actual($cliente, $tipo->value);
-        if (! $documento && $revisionVigente && $actual) {
-            $destino = SolicitudDocumentoService::parametros($solicitud, $revision, $cliente, $tipo->value, $actual);
-            if ($actual->estado === ClienteDocumentoEstado::Pendiente && ! $actual->path) {
+        $cargaPendiente = request()->query('carga') === 'pendiente';
+        $seleccion = $documento ?? $actual;
+        $sinArchivo = $seleccion?->estado === ClienteDocumentoEstado::Pendiente && ! $seleccion->path;
+        if ($revisionVigente && $seleccion && (! $documento || ($cargaPendiente && ! $sinArchivo))) {
+            $destino = SolicitudDocumentoService::parametros($solicitud, $revision, $cliente, $tipo->value, $seleccion);
+            if ($sinArchivo) {
                 $destino['carga'] = 'pendiente';
             }
             request()->session()->keep('errors');
 
             return redirect()->route('solicitudes.documentos.show', $destino);
         }
-        if (! $revisionVigente && request()->query('carga') === 'pendiente') {
+        if (! $revisionVigente && $cargaPendiente) {
             $documento = null;
         }
         $historico = $documento !== null && $documento->id !== $actual?->id;

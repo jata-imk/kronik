@@ -90,7 +90,7 @@ El enlace abre **Documentos** con la revisión de origen, el tipo y la versión
 exacta cuando existe.
 La carga usa ese tipo y abre la versión recibida. Si ya se recibió un archivo
 al abrir un enlace de carga de la revisión activa, el servidor fija su versión
-en la URL. Si alguien sustituyó el documento mientras estaba abierto, el enlace
+en la URL de consulta. Si alguien sustituyó el documento mientras estaba abierto, el enlace
 conserva la versión anterior en lectura. Una revisión archivada conserva la
 consulta de la versión enlazada. Un enlace de carga de esa revisión conserva el
 faltante original. La gestión exige que la revisión siga activa.
