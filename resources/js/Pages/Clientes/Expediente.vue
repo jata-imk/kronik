@@ -829,6 +829,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                         @click="router.visit(route('solicitudes.create', { cliente_id: cliente.id }))"
                     />
                     <Button
+                        v-if="can.update"
                         label="Datos generales"
                         severity="contrast"
                         outlined

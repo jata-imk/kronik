@@ -43,6 +43,7 @@ test("resuelve dos requisitos documentales desde el mismo folio con permisos, te
     await expect(lector.getByRole("img", { name: /identificacion-sintetica/ })).toBeVisible();
     await lector.keyboard.press("Escape");
     await expect(lector.getByRole("button", { name: "Revisar documento" })).toHaveCount(0);
+    await expect(lector.getByRole("button", { name: "Datos generales" })).toHaveCount(0);
     await expect(lector.getByText("El responsable del expediente puede resolver el pendiente.")).toBeVisible();
     await volverConTeclado(lector, detalle);
     await lector.close();
