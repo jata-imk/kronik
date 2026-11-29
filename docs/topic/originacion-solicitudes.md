@@ -8,6 +8,7 @@ sus documentos específicos.
 
 - [Recorrido integral QA](../how-to/qa-credito-simple.md).
 - [Solicitudes, evaluación, aprobación y Mi trabajo](../reference/originacion-solicitudes.md).
+- [Resolver documentos desde el checklist](../reference/originacion-solicitudes.md#resolver-documentos-desde-el-checklist).
 - [Paquete contractual](../how-to/qa-paquete-contractual.md).
 - [Firma digitalizada](../how-to/qa-firma-digitalizada.md).
 - [Desembolso manual QA](../how-to/qa-desembolso.md).

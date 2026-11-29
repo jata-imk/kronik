@@ -1,15 +1,19 @@
 import { execFileSync } from "node:child_process";
-import { closeSync, existsSync, openSync, rmSync, writeFileSync } from "node:fs";
-import { resolve, dirname, basename } from "node:path";
+import { closeSync, existsSync, mkdirSync, openSync, rmSync, writeFileSync } from "node:fs";
+import { resolve, dirname, basename, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 export function e2eEnvironment() {
     const historical = process.env.E2E_HISTORICO_FIXTURES === "true";
+    const checklistDocumental = process.env.E2E_CHECKLIST_DOCUMENTAL === "true";
+    if (checklistDocumental && process.env.E2E_ORIGINACION_DUAL === "true") {
+        throw new Error("Ejecuta el checklist documental y el recorrido dual en bases E2E separadas.");
+    }
     if (historical && process.env.E2E_BULLET_FIXTURES === "true") {
         throw new Error("El recorrido histórico usa reloj real: desactiva E2E_BULLET_FIXTURES antes de iniciarlo.");
     }
-    const fresh = historical || process.env.E2E_FRESH_DATABASE === "true";
+    const fresh = historical || checklistDocumental || process.env.E2E_FRESH_DATABASE === "true";
     const cycle = historical || process.env.E2E_ORIGINACION_DUAL === "true" || process.env.E2E_BULLET_FIXTURES === "true";
     const localDatabase = fileURLToPath(
         new URL(fresh ? `../../storage/framework/testing/kronik-e2e-${randomUUID()}.sqlite` : "../../storage/framework/testing/kronik-e2e.sqlite", import.meta.url),
@@ -27,6 +31,7 @@ export function e2eEnvironment() {
         E2E_FRESH_DATABASE: fresh ? "true" : "false",
         E2E_BULLET_FIXTURES: process.env.E2E_BULLET_FIXTURES === "true" ? "true" : "false",
         E2E_ORIGINACION_DUAL: process.env.E2E_ORIGINACION_DUAL === "true" ? "true" : "false",
+        E2E_CHECKLIST_DOCUMENTAL: checklistDocumental ? "true" : "false",
         ORIGINACION_APROBACIONES_HABILITADAS: cycle ? "true" : "false",
         ORIGINACION_PAQUETES_QA_HABILITADOS: cycle ? "true" : "false",
         ORIGINACION_FIRMAS_QA_HABILITADAS: cycle ? "true" : "false",
@@ -103,6 +108,13 @@ export function prepareE2eDatabase(environment = e2eEnvironment()) {
     }
 
     const prepend = [];
+    if (environment.E2E_CHECKLIST_DOCUMENTAL === "true") {
+        const storage = environment.DB_DATABASE + ".files";
+        for (const directory of ["app/private", "framework/views", "framework/cache/data", "framework/sessions", "logs"]) {
+            mkdirSync(join(storage, directory), { recursive: true });
+        }
+        environment.LARAVEL_STORAGE_PATH = storage;
+    }
     if (environment.E2E_BULLET_FIXTURES === "true") {
         writeFileSync(resolve(root, "storage/framework/testing/bullet-e2e-clock.txt"), "2027-01-01T12:00:00-06:00\n");
         prepend.push("-d", `auto_prepend_file=${resolve(root, "tests/E2E/support/clock.php")}`);

@@ -7,13 +7,24 @@ vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: vi.fn() }) }));
 vi.mock("primevue/useconfirm", () => ({ useConfirm: () => ({ require: vi.fn() }) }));
 let wrapper;
 afterEach(() => { wrapper?.unmount(); forgetUnsavedChanges(); vi.restoreAllMocks(); });
-function render() {
+function render(documentoSolicitud = null) {
     wrapper = shallowMount(Expediente, {
-        props: { cliente: { id: 1, documentos: [] }, resumen: {}, opciones: { moneda: "MXN" }, can: {} },
+        props: { cliente: { id: 1, documentos: [] }, resumen: {}, opciones: { moneda: "MXN" }, can: {}, documentoSolicitud },
         global: { directives: { "empresa-operacion": {} }, stubs: { AppLayout: true } },
     });
     return wrapper.vm;
 }
+it("descarta la carga pendiente si el servidor ofrece sustituir otra versión", async () => {
+    const contexto = { tipo: "comprobante_domicilio", carga_url: "/carga", accion: "cargar" };
+    const vm = render(contexto);
+    vm.openDocumentUpload();
+    vm.documentForm.archivo = new File(["sintético"], "evidencia.pdf", { type: "application/pdf" });
+    await wrapper.setProps({ documentoSolicitud: {
+        ...contexto, carga_url: "/carga/2", accion: "sustituir", documento: { id: 2 },
+    } });
+    expect(vm.documentDialog).toBe(false);
+    expect(vm.documentForm.archivo).toBe(null);
+});
 it("abrir referencias y garantías existentes establece una base limpia", async () => {
     const vm = render();
     vm.openReference({ id: 2, tipo: "personal", nombre: "Referencia sintética", telefono: "5555555555" });

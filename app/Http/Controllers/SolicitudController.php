@@ -113,6 +113,7 @@ class SolicitudController extends Controller
 
         return Inertia::render('Solicitudes/Show', [
             'solicitud' => $solicitud,
+            'enfocarRequisitos' => request()->query('enfocar') === 'requisitos',
             'creditoId' => Gate::allows('viewAny', \App\Models\Credito::class) ? $solicitud->credito()->value('id') : null,
             'revision' => $revision,
             'dictamenes' => $dictamenes,

@@ -19,14 +19,29 @@ const solicitud = {
     producto_version_id: null, monto: null, plazo: null, periodicidad: null,
     metodo: null, destino: null, fecha_estimada: null, eventos: [],
 };
-function render(overrides = {}, can = { update: true, assign: true, sic: true }) {
+function render(overrides = {}, can = { update: true, assign: true, sic: true }, extra = {}) {
     return mount(Show, {
-        props: { solicitud: { ...solicitud, ...overrides }, can, responsables: [] },
+        attachTo: extra.enfocarRequisitos ? document.body : undefined,
+        props: { solicitud: { ...solicitud, ...overrides }, can, responsables: [], ...extra },
         global: { mocks: { route: (name) => name }, stubs: { AppLayout: layout, Button: button, Message: passthrough, Select: true, DataTable: true, Column: true } },
     });
 }
 
 describe("Detalle de solicitud", () => {
+    it("enfoca el checklist al volver y repite la primera acción documental autorizada", async () => {
+        const accion = { ruta: "solicitudes.documentos.show", parametros: {}, etiqueta: "Ver comprobante de domicilio" };
+        const wrapper = render({ estado: "en_revision" }, {}, {
+            enfocarRequisitos: true,
+            aprobacion: { requisitos: [
+                { clave: "documento_ine", cumplido: false },
+                { clave: "documento_comprobante_domicilio", cumplido: false, accion },
+            ] },
+        });
+        await wrapper.vm.$nextTick();
+        expect(document.activeElement.textContent).toContain("Requisitos para aprobación");
+        expect(wrapper.findAll("a").filter(link => link.text() === accion.etiqueta)).toHaveLength(2);
+        wrapper.unmount();
+    });
     it("describe el desembolso en la bitácora sin claves internas", () => {
         const wrapper = render({ estado: "desembolsada", eventos: [{ id: 1, tipo: "desembolso_qa", actor: { name: "Operador" }, created_at: "2026-09-29T12:00:00Z" }] });
         expect(wrapper.text()).toContain("Desembolso QA registrado");

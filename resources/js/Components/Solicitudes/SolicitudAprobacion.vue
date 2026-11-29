@@ -1,11 +1,19 @@
 <script setup>
 import { Link } from "@inertiajs/vue3";
 import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
-import { computed } from "vue";
+import { computed, ref } from "vue";
 const props = defineProps({ solicitud: Object, estado: Object, puedeAprobar: Boolean });
 const form = useForm({ motivo: "", lock_version: props.solicitud.lock_version });
 const pendientes = computed(() => props.estado?.requisitos.filter(item => !item.cumplido).length ?? 0);
 const cumplidos = computed(() => props.estado?.requisitos.filter(item => item.cumplido) ?? []);
+const titulo = ref(null);
+defineExpose({
+    enfocar() {
+        if (!titulo.value) return false;
+        titulo.value.focus();
+        return true;
+    },
+});
 function etiqueta(clave) {
     if (clave === 'persona_fisica') return 'Persona física e identidad fiscal';
     if (clave.endsWith('_vigente') && ['evaluacion_vigente', 'pld_vigente'].includes(clave)) return clave === 'pld_vigente' ? 'PLD sobre el expediente actual' : 'Evaluación sobre el expediente actual';
@@ -29,7 +37,7 @@ function aprobar() {
 </script>
 <template>
     <section v-if="estado && solicitud.estado === 'en_revision'" class="space-y-3 rounded border border-surface-200 p-4 dark:border-surface-700">
-        <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-lg font-semibold"><i class="pi pi-list-check mr-2 text-primary" aria-hidden="true" />Requisitos para aprobación</h2><span class="rounded-full bg-surface-100 px-3 py-1 text-sm dark:bg-surface-800">{{ pendientes ? `${pendientes} pendientes` : 'Requisitos completos' }}</span></div>
+        <div class="flex flex-wrap items-center justify-between gap-3"><h2 ref="titulo" tabindex="-1" class="text-lg font-semibold"><i class="pi pi-list-check mr-2 text-primary" aria-hidden="true" />Requisitos para aprobación</h2><span class="rounded-full bg-surface-100 px-3 py-1 text-sm dark:bg-surface-800">{{ pendientes ? `${pendientes} pendientes` : 'Requisitos completos' }}</span></div>
         <p>Se verifican nuevamente al confirmar. Un requisito cumplido no equivale a una aprobación ni a un desembolso.</p>
         <Message v-if="estado.evidencia?.sic?.uso === 'qa'" severity="warn" :closable="false">
             SIC sintético para aprobación QA · {{ estado.evidencia.sic.escenario }}.

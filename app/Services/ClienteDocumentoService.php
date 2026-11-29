@@ -8,6 +8,7 @@ use App\Enums\ClienteDocumentoTipo;
 use App\Models\Cliente;
 use App\Models\ClienteDocumento;
 use App\Models\User;
+use Closure;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -17,18 +18,30 @@ class ClienteDocumentoService
 {
     public function __construct(
         private readonly ActivityLogService $activityLog,
+        private readonly FechaEmpresa $fecha,
     ) {}
 
-    public function upload(Cliente $cliente, array $data, UploadedFile $file): ClienteDocumento
+    public function upload(Cliente $cliente, array $data, UploadedFile $file, ?string $accionSolicitud = null, ?Closure $verificarSolicitud = null): ClienteDocumento
     {
         $disk = 'local';
         $path = $file->store("clientes/{$cliente->id}/documentos", $disk);
 
         try {
-            return DB::transaction(function () use ($cliente, $data, $file, $disk, $path) {
+            return DB::transaction(function () use ($cliente, $data, $file, $disk, $path, $accionSolicitud, $verificarSolicitud) {
+                $verificarSolicitud?->__invoke();
                 $cliente = Cliente::query()->lockForUpdate()->findOrFail($cliente->id);
                 $tipo = ClienteDocumentoTipo::from($data['tipo']);
-                $reemplaza = $this->findReplacement($cliente, $tipo, $data['reemplaza_documento_id'] ?? null);
+                $reemplazaId = $data['reemplaza_documento_id'] ?? null;
+                if ($accionSolicitud !== null) {
+                    $reemplaza = $this->actual($cliente, $tipo->value, bloquear: true);
+                    if ($reemplaza?->id !== $reemplazaId || $this->accionPendiente($reemplaza) !== $accionSolicitud) {
+                        throw ValidationException::withMessages([
+                            'archivo' => 'El requisito documental cambió. Vuelve a la solicitud para consultar el pendiente actualizado.',
+                        ]);
+                    }
+                } else {
+                    $reemplaza = $this->findReplacement($cliente, $tipo, $reemplazaId);
+                }
 
                 if ($reemplaza && $reemplaza->estado === ClienteDocumentoEstado::Pendiente && ! $reemplaza->path) {
                     $reemplaza->update($this->fileAttributes($data, $file, $disk, $path));
@@ -69,11 +82,61 @@ class ClienteDocumentoService
         }
     }
 
-    public function changeStatus(ClienteDocumento $documento, ClienteDocumentoEstado $estado, User $reviewer, ?string $reason = null): ClienteDocumento
+    public function actual(Cliente $cliente, string $tipo, bool $bloquear = false): ?ClienteDocumento
     {
-        return DB::transaction(function () use ($documento, $estado, $reviewer, $reason) {
-            Cliente::query()->lockForUpdate()->findOrFail($documento->cliente_id);
+        return $cliente->documentos()->where('tipo', $tipo)->where('es_actual', true)
+            ->when($bloquear, fn ($query) => $query->lockForUpdate())
+            ->latest('version')->latest('id')->first();
+    }
+
+    public function archivoDisponible(?ClienteDocumento $documento): bool
+    {
+        if (! $documento?->path || ! $documento->disk) {
+            return false;
+        }
+
+        try {
+            return Storage::disk($documento->disk)->exists($documento->path);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    public function vigente(?ClienteDocumento $documento): bool
+    {
+        return ! $documento?->vence_en || $documento->vence_en->toDateString() >= $this->fecha->hoy()->toDateString();
+    }
+
+    public function accionPendiente(?ClienteDocumento $documento, ?bool $disponible = null): ?string
+    {
+        if (! $documento || ($documento->estado === ClienteDocumentoEstado::Pendiente && ! $documento->path)) {
+            return 'cargar';
+        }
+
+        if (! ($disponible ?? $this->archivoDisponible($documento)) || ! $this->vigente($documento)) {
+            return 'sustituir';
+        }
+
+        return match ($documento->estado) {
+            ClienteDocumentoEstado::Recibido => 'revisar',
+            ClienteDocumentoEstado::Validado => null,
+            default => 'sustituir',
+        };
+    }
+
+    public function changeStatus(ClienteDocumento $documento, ClienteDocumentoEstado $estado, User $reviewer, ?string $reason = null, ?Closure $verificarSolicitud = null): ClienteDocumento
+    {
+        return DB::transaction(function () use ($documento, $estado, $reviewer, $reason, $verificarSolicitud) {
+            $verificarSolicitud?->__invoke();
+            $cliente = Cliente::query()->lockForUpdate()->findOrFail($documento->cliente_id);
             $documento = ClienteDocumento::query()->lockForUpdate()->findOrFail($documento->id);
+
+            if ($verificarSolicitud && $documento->es_actual && ($this->actual($cliente, $documento->tipo->value, bloquear: true)?->id !== $documento->id
+                || $this->accionPendiente($documento) !== 'revisar')) {
+                throw ValidationException::withMessages([
+                    'estado' => 'El requisito documental cambió. Vuelve a la solicitud para consultar el pendiente actualizado.',
+                ]);
+            }
 
             return $this->changeLockedStatus($documento, $estado, $reviewer, $reason);
         });
@@ -83,7 +146,7 @@ class ClienteDocumentoService
     {
         if (! $documento->es_actual) {
             throw ValidationException::withMessages([
-                'estado' => 'Las versiones historicas no se pueden modificar.',
+                'estado' => 'Esta versión fue sustituida y solo está disponible para consulta.',
             ]);
         }
 
