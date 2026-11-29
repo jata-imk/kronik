@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\ActivityEvent;
 use App\Enums\ClienteDocumentoTipo;
+use App\Enums\ProductoVersionEstado;
 use App\Models\OriginacionPolitica;
 use App\Models\ProductoVersion;
 use App\Models\User;
@@ -21,10 +22,31 @@ class OriginacionPoliticaService
         return OriginacionPolitica::where('producto_version_id', $productoVersionId)->latest('numero')->first();
     }
 
+    /**
+     * Current policy of the most recent earlier version of the same product that has one.
+     * Only offered while the target version still has no policy of its own.
+     */
+    public function origenHerencia(ProductoVersion $version): ?OriginacionPolitica
+    {
+        if ($this->vigente($version->id) !== null) {
+            return null;
+        }
+        $anterior = ProductoVersion::where('producto_crediticio_id', $version->producto_crediticio_id)
+            ->where('numero', '<', $version->numero)
+            ->whereHas('politicaActual')
+            ->orderByDesc('numero')
+            ->first();
+
+        return $anterior ? $this->vigente($anterior->id)?->setRelation('productoVersion', $anterior) : null;
+    }
+
     public static function reglas(): array
     {
+        // Internal reference/folio is no longer captured for new policies (ADR 0049);
+        // historical values stay in their immutable conditions.
         return [
             'version_anterior' => 'required|integer|min:0',
+            'origen_politica_id' => 'nullable|integer|min:1',
             'modalidad' => ['required', Rule::in(['individual', 'dual'])],
             'sic' => ['required', Rule::in(['requerido', 'manual_permitido'])],
             'sic_apis' => ['exclude_unless:sic,requerido', 'required', 'array', 'min:1', 'max:3'],
@@ -34,22 +56,29 @@ class OriginacionPoliticaService
             'vigencia_dias' => 'required|integer|min:1|max:365',
             'documentos' => 'present|array|min:1|max:5',
             'documentos.*' => ['required', 'distinct', Rule::enum(ClienteDocumentoTipo::class)],
-            'referencia_validacion' => 'required|string|min:20|max:1000',
-            'criterio_capacidad' => 'required|string|min:20|max:1000',
+            'criterio_capacidad' => 'nullable|string|max:1000',
             'confirmacion' => 'accepted',
         ];
     }
 
+    /**
+     * Read contract shared by the product editor, the application form and the future stepper.
+     */
     public function resumen(ProductoVersion $version, User $actor, ?string $nombre = null): array
     {
         $politica = $version->relationLoaded('politicaActual') ? $version->politicaActual : $this->vigente($version->id);
         $nombre ??= $version->producto->nombre;
+        $retirada = $version->estado === ProductoVersionEstado::Retirada;
         $lee = Gate::forUser($actor)->allows('read productos-crediticios');
-        $gestiona = $lee && Gate::forUser($actor)->allows('manage origination productos-crediticios') && $version->estado !== \App\Enums\ProductoVersionEstado::Retirada;
+        $gestiona = $lee && Gate::forUser($actor)->allows('manage origination productos-crediticios') && ! $retirada;
+        $herencia = $gestiona && ! $politica ? $this->origenHerencia($version) : null;
 
         return [
-            'existe' => $politica !== null, 'numero' => $politica?->numero,
-            'mensaje' => $politica ? "Política actual {$politica->numero}." : 'Sin política de originación: se permite capturar y enviar, pero no aprobar solicitudes.',
+            'estado' => $politica ? 'vigente' : 'pendiente',
+            'existe' => $politica !== null, 'numero' => $politica?->numero, 'politica_id' => $politica?->id,
+            'version_retirada' => $retirada,
+            'herencia_disponible' => $herencia !== null,
+            'mensaje' => $politica ? "Política vigente {$politica->numero}." : 'Política pendiente: puedes capturar y enviar solicitudes, pero cada solicitud enviada sin política deberá devolverse y reenviarse para incorporar la política a una nueva revisión antes de aprobarla.',
             'ubicacion' => "Productos crediticios › {$nombre} › Versión de producto {$version->numero} › Política de originación",
             'siguiente' => $gestiona ? 'Configura la política y envía una nueva revisión de la solicitud cuando corresponda.' : 'Solicita al administrador de productos la configuración o revisión de la política.',
             'accion' => $lee ? ['ruta' => 'originacion-politicas.show', 'parametros' => ['version' => $version->id, 'modo' => $gestiona && ! $politica ? 'nueva' : 'consulta'], 'etiqueta' => $gestiona && ! $politica ? 'Configurar política' : 'Consultar política'] : null,
@@ -64,31 +93,60 @@ class OriginacionPoliticaService
 
         return DB::transaction(function () use ($producto, $data, $actor) {
             $producto = ProductoVersion::query()->lockForUpdate()->findOrFail($producto->id);
-            if ($producto->estado === \App\Enums\ProductoVersionEstado::Retirada) {
+            if ($producto->estado === ProductoVersionEstado::Retirada) {
                 throw ValidationException::withMessages(['politica' => 'No se pueden crear políticas en versiones retiradas. Su historia sigue disponible para consulta.']);
             }
-            if (($this->vigente($producto->id)?->numero ?? 0) !== (int) $data['version_anterior']) {
+            $vigente = $this->vigente($producto->id);
+            if (($vigente?->numero ?? 0) !== (int) $data['version_anterior']) {
                 throw ValidationException::withMessages(['politica' => 'La política cambió. Actualiza la página antes de guardar.']);
             }
+            $origen = isset($data['origen_politica_id']) ? $this->validarOrigen($producto, (int) $data['origen_politica_id'], $vigente) : null;
             if (Decimal::compare((string) $data['monto_maximo'], $producto->monto_maximo) > 0
                 || Decimal::compare((string) $data['monto_maximo'], $producto->monto_minimo) < 0) {
-                throw ValidationException::withMessages(['monto_maximo' => 'El límite debe estar dentro del rango de montos del producto.']);
+                $rango = $this->moneda($producto->monto_minimo).' a '.$this->moneda($producto->monto_maximo);
+                throw ValidationException::withMessages(['monto_maximo' => $origen
+                    ? 'El límite heredado ('.$this->moneda((string) $data['monto_maximo']).") está fuera del rango de esta versión ({$rango}). Ajústalo antes de guardar."
+                    : "El límite debe estar dentro del rango de montos del producto ({$rango})."]);
             }
-            unset($data['version_anterior'], $data['confirmacion']);
+            unset($data['version_anterior'], $data['confirmacion'], $data['origen_politica_id']);
             $data['monto_maximo'] = Decimal::round((string) $data['monto_maximo']);
             $data['vigencia_dias'] = (int) $data['vigencia_dias'];
+            $instrucciones = trim((string) ($data['criterio_capacidad'] ?? ''));
+            $data['criterio_capacidad'] = $instrucciones === '' ? null : $instrucciones;
             sort($data['documentos']);
             $politica = OriginacionPolitica::create([
                 'producto_version_id' => $producto->id,
-                'numero' => ($this->vigente($producto->id)?->numero ?? 0) + 1,
-                'creada_por' => $actor->id, 'condiciones' => $data,
+                'numero' => ($vigente?->numero ?? 0) + 1,
+                'creada_por' => $actor->id, 'origen_politica_id' => $origen?->id, 'condiciones' => $data,
                 'snapshot_hash' => hash('sha256', json_encode($data, JSON_THROW_ON_ERROR)),
             ]);
-            app(ActivityLogService::class)->log(ActivityEvent::OriginationPolicyCreated,
-                'Política de originación versionada', $producto->producto,
+            app(ActivityLogService::class)->log($origen ? ActivityEvent::OriginationPolicyInherited : ActivityEvent::OriginationPolicyCreated,
+                $origen ? 'Política de originación heredada de otra versión' : 'Política de originación versionada', $producto->producto,
                 ['related' => ['type' => 'originacion_politica', 'id' => $politica->id]], $actor);
 
             return $politica;
         });
+    }
+
+    private function validarOrigen(ProductoVersion $producto, int $origenId, ?OriginacionPolitica $vigente): OriginacionPolitica
+    {
+        if ($vigente !== null) {
+            throw ValidationException::withMessages(['origen_politica_id' => 'Heredar solo aplica a la primera política de una versión. Una política nueva en esta versión parte de la vigente.']);
+        }
+        $origen = OriginacionPolitica::with('productoVersion')->find($origenId);
+        $valido = $origen !== null
+            && $origen->productoVersion->producto_crediticio_id === $producto->producto_crediticio_id
+            && $origen->productoVersion->numero < $producto->numero
+            && $this->vigente($origen->producto_version_id)?->id === $origen->id;
+        if (! $valido) {
+            throw ValidationException::withMessages(['origen_politica_id' => 'La política de origen debe ser la vigente de una versión anterior de este producto. Actualiza la página y vuelve a elegir el origen.']);
+        }
+
+        return $origen;
+    }
+
+    private function moneda(string $importe): string
+    {
+        return '$'.number_format((float) $importe, 2, '.', ',').' MXN';
     }
 }

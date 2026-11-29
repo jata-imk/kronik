@@ -23,6 +23,58 @@ El alcance completo y las decisiones de producto permanecen en Notion.
 
 ## Estado actual
 
+### Entrega 4 · Política de originación dentro del producto
+
+- Corte del 29/11/2026. Rama `feat/originacion-politica-producto`, base `origin/main`
+  `062da45` (Entregas 1–3 integradas). [Tarea de Notion](https://app.notion.com/p/41361db7db7f811e8bbec7b48ca23e58),
+  sección «Especificación vigente · Entrega 4». Se trabajó en paralelo con la Entrega 6
+  (otro worktree); no se tocaron sus archivos.
+- Implementado: pestaña «Originación» de solo lectura en el editor de la versión
+  (`ProductoOriginacionTab`), con estado pendiente/vigente y enlace autorizado.
+  En la página de la política, perfiles «Individual · revisión manual» y «Dual · SIC
+  integrado» que solo preparan modalidad y SIC; «Heredar política anterior» para la
+  primera política de una versión, con aviso de límite fuera de rango antes de
+  guardar y confirmación propia que identifica origen y destino. Sin campo de
+  referencia en altas; la referencia histórica se consulta. «Instrucciones de
+  evaluación» opcional en «Opciones avanzadas» con `FieldHelp`. Aviso de envío sin
+  política en la captura (mensaje de `resumen()`, sin editar `Form.vue`) y en el
+  detalle junto a «Enviar a revisión». Contrato en
+  [originación](../reference/originacion-solicitudes.md#política-de-originación-dentro-del-producto-entrega-4);
+  decisión en [ADR 0049](../explanation/adr-0049-politica-originacion-en-producto.md).
+- Laravel y Vue aceptan los mismos datos: `referencia_validacion` fuera de las
+  reglas (no se persiste), `criterio_capacidad` `nullable|max:1000` y vacío como
+  `null`, `origen_politica_id` validado bajo bloqueo en el servicio.
+- Migración aditiva `2026_11_29_000000_add_origen_politica_id_to_originacion_politicas`
+  (nullable, FK restrictiva). Seeder E2E aislado `E2ePoliticaOriginacionSeeder` con
+  la bandera `E2E_POLITICA_ORIGINACION` y paso propio en CI. Sin variables nuevas.
+- Auditoría: nuevo `originacion.politica_inherited`, emitido en lugar de
+  `politica_created` al heredar (un evento por alta, `related` a la política creada,
+  sin condiciones ni textos). Perfiles e instrucciones no son acciones nuevas;
+  justificado en la [matriz](../reference/auditoria-eventos.md).
+- Estado para el stepper (Entrega 5): `OriginacionPoliticaService::resumen()` publica
+  `estado`, `politica_id`, `version_retirada` y `herencia_disponible`, además de los
+  campos previos; ver la tabla del contrato en la referencia.
+- Pruebas locales del 29/11/2026 sobre el árbol de trabajo: las regresiones de Pest
+  nuevas (`OriginacionPoliticaProductoTest`, 9 casos) cubren perfiles con
+  instrucciones vacías, permiso para confirmar, herencia v1/P2 → v2/P1 con tope
+  fuera de rango, orígenes inválidos, política nueva en la misma versión, versión
+  retirada, y envío sin política → configuración → devolución → reenvío →
+  aprobación sin instrucciones. Pest completo: 1045 pasadas y 2 omitidas
+  (48 730 aserciones). Vitest completo: 242 pasadas (78 archivos). Build correcto.
+- Playwright con SQLite aislada y `E2E_PORT=8016`: `politica-originacion` (3 casos:
+  pestaña y perfil dual con teclado y ayuda «?», herencia con tope fuera de rango y
+  referencia histórica, lector sin gestión a 390/768/1440 px en claro y oscuro).
+  `consulta-versiones`, `productos-crediticios` y `solicitudes` pasan (7 casos);
+  se ajustaron porque capturaban los campos retirados. Capturas:
+  [pestaña pendiente](../assets/politica-originacion/pestana-originacion-pendiente.png),
+  [herencia con tope fuera de rango](../assets/politica-originacion/herencia-tope-fuera-de-rango.png)
+  y [consulta a 390 px oscuro](../assets/politica-originacion/politica-consulta-390-oscuro.png).
+- Límites: los perfiles no traen valores operativos hasta que operación los apruebe.
+  La herencia ofrece solo la versión anterior más reciente con política. El aviso de
+  tope compara en el navegador con el rango de la versión; el servidor decide.
+- Siguiente paso: `/review medium`, PR, CI e integración. Después, desplegar y seguir
+  [los casos de QA](../how-to/qa-credito-simple.md#13-política-de-originación-dentro-del-producto).
+
 ### Entrega 3 · Destino del crédito opcional
 
 - Corte del 29/11/2026. Rama `feat/solicitudes-destino-opcional`, base `origin/main`

@@ -285,8 +285,8 @@ El catálogo muestra el número real de política actual, independiente del núm
 de versión del producto. El formulario permite seleccionar por `politica_id`
 exacto dentro de la versión, fuera de la página de historia; no lo sustituye por
 la actual. `modo=nueva` solo inicia captura cuando el servidor lo autoriza.
-Crear una revisión parte de la política actual y exige nueva confirmación y
-referencia interna. La ayuda explica los campos y sus restricciones existentes;
+Crear una revisión parte de la política actual y exige nueva confirmación; desde
+la Entrega 4 ya no pide referencia interna (ver la sección siguiente). La ayuda explica los campos y sus restricciones existentes;
 no prescribe umbrales financieros.
 
 El producto activo y vigente puede seleccionarse sin política: captura y envío
@@ -294,3 +294,75 @@ siguen permitidos; la aprobación exige política y demás requisitos vigentes.
 El catálogo, la captura y los requisitos muestran ubicación y enlace autorizado.
 Sin lectura de productos se indica pedir ayuda al administrador sin conceder acceso.
 Ver [contrato de consulta](consulta-edicion-historicos.md).
+
+## Política de originación dentro del producto (Entrega 4)
+
+Decisión: [ADR 0049](../explanation/adr-0049-politica-originacion-en-producto.md),
+que sustituye parcialmente [ADR 0014](../explanation/adr-0014-politicas-y-aprobacion-originacion.md).
+
+### Pestaña «Originación» del editor de versión
+
+El editor de cada versión del producto incluye la pestaña **Originación**, de solo
+lectura: muestra «Política pendiente» o «Política vigente N», el mensaje y la
+ubicación, y el enlace autorizado (`Configurar política` si el actor puede
+gestionarla y la versión no tiene política; `Consultar política` en los demás
+casos con lectura). Sin `read productos-crediticios` no hay enlace. Un producto
+nuevo indica que primero debe guardarse el borrador. Las versiones retiradas solo
+se consultan. La pestaña no modifica el formulario del producto: la política se
+captura y versiona en su página propia.
+
+### Alta de una política
+
+| Situación | Inicio del formulario | Registro |
+| --- | --- | --- |
+| Primera política de la versión | Perfil **Individual · revisión manual** (`individual` + `manual_permitido`) o **Dual · SIC integrado** (`dual` + `requerido`). Límite, vigencia, documentos, servicios SIC y tratamiento sin score quedan vacíos y se seleccionan explícitamente. | `origen_politica_id = null`; evento `originacion.politica_created`. |
+| Primera política con antecedente en una versión anterior del mismo producto | Además, **Heredar política anterior**: copia como borrador editable la vigente de la versión anterior más reciente con política, identificada como «Producto vN · Política M». | `origen_politica_id` = política de origen; evento `originacion.politica_inherited`. |
+| Nueva política en la misma versión | Precarga la vigente (sin perfiles ni herencia). | `origen_politica_id = null`; evento `originacion.politica_created`. |
+
+- El servidor valida el origen bajo bloqueo: debe ser la vigente de una versión
+  anterior del mismo producto y la versión destino no debe tener política.
+- Un límite fuera del rango de la versión se señala en Vue antes de guardar y
+  Laravel lo rechaza con «El límite heredado (…) está fuera del rango de esta
+  versión (…). Ajústalo antes de guardar.»
+- Cada alta exige su propia confirmación, conserva número, `creada_por`, fecha y
+  hash, y es inmutable. La consulta muestra autor, fecha, «confirmada al
+  registrar» y el origen cuando es heredada.
+- **Referencia interna/folio**: no se captura en altas nuevas; si llega en la
+  petición no se persiste. Las políticas anteriores la conservan y la consulta la
+  muestra como «Referencia interna (histórica)».
+- **Instrucciones de evaluación** (`condiciones.criterio_capacidad`): opcional en
+  «Opciones avanzadas», sin mínimo, hasta 1000 caracteres, con ayuda «?» operable
+  con teclado y toque. Vacío se guarda como `null`. Cuando existe, se muestra en
+  el dictamen de Evaluación y en el checklist de aprobación; la aprobación y el
+  dictamen aceptan políticas sin ese texto.
+
+### Envío sin política
+
+Capturar y enviar una solicitud sin política sigue permitido. La captura
+(`OriginacionAyuda`) y el detalle de la solicitud, junto a «Enviar a revisión»,
+advierten que después de configurar la política habrá que devolver y reenviar la
+solicitud para incorporarla a una nueva revisión antes de aprobar. La revisión
+enviada conserva `politica_originacion = null`; el requisito `politica` orienta al
+enlace autorizado.
+
+### Contrato de estado para el stepper (Entrega 5)
+
+`OriginacionPoliticaService::resumen(ProductoVersion, User)` es la única fuente del
+estado de la política de una versión. Se expone como `originacion` en cada versión
+del catálogo de productos (`CatalogoListadoService`), en las versiones ofrecidas
+por la captura de solicitudes y como prop `originacion` de `Solicitudes/Show`.
+
+| Clave | Contenido |
+| --- | --- |
+| `estado` | `pendiente` (sin política) o `vigente`. |
+| `existe`, `numero`, `politica_id` | Política vigente de la versión, si existe. |
+| `version_retirada` | La versión solo admite consulta. |
+| `herencia_disponible` | El actor puede gestionar y existe una política de una versión anterior para heredar. |
+| `mensaje`, `ubicacion`, `siguiente` | Textos en español para el usuario; `siguiente` depende del permiso. |
+| `accion` | Ruta y parámetros autorizados (`originacion-politicas.show`, `modo` `nueva` o `consulta`) o `null` sin lectura. |
+
+El stepper debe distinguir este estado del producto del estado de la revisión: la
+política aplicable a una solicitud es la conservada en su revisión
+(`snapshot.politica_originacion`) y los requisitos `politica` y
+`politica_vigente` de `SolicitudRequisitosService` indican si hay que devolver y
+reenviar. No debe inferir la política de la revisión desde `resumen()`.

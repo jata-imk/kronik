@@ -11,7 +11,7 @@ import SolicitudDictamenPanel from "@/Components/Solicitudes/SolicitudDictamenPa
 import SolicitudAprobacion from "@/Components/Solicitudes/SolicitudAprobacion.vue";
 import "../../../css/originacion.css";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
-const props = defineProps({ solicitud: Object, creditoId: Number, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, aprobacionVencida: Boolean, enfocarRequisitos: Boolean });
+const props = defineProps({ solicitud: Object, creditoId: Number, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, aprobacionVencida: Boolean, enfocarRequisitos: Boolean, originacion: { type: Object, default: null } });
 const estadoSolicitud = ref(null);
 const checklist = ref(null);
 const accionDocumental = computed(() => props.solicitud.estado === "en_revision"
@@ -88,6 +88,7 @@ function asignar() {
                 </section>
                 <section v-if="can.update && solicitudEditable(solicitud.estado)">
                     <Message v-for="(error, key) in envio.errors" :key="key" severity="error" :closable="false">{{ error }}</Message>
+                    <Message v-if="originacion?.estado === 'pendiente'" severity="warn" :closable="false" class="mb-3">Este producto aún no tiene política de originación. Puedes enviar, pero después de configurarla habrá que devolver y reenviar la solicitud para incorporar la política a una nueva revisión antes de aprobar.</Message>
                     <Button v-empresa-operacion="'originar'" label="Enviar a revisión" :loading="envio.processing" @click="enviar" />
                     <p class="mt-2 text-sm">Al enviar se congela la revisión y se validan las condiciones contra el producto vigente. No genera consultas SIC ni movimientos monetarios.</p>
                 </section>

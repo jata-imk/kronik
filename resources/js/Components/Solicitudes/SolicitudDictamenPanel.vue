@@ -109,7 +109,7 @@ watch(
         <form v-if="puedeRegistrar && solicitud.estado === 'en_revision' && (!actual || editando)" class="space-y-4" novalidate @submit.prevent="guardar">
             <Message severity="info" :closable="false">Revisa primero los documentos. Validarlos o sustituirlos después de dictaminar exige renovar ambos dictámenes. Un nuevo registro conserva el anterior como evidencia.</Message>
             <div v-if="instrucciones" class="rounded-lg border border-surface-200 p-3 text-sm dark:border-surface-700">
-                <p class="font-semibold">Criterio de la política</p>
+                <p class="font-semibold">Instrucciones de evaluación</p>
                 <p class="whitespace-pre-wrap">{{ instrucciones }}</p>
             </div>
             <aside v-if="antecedente" :aria-labelledby="id('antecedente')" class="rounded-lg bg-surface-50 p-3 dark:bg-surface-900">

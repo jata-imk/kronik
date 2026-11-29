@@ -1,6 +1,6 @@
 # ADR 0014: políticas versionadas y aprobación de originación
 
-- Estado: aceptado para el incremento P3
+- Estado: aceptado para el incremento P3; parcialmente sustituido por [ADR 0049](adr-0049-politica-originacion-en-producto.md) (referencia de validación y criterio mínimo)
 - Fecha: 2026-09-20
 
 ## Contexto

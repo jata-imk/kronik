@@ -352,9 +352,11 @@ Configura y registra en la hoja de prueba:
 - Regla de mora: **ambos intereses** o **moratorio sustituye al ordinario**.
   Si pruebas B + sustitución, la aplicación bloquea ciertos pagos parciales durante
   la gracia; no fuerces el caso ni cambies fechas para evadir el bloqueo.
-- Política de originación: documentos requeridos, modalidad individual/dual,
-  límite y vigencia de aprobación, regla de capacidad de pago y SIC requerido o
-  revisión manual permitida. Usa la modalidad elegida en 0.1: individual para la
+- Política de originación (pestaña **Originación** del editor de la versión →
+  **Configurar política**): documentos requeridos, modalidad individual/dual,
+  límite y vigencia de aprobación y SIC requerido o revisión manual permitida.
+  Puedes empezar con un perfil o heredar la política anterior; las
+  **Instrucciones de evaluación** son opcionales (ver 1.3). Usa la modalidad elegida en 0.1: individual para la
   primera corrida de una sola persona; dual para comprobar separación con otra
   persona aprobadora. Si exige SIC,
   selecciona los servicios admitidos y la regla para resultados sin score:
@@ -408,7 +410,7 @@ Puedes usar otros valores, anotándolos antes de empezar.
 | Otras comisiones | Ninguna periódica, financiada, descontada, opcional o de evento en esta primera corrida. |
 | Fiscalidad | Uso **Prueba / QA**; ordinario, moratorio y apertura gravados con tasa de ejemplo 16 % sobre importe íntegro de cada concepto. |
 | Anticipo | Permitir parcial; mínimo de capital anticipado $500; reducir plazo. Permitir liquidación anticipada. |
-| Política | Individual, evaluación manual permitida, límite $20,000, vigencia 7 días; documentos y criterio de capacidad documentados. |
+| Política | Perfil **Individual · revisión manual**, límite $20,000, vigencia 7 días y documentos seleccionados; instrucciones de evaluación opcionales. |
 | Fecha | El día real de la prueba en la zona de la institución; completar hasta desembolso sin cambiar de día. |
 
 Activa producto y configura su política antes de enviar la solicitud. En el
@@ -437,6 +439,33 @@ Para **reducir pago**, crea una versión/caso separado desde el principio.
   retirar la versión que todavía necesita tu solicitud en evaluación.
 - Si cambias la política mientras una solicitud está en revisión, devuelve y
   reenvía para capturar la política actual y renovar sus evidencias.
+
+### 1.3 Política de originación dentro del producto
+
+Casos de aceptación de la Entrega 4 ([referencia](../reference/originacion-solicitudes.md#política-de-originación-dentro-del-producto-entrega-4)).
+Registra fecha, entorno, usuario y resultado de cada caso.
+
+1. **Perfiles.** En una versión sin política abre la pestaña **Originación** y
+   pulsa **Configurar política**. Elige **Individual · revisión manual**: solo se
+   preparan modalidad y SIC. Selecciona límite, vigencia y documentos, deja vacías
+   las instrucciones y confirma. Repite en otra versión con **Dual · SIC
+   integrado** seleccionando servicios y tratamiento sin score. Con un usuario que
+   solo tiene `read productos-crediticios` comprueba que no aparecen perfiles ni
+   confirmación.
+2. **Herencia.** Con v1 y dos políticas (P1, P2), crea v2 con un monto máximo
+   menor que el límite de P2. En la política de v2 elige **Heredar política
+   anterior**: debe identificar «v1 · Política 2», copiar condiciones y señalar el
+   límite fuera de rango antes de guardar. Ajusta y confirma; la consulta muestra
+   «Heredada de … v1 · Política 2». En v2 crea otra política: parte de la vigente.
+   P1 y P2 conservan sus condiciones y, si existía, su referencia interna histórica.
+3. **Envío sin política.** Captura y envía una solicitud de un producto sin
+   política: la captura y el detalle advierten que habrá que devolver y reenviar.
+   Configura la política, comprueba el requisito pendiente, devuelve, reenvía,
+   registra Evaluación y PLD y aprueba con instrucciones vacías.
+4. **Retirada.** Consulta la política de una versión retirada: no se ofrecen
+   altas y la historia sigue disponible.
+5. **Accesibilidad.** Repite con teclado (perfiles, «Opciones avanzadas», ayuda
+   «?» y Escape) y a 390, 768 y 1440 px en claro y oscuro.
 
 ## 2. Preparar plantilla documental y cliente sintético
 

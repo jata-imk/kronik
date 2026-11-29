@@ -7,6 +7,7 @@ import { cambiarMetodos, versionParaConsulta } from "./versionForm";
 import { useListadoServidor } from "@/Composables/useListadoServidor";
 import ListadoPaginador from "@/Components/ListadoPaginador.vue";
 import OriginacionAyuda from "@/Components/Products/OriginacionAyuda.vue";
+import ProductoOriginacionTab from "@/Components/Products/ProductoOriginacionTab.vue";
 import PageHeader from "@/Components/PageHeader.vue";
 import PoliticaMoraEditor from "@/Components/Products/PoliticaMoraEditor.vue";
 import FinancialFieldHelp from "@/Components/Products/FinancialFieldHelp.vue";
@@ -739,7 +740,7 @@ watch(
                         <div class="mb-4"><h3 class="font-semibold">Versiones y vigencia</h3><p class="text-sm text-surface-500">Las versiones activadas son históricas e inmutables.</p></div>
                         <ListadoPaginador :metadata="page.props.versionesListado" page-name="versiones_page" per-page-name="versiones_por_pagina" />
                         <DataTable :value="selected.versiones" striped-rows scrollable :table-style="{ minWidth: '72rem' }">
-                            <Column header="Originación"><template #body="{ data }"><span>{{ data.originacion?.existe ? 'Política actual ' + data.originacion.numero : 'Sin política: impide aprobar' }}</span><Link :href="route('originacion-politicas.show', data.id)" class="block text-primary underline">Consultar política</Link></template></Column>
+                            <Column header="Originación"><template #body="{ data }"><span>{{ data.originacion?.existe ? 'Política vigente ' + data.originacion.numero : 'Política pendiente: impide aprobar' }}</span><Link :href="route('originacion-politicas.show', data.id)" class="block text-primary underline">Consultar política</Link></template></Column>
                             <Column header="Versión" style="width:16%"><template #body="{ data }"><div class="flex items-center gap-2"><Avatar :label="`v${data.numero}`" shape="circle" class="bg-primary-100 font-bold text-primary-700" /><ProductVersionStatus :state="data.estado" :used="data.usos_count > 0" /></div></template></Column>
                             <Column header="Condiciones"><template #body="{ data }"><p class="font-medium">{{ moneyCompact(data.monto_minimo) }} – {{ moneyCompact(data.monto_maximo) }}</p><p class="text-sm text-surface-500">{{ percent(data.tasa_ordinaria_anual) }} ordinaria · {{ data.dias_gracia_mora }} días de gracia</p></template></Column>
                             <Column header="Fiscalidad"><template #body="{ data }"><Button :label="data.fiscalidad ? (data.fiscalidad.uso === 'prueba' ? 'Prueba / QA' : 'Institucional') : 'Sin definir'" icon="pi pi-percentage" severity="secondary" size="small" class="whitespace-nowrap" :aria-label="`Ver fiscalidad versión ${data.numero}`" @click="showFiscalPolicy(data)" /></template></Column>
@@ -759,14 +760,15 @@ watch(
             </Drawer>
             <Dialog id="product-editor" :visible="editorVisible" @update:visible="$event ? (editorVisible = true) : closeEditor()" :header="editingVersion ? `${editorReadonly ? 'Consultar' : 'Editar'} versión ${editingVersion.numero}` : 'Nuevo producto crediticio'" modal maximizable :style="{ width: 'min(1080px, 96vw)' }">
                 <form v-if="editorVisible" class="space-y-5" @submit.prevent="submit">
-                    <OriginacionAyuda v-if="editingVersion" :info="editingVersion.originacion" consulta /><Message v-if="editorReadonly" severity="info" :closable="false">Consulta · {{ editingVersion.estado }} · {{ editingVersion.usos_count ? 'utilizada' : 'sin usos' }}. Los datos corresponden a esta versión. Las acciones de gestión están fuera de este formulario.</Message>
+                    <Message v-if="editorReadonly" severity="info" :closable="false">Consulta · {{ editingVersion.estado }} · {{ editingVersion.usos_count ? 'utilizada' : 'sin usos' }}. Los datos corresponden a esta versión. Las acciones de gestión están fuera de este formulario.</Message>
                     <p v-if="editorReadonly" class="text-sm">Moneda: {{ form.version.moneda ?? 'Sin registrar' }} · Vigencia: {{ displayDate(form.version.vigente_desde) }} · Motor: {{ form.version.snapshot?.motor_calculo_version ?? (form.version.estado === 'borrador' ? `${form.version.capacidades?.motor_calculo_version ?? configuracion.motor_calculo_version} · borrador` : 'Histórico sin marca') }}</p>
                     <div class="flex flex-col gap-3 rounded-xl bg-primary-50 p-4 dark:bg-primary-950/30 sm:flex-row sm:items-center sm:justify-between"><div><p class="font-semibold">Configuración segura y explicada</p><p class="text-sm text-surface-600 dark:text-surface-300">El borrador se congela al activarse. Usa los botones de ayuda para revisar cada concepto.</p></div><Button type="button" label="Guía financiera" icon="pi pi-book" text @click="helpGuideVisible = true" /></div>
                     <Tabs v-model:value="activeEditorTab">
                         <TabList>
-                            <Tab v-for="tab in [{v:'general',l:'Información'},{v:'condiciones',l:'Montos y tasas'},{v:'reglas',l:'Reglas'},{v:'comisiones',l:'Comisiones'},{v:'fiscalidad',l:'Fiscalidad'}]" :key="tab.v" :value="tab.v"><span class="flex items-center gap-2">{{ tab.l }}<Badge v-if="tabErrorCount(tab.v)" :value="tabErrorCount(tab.v)" severity="danger" /></span></Tab>
+                            <Tab v-for="tab in [{v:'general',l:'Información'},{v:'condiciones',l:'Montos y tasas'},{v:'reglas',l:'Reglas'},{v:'comisiones',l:'Comisiones'},{v:'fiscalidad',l:'Fiscalidad'},{v:'originacion',l:'Originación'}]" :key="tab.v" :value="tab.v"><span class="flex items-center gap-2">{{ tab.l }}<Badge v-if="tabErrorCount(tab.v)" :value="tabErrorCount(tab.v)" severity="danger" /></span></Tab>
                         </TabList>
                         <TabPanels>
+                            <TabPanel value="originacion"><ProductoOriginacionTab :version="editingVersion" /></TabPanel>
                             <TabPanel value="fiscalidad"><Message v-if="editorReadonly && !form.version.fiscalidad" severity="warn" :closable="false">Esta versión no conserva fiscalidad; no se asume exención ni configuración de prueba.</Message><ProductTaxPolicy v-if="form.version.fiscalidad" :readonly="editorReadonly" :version="form.version" :conceptos="conceptosComision" :errors="form.errors" /></TabPanel>
                             <TabPanel value="general"><div class="grid gap-4 pt-3 md:grid-cols-2">
                                 <div><div class="flex items-center"><label for="product-key" class="text-sm font-medium">Clave *</label><FinancialFieldHelp :title="help.key[0]" :description="help.key[1]" :example="help.key[2]" /></div><InputText :readonly="editorReadonly" id="product-key" v-model="form.clave" :invalid="!!error('clave')" :aria-invalid="!!error('clave')" fluid /><Message v-if="error('clave')" severity="error" size="small">{{ error('clave') }}</Message></div>

@@ -305,7 +305,7 @@ describe("Captura breve", () => {
     });
     it("muestra las instrucciones opcionales de la política solo cuando existen", () => {
         expect(render({ registros: [] }).text()).not.toContain(
-            "Criterio de la política",
+            "Instrucciones de evaluación",
         );
         expect(
             render({
@@ -313,6 +313,9 @@ describe("Captura breve", () => {
                 instrucciones: "Revisar ingresos y egresos.",
             }).text(),
         ).toContain("Revisar ingresos y egresos.");
+        expect(
+            render({ registros: [], instrucciones: "Revisar ingresos." }).text(),
+        ).toContain("Instrucciones de evaluación");
     });
     it("limpia el borrador al cambiar de solicitud o de revisión", async () => {
         const wrapper = render({ registros: [] });

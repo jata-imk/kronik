@@ -510,7 +510,7 @@ test('política requiere permisos confirmación datos explícitos y preserva his
     $this->seed(ModulesAndPermissionsSeeder::class);
     $user = actingAsSuperAdmin();
     $version = solicitudProducto($user->id);
-    $this->actingAs($user)->post(route('originacion-politicas.store', $version), [])->assertSessionHasErrors(['modalidad', 'sic', 'vigencia_dias', 'referencia_validacion']);
+    $this->actingAs($user)->post(route('originacion-politicas.store', $version), [])->assertSessionHasErrors(['modalidad', 'sic', 'vigencia_dias', 'monto_maximo', 'documentos', 'confirmacion'])->assertSessionDoesntHaveErrors(['referencia_validacion', 'criterio_capacidad']);
     expect(session('errors')->first('modalidad'))->toBe('El campo modalidad de aprobación es obligatorio.');
     $this->post(route('originacion-politicas.store', $version), politicaSolicitudDatos())->assertSessionHasNoErrors();
     $politica = \App\Models\OriginacionPolitica::firstOrFail();

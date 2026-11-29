@@ -64,6 +64,7 @@ enum ActivityEvent: string
     case ApplicationCancelled = 'solicitud.cancelled';
     case ApplicationAssessmentRecorded = 'solicitud.assessment_recorded';
     case OriginationPolicyCreated = 'originacion.politica_created';
+    case OriginationPolicyInherited = 'originacion.politica_inherited';
     case ApplicationApproved = 'solicitud.approved';
     case ApplicationSignatureReceived = 'solicitud.signature_received';
     case ApplicationSignatureReviewed = 'solicitud.signature_reviewed';
@@ -192,6 +193,7 @@ enum ActivityEvent: string
             self::ApplicationCancelled => 'Solicitud cancelada',
             self::ApplicationAssessmentRecorded => 'Revisión especializada registrada',
             self::OriginationPolicyCreated => 'Política de originación versionada',
+            self::OriginationPolicyInherited => 'Política de originación heredada de otra versión',
             self::ApplicationApproved => 'Solicitud aprobada',
             self::ApplicationSignatureReceived => 'Copia firmada recibida',
             self::ApplicationSignatureReviewed => 'Firma revisada',

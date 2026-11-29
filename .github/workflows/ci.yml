@@ -163,6 +163,11 @@ jobs:
           E2E_ORIGINACION_DUAL: "true"
         run: npm run test:e2e -- solicitudes-dual.spec.js
 
+      - name: Verify origination policy inside the product end to end
+        env:
+          E2E_POLITICA_ORIGINACION: "true"
+        run: npm run test:e2e -- politica-originacion.spec.js --output=test-results-politica
+
       - name: Verify client generic RFC capture end to end
         run: npm run test:e2e -- clientes-rfc-genericos.spec.js --output=test-results-rfc
 
@@ -184,4 +189,5 @@ jobs:
             test-results-rfc/
             test-results-historico/
             test-results-calendario/
+            test-results-politica/
           retention-days: 7

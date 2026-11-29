@@ -17,6 +17,7 @@ sus documentos específicos.
 
 - [ADR 0010: originación por revisiones](../explanation/adr-0010-originacion-integrada.md).
 - [ADR 0014: políticas y aprobación](../explanation/adr-0014-politicas-y-aprobacion-originacion.md).
+- [ADR 0049: política dentro del producto, perfiles y herencia](../explanation/adr-0049-politica-originacion-en-producto.md).
 - [ADR 0015: paquete inmutable](../explanation/adr-0015-paquete-contractual-qa.md).
 
 ## Seguimiento y temas relacionados
