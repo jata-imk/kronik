@@ -27,7 +27,7 @@ El alcance completo y las decisiones de producto permanecen en Notion.
 
 - Corte del 28/11/2026. Rama `feat/solicitudes-checklist-documental`, base
   `217acef`, código verificado en `61d9879`. [Tarea de Notion](https://app.notion.com/p/42761db7db7f815e9f63ed56c8c4598b).
-  [PR #99 en borrador](https://github.com/jata-imk/kronik/pull/99).
+  [PR #99](https://github.com/jata-imk/kronik/pull/99).
 - Implementado el acceso desde la revisión a cualquier tipo requerido por la
   política conservada, con carga, revisión o consulta según estado y permiso.
   El regreso solicita el mismo folio al servidor y enfoca los requisitos.
@@ -48,13 +48,17 @@ El alcance completo y las decisiones de producto permanecen en Notion.
   hallazgos abiertos. La sustitución concurrente se verificó
   por intercalado en SQLite. Queda la comprobación con dos sesiones en MySQL
   de QA.
-- Integración en `main`, despliegue y validación en QA pendientes. No requiere
-  migraciones, seeders operativos ni configuración de producción.
-- Siguiente paso. Confirmar los checks de la PR #99, pasarla a revisión y
-  seguir el flujo de integración. Después de desplegar en QA, usar una solicitud
-  sintética en revisión con INE recibida y comprobante de domicilio faltante.
-  Repetir con operador y lector, incluida la sustitución desde otra sesión.
-  Registrar fecha, folio sintético y resultado en esta nota y en Notion.
+- Integrado en `main` el 28/11/2026 mediante el
+  [commit `91ced4a`](https://github.com/jata-imk/kronik/commit/91ced4a3107f4893164e1f6af960d0d060c4d6fe).
+  [CI de la PR #99 aprobado](https://github.com/jata-imk/kronik/actions/runs/46226611389).
+- Despliegue y validación en QA pendientes. La entrega no requiere migraciones,
+  seeders operativos ni configuración de producción.
+- Tras desplegar en QA, probar con una solicitud sintética en revisión con
+  INE recibida y comprobante de domicilio faltante. Repetir con operador y
+  lector, incluida la sustitución desde otra sesión. Registrar fecha, folio
+  sintético y resultado en esta nota y en Notion.
+- Continuidad del roadmap. La [Entrega 2 · Evaluación y PLD con captura breve](https://app.notion.com/p/42761db7db7f8119bf52c48d59d524ab)
+  parte del `main` remoto con la Entrega 1 integrada.
 
 ### Seguimiento previo del backlog
 
