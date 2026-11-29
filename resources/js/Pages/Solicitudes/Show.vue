@@ -23,7 +23,9 @@ watch([() => props.enfocarRequisitos, checklist, estadoSolicitud], ([enfocar, re
 const envio = useForm({ lock_version: props.solicitud.lock_version });
 const assignment = useForm({ lock_version: props.solicitud.lock_version, responsable_id: props.solicitud.responsable_id });
 const choices = useOpcionesRemotas(() => [...(props.responsables ?? []), ...(props.solicitud.responsable ? [props.solicitud.responsable] : [])], () => route("solicitudes.responsables.index", props.solicitud.id), () => assignment.responsable_id);
-const campos = { producto_version_id: "Producto y versión", monto: "Monto", plazo: "Número de pagos", periodicidad: "Periodicidad", metodo: "Amortización", destino: "Destino", fecha_estimada: "Fecha estimada" };
+// Required capture only: destino is optional and shown with the conditions when present.
+const campos = { producto_version_id: "Producto y versión", monto: "Monto", plazo: "Número de pagos", periodicidad: "Periodicidad", metodo: "Amortización", fecha_estimada: "Fecha estimada" };
+const totalCampos = Object.keys(campos).length;
 const completos = computed(() => Object.keys(campos).filter((k) => props.solicitud[k] !== null && props.solicitud[k] !== "").length);
 const actualizando = ref(false);
 const actualizacion = ref("");
@@ -64,7 +66,7 @@ function asignar() {
                     <h2 ref="estadoSolicitud" tabindex="-1" class="text-lg font-semibold">{{ solicitudEstados[solicitud.estado]?.label }}</h2>
                     <p>Responsable: {{ solicitud.responsable.name }}</p>
                     <p>Siguiente paso: {{ solicitudEstados[solicitud.estado]?.siguiente }}</p>
-                    <p class="mt-3">Captura: {{ completos }}/7 datos. No representa avance de aprobación.</p>
+                    <p class="mt-3">Captura: {{ completos }}/{{ totalCampos }} datos obligatorios. No representa avance de aprobación.</p>
                     <ul class="mt-3 grid gap-2 md:grid-cols-2"><li v-for="(label, field) in campos" :key="field" class="flex items-center gap-2"><i :class="solicitud[field] !== null && solicitud[field] !== '' ? 'pi pi-check-circle text-green-600' : 'pi pi-clock text-amber-600'" aria-hidden="true" /><span><span class="sr-only">{{ solicitud[field] !== null && solicitud[field] !== '' ? 'Completo:' : 'Pendiente:' }}</span> {{ label }}</span></li></ul>
                 </section>
                 <div class="flex flex-wrap gap-4">
@@ -80,7 +82,7 @@ function asignar() {
                     <h2 class="text-lg font-semibold">Condiciones solicitadas</h2>
                     <p>Producto: {{ solicitud.producto_version?.producto?.nombre ?? "Pendiente" }} · Monto: {{ solicitud.monto == null ? "Pendiente" : money(solicitud.monto) }} MXN</p>
                     <p>{{ solicitud.plazo ?? "—" }} pagos · {{ solicitud.periodicidad ?? "Periodicidad pendiente" }} · Fecha estimada: {{ solicitud.fecha_estimada ?? "Pendiente" }}</p>
-                    <p class="whitespace-pre-wrap">{{ solicitud.destino }}</p>
+                    <p v-if="solicitud.destino" class="whitespace-pre-wrap">Destino: {{ solicitud.destino }}</p>
                 </section>
                 <section v-if="can.update && solicitudEditable(solicitud.estado)">
                     <Message v-for="(error, key) in envio.errors" :key="key" severity="error" :closable="false">{{ error }}</Message>

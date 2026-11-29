@@ -16,7 +16,9 @@
         <p>Calendario crediticio, versión {{ $snapshot['tabla']['calendario_crediticio']['version_id'] }}. Cuando la fecha original es inhábil, el vencimiento y el cierre del periodo se trasladan al siguiente día hábil.</p>
     @endif
     <p>Monto: ${{ number_format((float) $snapshot['tabla']['monto'], 2) }} MXN · {{ $snapshot['tabla']['plazo'] }} periodos · {{ $snapshot['tabla']['periodicidad'] }} · {{ $snapshot['tabla']['metodo'] }}</p>
-    <p>Destino: {{ $snapshot['condiciones']['destino'] }}</p>
+    @if (filled($snapshot['condiciones']['destino'] ?? null))
+        <p>Destino: {{ $snapshot['condiciones']['destino'] }}</p>
+    @endif
     <p>Producto versión {{ $snapshot['producto']['numero'] }} · Tasa ordinaria anual: {{ $snapshot['producto']['tasa_ordinaria_anual'] }}% · Tasa moratoria anual: {{ $snapshot['producto']['tasa_moratoria_anual'] }}% · Días de gracia configurados: {{ $snapshot['producto']['dias_gracia_mora'] }}.</p>
     <p>Convención: {{ $snapshot['producto']['reglas']['convencion_interes'] }}. Esta tabla proyecta curso normal, sin atraso.</p>
     @php($reglasAnticipo = $snapshot['producto']['reglas'])

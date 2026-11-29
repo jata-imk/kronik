@@ -532,12 +532,24 @@ ya no habilita consultas/aprobaciones que requieran ese consentimiento.
 Como capturista, selecciona la sucursal QA y crea una solicitud para el cliente
 sintético. Puedes abrirla desde el detalle del cliente o buscarlo al crearla.
 Selecciona la versión de producto preparada y captura importe, periodicidad,
-número de pagos, método, fecha estimada de disposición y destino. Si planeas llegar
+número de pagos, método y fecha estimada de disposición; el destino es opcional. Si planeas llegar
 al desembolso en esta misma sesión, selecciona **la fecha de hoy en la zona horaria
 de la institución** y termina aprobación, contrato y firma antes de que cambie el
 día. El desembolso exige coincidencia exacta con esa fecha firmada; no admite fecha
 retroactiva. Si el día cambió, devuelve y rehace la revisión, aprobación, contrato
 y firma con la nueva fecha.
+
+Para el destino del crédito ([contrato](../reference/originacion-solicitudes.md#destino-del-crédito)):
+
+- Envía una solicitud sin destino: el detalle marca 6/6 datos obligatorios, no
+  muestra «Destino:» y la revisión 1 se genera. Devuélvela, corrige otro dato y
+  reenvía: la revisión 2 también queda sin destino.
+- En otra solicitud, captura el destino tras una devolución y reenvía. Comprueba
+  que el detalle lo muestra y que la revisión anterior conserva su valor original.
+- Intenta enviar con destino vacío y otro dato pendiente (por ejemplo, la fecha):
+  el mensaje señala ese dato, no el destino.
+- Abre la ayuda «?» con Enter y ciérrala con Escape; el foco vuelve al botón. En
+  un teléfono o a 390 px, tócala y confirma que no hay desplazamiento horizontal.
 
 Al guardar borrador, verifica que aún no aparezca como tarea de evaluación ni permita
 aprobar. Revisa el resumen de requisitos pendientes, asigna responsable activo y

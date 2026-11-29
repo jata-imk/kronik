@@ -60,7 +60,7 @@ for (const policy of ["periodicos", "al_vencimiento"]) {
         await page.getByRole("combobox", { name: "Amortización", exact: true }).click();
         await page.getByRole("option", { name: "Bullet", exact: true }).click();
         await page.getByLabel("Fecha estimada de desembolso").fill("2027-01-01");
-        await page.getByLabel("Destino del crédito").fill("Ciclo Bullet sintético aislado.");
+        await page.getByLabel("Destino del crédito", { exact: true }).fill("Ciclo Bullet sintético aislado.");
         await page.getByRole("button", { name: "Guardar borrador", exact: true }).click();
         await expect(page).toHaveURL(/\/solicitudes\/\d+$/);
         await page.getByRole("button", { name: "Enviar a revisión", exact: true }).click();

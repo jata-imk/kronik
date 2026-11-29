@@ -388,7 +388,7 @@ test('paquete genera anexo marcado usando snapshot y no regenera el original', f
     $cliente->update(['primer_nombre' => 'Cambió después']);
     $job = new \App\Jobs\GenerarDocumentoPdf($paquete->documento->id);
     $job->handle(app(\App\Services\Documentos\DocumentoRenderService::class), app(\App\Services\ActivityLogService::class));
-    expect($renderer->captured['bodyHtml'])->toContain('Proyección fiscal QA congelada', 'Total con impuestos', 'Desglose fiscal por periodo y concepto')->not->toContain('Cambió después')
+    expect($renderer->captured['bodyHtml'])->toContain('Proyección fiscal QA congelada', 'Total con impuestos', 'Desglose fiscal por periodo y concepto', 'Destino: Compra de herramienta.')->not->toContain('Cambió después')
         ->and($renderer->captured['headerHtml'])->toContain('sin validez contractual')
         ->and($renderer->captured['options']['marca_agua'])->toBe('QA — SIN VALIDEZ CONTRACTUAL');
     $documento = $paquete->documento->fresh();
@@ -733,6 +733,132 @@ test('devolver corregir y reenviar conserva ambas revisiones y cifra el motivo',
     assertDomainAudit(['solicitud.created', 'solicitud.updated', 'solicitud.submitted', 'solicitud.returned'], $user, $solicitud->sucursal_id, [$payload['motivo']]);
     $this->assertDatabaseCount('producto_version_usos', 2);
     expect(json_encode($solicitud->eventos()->get()->toArray()))->not->toContain($payload['motivo']);
+});
+
+function solicitudDatosSinDestino(Cliente $cliente, \App\Models\ProductoVersion $producto): array
+{
+    $datos = solicitudDatos($cliente, $producto);
+    unset($datos['destino']);
+
+    return $datos;
+}
+
+function devolverSolicitudPrueba($test, Solicitud $solicitud, int $lockVersion, int $responsableId): void
+{
+    $test->post(route('solicitudes.resolver', $solicitud), ['accion' => 'devolver', 'lock_version' => $lockVersion,
+        'responsable_id' => $responsableId, 'motivo' => 'Ajustar las condiciones capturadas.'])->assertSessionHasNoErrors();
+}
+
+test('recorrido sin destino crea edita envía devuelve y reenvía con destino nulo en cada revisión', function () {
+    $user = actingAsSuperAdmin();
+    $cliente = Cliente::factory()->create(['sucursal_id' => $user->current_sucursal_id]);
+    $this->actingAs($user)->post(route('solicitudes.store'), [...solicitudDatosSinDestino($cliente, solicitudProducto($user->id)), 'plazo' => 6])
+        ->assertSessionHasNoErrors();
+    $solicitud = Solicitud::firstOrFail();
+    $this->put(route('solicitudes.update', $solicitud), ['lock_version' => 0, 'plazo' => 12, 'destino' => ''])->assertSessionHasNoErrors();
+    expect($solicitud->fresh()->destino)->toBeNull();
+    $this->post(route('solicitudes.enviar', $solicitud), ['lock_version' => 1])->assertSessionHasNoErrors();
+    devolverSolicitudPrueba($this, $solicitud, 2, $user->id);
+    $this->put(route('solicitudes.update', $solicitud), ['lock_version' => 3, 'plazo' => 18, 'destino' => '   '])->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.enviar', $solicitud), ['lock_version' => 4])->assertSessionHasNoErrors();
+
+    $revisiones = $solicitud->revisiones()->orderBy('numero')->get();
+    expect($solicitud->fresh()->estado)->toBe(SolicitudEstado::EnRevision)
+        ->and($revisiones->pluck('numero')->all())->toBe([1, 2])
+        ->and($revisiones->map(fn ($revision) => $revision->snapshot['condiciones']['plazo'])->all())->toEqual([12, 18]);
+    foreach ($revisiones as $revision) {
+        expect($revision->snapshot['condiciones'])->toHaveKey('destino')
+            ->and($revision->snapshot['condiciones']['destino'])->toBeNull();
+    }
+    $this->assertDatabaseCount('producto_version_usos', 2);
+    expect($solicitud->eventos()->orderBy('id')->pluck('tipo')->all())
+        ->toBe(['creada', 'borrador_actualizado', 'enviada', 'devuelta', 'borrador_actualizado', 'enviada']);
+    assertDomainAudit(['solicitud.created', 'solicitud.updated', 'solicitud.submitted', 'solicitud.returned'], $user, $solicitud->sucursal_id);
+    expect(\App\Models\Activity::where('event', 'solicitud.submitted')->count())->toBe(2);
+    $this->get(route('solicitudes.show', $solicitud))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('solicitud.destino', null)->where('revision.numero', 2));
+});
+
+test('destino capturado tras una devolución conserva el valor de cada revisión y admite quitarlo', function () {
+    $user = actingAsSuperAdmin();
+    $cliente = Cliente::factory()->create(['sucursal_id' => $user->current_sucursal_id]);
+    $this->actingAs($user)->post(route('solicitudes.store'), solicitudDatosSinDestino($cliente, solicitudProducto($user->id)))->assertSessionHasNoErrors();
+    $solicitud = Solicitud::firstOrFail();
+    $this->post(route('solicitudes.enviar', $solicitud), ['lock_version' => 0])->assertSessionHasNoErrors();
+    $primera = $solicitud->revisiones()->firstOrFail()->snapshot;
+    devolverSolicitudPrueba($this, $solicitud, 1, $user->id);
+    $this->put(route('solicitudes.update', $solicitud), ['lock_version' => 2, 'destino' => 'Compra de herramienta para el taller.'])->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.enviar', $solicitud), ['lock_version' => 3])->assertSessionHasNoErrors();
+    $segunda = $solicitud->revisiones()->where('numero', 2)->firstOrFail()->snapshot;
+    devolverSolicitudPrueba($this, $solicitud, 4, $user->id);
+    $this->put(route('solicitudes.update', $solicitud), ['lock_version' => 5, 'destino' => ''])->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.enviar', $solicitud), ['lock_version' => 6])->assertSessionHasNoErrors();
+
+    $revisiones = $solicitud->revisiones()->orderBy('numero')->get();
+    expect($revisiones->map(fn ($revision) => $revision->snapshot['condiciones']['destino'])->all())
+        ->toBe([null, 'Compra de herramienta para el taller.', null])
+        ->and($revisiones[0]->snapshot)->toBe($primera)
+        ->and($revisiones[1]->snapshot)->toBe($segunda)
+        ->and($solicitud->fresh()->destino)->toBeNull();
+    $this->assertDatabaseCount('producto_version_usos', 3);
+});
+
+test('destino conserva su límite de longitud con mensaje en español', function () {
+    $user = actingAsSuperAdmin();
+    $cliente = Cliente::factory()->create(['sucursal_id' => $user->current_sucursal_id]);
+    $mensaje = 'El campo destino del crédito no debe exceder 2000 caracteres.';
+    $this->actingAs($user)->post(route('solicitudes.store'), ['cliente_id' => $cliente->id, 'clave_creacion' => (string) Str::uuid(), 'destino' => str_repeat('a', 2001)])
+        ->assertSessionHasErrors(['destino' => $mensaje]);
+    expect(session('errors')->first('destino'))->not->toContain('validation.');
+    $this->assertDatabaseCount('solicitudes', 0);
+    $this->post(route('solicitudes.store'), ['cliente_id' => $cliente->id, 'clave_creacion' => (string) Str::uuid(), 'destino' => str_repeat('ñ', 2000)])
+        ->assertSessionHasNoErrors();
+    $solicitud = Solicitud::firstOrFail();
+    $this->put(route('solicitudes.update', $solicitud), ['lock_version' => 0, 'destino' => str_repeat('b', 2001)])
+        ->assertSessionHasErrors(['destino' => $mensaje]);
+    expect($solicitud->fresh()->destino)->toBe(str_repeat('ñ', 2000))
+        ->and($solicitud->fresh()->lock_version)->toBe(0);
+});
+
+test('envío sin destino todavía exige los demás datos requeridos', function () {
+    $user = actingAsSuperAdmin();
+    $cliente = Cliente::factory()->create(['sucursal_id' => $user->current_sucursal_id]);
+    $datos = solicitudDatosSinDestino($cliente, solicitudProducto($user->id));
+    $fecha = $datos['fecha_estimada'];
+    unset($datos['fecha_estimada']);
+    $this->actingAs($user)->post(route('solicitudes.store'), $datos)->assertSessionHasNoErrors();
+    $solicitud = Solicitud::firstOrFail();
+    $this->post(route('solicitudes.enviar', $solicitud), ['lock_version' => 0])
+        ->assertSessionHasErrors(['fecha_estimada' => 'Completa este dato antes de enviar la solicitud a revisión.'])
+        ->assertSessionDoesntHaveErrors('destino');
+    expect($solicitud->fresh()->estado)->toBe(SolicitudEstado::Borrador);
+    $this->assertDatabaseCount('solicitud_revisiones', 0);
+    $this->put(route('solicitudes.update', $solicitud), ['lock_version' => 0, 'fecha_estimada' => $fecha])->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.enviar', $solicitud), ['lock_version' => 1])->assertSessionHasNoErrors();
+    expect($solicitud->revisiones()->firstOrFail()->snapshot['condiciones']['destino'])->toBeNull();
+});
+
+test('aprobación y anexo contractual avanzan sin destino y omiten la línea vacía', function () {
+    [, $solicitud, , , , , $data] = prepararSolicitudConContrato($this, datos: ['destino' => null]);
+    expect($solicitud->estado)->toBe(SolicitudEstado::Aprobada)
+        ->and($solicitud->revisiones()->firstOrFail()->snapshot['condiciones']['destino'])->toBeNull();
+    $this->post(route('solicitudes.paquete.store', $solicitud), $data)->assertSessionHasNoErrors();
+    $paquete = \App\Models\SolicitudPaquete::firstOrFail();
+    $renderer = new class implements \App\Contracts\DocumentoPdfRenderer
+    {
+        public string $body = '';
+
+        public function render(string $bodyHtml, ?string $headerHtml = null, ?string $footerHtml = null, array $options = []): string
+        {
+            $this->body = $bodyHtml;
+
+            return '%PDF-sin-destino';
+        }
+    };
+    $this->instance(\App\Contracts\DocumentoPdfRenderer::class, $renderer);
+    (new \App\Jobs\GenerarDocumentoPdf($paquete->documento->id))
+        ->handle(app(\App\Services\Documentos\DocumentoRenderService::class), app(\App\Services\ActivityLogService::class));
+    expect($renderer->body)->toContain('Condiciones y simulación conservadas')->not->toContain('Destino:');
 });
 
 test('cancelación es terminal y sale de pendientes sin borrar evidencia', function () {

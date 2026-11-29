@@ -41,8 +41,9 @@ const product = (id, metodo, maximo = 24) => ({
         },
     },
 });
-function render() {
+function render(extraStubs = {}, attach = false) {
     return mount(Form, {
+        attachTo: attach ? document.body : undefined,
         props: {
             capacidadesCredito: {},
             productos: [
@@ -77,6 +78,7 @@ function render() {
                 Button: true,
                 InputNumber: true,
                 Textarea: true,
+                ...extraStubs,
             },
         },
     });
@@ -124,5 +126,70 @@ describe("capacidades de solicitud", () => {
         expect(wrapper.text()).not.toContain(
             "Intereses al vencimiento. Sin capitalización",
         );
+    });
+});
+const popover = {
+    emits: ["show", "hide"],
+    data: () => ({ open: false }),
+    methods: {
+        toggle() {
+            this.open = !this.open;
+            this.$emit(this.open ? "show" : "hide");
+        },
+        hide() {
+            this.open = false;
+            this.$emit("hide");
+        },
+    },
+    template: '<div v-if="open"><slot /></div>',
+};
+const destinoStubs = {
+    Button: { template: "<button><slot /></button>" },
+    Popover: popover,
+    Textarea: {
+        props: ["modelValue"],
+        template: '<textarea :value="modelValue"></textarea>',
+    },
+};
+describe("destino del crédito opcional", () => {
+    it("muestra la etiqueta, la indicación Opcional y conserva el límite", () => {
+        const wrapper = render(destinoStubs);
+        expect(wrapper.get('label[for="sol-destino"]').text()).toBe(
+            "Destino del crédito",
+        );
+        expect(wrapper.get("#sol-destino-opcional").text()).toBe("Opcional");
+        const campo = wrapper.get("#sol-destino");
+        expect(campo.attributes("maxlength")).toBe("2000");
+        expect(campo.attributes("aria-describedby")).toBe(
+            "sol-destino-opcional sol-destino-ayuda",
+        );
+        expect(wrapper.get("#sol-destino-ayuda").text()).toContain(
+            "Máximo 2000 caracteres",
+        );
+    });
+    it("abre la ayuda al tocarla y la cierra con Escape devolviendo el foco", async () => {
+        const wrapper = render(destinoStubs, true);
+        const ayuda = wrapper.get(
+            'button[aria-label="Ayuda: Destino del crédito"]',
+        );
+        await ayuda.trigger("click");
+        expect(wrapper.text()).toContain(
+            "puedes guardar y enviar la solicitud sin capturarlo",
+        );
+        await ayuda.trigger("keydown", { key: "Escape", code: "Escape" });
+        expect(wrapper.text()).not.toContain("puedes guardar y enviar");
+        expect(document.activeElement).toBe(ayuda.element);
+        wrapper.unmount();
+    });
+    it("presenta en español el error de longitud devuelto por el servidor", async () => {
+        const wrapper = render(destinoStubs);
+        wrapper.vm.form.errors = {
+            destino: "El campo destino del crédito no debe exceder 2000 caracteres.",
+        };
+        await nextTick();
+        expect(wrapper.text()).toContain(
+            "El campo destino del crédito no debe exceder 2000 caracteres.",
+        );
+        expect(wrapper.text()).not.toContain("validation.");
     });
 });
