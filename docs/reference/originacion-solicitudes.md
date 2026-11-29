@@ -98,8 +98,8 @@ la huella de la evidencia revisada.
 Para reproducir el recorrido local, compilar con `npm run build`, activar
 `E2E_CHECKLIST_DOCUMENTAL=true` y ejecutar
 `npm run test:e2e -- solicitudes-checklist-documental.spec.js`. El harness
-crea una SQLite E2E nueva con un operador, un lector, una INE sintética
-recibida y un comprobante de domicilio faltante.
+crea una SQLite E2E y un almacén de archivos por ejecución, con un operador,
+un lector, una INE sintética recibida y un comprobante de domicilio faltante.
 
 ### Actualización de requisitos
 

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { closeSync, existsSync, openSync, rmSync, writeFileSync } from "node:fs";
-import { resolve, dirname, basename } from "node:path";
+import { closeSync, existsSync, mkdirSync, openSync, rmSync, writeFileSync } from "node:fs";
+import { resolve, dirname, basename, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
@@ -108,6 +108,13 @@ export function prepareE2eDatabase(environment = e2eEnvironment()) {
     }
 
     const prepend = [];
+    if (environment.E2E_CHECKLIST_DOCUMENTAL === "true") {
+        const storage = environment.DB_DATABASE + ".files";
+        for (const directory of ["app/private", "framework/views", "framework/cache/data", "framework/sessions", "logs"]) {
+            mkdirSync(join(storage, directory), { recursive: true });
+        }
+        environment.LARAVEL_STORAGE_PATH = storage;
+    }
     if (environment.E2E_BULLET_FIXTURES === "true") {
         writeFileSync(resolve(root, "storage/framework/testing/bullet-e2e-clock.txt"), "2027-01-01T12:00:00-06:00\n");
         prepend.push("-d", `auto_prepend_file=${resolve(root, "tests/E2E/support/clock.php")}`);

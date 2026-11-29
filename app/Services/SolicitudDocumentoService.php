@@ -43,12 +43,13 @@ class SolicitudDocumentoService
     {
         $actual = Solicitud::query()->lockForUpdate()->findOrFail($solicitud->id);
         Gate::forUser($actor)->authorize('view', $actual);
-        Gate::forUser($actor)->authorize('update', $cliente);
         if ($actual->cliente_id !== $cliente->id || ! $this->revisionVigente($actual, $revision)) {
             throw ValidationException::withMessages([
                 'documento' => 'La revisión cambió. Vuelve a la solicitud para comprobar los requisitos actuales.',
             ]);
         }
+        $clienteActual = Cliente::query()->lockForUpdate()->findOrFail($cliente->id);
+        Gate::forUser($actor)->authorize('update', $clienteActual);
     }
 
     public function accion(Solicitud $solicitud, SolicitudRevision $revision, Cliente $cliente, string $tipo, ?ClienteDocumento $documento, bool $disponible, User $actor): ?array
