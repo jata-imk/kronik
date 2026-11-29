@@ -65,7 +65,15 @@ El alcance completo y las decisiones de producto permanecen en Notion.
   emulación táctil de Chromium, no un dispositivo físico.
 - Coordinación: la Entrega 6 · Fechas retoma `Solicitudes/Form.vue` después de
   integrar esta entrega.
-- Siguiente paso: abrir la PR, ejecutar `/review medium`, integrar y desplegar en QA.
+- Integrado en `main` el 29/11/2026 mediante el
+  [commit `c3e12c2`](https://github.com/jata-imk/kronik/commit/c3e12c2)
+  (squash de la PR #101), con [CI aprobado](https://github.com/jata-imk/kronik/actions/runs/46235536489)
+  sobre `28656aa`. Despliegue y validación en QA pendientes.
+- Siguiente paso: después de desplegar en QA, seguir los casos de destino de
+  [la guía](../how-to/qa-credito-simple.md#3-crear-y-completar-la-solicitud): sin destino
+  con devolución y reenvío, destino capturado tras una devolución, dato faltante,
+  teclado y teléfono. La Entrega 6 · Fechas puede retomar `Solicitudes/Form.vue`
+  desde `c3e12c2`.
 
 ### Entrega 2 · Evaluación y PLD con captura breve
 
