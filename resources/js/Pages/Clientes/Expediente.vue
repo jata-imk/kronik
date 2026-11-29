@@ -399,6 +399,7 @@ const declaredFlow = computed(
 );
 
 const documentDialog = ref(false);
+let cargaSolicitud = null;
 const reviewDialog = ref(false);
 const selectedDocument = ref(null);
 const documentForm = useForm({
@@ -485,6 +486,7 @@ const saveProfile = () => {
 };
 
 const openDocumentUpload = (documento = null) => {
+    cargaSolicitud = props.documentoSolicitud;
     selectedDocument.value = documento;
     documentForm.defaults({ tipo: props.documentoSolicitud?.tipo ?? documento?.tipo ?? "adicional", nombre: documento?.nombre ?? "", archivo: null, reemplaza_documento_id: documento?.id ?? null, vence_en: null, notas: "" });
     documentForm.reset();
@@ -492,14 +494,21 @@ const openDocumentUpload = (documento = null) => {
     documentDialog.value = true;
 };
 const uploadDocument = () => {
-    const contexto = props.documentoSolicitud;
-    if (contexto && !contexto.carga_url) return;
-    documentForm.transform(data => contexto ? { ...data, accion_documental: contexto.accion } : data);
-    documentForm.post(contexto?.carga_url ?? route("clientes.documentos.store", props.cliente.id), {
+    if (props.documentoSolicitud && (!cargaSolicitud?.carga_url || cargaSolicitud.carga_url !== props.documentoSolicitud.carga_url
+        || cargaSolicitud.accion !== props.documentoSolicitud.accion)) return;
+    const carga = cargaSolicitud;
+    documentForm.transform(data => carga ? { ...data, accion_documental: carga.accion } : data);
+    documentForm.post(carga?.carga_url ?? route("clientes.documentos.store", props.cliente.id), {
         ...formOptions("Documento recibido", () => {
             documentDialog.value = false;
             documentForm.reset();
         }),
+        onError: errors => {
+            if (carga && (carga.carga_url !== props.documentoSolicitud?.carga_url || carga.accion !== props.documentoSolicitud?.accion)) {
+                contextoError.value = errors.documento ?? errors.archivo ?? "";
+                nextTick(() => contextoTitulo.value?.focus());
+            }
+        },
         forceFormData: true,
     });
 };
@@ -514,9 +523,9 @@ const openReview = (documento) => {
 
 const updateDocumentStatus = () => {
     const contexto = props.documentoSolicitud;
-    if (contexto && (contexto.accion !== "revisar" || contexto.documento?.id !== selectedDocument.value?.id)) return;
+    if (contexto && (!contexto.revision_url || contexto.documento?.id !== selectedDocument.value?.id)) return;
     reviewForm.patch(
-        route("clientes.documentos.estado.update", [
+        contexto?.revision_url ?? route("clientes.documentos.estado.update", [
             props.cliente.id,
             selectedDocument.value.id,
         ]),
@@ -527,7 +536,7 @@ const updateDocumentStatus = () => {
             }),
             onError: errors => {
                 if (contexto && props.documentoSolicitud?.accion !== "revisar") {
-                    contextoError.value = errors.estado ?? "";
+                    contextoError.value = errors.documento ?? errors.estado ?? "";
                     reviewDialog.value = false;
                     reviewForm.reset();
                     nextTick(() => contextoTitulo.value?.focus());
@@ -558,6 +567,24 @@ watch(
         verDocumentoSolicitud();
     },
     { immediate: true, flush: "post" },
+);
+
+watch(
+    [() => props.documentoSolicitud?.carga_url, () => props.documentoSolicitud?.accion, () => props.documentoSolicitud?.revision_url],
+    ([cargaUrl, accion, revisionUrl], [cargaAnterior, accionAnterior, revisionAnterior]) => {
+        if (cargaAnterior && (cargaUrl !== cargaAnterior || accion !== accionAnterior)) {
+            cargaSolicitud = null;
+            documentDialog.value = false;
+            documentForm.reset();
+            documentForm.clearErrors();
+        }
+        if (revisionAnterior && revisionUrl !== revisionAnterior) {
+            reviewDialog.value = false;
+            reviewForm.reset();
+            reviewForm.clearErrors();
+        }
+        if (!documentDialog.value && !reviewDialog.value) selectedDocument.value = null;
+    },
 );
 
 const openReference = (reference = null) => {
@@ -880,6 +907,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                             <p v-if="documentoSolicitud.documento.motivo_rechazo" class="break-words">{{ documentoSolicitud.documento.motivo_rechazo }}</p>
                         </div>
                         <Message v-if="documentoSolicitud.historico" severity="warn" :closable="false">La versión enlazada dejó de ser la actual. Está disponible para consulta.</Message>
+                        <Message v-else-if="!documentoSolicitud.revision_vigente" severity="warn" :closable="false">La revisión de origen ya no está activa. Vuelve a la solicitud para consultar sus requisitos actuales.</Message>
                         <Message v-else-if="contextoError" severity="error" :closable="false">{{ contextoError }}</Message>
                         <p v-if="!documentoSolicitud.archivo_disponible">El archivo de este requisito no está disponible.</p>
                         <p v-if="!can.update && !documentoSolicitud.historico">El responsable del expediente puede resolver el pendiente.</p>

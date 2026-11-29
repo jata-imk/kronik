@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
 export function e2eEnvironment() {
     const historical = process.env.E2E_HISTORICO_FIXTURES === "true";
     const checklistDocumental = process.env.E2E_CHECKLIST_DOCUMENTAL === "true";
+    if (checklistDocumental && process.env.E2E_ORIGINACION_DUAL === "true") {
+        throw new Error("Ejecuta el checklist documental y el recorrido dual en bases E2E separadas.");
+    }
     if (historical && process.env.E2E_BULLET_FIXTURES === "true") {
         throw new Error("El recorrido histórico usa reloj real: desactiva E2E_BULLET_FIXTURES antes de iniciarlo.");
     }

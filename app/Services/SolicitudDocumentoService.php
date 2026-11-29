@@ -7,22 +7,24 @@ use App\Enums\SolicitudEstado;
 use App\Models\Cliente;
 use App\Models\ClienteDocumento;
 use App\Models\Solicitud;
+use App\Models\SolicitudRevision;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class SolicitudDocumentoService
 {
     public function __construct(private readonly ClienteDocumentoService $documentos) {}
 
-    public function autorizar(Solicitud $solicitud, Cliente $cliente, ClienteDocumentoTipo $tipo, ?ClienteDocumento $documento): void
+    public function autorizar(Solicitud $solicitud, SolicitudRevision $revision, Cliente $cliente, ClienteDocumentoTipo $tipo, ?ClienteDocumento $documento): void
     {
         Gate::authorize('view', $solicitud);
         Gate::authorize('view', $cliente);
+        abort_unless($revision->solicitud_id === $solicitud->id, 404);
         abort_unless($solicitud->cliente_id === $cliente->id, 404);
         abort_if($documento && ($documento->cliente_id !== $cliente->id || $documento->tipo !== $tipo), 404);
 
-        $revision = $solicitud->revisiones()->latest('numero')->first();
-        abort_unless(in_array($tipo->value, $revision?->snapshot['politica_originacion']['condiciones']['documentos'] ?? [], true), 404);
+        abort_unless(in_array($tipo->value, $revision->snapshot['politica_originacion']['condiciones']['documentos'] ?? [], true), 404);
     }
 
     public function puedeGestionar(Solicitud $solicitud, Cliente $cliente, User $actor): bool
@@ -30,7 +32,26 @@ class SolicitudDocumentoService
         return $solicitud->estado === SolicitudEstado::EnRevision && Gate::forUser($actor)->allows('update', $cliente);
     }
 
-    public function accion(Solicitud $solicitud, Cliente $cliente, string $tipo, ?ClienteDocumento $documento, bool $disponible, User $actor): ?array
+    public function revisionVigente(Solicitud $solicitud, SolicitudRevision $revision): bool
+    {
+        return $solicitud->estado === SolicitudEstado::EnRevision
+            && $solicitud->revisiones()->latest('numero')->value('id') === $revision->id;
+    }
+
+    /** Se ejecuta antes de bloquear el cliente, igual que las operaciones de solicitud. */
+    public function exigirRevisionVigente(Solicitud $solicitud, SolicitudRevision $revision, Cliente $cliente, User $actor): void
+    {
+        $actual = Solicitud::query()->lockForUpdate()->findOrFail($solicitud->id);
+        Gate::forUser($actor)->authorize('view', $actual);
+        Gate::forUser($actor)->authorize('update', $cliente);
+        if ($actual->cliente_id !== $cliente->id || ! $this->revisionVigente($actual, $revision)) {
+            throw ValidationException::withMessages([
+                'documento' => 'La revisión cambió. Vuelve a la solicitud para comprobar los requisitos actuales.',
+            ]);
+        }
+    }
+
+    public function accion(Solicitud $solicitud, SolicitudRevision $revision, Cliente $cliente, string $tipo, ?ClienteDocumento $documento, bool $disponible, User $actor): ?array
     {
         if ($solicitud->estado !== SolicitudEstado::EnRevision || ! Gate::forUser($actor)->allows('view', $cliente)) {
             return null;
@@ -61,15 +82,16 @@ class SolicitudDocumentoService
 
         return [
             'ruta' => 'solicitudes.documentos.show',
-            'parametros' => self::parametros($solicitud, $cliente, $tipo, $documento),
+            'parametros' => self::parametros($solicitud, $revision, $cliente, $tipo, $documento),
             'etiqueta' => $verbo.' '.$nombre,
         ];
     }
 
-    public static function parametros(Solicitud $solicitud, Cliente $cliente, string $tipo, ?ClienteDocumento $documento): array
+    public static function parametros(Solicitud $solicitud, SolicitudRevision $revision, Cliente $cliente, string $tipo, ?ClienteDocumento $documento): array
     {
         return array_filter([
             'solicitud' => $solicitud->id,
+            'revision' => $revision->id,
             'cliente' => $cliente->id,
             'tipo' => $tipo,
             'documento' => $documento?->id,

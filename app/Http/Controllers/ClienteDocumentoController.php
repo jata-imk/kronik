@@ -10,6 +10,7 @@ use App\Http\Requests\Clientes\UpdateClienteDocumentoEstadoRequest;
 use App\Models\Cliente;
 use App\Models\ClienteDocumento;
 use App\Models\Solicitud;
+use App\Models\SolicitudRevision;
 use App\Services\ActivityLogService;
 use App\Services\ClienteDocumentoService;
 use App\Services\Documentos\RespuestaArchivoPrivado;
@@ -31,12 +32,12 @@ class ClienteDocumentoController extends Controller
         ClienteDocumentoService $service,
         SolicitudDocumentoService $contexto,
         Solicitud $solicitud,
+        SolicitudRevision $revision,
         Cliente $cliente,
         ClienteDocumentoTipo $tipo,
         ?ClienteDocumento $documento = null,
     ) {
-        $contexto->autorizar($solicitud, $cliente, $tipo, $documento);
-        abort_unless($contexto->puedeGestionar($solicitud, $cliente, $request->user()), 403);
+        $contexto->autorizar($solicitud, $revision, $cliente, $tipo, $documento);
         if ($request->validated('tipo') !== $tipo->value) {
             throw ValidationException::withMessages(['tipo' => 'El tipo de documento debe coincidir con el requisito de la solicitud.']);
         }
@@ -44,10 +45,33 @@ class ClienteDocumentoController extends Controller
         $recibido = $service->upload($cliente, [
             ...$request->safe()->except('archivo', 'accion_documental'),
             'reemplaza_documento_id' => $documento?->id,
-        ], $request->file('archivo'), $request->validated('accion_documental'));
+        ], $request->file('archivo'), $request->validated('accion_documental'),
+            fn () => $contexto->exigirRevisionVigente($solicitud, $revision, $cliente, $request->user()));
 
-        return redirect()->route('solicitudes.documentos.show', $contexto::parametros($solicitud, $cliente, $tipo->value, $recibido))
+        return redirect()->route('solicitudes.documentos.show', SolicitudDocumentoService::parametros($solicitud, $revision, $cliente, $tipo->value, $recibido))
             ->with('success', 'Documento recibido');
+    }
+
+    public function updateStatusParaSolicitud(
+        UpdateClienteDocumentoEstadoRequest $request,
+        ClienteDocumentoService $service,
+        SolicitudDocumentoService $contexto,
+        Solicitud $solicitud,
+        SolicitudRevision $revision,
+        Cliente $cliente,
+        ClienteDocumentoTipo $tipo,
+        ClienteDocumento $documento,
+    ) {
+        $contexto->autorizar($solicitud, $revision, $cliente, $tipo, $documento);
+        $service->changeStatus(
+            $documento,
+            ClienteDocumentoEstado::from($request->validated('estado')),
+            $request->user(),
+            $request->validated('motivo_rechazo'),
+            fn () => $contexto->exigirRevisionVigente($solicitud, $revision, $cliente, $request->user()),
+        );
+
+        return back()->with('success', 'Estado documental actualizado');
     }
 
     public function updateStatus(

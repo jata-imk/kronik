@@ -95,7 +95,7 @@ class SolicitudRequisitosService
             $valido = $documento?->estado === ClienteDocumentoEstado::Validado
                 && $this->documentos->vigente($documento) && $disponible;
             $accion = ! $valido && ! $paraPaquete
-                ? $this->documentoSolicitud->accion($solicitud, $cliente, $tipo, $documento, $disponible, $actor)
+                ? $this->documentoSolicitud->accion($solicitud, $revision, $cliente, $tipo, $documento, $disponible, $actor)
                 : null;
             $add('documento_'.$tipo, $valido, 'Documento requerido pendiente, vencido o sin archivo: '.str_replace('_', ' ', $tipo).'.',
                 $accion ? ['accion' => $accion] : []);

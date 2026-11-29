@@ -8,6 +8,7 @@ use App\Enums\ClienteDocumentoTipo;
 use App\Models\Cliente;
 use App\Models\ClienteDocumento;
 use App\Models\User;
+use Closure;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -20,13 +21,14 @@ class ClienteDocumentoService
         private readonly FechaEmpresa $fecha,
     ) {}
 
-    public function upload(Cliente $cliente, array $data, UploadedFile $file, ?string $accionSolicitud = null): ClienteDocumento
+    public function upload(Cliente $cliente, array $data, UploadedFile $file, ?string $accionSolicitud = null, ?Closure $verificarSolicitud = null): ClienteDocumento
     {
         $disk = 'local';
         $path = $file->store("clientes/{$cliente->id}/documentos", $disk);
 
         try {
-            return DB::transaction(function () use ($cliente, $data, $file, $disk, $path, $accionSolicitud) {
+            return DB::transaction(function () use ($cliente, $data, $file, $disk, $path, $accionSolicitud, $verificarSolicitud) {
+                $verificarSolicitud?->__invoke();
                 $cliente = Cliente::query()->lockForUpdate()->findOrFail($cliente->id);
                 $tipo = ClienteDocumentoTipo::from($data['tipo']);
                 $reemplazaId = $data['reemplaza_documento_id'] ?? null;
@@ -121,11 +123,19 @@ class ClienteDocumentoService
         };
     }
 
-    public function changeStatus(ClienteDocumento $documento, ClienteDocumentoEstado $estado, User $reviewer, ?string $reason = null): ClienteDocumento
+    public function changeStatus(ClienteDocumento $documento, ClienteDocumentoEstado $estado, User $reviewer, ?string $reason = null, ?Closure $verificarSolicitud = null): ClienteDocumento
     {
-        return DB::transaction(function () use ($documento, $estado, $reviewer, $reason) {
-            Cliente::query()->lockForUpdate()->findOrFail($documento->cliente_id);
+        return DB::transaction(function () use ($documento, $estado, $reviewer, $reason, $verificarSolicitud) {
+            $verificarSolicitud?->__invoke();
+            $cliente = Cliente::query()->lockForUpdate()->findOrFail($documento->cliente_id);
             $documento = ClienteDocumento::query()->lockForUpdate()->findOrFail($documento->id);
+
+            if ($verificarSolicitud && $documento->es_actual && ($this->actual($cliente, $documento->tipo->value)?->id !== $documento->id
+                || $this->accionPendiente($documento) !== 'revisar')) {
+                throw ValidationException::withMessages([
+                    'estado' => 'El requisito documental cambió. Vuelve a la solicitud para consultar el pendiente actualizado.',
+                ]);
+            }
 
             return $this->changeLockedStatus($documento, $estado, $reviewer, $reason);
         });
