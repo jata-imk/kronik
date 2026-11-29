@@ -23,6 +23,88 @@ El alcance completo y las decisiones de producto permanecen en Notion.
 
 ## Estado actual
 
+### Entrega 6 · Fechas editables del recorrido
+
+- Corte del 29/11/2026. Rama `feat/solicitudes-fechas-captura`, base rebasada sobre
+  `origin/main` `6aa6254` (Entregas 1–4 integradas, incluida PR #102).
+  [PR #103](https://github.com/jata-imk/kronik/pull/103).
+  [Tarea de Notion](https://app.notion.com/p/41361db7db7f81f5ad52d7df919dee99)
+  (permanece en `Doing` por la QA manual pendiente de captura histórica).
+- Implementado:
+  - **Solicitud nueva y edición (`fecha_estimada`):** `SolicitudController::create()`
+    propone `fechaEstimadaInicial` calculada en servidor con `FechaEmpresa::hoy()`
+    (zona horaria de la Empresa, independiente del navegador). `SolicitudController::edit()`
+    no propone fecha alguna. `Solicitudes/Form.vue` (tocado únicamente en el campo de
+    fecha estimada y su valor inicial, conservando intacto Destino opcional) usa
+    `InputText` de PrimeVue (`type="date"`) con error en línea (`aria-invalid` y
+    `aria-describedby`), conserva lo seleccionado al editar, reabrir un borrador
+    (con fecha o vacío) y ante errores de validación, sin activar falsos cambios sin guardar.
+  - **Copia firmada (`fecha_firma` y PDF):** prevalece la especificación vigente;
+    la fecha de firma inicia vacía para captura explícita desde el documento y limpia
+    sus valores predeterminados al abrir/completar recepción (evitando que Inertia
+    reutilice la fecha de un intento previo). `SolicitudPaqueteController::show()` expone
+    `fechaFirmaMin` (`generado_en` en zona de la Empresa) y `fechaFirmaMax`
+    (`FechaEmpresa::hoy()`), incluidos en el `router.reload` parcial de `Paquete.vue` al
+    terminar el PDF. `SolicitudFirmaPanel.vue` muestra la indicación visible de cotejo,
+    reutiliza `DocumentFileInput` en modo exclusivo PDF respetando `DOCUMENTOS_MAX_UPLOAD_KB`
+    y muestra los errores de `archivo`, `fecha_firma` y `confirmacion_qa` junto a cada
+    campo. `SolicitudFirmaService::recibir()` asigna el error de fecha fuera de rango a
+    `fecha_firma` y el de PDF igual al original a `archivo`; `RecibirSolicitudFirmaRequest`
+    expone atributos y mensajes claros en español sin `validation.*`.
+  - **Desembolso (`fecha_desembolso`):** `Creditos/Desembolso.vue` conserva la fecha
+    efectiva de la tabla firmada en modo lectura (`readonly`, `aria-readonly="true"`),
+    añade ayuda explícita separando fecha efectiva y registro/auditoría reales, y
+    presenta errores en línea por campo (incluida `confirmacion_historica`). Se
+    conservan intactos los vencimientos opcionales del expediente (`vence_en: null`),
+    la sincronización de proyecciones con `ProyeccionCreditoService` y las decisiones
+    del [ADR 0045](../explanation/adr-0045-fechas-efectivas-captura-historica.md) (sin cambios).
+  - Contratos y guías: [originación](../reference/originacion-solicitudes.md#fechas-editables-del-recorrido),
+    [guía de crédito simple](../how-to/qa-credito-simple.md#3-crear-y-completar-la-solicitud),
+    [guía de firma digitalizada](../how-to/qa-firma-digitalizada.md),
+    [guía operativa de desembolsos históricos](../how-to/qa-desembolsos-historicos.md)
+    y [Agent Note de desembolsos históricos](desembolsos-historicos.md).
+- Auditoría: sin eventos nuevos. Proponer un valor inicial en `GET /solicitudes/create`
+  es una lectura sin mutación de negocio (verificado en Pest). Se mantienen
+  `solicitud.created`, `solicitud.updated`, `solicitud.signature_received`,
+  `solicitud.signature_reviewed` y `credito.disbursed` con timestamps reales en
+  `created_at`, actor, sujeto, sucursal y sin fugas de fechas civiles, referencias o
+  contenido documental en metadatos generales. La matriz no cambia.
+- Sin migraciones, seeders operativos ni nuevas variables de entorno.
+- Pruebas locales del 29/11/2026 sobre el worktree aislado `output/fechas-captura/worktree`
+  (puerto E2E `8017`, SQLite nueva por corrida):
+  - Regresiones Pest iniciales confirmaron 4 fallos esperados antes de implementar
+    (`fechaEstimadaInicial`, `fechaFirmaMin`/`fechaFirmaMax`, clave `fecha_firma` y clave
+    `archivo`) y cobertura del desembolso día 10 registrado el día 15.
+  - Pest completo antes del rebase: 1039 pasadas y 2 omitidas (48 667 aserciones);
+    revalidado tras rebase sobre `6aa6254` junto con `OriginacionPoliticaProductoTest`.
+    `vendor/bin/pint --test` aprobado.
+  - Vitest completo y `npm run build` aprobados tras la revisión y el rebase sobre `6aa6254`.
+  - Playwright E2E (`E2E_PORT=8017`): `solicitudes.spec.js` (zona horaria en día distinto a
+    `America/Mexico_City`, conservación ante error de validación y reapertura de borrador
+    vacío/editado, teclado y 390 px), `contexto-sucursal.spec.js` (3/3),
+    `historico-ciclo.spec.js` (ambas políticas Bullet con PDF real, firma vacía con cotejo
+    y errores junto al campo, desembolso histórico `readonly` y 390 px),
+    `bullet-ciclo.spec.js` y `solicitudes-dual.spec.js` aprobados.
+  - Capturas móviles sintéticas (390 px):
+    [nueva solicitud](../assets/fechas-captura/solicitud-fecha-captura-mobile.png),
+    [recepción de firma con cotejo](../assets/fechas-captura/firma-cotejo-mobile.png) y
+    [desembolso histórico](../assets/fechas-captura/desembolso-historico-drawer-mobile.png).
+- `/review medium` contra `origin/main` (`062da45`): 0 hallazgos P0/P1, 2 P2 y 3 P3, todos
+  resueltos antes de integrar: `aria-invalid` y `aria-describedby` en `DocumentFileInput`,
+  selección dinámica de zona horaria distinta las 24 horas en `solicitudes.spec.js`
+  (`Pacific/Kiritimati` o `Pacific/Pago_Pago`), `aria-describedby` en checkboxes de firma y
+  desembolso, limpieza/validación inmediata de `referencia` en `Desembolso.vue` y prueba de
+  promoción de `defaults` de Inertia + rotación de `idempotency_key` en `SolicitudFirmaPanel.test.js`.
+  Vitest, build, `solicitudes.spec.js` e `historico-ciclo.spec.js` reejecutados en verde
+  tras las correcciones.
+- Límites: la aceptación financiera de captura histórica, pagos, mora, reversos y ambas
+  políticas Bullet mantiene su seguimiento propio; el despliegue en VPS y la QA manual
+  quedan pendientes tras integrar.
+- Estado y siguiente paso: PR #103 rebasada sobre `6aa6254`, pendiente de CI verde e
+  integración en `main`; tras desplegar en QA, verificar en navegador la propuesta de fecha
+  empresarial, la firma con fecha anterior a hoy y cotejo, y el desembolso día 10 registrado
+  el día 15.
+
 ### Entrega 4 · Política de originación dentro del producto
 
 - Corte del 29/11/2026. Rama `feat/originacion-politica-producto`, base `origin/main`

@@ -561,12 +561,15 @@ ya no habilita consultas/aprobaciones que requieran ese consentimiento.
 Como capturista, selecciona la sucursal QA y crea una solicitud para el cliente
 sintético. Puedes abrirla desde el detalle del cliente o buscarlo al crearla.
 Selecciona la versión de producto preparada y captura importe, periodicidad,
-número de pagos, método y fecha estimada de disposición; el destino es opcional. Si planeas llegar
-al desembolso en esta misma sesión, selecciona **la fecha de hoy en la zona horaria
-de la institución** y termina aprobación, contrato y firma antes de que cambie el
-día. El desembolso exige coincidencia exacta con esa fecha firmada; no admite fecha
-retroactiva. Si el día cambió, devuelve y rehace la revisión, aprobación, contrato
-y firma con la nueva fecha.
+número de pagos, método y fecha estimada de disposición; el destino es opcional.
+Al abrir **Nueva solicitud**, el servidor propone **la fecha de hoy en la zona horaria
+de la Empresa** (`FechaEmpresa::hoy()`, independiente del navegador). Si editas la
+fecha, guardas un borrador o ocurre un error de validación, el formulario conserva tu
+selección sin volver a proponer hoy al editar. El desembolso exige coincidencia exacta
+con la fecha efectiva de la tabla firmada (para registrar escenarios con fecha efectiva
+pasada en QA, sigue [desembolsos pasados y pagos cronológicos](qa-desembolsos-historicos.md)).
+Si necesitas cambiar una fecha ya firmada, devuelve y rehace la revisión, aprobación,
+contrato y firma con la nueva fecha.
 
 Para el destino del crédito ([contrato](../reference/originacion-solicitudes.md#destino-del-crédito)):
 
@@ -754,7 +757,10 @@ exista un archivo completo. Cambiar la plantilla después no cambia ese paquete.
 Para probar la separación de permisos, usa dos cuentas diferentes si cuentas con
 un equipo. En operación individual puedes recibir y revisar con la misma cuenta
 autorizada; el sistema no bloquea por identidad a quien tenga ambos permisos.
-Comprueba la fecha de recepción: debe estar entre la generación del original y hoy.
+Al abrir **Recibir copia firmada**, la fecha de firma inicia vacía para capturar
+explícitamente la fecha que consta en el documento tras cotejarlo (entre la generación
+del original y hoy); la fecha real de recepción se conserva por separado y los errores
+de archivo, fecha o confirmación aparecen junto a cada campo.
 
 Luego:
 
@@ -773,7 +779,10 @@ detallados, consulta [firma digitalizada QA](qa-firma-digitalizada.md) y
 ## 7. Registrar desembolso ficticio y abrir el crédito
 
 Como operador con permiso de desembolso, abre el desembolso QA desde la solicitud o
-el contrato **el mismo día indicado en la tabla firmada**. Confirma cliente,
+el contrato. La fecha del desembolso se muestra en solo lectura tomada de la tabla
+firmada; si corresponde a una fecha pasada (por ejemplo, tabla del día 10 registrada el
+día 15), conserva esa fecha efectiva y exige confirmación histórica explícita mientras el
+registro y la auditoría conservan la fecha real. Confirma cliente,
 sucursal, fecha, efectivo entregado, capital financiado y retenciones contra el
 paquete. Usa una referencia sintética. La pantalla
 de confirmación debe dejar claro que es una captura QA: **no se ejecutó transferencia**.

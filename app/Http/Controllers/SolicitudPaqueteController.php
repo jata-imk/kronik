@@ -10,6 +10,7 @@ use App\Models\DocumentoPlantillaVersion;
 use App\Models\Solicitud;
 use App\Models\SolicitudFirma;
 use App\Models\SolicitudPaquete;
+use App\Services\FechaEmpresa;
 use App\Services\SolicitudFirmaService;
 use App\Services\SolicitudPaqueteService;
 use Illuminate\Http\Request;
@@ -48,6 +49,8 @@ class SolicitudPaqueteController extends Controller
                     'download_url' => $ready && $request->user()->can('download', $doc) ? route('documentos-generados.download', $doc) : null] : null];
         };
 
+        $fechaEmpresa = app(FechaEmpresa::class);
+
         return Inertia::render('Solicitudes/Paquete', [
             'solicitud' => ['id' => $solicitud->id, 'folio' => $solicitud->folio, 'estado' => $solicitud->estado->value, 'lock_version' => $solicitud->lock_version,
                 'cliente_id' => $solicitud->cliente_id, 'cliente' => trim($solicitud->cliente->primer_nombre.' '.$solicitud->cliente->apellido_paterno.' '.$solicitud->cliente->apellido_materno),
@@ -60,6 +63,8 @@ class SolicitudPaqueteController extends Controller
             'firmaRequisitos' => $actual ? app(SolicitudFirmaService::class)->requisitos($solicitud, $actual, $request->user(),
                 Gate::allows('reviewSignature', $solicitud) ? 'reviewSignature' : 'receiveSignature') : null,
             'firmaPendiente' => $actual?->firmas()->where('estado', 'recibida')->exists() ?? false,
+            'fechaFirmaMin' => $actual?->documento?->generado_en?->timezone($fechaEmpresa->zonaHoraria())->toDateString(),
+            'fechaFirmaMax' => $fechaEmpresa->hoy()->toDateString(),
             'maxArchivoKb' => config('documentos.max_upload_kb'),
             'paquetes' => $paquetes->through($serialize),
             'plantillas' => ($request->user()->operaEnSucursal($solicitud->sucursal_id) && Gate::allows('preparePackage', $solicitud)) ? DocumentoPlantillaVersion::with('plantilla:id,nombre')

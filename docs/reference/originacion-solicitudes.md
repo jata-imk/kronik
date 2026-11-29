@@ -80,6 +80,42 @@ informativa, sin IVA; no constituye formalización ni saldo real.
 - La opcionalidad corresponde a la captura actual. Los requisitos por tipo de
   operación se siguen en el backlog de PLD y en la futura captura configurable.
 
+### Fechas editables del recorrido
+
+- **Solicitud nueva y edición (`fecha_estimada`):** `SolicitudController::create()`
+  calcula en el servidor la fecha inicial con `FechaEmpresa::hoy()` (zona horaria
+  de la Empresa, independiente del navegador) y la pasa como `fechaEstimadaInicial`.
+  El campo `#sol-fecha` usa `InputText` de PrimeVue (`type="date"`) con error en
+  línea (`aria-invalid` y `aria-describedby`). Al editar o reabrir un borrador no se
+  propone fecha alguna: se conserva la guardada (o vacío si quedó sin fecha). Ante un
+  error de validación se conserva la captura editada sin sobrescribirla.
+- **Copia firmada (`fecha_firma` y PDF):** la fecha de firma nunca se prellena; se
+  captura explícitamente desde el documento físico o digitalizado. El formulario
+  muestra la indicación visible de cotejo y los límites vigentes en servidor
+  (`fechaFirmaMin` desde `generado_en` en zona de la Empresa hasta `fechaFirmaMax`
+  igual a `FechaEmpresa::hoy()`), y registra la fecha real de recepción por separado
+  (`created_at`). El selector PDF reutiliza `DocumentFileInput` en modo exclusivo PDF
+  con el límite del servidor (`DOCUMENTOS_MAX_UPLOAD_KB`). Los errores de fecha y PDF
+  (incluidos fecha anterior a generación y archivo idéntico al original) se devuelven
+  bajo `fecha_firma` y `archivo` y aparecen junto a cada campo. Al reabrir la
+  recepción tras un envío previo se limpian los valores predeterminados para mantener
+  la captura explícita.
+- **Desembolso (`fecha_desembolso`):** la pantalla muestra en solo lectura
+  (`readonly`) la fecha efectiva congelada en la tabla firmada (`preparacion.resumen.fecha`)
+  y aclara que el momento real de registro y auditoría se guarda por separado. Cuando
+  la tabla firmada indica una fecha pasada (por ejemplo, día 10 registrado el día 15),
+  se conserva esa fecha efectiva, se exige `confirmacion_historica` y las fechas
+  reales de registro y auditoría reflejan el día de captura (día 15). Los vencimientos
+  opcionales del expediente permanecen vacíos hasta capturar una fecha real.
+  Ver [contrato de captura histórica](captura-historica-creditos.md),
+  [guía operativa QA](../how-to/qa-desembolsos-historicos.md) y
+  [Agent Note de desembolsos históricos](../agent-notes/desembolsos-historicos.md).
+- **Auditoría:** sin eventos nuevos. Proponer un valor inicial al abrir
+  `/solicitudes/create` es una lectura de presentación sin mutación de negocio.
+  Se mantienen `solicitud.created`, `solicitud.updated`, `solicitud.signature_received`,
+  `solicitud.signature_reviewed` y `credito.disbursed` con sus actores, sujetos,
+  sucursal, timestamps reales y metadatos permitidos.
+
 ## Acceso
 
 ### Retroalimentación y navegación de QA

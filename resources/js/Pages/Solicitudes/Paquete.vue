@@ -11,7 +11,7 @@ import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/prod
 import axios from "axios";
 import { computed, ref, watch } from "vue";
 
-const props = defineProps({ solicitud: Object, creditoId: Number, preparacion: Object, actual: Object, paquetes: Object, plantillas: Array, can: Object, firmas: Object, formalizacion: Object, firmaRequisitos: Object, firmaPendiente: Boolean, maxArchivoKb: Number });
+const props = defineProps({ solicitud: Object, creditoId: Number, preparacion: Object, actual: Object, paquetes: Object, plantillas: Array, can: Object, firmas: Object, formalizacion: Object, firmaRequisitos: Object, firmaPendiente: Boolean, fechaFirmaMin: String, fechaFirmaMax: String, maxArchivoKb: Number });
 const conImpuestos = computed(() => props.actual?.tabla?.fiscalidad?.estado === "proyeccion");
 const columnas = computed(() => [{field:"capital",label:"Capital"},{field:"interes",label:"Interés"},{field:"comisiones",label:"Comisiones"}, ...(conImpuestos.value ? [{field:"impuestos",label:"Impuestos"}] : []), {field:"pago_total",label: conImpuestos.value ? "Total con impuestos" : "Total sin impuestos"},{field:"saldo_final",label:"Saldo"}]);
 const drawer = ref(false);
@@ -27,7 +27,7 @@ const titulos = { habilitacion: "Habilitación operativa", estado: "Solicitud ap
 const fecha = (value) => new Date(value).toLocaleString("es-MX");
 const { start, stop } = useAsyncPolling(async () => {
     const states = await Promise.all(enProceso.value.map((p) => axios.get(p.documento.status_url)));
-    if (states.some((r) => ["generado", "fallido"].includes(r.data.estado))) router.reload({ only: ["actual", "paquetes", "preparacion", "solicitud", "firmaRequisitos"] });
+    if (states.some((r) => ["generado", "fallido"].includes(r.data.estado))) router.reload({ only: ["actual", "paquetes", "preparacion", "solicitud", "firmaRequisitos", "fechaFirmaMin", "fechaFirmaMax"] });
     return enProceso.value.length > 0;
 }, { onTimeout: () => { aviso.value = "La generación sigue pendiente. Puedes volver más tarde o actualizar; no prepares otro contrato."; }, onError: () => { aviso.value = "No pudimos consultar el estado. Revisa tu conexión y actualiza la página."; } });
 watch(enProceso, (items) => { if (items.length) start(); else stop(); }, { immediate: true });
@@ -98,7 +98,7 @@ function reintentar(paquete) { retry.post(route("solicitudes.paquete.retry", [pr
                     </div>
                     <nav v-if="paquetes.last_page > 1" class="flex justify-between gap-4" aria-label="Páginas de contratos"><Link v-if="paquetes.prev_page_url" :href="paquetes.prev_page_url" class="text-primary">Anteriores</Link><span>Página {{ paquetes.current_page }} de {{ paquetes.last_page }}</span><Link v-if="paquetes.next_page_url" :href="paquetes.next_page_url" class="text-primary">Siguientes</Link></nav>
                 </section>
-                <SolicitudFirmaPanel :solicitud="solicitud" :actual="actual" :firmas="firmas" :formalizacion="formalizacion" :requisitos="firmaRequisitos" :pendiente="firmaPendiente" :can="can" :maxArchivoKb="maxArchivoKb" />
+                <SolicitudFirmaPanel :solicitud="solicitud" :actual="actual" :firmas="firmas" :formalizacion="formalizacion" :requisitos="firmaRequisitos" :pendiente="firmaPendiente" :can="can" :maxArchivoKb="maxArchivoKb" :fechaFirmaMin="fechaFirmaMin" :fechaFirmaMax="fechaFirmaMax" />
                 <section v-if="actual" class="min-w-0 rounded-2xl border border-surface-200 p-5 dark:border-surface-700">
                     <h2 class="text-lg font-semibold">Tabla congelada · {{ conImpuestos ? "con impuestos proyectados" : "antes de impuestos" }}</h2><p class="mb-4 text-sm text-surface-500">Monto {{ money(actual.tabla.monto) }} MXN · {{ actual.tabla.plazo }} pagos. No es un saldo exigible.</p>
                     <SimulationTaxSummary :simulation="actual.tabla" class="mb-5" />

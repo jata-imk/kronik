@@ -41,7 +41,7 @@ const product = (id, metodo, maximo = 24) => ({
         },
     },
 });
-function render(extraStubs = {}, attach = false) {
+function render(extraStubs = {}, attach = false, propOverrides = {}) {
     return mount(Form, {
         attachTo: attach ? document.body : undefined,
         props: {
@@ -60,6 +60,7 @@ function render(extraStubs = {}, attach = false) {
                 cliente: { primer_nombre: "Ana" },
                 sucursal: { nombre: "Matriz" },
             },
+            ...propOverrides,
         },
         global: {
             mocks: { route: () => "/" },
@@ -72,9 +73,11 @@ function render(extraStubs = {}, attach = false) {
                 Message: { template: "<div><slot /></div>" },
                 InputText: {
                     props: ["modelValue", "disabled"],
+                    emits: ["update:modelValue"],
                     template:
-                        '<input :value="modelValue" :disabled="disabled" />',
+                        '<input :value="modelValue" :disabled="disabled" @input="$emit(\'update:modelValue\', $event.target.value)" />',
                 },
+                AutoComplete: true,
                 Button: true,
                 InputNumber: true,
                 Textarea: true,
@@ -198,6 +201,72 @@ describe("destino del crédito opcional", () => {
         );
         expect(wrapper.get("#sol-destino-error").text()).toBe(
             "El campo destino del crédito no debe exceder 2000 caracteres.",
+        );
+    });
+});
+describe("fecha estimada de desembolso", () => {
+    it("propone en solicitud nueva el valor del servidor sin usar el reloj del navegador", () => {
+        const wrapper = render({}, false, {
+            solicitud: null,
+            fechaEstimadaInicial: "2026-11-28",
+        });
+        expect(wrapper.get("#sol-fecha").element.value).toBe("2026-11-28");
+        expect(wrapper.get("#sol-fecha").attributes("type")).toBe("date");
+        expect(wrapper.get("#sol-fecha").attributes("aria-describedby")).toBe(
+            "sol-fecha-ayuda",
+        );
+    });
+    it("no propone fecha al editar un borrador con fecha guardada ni con fecha vacía", () => {
+        const conFecha = render({}, false, {
+            fechaEstimadaInicial: "2026-11-29",
+            solicitud: {
+                id: 1,
+                cliente_id: 5,
+                producto_version_id: 1,
+                metodo: "cuota_nivelada",
+                periodicidad: "mensual",
+                plazo: 12,
+                fecha_estimada: "2026-11-10",
+                cliente: { primer_nombre: "Ana" },
+                sucursal: { nombre: "Matriz" },
+            },
+        });
+        expect(conFecha.get("#sol-fecha").element.value).toBe("2026-11-10");
+
+        const sinFecha = render({}, false, {
+            fechaEstimadaInicial: "2026-11-29",
+            solicitud: {
+                id: 2,
+                cliente_id: 5,
+                fecha_estimada: null,
+                cliente: { primer_nombre: "Ana" },
+                sucursal: { nombre: "Matriz" },
+            },
+        });
+        expect(sinFecha.get("#sol-fecha").element.value).toBe("");
+    });
+    it("conserva la fecha editada ante error de validación aunque cambien los props y muestra el error junto al campo", async () => {
+        const wrapper = render({}, false, {
+            solicitud: null,
+            fechaEstimadaInicial: "2026-11-28",
+        });
+        await wrapper.get("#sol-fecha").setValue("2026-11-10");
+        await wrapper.setProps({ fechaEstimadaInicial: "2026-11-29" });
+        wrapper.vm.form.errors = {
+            fecha_estimada:
+                "El campo fecha estimada de desembolso debe tener el formato Y-m-d y ser una fecha válida.",
+        };
+        await nextTick();
+        expect(wrapper.get("#sol-fecha").element.value).toBe("2026-11-10");
+        expect(wrapper.get("#sol-fecha").attributes("aria-invalid")).toBe("true");
+        expect(wrapper.get("#sol-fecha").attributes("aria-describedby")).toBe(
+            "sol-fecha-ayuda sol-fecha-error",
+        );
+        expect(wrapper.get("#sol-fecha-error").text()).toContain(
+            "fecha estimada de desembolso",
+        );
+        expect(wrapper.get("#sol-fecha-error").text()).not.toContain(
+            "validation.",
         );
     });
 });

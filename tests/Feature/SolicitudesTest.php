@@ -149,7 +149,7 @@ test('firma valida PDF fecha confirmaciones y motivo en español', function () {
         expect($error)->not->toContain('validation.');
     }
     $this->post($route, [...datosFirma(), 'archivo' => \Illuminate\Http\UploadedFile::fake()->createWithContent('falso.pdf', '<script>alert(1)</script>')])->assertSessionHasErrors('archivo');
-    $this->post($route, [...datosFirma(), 'fecha_firma' => '2000-01-01'])->assertSessionHasErrors('firma');
+    $this->post($route, [...datosFirma(), 'fecha_firma' => '2000-01-01'])->assertSessionHasErrors('fecha_firma');
     $this->post($route, [...datosFirma(), 'fecha_firma' => '2099-01-01'])->assertSessionHasErrors('fecha_firma');
     $this->post($route, datosFirma())->assertSessionHasNoErrors();
     $firma = \App\Models\SolicitudFirma::firstOrFail();
@@ -181,7 +181,7 @@ test('firma no admite el original como firmado ni idempotencia con otros datos',
     [$user, $solicitud, $paquete] = prepararContratoParaFirma($this);
     $route = route('solicitudes.firmas.store', [$solicitud, $paquete]);
     $original = \Illuminate\Support\Facades\Storage::disk('local')->get('qa/original.pdf');
-    $this->post($route, [...datosFirma(), 'archivo' => \Illuminate\Http\UploadedFile::fake()->createWithContent('original.pdf', $original)])->assertSessionHasErrors('firma');
+    $this->post($route, [...datosFirma(), 'archivo' => \Illuminate\Http\UploadedFile::fake()->createWithContent('original.pdf', $original)])->assertSessionHasErrors('archivo');
     $data = datosFirma();
     $this->post($route, $data)->assertSessionHasNoErrors();
     $this->post($route, [...$data, 'archivo' => \Illuminate\Http\UploadedFile::fake()->createWithContent('otra.pdf', "%PDF-1.4\nOtra copia\n%%EOF")])->assertSessionHasErrors('firma');
@@ -1066,4 +1066,192 @@ test('la fecha estimada de hoy se interpreta como fecha empresarial no como inst
     $this->post(route('solicitudes.enviar', Solicitud::firstOrFail()), ['lock_version' => 0])->assertSessionHasNoErrors();
     expect(SolicitudRevision::firstOrFail()->snapshot['simulacion_informativa']['escenario']['fecha_disposicion'])
         ->toBe($data['fecha_estimada']);
+});
+
+test('solicitud nueva propone hoy según FechaEmpresa alrededor de medianoche y no propone al editar', function () {
+    config(['app.timezone' => 'UTC']);
+    $user = actingAsSuperAdmin();
+    $cliente = Cliente::factory()->create(['sucursal_id' => $user->current_sucursal_id]);
+
+    // 03:30 UTC es 21:30 del día anterior en America/Mexico_City (antes de medianoche empresarial).
+    $this->travelTo(\Carbon\CarbonImmutable::parse('2026-11-29 03:30:00', 'UTC'));
+    $actividadesAntes = \App\Models\Activity::count();
+    $this->actingAs($user)->get(route('solicitudes.create'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Solicitudes/Form')
+            ->where('solicitud', null)
+            ->where('fechaEstimadaInicial', '2026-11-28'));
+    expect(\App\Models\Activity::count())->toBe($actividadesAntes);
+
+    // 06:30 UTC es 00:30 en America/Mexico_City (después de medianoche empresarial, aún día 28 en zonas UTC-8).
+    $this->travelTo(\Carbon\CarbonImmutable::parse('2026-11-29 06:30:00', 'UTC'));
+    $this->actingAs($user)->get(route('solicitudes.create'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Solicitudes/Form')
+            ->where('fechaEstimadaInicial', '2026-11-29'));
+
+    // Error de validación al crear conserva la fecha elegida en sesión y nunca muestra claves validation.*.
+    $this->actingAs($user)->post(route('solicitudes.store'), [
+        'cliente_id' => $cliente->id,
+        'clave_creacion' => (string) Str::uuid(),
+        'monto' => '1.123',
+        'fecha_estimada' => '2026-11-10',
+    ])->assertSessionHasErrors('monto')->assertSessionHasInput('fecha_estimada', '2026-11-10');
+
+    // Al editar un borrador con fecha elegida, se conserva esa fecha y no se propone hoy.
+    $this->actingAs($user)->post(route('solicitudes.store'), [
+        'cliente_id' => $cliente->id,
+        'clave_creacion' => (string) Str::uuid(),
+        'fecha_estimada' => '2026-11-10',
+    ])->assertSessionHasNoErrors();
+    $conFecha = Solicitud::latest('id')->firstOrFail();
+
+    $this->travelTo(\Carbon\CarbonImmutable::parse('2026-11-30 12:00:00', 'America/Mexico_City'));
+    $this->actingAs($user)->get(route('solicitudes.edit', $conFecha))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Solicitudes/Form')
+            ->where('solicitud.fecha_estimada', '2026-11-10')
+            ->missing('fechaEstimadaInicial'));
+
+    // Al editar un borrador guardado sin fecha, permanece vacío (no propone hoy).
+    $this->actingAs($user)->post(route('solicitudes.store'), [
+        'cliente_id' => $cliente->id,
+        'clave_creacion' => (string) Str::uuid(),
+        'fecha_estimada' => null,
+    ])->assertSessionHasNoErrors();
+    $sinFecha = Solicitud::latest('id')->firstOrFail();
+    $this->actingAs($user)->get(route('solicitudes.edit', $sinFecha))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Solicitudes/Form')
+            ->where('solicitud.fecha_estimada', null)
+            ->missing('fechaEstimadaInicial'));
+
+    // Error de validación de fecha al editar se devuelve en español junto al campo sin sobrescribir lo guardado.
+    $this->actingAs($user)->put(route('solicitudes.update', $conFecha), [
+        'lock_version' => 0,
+        'fecha_estimada' => '10/11/2026',
+    ])->assertSessionHasErrors('fecha_estimada');
+    expect(session('errors')->first('fecha_estimada'))->not->toContain('validation.')
+        ->and($conFecha->fresh()->fecha_estimada?->toDateString())->toBe('2026-11-10');
+});
+
+test('firma admite fecha anterior a hoy dentro del rango conserva recepción real y devuelve errores por campo', function () {
+    $this->travelTo(\Carbon\CarbonImmutable::parse('2026-11-12 10:00:00', 'America/Mexico_City'));
+    [$user, $solicitud, $paquete] = prepararContratoParaFirma($this);
+
+    $this->travelTo(\Carbon\CarbonImmutable::parse('2026-11-15 14:30:00', 'America/Mexico_City'));
+    $this->actingAs($user)->get(route('solicitudes.paquete.show', $solicitud))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Solicitudes/Paquete')
+            ->where('fechaFirmaMin', '2026-11-12')
+            ->where('fechaFirmaMax', '2026-11-15'));
+
+    $route = route('solicitudes.firmas.store', [$solicitud, $paquete]);
+    $this->post($route, [...datosFirma(), 'fecha_firma' => '2026-11-11'])
+        ->assertSessionHasErrors('fecha_firma');
+    expect(session('errors')->first('fecha_firma'))->not->toContain('validation.');
+
+    $this->post($route, [...datosFirma(), 'fecha_firma' => '2026-11-16'])
+        ->assertSessionHasErrors('fecha_firma');
+    expect(session('errors')->first('fecha_firma'))->not->toContain('validation.');
+
+    $original = \Illuminate\Support\Facades\Storage::disk('local')->get('qa/original.pdf');
+    $this->post($route, [...datosFirma(), 'fecha_firma' => '2026-11-13', 'archivo' => \Illuminate\Http\UploadedFile::fake()->createWithContent('original.pdf', $original)])
+        ->assertSessionHasErrors('archivo');
+    expect(session('errors')->first('archivo'))->not->toContain('validation.');
+
+    $this->post($route, [...datosFirma(), 'fecha_firma' => '2026-11-13'])
+        ->assertSessionHasNoErrors();
+
+    $firma = \App\Models\SolicitudFirma::firstOrFail();
+    expect($firma->fecha_firma->toDateString())->toBe('2026-11-13')
+        ->and($firma->created_at->timezone('America/Mexico_City')->toDateString())->toBe('2026-11-15');
+
+    $actividad = \App\Models\Activity::where('event', \App\Enums\ActivityEvent::ApplicationSignatureReceived->value)->sole();
+    expect($actividad->causer_id)->toBe($user->id)
+        ->and($actividad->sucursal_id)->toBe($solicitud->sucursal_id)
+        ->and($actividad->created_at->timezone('America/Mexico_City')->toDateString())->toBe('2026-11-15')
+        ->and(json_encode($actividad->properties))->not->toContain('2026-11-13')
+        ->and(json_encode($actividad->properties))->not->toContain('firmado.pdf');
+});
+
+test('desembolso de tabla firmada día 10 registrado el día 15 conserva fecha efectiva confirmación histórica registro real y auditoría', function () {
+    $this->travelTo(\Carbon\CarbonImmutable::parse('2026-11-10 10:00:00', 'America/Mexico_City'));
+    [$user, $solicitud, , , , , $paqueteData] = prepararSolicitudConContrato($this, pagos: true, datos: ['fecha_estimada' => '2026-11-10']);
+    config(['originacion.firmas_qa_habilitadas' => true, 'originacion.desembolsos_qa_habilitados' => true, 'documentos.disk' => 'local']);
+    $this->actingAs($user)->post(route('solicitudes.paquete.store', $solicitud), $paqueteData)->assertSessionHasNoErrors();
+    $paquete = \App\Models\SolicitudPaquete::latest('id')->firstOrFail();
+    $original = "%PDF-1.4\nOriginal día 10 QA\n%%EOF";
+    \Illuminate\Support\Facades\Storage::disk('local')->put('qa/original-10.pdf', $original);
+    $paquete->documento->update([
+        'estado' => 'generado', 'disk' => 'local', 'path' => 'qa/original-10.pdf',
+        'archivo_hash' => hash('sha256', $original), 'generado_en' => now(), 'nombre_archivo' => 'original-10.pdf',
+    ]);
+    expect($paquete->snapshot['tabla']['escenario']['fecha_disposicion'])->toBe('2026-11-10');
+
+    $this->post(route('solicitudes.firmas.store', [$solicitud, $paquete]), datosFirma())->assertSessionHasNoErrors();
+    $firma = \App\Models\SolicitudFirma::latest('id')->firstOrFail();
+    $this->post(route('solicitudes.firmas.review', [$solicitud, $firma]), datosRevisionFirma())->assertSessionHasNoErrors();
+
+    // Avanzar el reloj real al día 15 de noviembre.
+    $this->travelTo(\Carbon\CarbonImmutable::parse('2026-11-15 16:45:00', 'America/Mexico_City'));
+    $this->actingAs($user)->get(route('solicitudes.desembolso.create', $solicitud))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Creditos/Desembolso')
+            ->where('preparacion.permitido', true)
+            ->where('preparacion.resumen.fecha', '2026-11-10')
+            ->where('preparacion.resumen.historica', true));
+
+    $referencia = 'QA-DIA10-REG15-001';
+    $payload = [
+        'fecha_desembolso' => '2026-11-10',
+        'importe' => $paquete->snapshot['tabla']['escenario']['efectivo_entregado'],
+        'referencia' => $referencia,
+        'idempotency_key' => (string) Str::uuid(),
+        'lock_version' => 7,
+        'confirmacion_qa' => true,
+    ];
+
+    // Sin confirmación histórica, rechaza sin efectos parciales.
+    $this->post(route('solicitudes.desembolso.store', $solicitud), $payload)
+        ->assertSessionHasErrors('desembolso');
+    $this->assertDatabaseCount('creditos', 0);
+
+    // Con fecha del día 15 en lugar de la tabla firmada (día 10), rechaza.
+    $this->post(route('solicitudes.desembolso.store', $solicitud), [
+        ...$payload, 'fecha_desembolso' => '2026-11-15', 'confirmacion_historica' => true,
+    ])->assertSessionHasErrors('desembolso');
+    $this->assertDatabaseCount('creditos', 0);
+
+    // Con día 10 y confirmación histórica explícita, registra preservando día 10 y timestamps reales del día 15.
+    $this->post(route('solicitudes.desembolso.store', $solicitud), [
+        ...$payload, 'confirmacion_historica' => true,
+    ])->assertSessionHasNoErrors();
+
+    $credito = \App\Models\Credito::sole();
+    $desembolso = $credito->desembolso;
+    $captura = $credito->capturaHistorica()->sole();
+    expect($credito->fecha_desembolso->toDateString())->toBe('2026-11-10')
+        ->and($credito->created_at->timezone('America/Mexico_City')->toDateString())->toBe('2026-11-15')
+        ->and($desembolso->fecha_efectiva->toDateString())->toBe('2026-11-10')
+        ->and($desembolso->created_at->timezone('America/Mexico_City')->toDateString())->toBe('2026-11-15')
+        ->and($credito->movimientos()->sole()->fecha_efectiva->toDateString())->toBe('2026-11-10')
+        ->and($captura->completada_en)->toBeNull()
+        ->and($captura->created_at->timezone('America/Mexico_City')->toDateString())->toBe('2026-11-15')
+        ->and(\App\Models\CreditoLectura::where('credito_id', $credito->id)->exists())->toBeTrue();
+
+    $actividad = \App\Models\Activity::where('event', \App\Enums\ActivityEvent::CreditDisbursed->value)->sole();
+    expect($actividad->causer_id)->toBe($user->id)
+        ->and($actividad->sucursal_id)->toBe($solicitud->sucursal_id)
+        ->and($actividad->created_at->timezone('America/Mexico_City')->toDateString())->toBe('2026-11-15')
+        ->and($actividad->properties['state'] ?? null)->toBe('captura_historica_pendiente')
+        ->and($actividad->properties['related'] ?? null)->toBe(['type' => 'credito', 'id' => $credito->id])
+        ->and(json_encode($actividad->properties))->not->toContain($referencia)
+        ->and(json_encode($actividad->properties))->not->toContain('2026-11-10');
 });
