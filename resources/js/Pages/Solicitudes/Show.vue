@@ -88,7 +88,8 @@ function asignar() {
                 </section>
                 <section v-if="can.update && solicitudEditable(solicitud.estado)">
                     <Message v-for="(error, key) in envio.errors" :key="key" severity="error" :closable="false">{{ error }}</Message>
-                    <Message v-if="originacion?.estado === 'pendiente'" severity="warn" :closable="false" class="mb-3">Este producto aún no tiene política de originación. Puedes enviar, pero después de configurarla habrá que devolver y reenviar la solicitud para incorporar la política a una nueva revisión antes de aprobar.</Message>
+                    <Message v-if="originacion?.estado === 'pendiente' && originacion.version_retirada" severity="warn" :closable="false" class="mb-3">La versión del producto está retirada y no admite una política nueva. Corrige la solicitud para elegir una versión vigente antes de enviarla.</Message>
+                    <Message v-else-if="originacion?.estado === 'pendiente'" severity="warn" :closable="false" class="mb-3">Este producto aún no tiene política de originación. Puedes enviar, pero después de configurarla habrá que devolver y reenviar la solicitud para incorporar la política a una nueva revisión antes de aprobar.</Message>
                     <Button v-empresa-operacion="'originar'" label="Enviar a revisión" :loading="envio.processing" @click="enviar" />
                     <p class="mt-2 text-sm">Al enviar se congela la revisión y se validan las condiciones contra el producto vigente. No genera consultas SIC ni movimientos monetarios.</p>
                 </section>

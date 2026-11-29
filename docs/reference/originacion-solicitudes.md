@@ -304,9 +304,10 @@ que sustituye parcialmente [ADR 0014](../explanation/adr-0014-politicas-y-aproba
 
 El editor de cada versión del producto incluye la pestaña **Originación**, de solo
 lectura: muestra «Política pendiente» o «Política vigente N», el mensaje y la
-ubicación, y el enlace autorizado (`Configurar política` si el actor puede
-gestionarla y la versión no tiene política; `Consultar política` en los demás
-casos con lectura). Sin `read productos-crediticios` no hay enlace. Un producto
+ubicación, y el enlace autorizado: `Configurar política` al editar un borrador si
+el actor puede gestionarla y la versión no tiene política; `Consultar política` en
+la consulta del producto, que no ofrece mutaciones (la página de la política muestra
+«Crear política» a quien puede gestionarla), y en los demás casos con lectura. Sin `read productos-crediticios` no hay enlace. Un producto
 nuevo indica que primero debe guardarse el borrador. Las versiones retiradas solo
 se consultan. La pestaña no modifica el formulario del producto: la política se
 captura y versiona en su página propia.
@@ -319,8 +320,9 @@ captura y versiona en su página propia.
 | Primera política con antecedente en una versión anterior del mismo producto | Además, **Heredar política anterior**: copia como borrador editable la vigente de la versión anterior más reciente con política, identificada como «Producto vN · Política M». | `origen_politica_id` = política de origen; evento `originacion.politica_inherited`. |
 | Nueva política en la misma versión | Precarga la vigente (sin perfiles ni herencia). | `origen_politica_id = null`; evento `originacion.politica_created`. |
 
-- El servidor valida el origen bajo bloqueo: debe ser la vigente de una versión
-  anterior del mismo producto y la versión destino no debe tener política.
+- El servidor valida el origen bajo bloqueo: debe ser la vigente de la versión
+  anterior más reciente con política (la misma que ofrece la página) y la versión
+  destino no debe tener política.
 - Un límite fuera del rango de la versión se señala en Vue antes de guardar y
   Laravel lo rechaza con «El límite heredado (…) está fuera del rango de esta
   versión (…). Ajústalo antes de guardar.»
@@ -341,7 +343,9 @@ captura y versiona en su página propia.
 Capturar y enviar una solicitud sin política sigue permitido. La captura
 (`OriginacionAyuda`) y el detalle de la solicitud, junto a «Enviar a revisión»,
 advierten que después de configurar la política habrá que devolver y reenviar la
-solicitud para incorporarla a una nueva revisión antes de aprobar. La revisión
+solicitud para incorporarla a una nueva revisión antes de aprobar. Si la versión
+está retirada, el detalle indica elegir una versión vigente, porque no admite
+políticas nuevas. La revisión
 enviada conserva `politica_originacion = null`; el requisito `politica` orienta al
 enlace autorizado.
 

@@ -142,7 +142,7 @@ test('herencia rechaza orígenes ajenos, superados o una versión que ya tiene p
     $this->actingAs($actor);
     foreach ([$ajeno->id, $p1->id, 999999] as $origen) {
         $this->post(route('originacion-politicas.store', $v2), $datos($origen))->assertSessionHasErrors('origen_politica_id');
-        expect(session('errors')->first('origen_politica_id'))->toContain('versión anterior de este producto');
+        expect(session('errors')->first('origen_politica_id'))->toContain('versión anterior más reciente');
     }
     // A newer version cannot be the source of an older one.
     $this->post(route('originacion-politicas.store', $v2), $datos($p2->id))->assertSessionHasNoErrors();
@@ -229,4 +229,23 @@ test('enviar sin política avisa, la configuración posterior exige devolver y r
     $resolucion = $solicitud->resoluciones()->where('accion', 'aprobar')->sole();
     expect($resolucion->evidencia)->not->toBeEmpty();
     $this->get(route('solicitudes.show', $solicitud))->assertInertia(fn (Assert $p) => $p->where('originacion.estado', 'vigente'));
+});
+
+test('herencia solo acepta la política vigente de la versión anterior más reciente con política', function () {
+    $this->seed(ModulesAndPermissionsSeeder::class);
+    $actor = actingAsSuperAdmin();
+    $service = app(OriginacionPoliticaService::class);
+    $v1 = solicitudProducto($actor->id);
+    $p1 = $service->crear($v1, politicaSolicitudDatos(), $actor);
+    $v2 = segundaVersion($v1, $actor, '60000.00');
+    $p2v2 = $service->crear($v2, politicaSinTextos(), $actor);
+    $v3 = segundaVersion($v2, $actor, '60000.00');
+    expect($service->origenHerencia($v3)?->id)->toBe($p2v2->id)
+        ->and($service->resumen($v3, $actor)['herencia_disponible'])->toBeTrue();
+    $this->actingAs($actor)->post(route('originacion-politicas.store', $v3), [...politicaSinTextos(), 'origen_politica_id' => $p1->id])
+        ->assertSessionHasErrors('origen_politica_id');
+    expect(session('errors')->first('origen_politica_id'))->toContain('versión anterior más reciente');
+    $this->post(route('originacion-politicas.store', $v3), [...politicaSinTextos(), 'origen_politica_id' => $p2v2->id])->assertSessionHasNoErrors();
+    expect(OriginacionPolitica::where('producto_version_id', $v3->id)->sole()->origen_politica_id)->toBe($p2v2->id)
+        ->and($service->resumen($v1->fresh(), $actor)['herencia_disponible'])->toBeFalse();
 });

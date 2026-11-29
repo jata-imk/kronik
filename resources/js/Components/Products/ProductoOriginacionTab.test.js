@@ -83,3 +83,42 @@ describe("pestaña Originación del editor de versión", () => {
         );
     });
 });
+
+it("en la consulta del producto el enlace solo abre la política en modo consulta", () => {
+    const wrapper = mount(ProductoOriginacionTab, {
+        props: {
+            consulta: true,
+            version: {
+                id: 7,
+                numero: 1,
+                originacion: {
+                    estado: "pendiente",
+                    existe: false,
+                    mensaje: "Política pendiente.",
+                    accion: {
+                        ruta: "originacion-politicas.show",
+                        parametros: { version: 7, modo: "nueva" },
+                        etiqueta: "Configurar política",
+                    },
+                },
+            },
+        },
+        global: {
+            mocks: {
+                route: (name, params) =>
+                    `${name}?${new URLSearchParams(params)}`,
+            },
+            stubs: {
+                Link: {
+                    props: ["href"],
+                    template: '<a :href="href"><slot /></a>',
+                },
+                Message: { template: "<div><slot /></div>" },
+                Tag: { props: ["value"], template: "<span>{{ value }}</span>" },
+            },
+        },
+    });
+    expect(wrapper.get("a").text()).toBe("Consultar política");
+    expect(wrapper.get("a").attributes("href")).toContain("modo=consulta");
+    expect(wrapper.text()).toContain("usa «Crear política» para configurarla");
+});

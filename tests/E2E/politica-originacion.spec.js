@@ -42,8 +42,11 @@ test("configura la primera política desde la pestaña Originación con perfil d
     await expect(dialog.getByText("Política pendiente", { exact: true })).toBeVisible();
     await expect(dialog).toContainText("deberá devolverse y reenviarse");
     await page.screenshot({ path: testInfo.outputPath("pestana-originacion-pendiente.png"), animations: "disabled" });
-    await dialog.getByRole("link", { name: "Configurar política" }).press("Enter");
-    await expect(page).toHaveURL(/politica-originacion\?.*modo=nueva/);
+    await expect(dialog).toContainText("usa «Crear política» para configurarla");
+    await dialog.getByRole("link", { name: "Consultar política" }).press("Enter");
+    await expect(page).toHaveURL(/politica-originacion\?.*modo=consulta/);
+    await expect(page.getByRole("heading", { name: "Cómo empezar" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Crear política", exact: true }).press("Enter");
 
     await expect(page.getByRole("heading", { name: "Cómo empezar" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Heredar política anterior/ })).toHaveCount(0);

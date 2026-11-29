@@ -768,7 +768,7 @@ watch(
                             <Tab v-for="tab in [{v:'general',l:'Información'},{v:'condiciones',l:'Montos y tasas'},{v:'reglas',l:'Reglas'},{v:'comisiones',l:'Comisiones'},{v:'fiscalidad',l:'Fiscalidad'},{v:'originacion',l:'Originación'}]" :key="tab.v" :value="tab.v"><span class="flex items-center gap-2">{{ tab.l }}<Badge v-if="tabErrorCount(tab.v)" :value="tabErrorCount(tab.v)" severity="danger" /></span></Tab>
                         </TabList>
                         <TabPanels>
-                            <TabPanel value="originacion"><ProductoOriginacionTab :version="editingVersion" /></TabPanel>
+                            <TabPanel value="originacion"><ProductoOriginacionTab :version="editingVersion" :consulta="editorReadonly" /></TabPanel>
                             <TabPanel value="fiscalidad"><Message v-if="editorReadonly && !form.version.fiscalidad" severity="warn" :closable="false">Esta versión no conserva fiscalidad; no se asume exención ni configuración de prueba.</Message><ProductTaxPolicy v-if="form.version.fiscalidad" :readonly="editorReadonly" :version="form.version" :conceptos="conceptosComision" :errors="form.errors" /></TabPanel>
                             <TabPanel value="general"><div class="grid gap-4 pt-3 md:grid-cols-2">
                                 <div><div class="flex items-center"><label for="product-key" class="text-sm font-medium">Clave *</label><FinancialFieldHelp :title="help.key[0]" :description="help.key[1]" :example="help.key[2]" /></div><InputText :readonly="editorReadonly" id="product-key" v-model="form.clave" :invalid="!!error('clave')" :aria-invalid="!!error('clave')" fluid /><Message v-if="error('clave')" severity="error" size="small">{{ error('clave') }}</Message></div>

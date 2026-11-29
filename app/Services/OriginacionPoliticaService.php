@@ -9,6 +9,7 @@ use App\Models\OriginacionPolitica;
 use App\Models\ProductoVersion;
 use App\Models\User;
 use App\Support\Decimal;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
@@ -31,13 +32,16 @@ class OriginacionPoliticaService
         if ($this->vigente($version->id) !== null) {
             return null;
         }
-        $anterior = ProductoVersion::where('producto_crediticio_id', $version->producto_crediticio_id)
-            ->where('numero', '<', $version->numero)
-            ->whereHas('politicaActual')
-            ->orderByDesc('numero')
-            ->first();
+        $anterior = $this->versionesAnterioresConPolitica($version)->orderByDesc('numero')->first();
 
         return $anterior ? $this->vigente($anterior->id)?->setRelation('productoVersion', $anterior) : null;
+    }
+
+    private function versionesAnterioresConPolitica(ProductoVersion $version): Builder
+    {
+        return ProductoVersion::where('producto_crediticio_id', $version->producto_crediticio_id)
+            ->where('numero', '<', $version->numero)
+            ->whereHas('politicaActual');
     }
 
     public static function reglas(): array
@@ -71,13 +75,14 @@ class OriginacionPoliticaService
         $retirada = $version->estado === ProductoVersionEstado::Retirada;
         $lee = Gate::forUser($actor)->allows('read productos-crediticios');
         $gestiona = $lee && Gate::forUser($actor)->allows('manage origination productos-crediticios') && ! $retirada;
-        $herencia = $gestiona && ! $politica ? $this->origenHerencia($version) : null;
+        // The current policy is already known here: a single exists() query avoids repeating lookups per listed version.
+        $herenciaDisponible = $gestiona && ! $politica && $this->versionesAnterioresConPolitica($version)->exists();
 
         return [
             'estado' => $politica ? 'vigente' : 'pendiente',
             'existe' => $politica !== null, 'numero' => $politica?->numero, 'politica_id' => $politica?->id,
             'version_retirada' => $retirada,
-            'herencia_disponible' => $herencia !== null,
+            'herencia_disponible' => $herenciaDisponible,
             'mensaje' => $politica ? "Política vigente {$politica->numero}." : 'Política pendiente: puedes capturar y enviar solicitudes, pero cada solicitud enviada sin política deberá devolverse y reenviarse para incorporar la política a una nueva revisión antes de aprobarla.',
             'ubicacion' => "Productos crediticios › {$nombre} › Versión de producto {$version->numero} › Política de originación",
             'siguiente' => $gestiona ? 'Configura la política y envía una nueva revisión de la solicitud cuando corresponda.' : 'Solicita al administrador de productos la configuración o revisión de la política.',
@@ -133,13 +138,10 @@ class OriginacionPoliticaService
         if ($vigente !== null) {
             throw ValidationException::withMessages(['origen_politica_id' => 'Heredar solo aplica a la primera política de una versión. Una política nueva en esta versión parte de la vigente.']);
         }
-        $origen = OriginacionPolitica::with('productoVersion')->find($origenId);
-        $valido = $origen !== null
-            && $origen->productoVersion->producto_crediticio_id === $producto->producto_crediticio_id
-            && $origen->productoVersion->numero < $producto->numero
-            && $this->vigente($origen->producto_version_id)?->id === $origen->id;
-        if (! $valido) {
-            throw ValidationException::withMessages(['origen_politica_id' => 'La política de origen debe ser la vigente de una versión anterior de este producto. Actualiza la página y vuelve a elegir el origen.']);
+        // Only the source offered by the page is accepted: the current policy of the most recent earlier version with one.
+        $origen = $this->origenHerencia($producto);
+        if ($origen === null || $origen->id !== $origenId) {
+            throw ValidationException::withMessages(['origen_politica_id' => 'La política de origen debe ser la vigente de la versión anterior más reciente de este producto. Actualiza la página y vuelve a elegir el origen.']);
         }
 
         return $origen;

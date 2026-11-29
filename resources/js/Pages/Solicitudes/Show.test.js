@@ -134,3 +134,9 @@ describe("Aviso de envío sin política", () => {
         expect(render({ producto_version_id: 4 }, { update: false }, { originacion: { estado: "pendiente" } }).text()).not.toContain("habrá que devolver");
     });
 });
+
+it("con una versión retirada sin política orienta a elegir otra versión en lugar de configurar", () => {
+    const text = render({ producto_version_id: 4 }, { update: true }, { originacion: { estado: "pendiente", version_retirada: true } }).text();
+    expect(text).toContain("La versión del producto está retirada");
+    expect(text).not.toContain("habrá que devolver");
+});

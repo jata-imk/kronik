@@ -55,12 +55,12 @@ El alcance completo y las decisiones de producto permanecen en Notion.
   `estado`, `politica_id`, `version_retirada` y `herencia_disponible`, además de los
   campos previos; ver la tabla del contrato en la referencia.
 - Pruebas locales del 29/11/2026 sobre el árbol de trabajo: las regresiones de Pest
-  nuevas (`OriginacionPoliticaProductoTest`, 9 casos) cubren perfiles con
+  nuevas (`OriginacionPoliticaProductoTest`, 10 casos) cubren perfiles con
   instrucciones vacías, permiso para confirmar, herencia v1/P2 → v2/P1 con tope
   fuera de rango, orígenes inválidos, política nueva en la misma versión, versión
   retirada, y envío sin política → configuración → devolución → reenvío →
-  aprobación sin instrucciones. Pest completo: 1045 pasadas y 2 omitidas
-  (48 730 aserciones). Vitest completo: 242 pasadas (78 archivos). Build correcto.
+  aprobación sin instrucciones. Pest completo tras la revisión: 1046 pasadas y 2 omitidas
+  (48 738 aserciones; en serie, como el hook pre-push). Vitest completo: 244 pasadas. Build correcto.
 - Playwright con SQLite aislada y `E2E_PORT=8016`: `politica-originacion` (3 casos:
   pestaña y perfil dual con teclado y ayuda «?», herencia con tope fuera de rango y
   referencia histórica, lector sin gestión a 390/768/1440 px en claro y oscuro).
@@ -69,10 +69,19 @@ El alcance completo y las decisiones de producto permanecen en Notion.
   [pestaña pendiente](../assets/politica-originacion/pestana-originacion-pendiente.png),
   [herencia con tope fuera de rango](../assets/politica-originacion/herencia-tope-fuera-de-rango.png)
   y [consulta a 390 px oscuro](../assets/politica-originacion/politica-consulta-390-oscuro.png).
+- `/review medium` sobre `953f2f3` contra `origin/main`: 5 hallazgos menores. Corregidos
+  4: la consulta del producto enlaza la política solo en modo consulta (la página
+  ofrece «Crear política» a quien gestiona); `resumen()` calcula la herencia
+  disponible con una sola consulta `exists()`; el servidor acepta como origen solo
+  la vigente de la versión anterior más reciente con política (nueva prueba v1/v2/v3);
+  el detalle de una solicitud con versión retirada sin política orienta a elegir otra
+  versión. No se cambia el quinto: la actividad de herencia no guarda el ID de origen
+  porque la lista de metadatos permitidos admite un solo `related` (la política creada);
+  el origen queda en `origen_politica_id` del registro de dominio, como indica la matriz.
 - Límites: los perfiles no traen valores operativos hasta que operación los apruebe.
-  La herencia ofrece solo la versión anterior más reciente con política. El aviso de
-  tope compara en el navegador con el rango de la versión; el servidor decide.
-- Siguiente paso: `/review medium`, PR, CI e integración. Después, desplegar y seguir
+  La herencia ofrece y acepta solo la versión anterior más reciente con política. El
+  aviso de tope compara en el navegador con el rango de la versión; el servidor decide.
+- Siguiente paso: PR, CI e integración. Después, desplegar y seguir
   [los casos de QA](../how-to/qa-credito-simple.md#13-política-de-originación-dentro-del-producto).
 
 ### Entrega 3 · Destino del crédito opcional
