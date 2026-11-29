@@ -25,17 +25,35 @@ El alcance completo y las decisiones de producto permanecen en Notion.
 
 ### Entrega 1 · Checklist accionable para documentos requeridos
 
-- Tarea de [Notion](https://app.notion.com/p/42761db7db7f815e9f63ed56c8c4598b). Rama `feat/solicitudes-checklist-documental`, base `217acef`.
+- Corte del 28/11/2026. Rama `feat/solicitudes-checklist-documental`, base
+  `217acef`, código verificado en `21b430b`. [Tarea de Notion](https://app.notion.com/p/42761db7db7f815e9f63ed56c8c4598b).
+  [PR #99 en borrador](https://github.com/jata-imk/kronik/pull/99).
 - Implementado el acceso desde la revisión a cualquier tipo requerido por la
   política conservada, con carga, revisión o consulta según estado y permiso.
   El regreso solicita el mismo folio al servidor y enfoca los requisitos.
 - Se reutilizan los eventos de recepción, visualización y validación. El regreso
   y la apertura de la sección por sí solos no representan nuevos actos de negocio.
+- Pest dirigido en `21b430b` pasó 6 casos y 261 aserciones. Cubre carga,
+  autorización, documento ajeno, vigencia, versiones sustituidas, revisión
+  archivada, auditoría y conservación de ambos dictámenes. La suite completa
+  en `706892e` pasó 1023 pruebas, 2 omitidas y 48 267 aserciones.
+- Vitest pasó 211 pruebas en `6af70bc`. Build en `1f795bd` y Playwright en
+  `21b430b` pasaron con SQLite y archivos aislados, folio sintético `MTZ-SOL-000001`,
+  operador y lector, teclado y móvil a 390 px. Playwright MCP confirmó la lectura
+  y el foco de retorno en el escenario móvil. [Escritorio](../assets/checklist-documental/checklist-escritorio.png)
+  y [móvil](../assets/checklist-documental/comprobante-validado-movil.png).
+- La revisión `medium` contra `217acef` motivó correcciones de permisos y
+  versiones bajo bloqueo, anclaje a la revisión de origen, aislamiento E2E
+  y consulta de faltantes históricos. La sustitución concurrente se verificó
+  por intercalado en SQLite. Queda la comprobación con dos sesiones en MySQL
+  de QA.
 - Integración en `main`, despliegue y validación en QA pendientes. No requiere
   migraciones, seeders operativos ni configuración de producción.
-- Siguiente paso tras integrar y desplegar el commit en QA. Repetir con operador
-  y lector el recorrido de una INE recibida y un comprobante faltante. Registrar
-  el folio sintético, la fecha y el resultado en esta nota y en Notion.
+- Siguiente paso. Confirmar los checks de la PR #99, pasarla a revisión y
+  seguir el flujo de integración. Después de desplegar en QA, usar una solicitud
+  sintética en revisión con INE recibida y comprobante de domicilio faltante.
+  Repetir con operador y lector, incluida la sustitución desde otra sesión.
+  Registrar fecha, folio sintético y resultado en esta nota y en Notion.
 
 ### Seguimiento previo del backlog
 
