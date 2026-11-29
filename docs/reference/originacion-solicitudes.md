@@ -90,8 +90,8 @@ El enlace abre **Documentos** con la revisión de origen, el tipo y la versión
 exacta cuando existe.
 La carga usa ese tipo y abre la versión recibida. Si alguien sustituyó el
 documento mientras estaba abierto, el enlace conserva la versión anterior en
-lectura. Una revisión anterior conserva la consulta y la gestión exige que la
-revisión siga activa. **Volver a la solicitud** carga otra vez el mismo folio, recalcula sus
+lectura. Una revisión anterior conserva la consulta de la versión originalmente
+enlazada. La gestión exige que la revisión siga activa. **Volver a la solicitud** carga otra vez el mismo folio, recalcula sus
 requisitos y enfoca su encabezado. Los dictámenes conservan su vigencia según
 la huella de la evidencia revisada.
 

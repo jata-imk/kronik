@@ -174,7 +174,7 @@ test('ofrece sustituir un documento validado cuya fecha de vigencia venció', fu
         ->and($requisito['accion']['etiqueta'])->toBe('Sustituir identificación');
     $this->get(route($requisito['accion']['ruta'], $requisito['accion']['parametros']))
         ->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento.id', $this->ine->id)
-            ->where('documentoSolicitud.accion', 'sustituir'));
+            ->where('documentoSolicitud.fecha_vencida', true)->where('documentoSolicitud.accion', 'sustituir'));
 });
 
 test('una revisión archivada conserva la consulta y bloquea formularios abiertos de carga y validación', function () {
@@ -203,4 +203,9 @@ test('una revisión archivada conserva la consulta y bloquea formularios abierto
         ->where('documentoSolicitud.revision_vigente', false)->where('documentoSolicitud.revision_url', null)
         ->where('documentoSolicitud.documento.id', $this->ine->id));
     $this->from($urlIne)->patch($urlIne, ['estado' => 'validado'])->assertSessionHasErrors('documento');
+    $this->post(route('clientes.documentos.store', $this->cliente), [
+        'tipo' => 'comprobante_domicilio', 'archivo' => pdfChecklist('domicilio-otra-revision.pdf'),
+    ])->assertSessionHasNoErrors();
+    $this->get($urlCarga)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento', null)
+        ->where('documentoSolicitud.archivo_disponible', false));
 });

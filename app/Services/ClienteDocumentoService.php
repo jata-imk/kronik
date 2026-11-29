@@ -33,7 +33,7 @@ class ClienteDocumentoService
                 $tipo = ClienteDocumentoTipo::from($data['tipo']);
                 $reemplazaId = $data['reemplaza_documento_id'] ?? null;
                 if ($accionSolicitud !== null) {
-                    $reemplaza = $this->actual($cliente, $tipo->value);
+                    $reemplaza = $this->actual($cliente, $tipo->value, bloquear: true);
                     if ($reemplaza?->id !== $reemplazaId || $this->accionPendiente($reemplaza) !== $accionSolicitud) {
                         throw ValidationException::withMessages([
                             'archivo' => 'El requisito documental cambió. Vuelve a la solicitud para consultar el pendiente actualizado.',
@@ -82,9 +82,10 @@ class ClienteDocumentoService
         }
     }
 
-    public function actual(Cliente $cliente, string $tipo): ?ClienteDocumento
+    public function actual(Cliente $cliente, string $tipo, bool $bloquear = false): ?ClienteDocumento
     {
         return $cliente->documentos()->where('tipo', $tipo)->where('es_actual', true)
+            ->when($bloquear, fn ($query) => $query->lockForUpdate())
             ->latest('version')->latest('id')->first();
     }
 
@@ -130,7 +131,7 @@ class ClienteDocumentoService
             $cliente = Cliente::query()->lockForUpdate()->findOrFail($documento->cliente_id);
             $documento = ClienteDocumento::query()->lockForUpdate()->findOrFail($documento->id);
 
-            if ($verificarSolicitud && $documento->es_actual && ($this->actual($cliente, $documento->tipo->value)?->id !== $documento->id
+            if ($verificarSolicitud && $documento->es_actual && ($this->actual($cliente, $documento->tipo->value, bloquear: true)?->id !== $documento->id
                 || $this->accionPendiente($documento) !== 'revisar')) {
                 throw ValidationException::withMessages([
                     'estado' => 'El requisito documental cambió. Vuelve a la solicitud para consultar el pendiente actualizado.',

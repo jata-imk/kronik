@@ -43,11 +43,11 @@ class ClienteExpedienteController extends Controller
         ?ClienteDocumento $documento = null,
     ) {
         $contexto->autorizar($solicitud, $revision, $cliente, $tipo, $documento);
+        $revisionVigente = $contexto->revisionVigente($solicitud, $revision);
         $actual = $documentos->actual($cliente, $tipo->value);
-        $documento ??= $actual;
+        $documento ??= $revisionVigente ? $actual : null;
         $historico = $documento !== null && $documento->id !== $actual?->id;
         $disponible = $documentos->archivoDisponible($documento);
-        $revisionVigente = $contexto->revisionVigente($solicitud, $revision);
         $accion = ! $historico && $revisionVigente && $contexto->puedeGestionar($solicitud, $cliente, request()->user())
             ? $documentos->accionPendiente($documento, $disponible)
             : null;
@@ -60,6 +60,7 @@ class ClienteExpedienteController extends Controller
             'historico' => $historico,
             'revision_vigente' => $revisionVigente,
             'archivo_disponible' => $disponible,
+            'fecha_vencida' => ! $documentos->vigente($documento),
             'accion' => $accion,
             'carga_url' => in_array($accion, ['cargar', 'sustituir'], true)
                 ? route('solicitudes.documentos.store', $parametros)
