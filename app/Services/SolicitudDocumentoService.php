@@ -83,7 +83,10 @@ class SolicitudDocumentoService
 
         return [
             'ruta' => 'solicitudes.documentos.show',
-            'parametros' => self::parametros($solicitud, $revision, $cliente, $tipo, $accion === 'cargar' ? null : $documento),
+            'parametros' => [
+                ...self::parametros($solicitud, $revision, $cliente, $tipo, $documento),
+                ...($accion === 'cargar' && $documento ? ['carga' => 'pendiente'] : []),
+            ],
             'etiqueta' => $verbo.' '.$nombre,
         ];
     }

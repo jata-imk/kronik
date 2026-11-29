@@ -189,11 +189,13 @@ test('una revisión archivada conserva la consulta y bloquea formularios abierto
     $urlIne = route('solicitudes.documentos.show', [$this->solicitud, $this->revision, $this->cliente, 'ine', $this->ine]);
     $urlCarga = route('solicitudes.documentos.show', [$this->solicitud, $this->revision, $this->cliente, 'comprobante_domicilio']);
     $urlCargaPendiente = $urlCarga.'/'.$pendiente->id;
+    $enlaceFaltante = $urlCargaPendiente.'?carga=pendiente';
     $this->actingAs($this->operador)->get($urlIne)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.revision_url', $urlIne));
     $respuesta = $this->get(route('solicitudes.show', $this->solicitud))->assertOk();
     $accion = requisitoChecklist($respuesta, 'documento_comprobante_domicilio')['accion'];
-    expect(route($accion['ruta'], $accion['parametros']))->toBe($urlCarga);
-    $this->get($urlCarga)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.carga_url', $urlCargaPendiente));
+    expect(route($accion['ruta'], $accion['parametros']))->toBe($enlaceFaltante);
+    $this->get($urlCarga)->assertRedirect($enlaceFaltante);
+    $this->get($enlaceFaltante)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.carga_url', $urlCargaPendiente));
 
     $this->actingAs($this->admin)->post(route('solicitudes.resolver', $this->solicitud), [
         'accion' => 'devolver', 'lock_version' => 1, 'responsable_id' => $this->admin->id,
@@ -201,7 +203,7 @@ test('una revisión archivada conserva la consulta y bloquea formularios abierto
     ])->assertSessionHasNoErrors();
     $archivosAntes = Storage::disk('local')->allFiles();
     $this->actingAs($this->operador)->from($urlIne)->patch($urlIne, ['estado' => 'validado'])->assertSessionHasErrors('documento');
-    $this->from($urlCarga)->post($urlCargaPendiente, [
+    $this->from($enlaceFaltante)->post($urlCargaPendiente, [
         'tipo' => 'comprobante_domicilio', 'accion_documental' => 'cargar', 'archivo' => pdfChecklist('carga-obsoleta.pdf'),
     ])->assertSessionHasErrors('documento');
     expect($this->ine->fresh()->estado->value)->toBe('recibido')
@@ -219,6 +221,25 @@ test('una revisión archivada conserva la consulta y bloquea formularios abierto
         'tipo' => 'comprobante_domicilio', 'archivo' => pdfChecklist('domicilio-otra-revision.pdf'),
     ])->assertSessionHasNoErrors();
     expect($pendiente->fresh()->estado->value)->toBe('recibido');
-    $this->get($urlCarga)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento', null)
-        ->where('documentoSolicitud.archivo_disponible', false));
+    foreach ([$enlaceFaltante, $urlCarga] as $enlace) {
+        $this->get($enlace)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento', null)
+            ->where('documentoSolicitud.archivo_disponible', false));
+    }
+});
+
+test('un enlace abierto para cargar conserva su versión si otra persona la recibe y la sustituye', function () {
+    $pendiente = $this->cliente->documentos()->create([
+        'tipo' => 'comprobante_domicilio', 'estado' => 'pendiente', 'es_actual' => true, 'version' => 1,
+    ]);
+    $url = route('solicitudes.documentos.show', [$this->solicitud, $this->revision, $this->cliente, 'comprobante_domicilio', $pendiente, 'carga' => 'pendiente']);
+    $this->actingAs($this->operador)->get($url)->assertInertia(fn (Assert $page) => $page
+        ->where('documentoSolicitud.documento.id', $pendiente->id)->where('documentoSolicitud.accion', 'cargar'));
+    foreach (['primera-copia.pdf', 'segunda-copia.pdf'] as $nombre) {
+        $this->post(route('clientes.documentos.store', $this->cliente), [
+            'tipo' => 'comprobante_domicilio', 'archivo' => pdfChecklist($nombre),
+        ])->assertSessionHasNoErrors();
+    }
+    $this->get($url)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento.id', $pendiente->id)
+        ->where('documentoSolicitud.documento.nombre_original', 'primera-copia.pdf')
+        ->where('documentoSolicitud.historico', true)->where('documentoSolicitud.accion', null));
 });
