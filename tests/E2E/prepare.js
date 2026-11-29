@@ -13,7 +13,7 @@ export function e2eEnvironment() {
     if (historical && process.env.E2E_BULLET_FIXTURES === "true") {
         throw new Error("El recorrido histórico usa reloj real: desactiva E2E_BULLET_FIXTURES antes de iniciarlo.");
     }
-    const fresh = historical || checklistDocumental || process.env.E2E_FRESH_DATABASE === "true";
+    const fresh = historical || checklistDocumental || process.env.E2E_POLITICA_ORIGINACION === "true" || process.env.E2E_FRESH_DATABASE === "true";
     const cycle = historical || process.env.E2E_ORIGINACION_DUAL === "true" || process.env.E2E_BULLET_FIXTURES === "true";
     const localDatabase = fileURLToPath(
         new URL(fresh ? `../../storage/framework/testing/kronik-e2e-${randomUUID()}.sqlite` : "../../storage/framework/testing/kronik-e2e.sqlite", import.meta.url),
@@ -32,6 +32,7 @@ export function e2eEnvironment() {
         E2E_BULLET_FIXTURES: process.env.E2E_BULLET_FIXTURES === "true" ? "true" : "false",
         E2E_ORIGINACION_DUAL: process.env.E2E_ORIGINACION_DUAL === "true" ? "true" : "false",
         E2E_CHECKLIST_DOCUMENTAL: checklistDocumental ? "true" : "false",
+        E2E_POLITICA_ORIGINACION: process.env.E2E_POLITICA_ORIGINACION === "true" ? "true" : "false",
         ORIGINACION_APROBACIONES_HABILITADAS: cycle ? "true" : "false",
         ORIGINACION_PAQUETES_QA_HABILITADOS: cycle ? "true" : "false",
         ORIGINACION_FIRMAS_QA_HABILITADAS: cycle ? "true" : "false",

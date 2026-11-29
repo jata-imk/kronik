@@ -124,6 +124,9 @@ class SolicitudController extends Controller
             'dictamenes' => $dictamenes,
             'aprobacionVencida' => $ultimaAprobacion && $ultimaAprobacion->vigente_hasta->toDateString() < app(FechaEmpresa::class)->hoy()->toDateString(),
             'aprobacion' => collect(app(\App\Services\SolicitudRequisitosService::class)->evaluar($solicitud, auth()->user()))->only(['requisitos', 'puede_aprobar', 'politica']),
+            // Current policy state of the selected product version; drives the pre-submit notice.
+            'originacion' => $solicitud->producto_version_id && ($versionProducto = \App\Models\ProductoVersion::with('producto:id,nombre')->find($solicitud->producto_version_id))
+                ? app(\App\Services\OriginacionPoliticaService::class)->resumen($versionProducto, auth()->user()) : null,
             'resoluciones' => $solicitud->resoluciones()->with('actor:id,name')->latest('id')->limit(30)->get()
                 ->map(fn ($item) => [...$item->toArray(), 'motivo' => $item->motivo]),
             'can' => [

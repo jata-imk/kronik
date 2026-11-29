@@ -122,3 +122,12 @@ it("prellena cada alta respetando cero sin reemplazar captura ni el valor del or
     w.vm.openCreate();
     expect(w.vm.form.version.dias_gracia_mora).toBe(3);
 });
+
+it("el editor de la versión incluye la pestaña Originación con el resumen de su política", () => {
+    const originacion = { estado: "pendiente", existe: false, mensaje: "Política pendiente." };
+    const w = render({ ...version(), originacion });
+    expect(w.text()).toContain("Originación");
+    const tab = w.findComponent({ name: "ProductoOriginacionTab" });
+    expect(tab.exists()).toBe(true);
+    expect(tab.props("version").originacion).toEqual(originacion);
+});

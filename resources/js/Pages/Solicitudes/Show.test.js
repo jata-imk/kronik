@@ -122,3 +122,21 @@ describe("Detalle de solicitud", () => {
         expect(wrapper.text()).not.toContain("Editar solicitud");
     });
 });
+
+describe("Aviso de envío sin política", () => {
+    it("advierte que deberá devolverse y reenviarse cuando la política está pendiente", () => {
+        const wrapper = render({ producto_version_id: 4 }, { update: true }, { originacion: { estado: "pendiente" } });
+        expect(wrapper.text()).toContain("habrá que devolver y reenviar la solicitud para incorporar la política");
+        expect(wrapper.findAll("button").some(b => b.text() === "Enviar a revisión")).toBe(true);
+    });
+    it("no muestra el aviso con política vigente ni sin permiso de envío", () => {
+        expect(render({ producto_version_id: 4 }, { update: true }, { originacion: { estado: "vigente" } }).text()).not.toContain("habrá que devolver");
+        expect(render({ producto_version_id: 4 }, { update: false }, { originacion: { estado: "pendiente" } }).text()).not.toContain("habrá que devolver");
+    });
+});
+
+it("con una versión retirada sin política orienta a elegir otra versión en lugar de configurar", () => {
+    const text = render({ producto_version_id: 4 }, { update: true }, { originacion: { estado: "pendiente", version_retirada: true } }).text();
+    expect(text).toContain("La versión del producto está retirada");
+    expect(text).not.toContain("habrá que devolver");
+});
