@@ -80,6 +80,7 @@ Los selectores de tipo documental y medio de consentimiento exponen su etiqueta.
 Los documentos muestran su estado con texto e icono en la lista y en la versión
 abierta desde una solicitud. Los consentimientos registrados y revocados tienen
 iconos distintos. Los nombres de archivo y motivos largos se ajustan al ancho.
+El motivo de rechazo y el foco por teclado se verifican también con Lara y Nora.
 
 La Entrega 7 se revisó localmente en claro y oscuro a 390, 768 y 1440 px con
 datos sintéticos. [Matriz de capturas y pruebas de la Entrega 7](../agent-notes/expediente-tema-oscuro.md#evidencia-local).

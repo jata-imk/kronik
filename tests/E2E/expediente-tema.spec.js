@@ -1,8 +1,11 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import { failOnConsoleErrors, login } from "./support/auth.js";
 
-test.skip(process.env.E2E_RECORRIDO_SOLICITUD !== "true", "Requiere el fixture aislado del recorrido.");
+test.skip(
+    process.env.E2E_RECORRIDO_SOLICITUD !== "true" || process.env.E2E_MANAGED_SERVER !== "true",
+    "Requiere el fixture aislado del recorrido y el lanzador E2E del repositorio.",
+);
 
 const name = "comprobante-" + "vigenciadomicilio".repeat(10) + ".png";
 const reason = "La evidencia de prueba carece de fecha legible. Referencia: " + "referenciasintetica".repeat(20);
@@ -13,6 +16,15 @@ async function theme(page, dark) {
         await page.getByRole("button", { name: "Cambiar tema" }).press("Enter");
     }
     await expect(root).toHaveClass(dark ? /app-dark/ : /^(?!.*app-dark)/);
+}
+
+async function selectPreset(page, preset) {
+    const customize = page.getByRole("button", { name: "Personalizar apariencia" });
+    await customize.click();
+    const option = page.getByRole("button", { name: preset, exact: true });
+    await option.click();
+    await expect(option).toHaveAttribute("aria-pressed", "true");
+    await customize.click();
 }
 
 async function contrast(locator, minimum, property = "color") {
@@ -64,7 +76,12 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
     test.setTimeout(240_000);
     const assertConsole = await failOnConsoleErrors(page);
     await login(page, { email: "operador.recorrido@example.test", password: "password" });
-    const fixture = JSON.parse(readFileSync(new URL("../../storage/framework/testing/recorrido-solicitud-e2e.json", import.meta.url), "utf8"));
+    const seedOutput = execFileSync("php", ["artisan", "db:seed", "--class=E2eExpedienteTemaSeeder", "--force"], {
+        cwd: new URL("../..", import.meta.url),
+        encoding: "utf8",
+    });
+    const [, requestId] = seedOutput.match(/^EXPEDIENTE_TEMA_SOLICITUD=(\d+)$/m) ?? [];
+    expect(requestId, seedOutput).toBeDefined();
     const png = Buffer.from(await page.evaluate(() => {
         const canvas = document.createElement("canvas");
         canvas.width = 280;
@@ -80,7 +97,7 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
         return canvas.toDataURL("image/png").split(",")[1];
     }), "base64");
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/solicitudes/" + fixture.revision);
+    await page.goto("/solicitudes/" + requestId);
     await theme(page, true);
     const next = page.locator("nav.k-recorrido .k-recorrido-siguiente");
     await expect(next).toContainText("Cargar comprobante de domicilio");
@@ -100,7 +117,7 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator(".p-tag").filter({ hasText: "Recibido" }).locator(".pi-inbox")).toBeVisible();
     await page.getByRole("link", { name: "Volver a la solicitud" }).press("Enter");
-    await expect(page).toHaveURL(new RegExp("/solicitudes/" + fixture.revision + "\\?enfocar=requisitos$"));
+    await expect(page).toHaveURL(new RegExp("/solicitudes/" + requestId + "\\?enfocar=requisitos$"));
     await expect(page.getByRole("heading", { name: "Requisitos para aprobación" })).toBeFocused();
 
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -198,6 +215,28 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
             await picture(page, testInfo, "consentimientos" + suffix);
         }
     }
+
+    await theme(page, false);
+    for (const preset of ["Lara", "Nora"]) {
+        await selectPreset(page, preset);
+        const documents = rail.getByRole("button", { name: "Documentos", exact: true });
+        await documents.press("Enter");
+        await expect(documents).toHaveCSS("outline-width", "2px");
+        await contrast(documents, 3, "outlineColor");
+        await contrast(rows.getByText(reason), 4.5);
+    }
+
+    await selectPreset(page, "Lara");
+    await page.goto(contextUrl);
+    await expect(preview).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(upload).toHaveCount(0);
+    const back = page.getByRole("link", { name: "Volver a la solicitud" });
+    await back.focus();
+    await expect(back).toHaveCSS("outline-width", "2px");
+    await contrast(back, 3, "outlineColor");
+    await back.press("Enter");
+    await expect(page.getByRole("heading", { name: "Requisitos para aprobación" })).toBeFocused();
 
     const reader = await browser.newPage({ baseURL: new URL(page.url()).origin, viewport: { width: 390, height: 844 } });
     const assertReaderConsole = await failOnConsoleErrors(reader);

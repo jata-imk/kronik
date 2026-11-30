@@ -1279,7 +1279,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
 .timeline-dot.revoked { background: var(--p-tag-danger-background); color: var(--p-tag-danger-color); }
 .document-title-line { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .document-main p, .record-row p, .guarantee-item p, .consent-copy p { margin: .3rem 0 0; color: var(--text-color-secondary); font-size: .8rem; }
-.document-main .rejection-copy, .rejection-copy { color: var(--p-tag-danger-color); }
+.document-main .rejection-copy, .rejection-copy { color: var(--text-color); }
 .version-label { font-size: .7rem; color: var(--text-color-secondary); font-weight: 700; }
 .row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .15rem; }
 .document-history { grid-column: 1 / -1; margin-top: .25rem; border: 1px solid var(--surface-border); border-radius: .5rem; background: var(--k-canvas); }
@@ -1316,8 +1316,8 @@ function formatCurrency(value, currency = props.opciones.moneda) {
 .return-link { color: var(--k-brand); text-decoration: underline; }
 .rail-nav button:focus-visible, .document-history summary:focus-visible, .return-link:focus-visible,
 #documento-solicitud-titulo:focus {
-    outline: var(--focus-ring-width) var(--focus-ring-style) var(--focus-ring-color);
-    outline-offset: var(--focus-ring-offset);
+    outline: 2px solid var(--k-brand);
+    outline-offset: 2px;
 }
 .rail-nav button:focus-visible, .document-history summary:focus-visible { outline-offset: -2px; }
 .dialog-form small, .dialog-form :deep(.text-surface-500) { color: var(--text-color-secondary); }

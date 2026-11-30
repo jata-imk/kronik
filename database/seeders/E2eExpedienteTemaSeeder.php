@@ -1,0 +1,46 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\User;
+use App\Services\OriginacionPoliticaService;
+use App\Services\SolicitudService;
+use Illuminate\Database\Seeder;
+use RuntimeException;
+use Tests\Support\BulletScenario;
+
+final class E2eExpedienteTemaSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $database = realpath((string) config('database.connections.sqlite.database'));
+        if (! app()->environment('e2e') || ! filter_var(env('E2E_DATABASE'), FILTER_VALIDATE_BOOL)
+            || ! filter_var(env('E2E_FRESH_DATABASE'), FILTER_VALIDATE_BOOL)
+            || ! filter_var(env('E2E_RECORRIDO_SOLICITUD'), FILTER_VALIDATE_BOOL)
+            || config('database.default') !== 'sqlite'
+            || $database === false || dirname($database) !== realpath(base_path('storage/framework/testing'))
+            || ! preg_match('/^kronik-e2e-[0-9a-f-]{36}\.sqlite$/D', basename($database))) {
+            throw new RuntimeException('El expediente visual requiere una base SQLite E2E aislada.');
+        }
+
+        $actor = User::where('email', 'operador.recorrido@example.test')->firstOrFail();
+        setPermissionsTeamId($actor->current_team_id);
+        auth()->setUser($actor);
+
+        $version = BulletScenario::producto($actor, 'periodicos');
+        app(OriginacionPoliticaService::class)->crear($version, [
+            'version_anterior' => 1,
+            'modalidad' => 'individual',
+            'sic' => 'manual_permitido',
+            'monto_maximo' => '50000.00',
+            'vigencia_dias' => 15,
+            'documentos' => ['ine', 'comprobante_domicilio'],
+            'confirmacion' => true,
+            'criterio_capacidad' => 'Revisar ingresos y egresos sintéticos.',
+        ], $actor);
+
+        $solicitud = BulletScenario::solicitud($actor, $version);
+        $solicitud = app(SolicitudService::class)->enviar($solicitud, $solicitud->lock_version, $actor);
+        $this->command->line('EXPEDIENTE_TEMA_SOLICITUD='.$solicitud->id);
+    }
+}

@@ -4,7 +4,7 @@
 
 - [Especificación y seguimiento en Notion](https://app.notion.com/p/42761db7db7f81c1b765f3088a1bd990).
 - Rama `fix/expediente-tema-oscuro`, base remota `4799650`, implementación `49bb602`.
-- Worktree local `../crysis-entrega-7`. PR pendiente.
+- Worktree local `../crysis-entrega-7`. [PR #106](https://github.com/jata-imk/kronik/pull/106).
 
 ## Estado al 29 de noviembre de 2026
 
@@ -20,11 +20,11 @@ Integración, despliegue y validación en QA pendientes. La entrega es de presen
 - Playwright Chromium pasó 4 pruebas de clientes y flujos documentales, 1 del checklist documental y 6 del recorrido. Se usaron bases SQLite aisladas. En Windows, el checklist usó `variables_order=EGPCS` para que el servidor PHP leyera la ruta aislada de los archivos.
 - Exploración con Playwright MCP a 768 px en oscuro. Se comprobó la sección Documentos activa, la apertura de carga por teclado y el ancho de la página.
 - La prueba visual pasó los seis pares de tema y ancho con la paleta predeterminada. Se midieron contraste de texto y foco, se comprobó el estado de los controles deshabilitados y el ajuste horizontal, y se abrió la imagen exacta en el visor. Escape cerró el visor y Enter en «Volver a la solicitud» enfocó el checklist del mismo folio.
-- Se inspeccionaron 33 capturas sintéticas. La matriz completa quedó en `test-results-expediente-final/` dentro del worktree.
+- Se inspeccionaron 33 capturas sintéticas. La matriz completa quedó en `test-results-expediente-review/` dentro del worktree.
 
 ```powershell
 $env:E2E_RECORRIDO_SOLICITUD = "true"
-node tests/E2E/run.js expediente-tema.spec.js --output=test-results-expediente-final --reporter=list
+node tests/E2E/run.js expediente-tema.spec.js --output=test-results-expediente-review --reporter=list
 ```
 
 | Ancho | Claro | Oscuro |
@@ -35,6 +35,14 @@ node tests/E2E/run.js expediente-tema.spec.js --output=test-results-expediente-f
 
 [Visor seguro del recorrido a 390 px en oscuro](../assets/expediente-tema-oscuro/visor-recorrido-390-oscuro.png).
 
+## Revisión de la PR
+
+El primer `/review medium` comparó `cc970e9` con `4799650` y encontró
+tres regresiones. El motivo de rechazo ahora usa el texto de la superficie en
+Lara y Nora. El anillo de foco sigue visible con Lara, incluido el enlace de
+regreso a la solicitud. Playwright crea un caso exclusivo por intento mediante un
+seeder protegido de E2E, lo que permite ejecutar la matriz junto al recorrido.
+
 ## Siguiente paso
 
-Tras publicar la rama, revisar el diff de la PR con `/review medium`. Después del despliegue, repetir en QA la matriz visual y el regreso de la evidencia al folio. Registrar en esta nota y en Notion el entorno y el resultado observado.
+Completar la revisión del commit corregido y el CI de la PR. Después del despliegue, repetir en QA la matriz visual y el regreso de la evidencia al folio. Registrar en esta nota y en Notion el entorno y el resultado observado.
