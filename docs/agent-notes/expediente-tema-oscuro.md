@@ -11,7 +11,7 @@
 Implementación local de Perfil económico, Documentos, Consentimientos SIC y diálogos de carga y revisión.
 [Referencia del expediente](../reference/expediente-clientes.md) · [Revisión de auditoría](../reference/auditoria-eventos.md#acciones-sin-evento-adicional).
 
-Integración, despliegue y validación en QA pendientes. La entrega es de presentación y usa el esquema y la configuración vigentes.
+Integrada mediante la PR #106 en `4c6b0c7`. Despliegue y validación en QA pendientes. La entrega es de presentación y usa el esquema y la configuración vigentes.
 
 ## Evidencia local
 
@@ -20,11 +20,11 @@ Integración, despliegue y validación en QA pendientes. La entrega es de presen
 - Playwright Chromium pasó 4 pruebas de clientes y flujos documentales, 1 del checklist documental y 6 del recorrido. Se usaron bases SQLite aisladas. El servidor E2E usa `variables_order=EGPCS` para que el servidor PHP leyera la ruta aislada de los archivos.
 - Exploración con Playwright MCP a 768 px en oscuro. Se comprobó la sección Documentos activa, la apertura de carga por teclado y el ancho de la página.
 - La prueba visual pasó los seis pares de tema y ancho con la paleta predeterminada. Se midieron contraste de texto y foco, se comprobó el estado de los controles deshabilitados y el ajuste horizontal, y se abrió la imagen exacta en el visor. Escape cerró el visor y Enter en «Volver a la solicitud» enfocó el checklist del mismo folio.
-- Se inspeccionaron 33 capturas sintéticas. La matriz completa quedó en `test-results-expediente-review/` dentro del worktree.
+- Se inspeccionaron 33 capturas sintéticas. La matriz completa quedó en `test-results-expediente-merge/` dentro del worktree.
 
 ```powershell
 $env:E2E_RECORRIDO_SOLICITUD = "true"
-node tests/E2E/run.js expediente-tema.spec.js --output=test-results-expediente-review --reporter=list
+node tests/E2E/run.js expediente-tema.spec.js --output=test-results-expediente-merge --reporter=list
 ```
 
 | Ancho | Claro | Oscuro |
@@ -58,6 +58,14 @@ La revisión de `12f1473` reprodujo una carrera al activar «Guardar archivo»
 antes de que PrimeVue colocara el foco inicial. Las pruebas esperan ese
 foco en carga y revisión antes de interactuar con el diálogo.
 
+La revisión final `/review medium` evaluó `e0bffc6` contra `4799650` y
+cerró sin hallazgos pendientes. La prueba visual pasó dos ejecuciones seguidas
+sobre la misma base E2E, con una solicitud nueva en cada ejecución.
+[CI de la PR](https://github.com/jata-imk/kronik/actions/runs/46339763025)
+completó backend en MariaDB, frontend y Playwright, incluido el expediente
+junto al recorrido. La repetición local de la suite completa en Windows
+pasó 1062 pruebas y dejó tres fallos en ResetDevelopmentDataMinimalTest.
+
 ## Siguiente paso
 
-Completar la revisión del commit corregido y el CI de la PR. Después del despliegue, repetir en QA la matriz visual y el regreso de la evidencia al folio. Registrar en esta nota y en Notion el entorno y el resultado observado.
+Después del despliegue, repetir en QA la matriz visual y el regreso de la evidencia al folio. Registrar en esta nota y en Notion el entorno y el resultado observado.
