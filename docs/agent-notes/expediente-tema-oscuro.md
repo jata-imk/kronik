@@ -54,6 +54,10 @@ mantener legible el icono de garantías. El entorno del recorrido ahora
 reserva archivos y sesiones junto a su SQLite dedicada. El icono de garantías
 usa el color de texto de la tarjeta.
 
+La revisión de `12f1473` reprodujo una carrera al activar «Guardar archivo»
+antes de que PrimeVue colocara el foco inicial. Las pruebas esperan ese
+foco en carga y revisión antes de interactuar con el diálogo.
+
 ## Siguiente paso
 
 Completar la revisión del commit corregido y el CI de la PR. Después del despliegue, repetir en QA la matriz visual y el regreso de la evidencia al folio. Registrar en esta nota y en Notion el entorno y el resultado observado.

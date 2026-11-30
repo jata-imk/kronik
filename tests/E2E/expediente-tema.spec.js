@@ -116,6 +116,7 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
     await next.press("Enter");
     await page.getByRole("button", { name: "Cargar documento", exact: true }).press("Enter");
     const upload = page.getByRole("dialog");
+    await expect(upload.locator(".p-dialog-close-button")).toBeFocused();
     await upload.getByLabel("Archivo privado").setInputFiles({ name, mimeType: "image/png", buffer: png });
     await upload.getByRole("button", { name: "Guardar archivo" }).press("Enter");
     const preview = page.getByRole("img", { name });
@@ -140,6 +141,7 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
     const row = text => rows.filter({ has: page.getByText(text, { exact: true }) });
     const income = row("Comprobante de ingresos de prueba");
     await page.getByRole("button", { name: "Documento adicional", exact: true }).press("Enter");
+    await expect(upload.locator(".p-dialog-close-button")).toBeFocused();
     await upload.getByLabel("Nombre del documento").fill("Comprobante de ingresos de prueba");
     await upload.getByLabel("Archivo privado").setInputFiles({
         name: "ingresos-sinteticos.png", mimeType: "image/png", buffer: png,
@@ -148,6 +150,7 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
     await expect(upload).toHaveCount(0);
     await income.getByRole("button", { name: "Revisar documento" }).press("Enter");
     const reviewSetup = page.getByRole("dialog", { name: "Revisión documental" });
+    await expect(reviewSetup.locator(".p-dialog-close-button")).toBeFocused();
     await reviewSetup.getByRole("button", { name: "Rechazar" }).click();
     await reviewSetup.getByLabel("Motivo de rechazo").fill(reason);
     await reviewSetup.getByRole("button", { name: "Aplicar estado" }).click();
@@ -193,6 +196,7 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
 
             await row("INE").getByRole("button", { name: "Sustituir documento" }).press("Enter");
             const replace = page.getByRole("dialog", { name: "Sustituir documento" });
+            await expect(replace.locator(".p-dialog-close-button")).toBeFocused();
             await expect(replace.getByRole("combobox", { name: "Tipo" })).toBeDisabled();
             await contrast(replace.locator(".p-select-label"), 4.5);
             await contrast(replace.getByText(/Sin archivo seleccionado/), 4.5);
