@@ -85,6 +85,10 @@ La tarea 9 queda abierta hasta completar ambos incrementos.
   diálogo. Localmente la medición pasó 3/3; dos ejecuciones locales posteriores quedaron
   en blanco por `net::ERR_NO_BUFFER_SPACE` de Windows (agotamiento de sockets del servidor
   PHP integrado), ajeno al código.
+- CI de la PR documental #110 ([ejecución 46449731245](https://github.com/jata-imk/kronik/actions/runs/46449731245))
+  falló en el E2E de 9B al navegar el Listbox con teclado: tras cada `ArrowDown` la prueba
+  leía `data-p-focused` antes del nuevo render y se pasaba de la opción. Corregido
+  esperando a que cambie la opción enfocada antes de la siguiente tecla.
 - Barrido conjunto 9A + 9B (2026-11-30) sobre la rama 9B (`f5a4d63`, contiene `6bc861e`),
   contra la base funcional `f762df0` y la aceptación de Notion:
   - 9A: homónimos con varias páginas, cliente sin solicitudes, acceso directo sin permiso,
