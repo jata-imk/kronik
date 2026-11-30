@@ -43,6 +43,12 @@ Lara y Nora. El anillo de foco sigue visible con Lara, incluido el enlace de
 regreso a la solicitud. Playwright crea un caso exclusivo por intento mediante un
 seeder protegido de E2E, lo que permite ejecutar la matriz junto al recorrido.
 
+El segundo `/review medium` revisó `149e22e` contra la misma base. Se
+reforzó el contraste de las etiquetas con Lara y Nora y de los metadatos con el\nfondo Soho. También se validó la conexión
+SQLite resuelta antes de sembrar y se añadió la prueba del expediente al paso
+de CI del recorrido. La prueba espera a que el diálogo de revisión coloque el
+foco antes de moverlo por teclado.
+
 ## Siguiente paso
 
 Completar la revisión del commit corregido y el CI de la PR. Después del despliegue, repetir en QA la matriz visual y el regreso de la evidencia al folio. Registrar en esta nota y en Notion el entorno y el resultado observado.

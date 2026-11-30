@@ -7,6 +7,8 @@ test.skip(
     "Requiere el fixture aislado del recorrido y el lanzador E2E del repositorio.",
 );
 
+test.use({ actionTimeout: 15_000 });
+
 const name = "comprobante-" + "vigenciadomicilio".repeat(10) + ".png";
 const reason = "La evidencia de prueba carece de fecha legible. Referencia: " + "referenciasintetica".repeat(20);
 
@@ -18,7 +20,7 @@ async function theme(page, dark) {
     await expect(root).toHaveClass(dark ? /app-dark/ : /^(?!.*app-dark)/);
 }
 
-async function selectPreset(page, preset) {
+async function selectAppearance(page, preset) {
     const customize = page.getByRole("button", { name: "Personalizar apariencia" });
     await customize.click();
     const option = page.getByRole("button", { name: preset, exact: true });
@@ -56,6 +58,14 @@ async function contrast(locator, minimum, property = "color") {
         return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
     }, property);
     await expect.poll(ratio, { message: property + " en " + locator }).toBeGreaterThanOrEqual(minimum);
+}
+
+async function documentStatuses(rows) {
+    for (const [label, icon] of [["Recibido", "pi-inbox"], ["Validado", "pi-check-circle"], ["Rechazado", "pi-times-circle"]]) {
+        const tag = rows.locator(".p-tag").filter({ hasText: label });
+        await expect(tag.locator("." + icon)).toBeVisible();
+        await contrast(tag, 4.5);
+    }
 }
 
 async function picture(page, testInfo, label, fullPage = true) {
@@ -175,11 +185,7 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
             await picture(page, testInfo, "perfil" + suffix);
 
             await rail.getByRole("button", { name: "Documentos" }).press("Enter");
-            for (const [label, icon] of [["Recibido", "pi-inbox"], ["Validado", "pi-check-circle"], ["Rechazado", "pi-times-circle"]]) {
-                const tag = rows.locator(".p-tag").filter({ hasText: label });
-                await expect(tag.locator("." + icon)).toBeVisible();
-                await contrast(tag, 4.5);
-            }
+            await documentStatuses(rows);
             await contrast(rows.getByText(reason), 4.5);
             await picture(page, testInfo, "documentos" + suffix);
 
@@ -197,6 +203,7 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
 
             await row("INE").getByRole("button", { name: "Revisar documento" }).press("Enter");
             const review = page.getByRole("dialog", { name: "Revisión documental" });
+            await expect(review.locator(".p-dialog-close-button")).toBeFocused();
             await review.getByRole("button", { name: "Rechazar" }).press("Enter");
             const rejection = review.getByLabel("Motivo de rechazo");
             await rejection.fill(reason);
@@ -218,19 +225,27 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
 
     await theme(page, false);
     for (const preset of ["Lara", "Nora"]) {
-        await selectPreset(page, preset);
+        await selectAppearance(page, preset);
         const documents = rail.getByRole("button", { name: "Documentos", exact: true });
         await documents.press("Enter");
         await expect(documents).toHaveCSS("outline-width", "2px");
         await contrast(documents, 3, "outlineColor");
+        await documentStatuses(rows);
         await contrast(rows.getByText(reason), 4.5);
     }
 
-    await selectPreset(page, "Lara");
+    await selectAppearance(page, "Aura");
+    await selectAppearance(page, "Color de fondo soho");
+    await contrast(row("Comprobante de domicilio").getByText(name), 4.5);
+    await rail.getByRole("button", { name: "Consentimiento SIC" }).press("Enter");
+    await contrast(page.locator(".consent-row").filter({ hasText: "Consentimiento revocado" }).locator("p"), 4.5);
+
+    await selectAppearance(page, "Lara");
     await page.goto(contextUrl);
     await expect(preview).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(upload).toHaveCount(0);
+    await contrast(page.locator(".document-status").filter({ hasText: "Recibido" }), 4.5);
     const back = page.getByRole("link", { name: "Volver a la solicitud" });
     await back.focus();
     await expect(back).toHaveCSS("outline-width", "2px");

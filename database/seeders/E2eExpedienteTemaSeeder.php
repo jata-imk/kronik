@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\OriginacionPoliticaService;
 use App\Services\SolicitudService;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Tests\Support\BulletScenario;
 
@@ -13,12 +14,15 @@ final class E2eExpedienteTemaSeeder extends Seeder
 {
     public function run(): void
     {
-        $database = realpath((string) config('database.connections.sqlite.database'));
         if (! app()->environment('e2e') || ! filter_var(env('E2E_DATABASE'), FILTER_VALIDATE_BOOL)
             || ! filter_var(env('E2E_FRESH_DATABASE'), FILTER_VALIDATE_BOOL)
-            || ! filter_var(env('E2E_RECORRIDO_SOLICITUD'), FILTER_VALIDATE_BOOL)
-            || config('database.default') !== 'sqlite'
-            || $database === false || dirname($database) !== realpath(base_path('storage/framework/testing'))
+            || ! filter_var(env('E2E_RECORRIDO_SOLICITUD'), FILTER_VALIDATE_BOOL)) {
+            throw new RuntimeException('El expediente visual requiere el lanzador E2E del repositorio.');
+        }
+
+        $connection = DB::connection();
+        $database = $connection->getDriverName() === 'sqlite' ? realpath((string) $connection->getDatabaseName()) : false;
+        if ($database === false || dirname($database) !== realpath(base_path('storage/framework/testing'))
             || ! preg_match('/^kronik-e2e-[0-9a-f-]{36}\.sqlite$/D', basename($database))) {
             throw new RuntimeException('El expediente visual requiere una base SQLite E2E aislada.');
         }
