@@ -201,6 +201,15 @@ un solo código por acción, sin crear catálogos paralelos.
 
 ## Acciones sin evento adicional
 
+Entrega 7 del expediente de clientes: los cambios de tema, foco, distribución y
+etiquetas de estado son de presentación. Estas interacciones no generan actividad.
+El guardado de perfil, la recepción y revisión de documentos, el acceso al visor
+y el registro, acceso a evidencia y revocación de consentimientos corresponden
+a los emisores existentes de la matriz. La regresión se cubre con
+`AuditDomainCoverageTest`, `SolicitudChecklistDocumentalTest` y
+`ClienteConsentimientoSicTest`.
+
+
 RFC genéricos en Clientes (10/11/2026): se conservan `cliente.created` y
 `cliente.updated`; el aviso derivado no es una acción auditable. La regresión
 comprueba alta, corrección, idempotencia y contexto sin RFC/CURP en metadatos.

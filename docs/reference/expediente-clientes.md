@@ -72,6 +72,16 @@ no revocado, no vencido y con evidencia disponible; ver
 
 ## Evidencia visual
 
+Perfil económico, Documentos y Consentimientos SIC siguen el tema seleccionado
+en Kronik, incluidos los diálogos de carga y revisión. Los campos tienen bordes
+contrastados y los controles deshabilitados tienen una superficie diferenciada.
+La sección actual se indica visualmente y se anuncia al navegar con teclado.
+Los selectores de tipo documental y medio de consentimiento exponen su etiqueta. Los documentos muestran
+su estado con texto e icono tanto en la lista como al consultar una versión desde
+una solicitud. Los consentimientos registrados y revocados tienen iconos
+distintos. Los nombres de archivo y motivos largos se ajustan al ancho disponible.
+
+
 - [Workspace de consentimiento en escritorio](../assets/backlog-02/expediente-consentimiento-desktop.png)
 - [Perfil economico en viewport movil](../assets/backlog-02/expediente-mobile.png)
 
