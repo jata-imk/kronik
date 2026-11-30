@@ -308,7 +308,7 @@ final class SolicitudRecorridoService
             $documentos->isEmpty() ? 'No se exigen' : ($faltantes->isEmpty() ? 'Validados' : $faltantes->count().' de '.$documentos->count().' pendientes'),
             $primero['accion'] ?? null, $gestiona ? 'resolver' : 'consultar')];
 
-        $pistas[] = $this->pistaSic($ctx, $revision, $politica['condiciones'] ?? [], $items['sic']['cumplido'] ?? false, $pista);
+        $pistas[] = $this->pistaSic($ctx, $revision, $politica['condiciones'] ?? [], $items['sic']['cumplido'] ?? false, $evaluacion['evidencia']['sic'] ?? null, $pista);
 
         // Latest opinion per type of this revision (ordered so the newest wins in pluck).
         $resultados = $ctx->solicitud->dictamenes()->where('solicitud_revision_id', $revision->id)
@@ -341,19 +341,24 @@ final class SolicitudRecorridoService
         return $pistas;
     }
 
-    private function pistaSic(RecorridoContexto $ctx, SolicitudRevision $revision, array $reglas, bool $cumplido, \Closure $pista): array
+    private function pistaSic(RecorridoContexto $ctx, SolicitudRevision $revision, array $reglas, bool $cumplido, ?array $evidenciaSic, \Closure $pista): array
     {
         if (($reglas['sic'] ?? null) === 'manual_permitido') {
             return $pista('sic', 'SIC', 'no_aplica', 'No requerido');
         }
+        $cliente = Cliente::find($ctx->solicitud->cliente_id, ['id', 'sucursal_id']);
+        $gate = Gate::forUser($ctx->actor);
         if ($cumplido) {
-            return $pista('sic', 'SIC', 'cumplido', 'Consulta válida');
+            $consultaId = $evidenciaSic['consulta_id'] ?? null;
+            $accion = $consultaId && $cliente && $gate->allows('read historial-crediticio') && $gate->allows('view', $cliente)
+                ? $this->ruta('consultas-sic.show', ['consulta' => $consultaId, 'solicitud' => $ctx->solicitud->id], 'Ver resultado SIC')
+                : null;
+
+            return $pista('sic', 'SIC', 'cumplido', 'Consulta válida', $accion, 'consultar');
         }
         if (empty($reglas['sic_apis']) || ! isset($reglas['sic_sin_score'])) {
             return $pista('sic', 'SIC', 'bloqueado', 'Política sin servicios SIC');
         }
-        $cliente = Cliente::find($ctx->solicitud->cliente_id, ['id', 'sucursal_id']);
-        $gate = Gate::forUser($ctx->actor);
         // Same checks as CirculoCreditoController::create, so the link never ends in a 403.
         if ($cliente && $gate->allows('create circulo-credito') && $gate->allows('viewAny', Cliente::class) && $gate->allows('update', $cliente)
             && $ctx->actor->operaEnSucursal($cliente->sucursal_id)) {
@@ -370,7 +375,7 @@ final class SolicitudRecorridoService
         }
 
         return $pista('sic', 'SIC', 'pendiente', 'Falta consulta', $gate->allows('read historial-crediticio')
-            ? $this->ruta('clientes.historial-crediticio.show', ['cliente' => $ctx->solicitud->cliente_id], 'Ver historial SIC') : null, 'consultar');
+            ? $this->ruta('clientes.historial-crediticio.show', ['cliente' => $ctx->solicitud->cliente_id, 'solicitud' => $ctx->solicitud->id], 'Ver historial SIC') : null, 'consultar');
     }
 
     /**

@@ -92,7 +92,7 @@ function asignar() {
                 <div class="flex flex-wrap gap-4">
                     <Link v-if="can.paquete" :href="route('solicitudes.paquete.show', solicitud.id)" class="text-primary underline"><i class="pi pi-file-pdf mr-2" aria-hidden="true" />Contrato y tabla de pagos</Link>
                     <Link :href="route('clientes.expediente.show', solicitud.cliente_id)" class="text-primary underline">Expediente y documentos del cliente</Link>
-                    <Link v-if="can.sic" :href="route('clientes.historial-crediticio.show', solicitud.cliente_id)" class="text-primary underline">Historial SIC</Link>
+                    <Link v-if="can.sic" :href="route('clientes.historial-crediticio.show', { cliente: solicitud.cliente_id, solicitud: solicitud.id })" class="text-primary underline">Historial SIC</Link>
                     <Link v-if="can.politica && solicitud.producto_version_id" :href="route('originacion-politicas.show', solicitud.producto_version_id)" class="text-primary underline">Configurar política de originación</Link>
                     <Link v-if="can.update && solicitudEditable(solicitud.estado)" :href="route('solicitudes.edit', solicitud.id)" class="text-primary underline">{{ solicitud.estado === 'devuelta' ? 'Corregir solicitud' : 'Editar solicitud' }}</Link>
                 </div>

@@ -173,6 +173,11 @@ jobs:
           E2E_RECORRIDO_SOLICITUD: "true"
         run: node tests/E2E/run.js expediente-tema.spec.js recorrido-solicitud.spec.js --output=test-results-recorrido
 
+      - name: Verify stored SIC report summary and detail
+        env:
+          E2E_SIC_RESUMEN: "true"
+        run: npm run test:e2e -- sic-resumen-detalle.spec.js --output=test-results-sic-resumen
+
       - name: Verify client generic RFC capture end to end
         run: npm run test:e2e -- clientes-rfc-genericos.spec.js --output=test-results-rfc
 
@@ -196,4 +201,5 @@ jobs:
             test-results-calendario/
             test-results-politica/
             test-results-recorrido/
+            test-results-sic-resumen/
           retention-days: 7
