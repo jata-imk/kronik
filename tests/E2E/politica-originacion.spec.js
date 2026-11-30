@@ -42,10 +42,12 @@ test("configura la primera política desde la pestaña Originación con perfil d
     const pestana = dialog.getByRole("tab", { name: "Originación", exact: true });
     await pestana.focus();
     await pestana.press("Enter");
-    await expect(dialog.getByText("Política pendiente", { exact: true })).toBeVisible();
-    await expect(dialog).toContainText("deberá devolverse y reenviarse");
+    await expect(dialog.getByText("Falta configurar", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "Reglas para aprobar solicitudes" })).toBeVisible();
+    await expect(dialog.getByText("Aún falta configurar estas reglas. Puedes capturar solicitudes, pero no aprobarlas.")).toBeVisible();
+    await expect(dialog).toContainText("devolverla y reenviarla");
     await page.screenshot({ path: testInfo.outputPath("pestana-originacion-pendiente.png"), animations: "disabled" });
-    await expect(dialog).toContainText("usa «Crear política» para configurarla");
+    await expect(dialog.getByRole("link", { name: "Consultar política" })).toHaveAttribute("href", /modo=consulta/);
     await dialog.getByRole("link", { name: "Consultar política" }).press("Enter");
     await expect(page).toHaveURL(/politica-originacion\?.*modo=consulta/);
     await expect(page.getByRole("heading", { name: "Cómo empezar" })).toHaveCount(0);
@@ -87,6 +89,35 @@ test("configura la primera política desde la pestaña Originación con perfil d
 
     await page.goto(`/solicitudes/${ids.solicitud}`);
     await expect(page.getByText("Este producto aún no tiene política de originación")).toHaveCount(0);
+    assertNoConsoleErrors();
+});
+
+test("la tarjeta de reglas muestra el resumen autorizado en ambos temas sin activar edición", async ({ page }, testInfo) => {
+    const ids = fixture();
+    const assertNoConsoleErrors = await failOnConsoleErrors(page);
+    await login(page, lector);
+    await page.goto(`/productos-crediticios?producto_id=${ids.heredado_producto}&version_id=${ids.heredado_v1}&modo=consulta`);
+    const dialog = page.locator("#product-editor");
+    await dialog.getByRole("tab", { name: "Originación", exact: true }).click();
+    const tarjeta = dialog.getByRole("region", { name: "Reglas de aprobación", exact: true });
+    await expect(tarjeta).toContainText("Configuradas");
+    await expect(tarjeta).toContainText("La misma persona puede capturar y aprobar");
+    await expect(tarjeta).toContainText("50,000.00");
+    await expect(tarjeta).toContainText("20 días después de aprobar");
+    await expect(tarjeta).toContainText("Comprobante de domicilio");
+    await expect(tarjeta).not.toContainText("Política vigente");
+    await expect(tarjeta).not.toContainText("Versión de producto");
+    await expect(tarjeta.getByRole("link", { name: "Consultar política" })).toHaveAttribute("href", /modo=consulta/);
+    for (const width of [390, 768, 1440]) {
+        for (const oscuro of [false, true]) {
+            await page.setViewportSize({ width, height: 1000 });
+            await page.evaluate(dark => document.documentElement.classList.toggle("app-dark", dark), oscuro);
+            await sinDesbordeHorizontal(page, width);
+            await expect(tarjeta).toBeVisible();
+            await expect(tarjeta.locator("input, textarea, select, button[type=submit]")).toHaveCount(0);
+            await tarjeta.screenshot({ path: testInfo.outputPath(`reglas-${width}-${oscuro ? "oscuro" : "claro"}.png`), animations: "disabled" });
+        }
+    }
     assertNoConsoleErrors();
 });
 

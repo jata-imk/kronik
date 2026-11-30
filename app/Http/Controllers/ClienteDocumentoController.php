@@ -48,7 +48,7 @@ class ClienteDocumentoController extends Controller
         ], $request->file('archivo'), $request->validated('accion_documental'),
             fn () => $contexto->exigirRevisionVigente($solicitud, $revision, $cliente, $request->user()));
 
-        return redirect()->route('solicitudes.documentos.show', SolicitudDocumentoService::parametros($solicitud, $revision, $cliente, $tipo->value, $recibido))
+        return redirect()->route('clientes.expediente.show', SolicitudDocumentoService::parametrosExpediente($solicitud, $revision, $cliente, $tipo->value, $recibido))
             ->with('success', 'Documento recibido');
     }
 

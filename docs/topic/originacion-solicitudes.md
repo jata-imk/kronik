@@ -23,6 +23,8 @@ sus documentos específicos.
 
 ## Seguimiento y temas relacionados
 
+- [Ajustes de claridad tras QA del recorrido](../agent-notes/qa-recorrido-usabilidad.md).
+
 - [Backlog 04: originación](../todos/04-originacion-solicitudes.md).
 - [Nota de originación](../agent-notes/04-originacion-solicitudes.md).
 - [SIC](sic-circulo-credito.md), [cumplimiento](fiscalidad-cumplimiento.md), [contratos y firmas](documentos-contratos-firmas.md), [cartera](cartera-pagos.md).

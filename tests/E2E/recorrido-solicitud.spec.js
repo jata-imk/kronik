@@ -39,13 +39,23 @@ test("en revisión la acción principal abre el documento exacto y el regreso en
     await expect(etapaActual(page)).toContainText("Revisión");
     await expect(recorrido(page).getByText("Tareas para aprobar", { exact: true })).toBeVisible();
     await expect(recorrido(page)).not.toContainText("resuelve");
+    await expect(page.getByRole("button", { name: "Editar solicitud", exact: true })).toBeDisabled();
+    await expect(page.locator("#sol-edicion-motivo")).toContainText("primero devuelve la solicitud");
+    await expect(page.getByRole("heading", { name: "Datos de la solicitud", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Evaluación", exact: true })).toContainText("Revisa si el cliente puede pagar");
     await expect(accionPrincipal(page)).toHaveText(/Cargar comprobante de domicilio/);
     // Pending stages are not interactive.
     await expect(recorrido(page).locator("li.k-recorrido-paso").nth(2).locator("a, button")).toHaveCount(0);
 
     await accionPrincipal(page).focus();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(new RegExp(`/solicitudes/${ids.revision}/revisiones/\\d+/clientes/\\d+/documentos/comprobante_domicilio`));
+    await expect(page).toHaveURL(url => /\/clientes\/\d+\/expediente$/.test(url.pathname)
+        && url.searchParams.get("pestana") === "documentos" && url.searchParams.get("solicitud") === String(ids.revision)
+        && url.searchParams.get("tipo") === "comprobante_domicilio");
+    await expect(page.getByRole("navigation", { name: "Secciones del expediente" })).toBeVisible();
+    await expect(page.locator(".document-row-highlighted")).toContainText("Comprobante de domicilio");
+    await expect(page.locator("#documento-solicitud-titulo")).toBeFocused();
+    await expect(page.locator(".document-row")).not.toHaveCount(1);
     await page.getByRole("link", { name: "Volver a la solicitud" }).press("Enter");
     await expect(page).toHaveURL(new RegExp(`/solicitudes/${ids.revision}\\?enfocar=requisitos`));
     await expect(page.locator(":focus")).toContainText("Requisitos para aprobación");
@@ -72,7 +82,7 @@ test("aprobación vencida, devolución y cierres explican el estado una sola vez
     await page.goto(`/solicitudes/${ids.devuelta}`);
     await expect(recorrido(page).locator(".k-recorrido-aviso")).toContainText("Devuelta desde Aprobación");
     await recorrido(page).getByRole("button", { name: "Consultar motivo" }).click();
-    await expect(page.locator(":focus")).toHaveText("Resoluciones recientes");
+    await expect(page.locator(":focus")).toHaveText("Decisiones recientes");
 
     for (const [clave, etapa] of [["rechazada", "Revisión"], ["cancelada", "Formalización y firma"]]) {
         await page.goto(`/solicitudes/${ids[clave]}`);
@@ -128,7 +138,7 @@ test("los cambios sin guardar se protegen al salir desde el recorrido de la capt
     page.once("dialog", (dialog) => dialog.accept());
     await recorrido(page).getByRole("link", { name: "Consultar motivo" }).click();
     await expect(page).toHaveURL(new RegExp(`/solicitudes/${ids.devuelta}\\?enfocar=resoluciones`));
-    await expect(page.locator(":focus")).toHaveText("Resoluciones recientes");
+    await expect(page.locator(":focus")).toHaveText("Decisiones recientes");
     assertNoConsoleErrors();
 });
 
@@ -151,20 +161,20 @@ test("el rol de solo lectura consulta el recorrido sin acciones de mutación", a
     assertNoConsoleErrors();
 });
 
-test("se adapta a 390, 768, 1024 y 1440 px en claro y oscuro sin desplazamiento horizontal", async ({ page }, testInfo) => {
-    test.setTimeout(240_000);
-    const ids = fixture();
-    const assertNoConsoleErrors = await failOnConsoleErrors(page);
-    await login(page, operador);
-    const vistas = [
-        ["revision", `/solicitudes/${ids.revision}`],
-        ["devuelta", `/solicitudes/${ids.devuelta}`],
-        ["vencida", `/solicitudes/${ids.vencida}`],
-        ["paquete", `/solicitudes/${ids.firma_recibida}/paquete`],
-        ["desembolso", `/solicitudes/${ids.formalizada}/desembolso`],
-        ["cancelada", `/solicitudes/${ids.cancelada}`],
-    ];
-    for (const width of [390, 768, 1024, 1440]) {
+for (const width of [390, 768, 1024, 1440]) {
+    test(`se adapta a ${width} px en claro y oscuro sin desplazamiento horizontal`, async ({ page }, testInfo) => {
+        test.setTimeout(240_000);
+        const ids = fixture();
+        const assertNoConsoleErrors = await failOnConsoleErrors(page);
+        await login(page, operador);
+        const vistas = [
+            ["revision", `/solicitudes/${ids.revision}`],
+            ["devuelta", `/solicitudes/${ids.devuelta}`],
+            ["vencida", `/solicitudes/${ids.vencida}`],
+            ["paquete", `/solicitudes/${ids.firma_recibida}/paquete`],
+            ["desembolso", `/solicitudes/${ids.formalizada}/desembolso`],
+            ["cancelada", `/solicitudes/${ids.cancelada}`],
+        ];
         await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
         for (const oscuro of [false, true]) {
             for (const [nombre, url] of vistas) {
@@ -192,6 +202,6 @@ test("se adapta a 390, 768, 1024 y 1440 px en claro y oscuro sin desplazamiento 
                 await page.screenshot({ path: testInfo.outputPath(`recorrido-${nombre}-${width}-${oscuro ? "oscuro" : "claro"}.png`), animations: "disabled" });
             }
         }
-    }
-    assertNoConsoleErrors();
-});
+        assertNoConsoleErrors();
+    });
+}

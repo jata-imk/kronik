@@ -55,6 +55,11 @@ class E2eSolicitudChecklistDocumentalSeeder extends Seeder
             'disk' => 'e2e_dual', 'path' => 'checklist/ine.png', 'mime_type' => 'image/png',
             'nombre_original' => 'identificacion-sintetica-con-nombre-largo-para-el-recorrido-documental.png',
             'tamano_bytes' => strlen($imagen), 'recibido_en' => now()]);
+        // Another type, outside the request policy, proves that the full dossier is visible.
+        $cliente->documentos()->create(['tipo' => 'comprobante_ingresos', 'version' => 1, 'estado' => 'validado', 'es_actual' => true,
+            'disk' => 'e2e_dual', 'path' => 'checklist/ine.png', 'mime_type' => 'image/png',
+            'nombre_original' => 'ingresos-sinteticos.png', 'vence_en' => '2000-01-01',
+            'tamano_bytes' => strlen($imagen), 'recibido_en' => now()]);
 
         $producto = ProductoVersion::whereHas('producto', fn ($q) => $q->where('clave', 'CS-ESENCIAL'))
             ->orderByDesc('id')->firstOrFail();

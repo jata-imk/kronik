@@ -225,6 +225,23 @@ un solo código por acción, sin crear catálogos paralelos.
 
 ## Acciones sin evento adicional
 
+Claridad del recorrido tras QA (30/11/2026): explicar la devolución antes de editar,
+simplificar Evaluación, consultar el resumen autorizado de reglas del producto y
+ajustar superficies del expediente no agregan operaciones de negocio ni eventos.
+Se conservan los emisores de documentos, dictámenes y políticas de esta matriz.
+`OriginacionPoliticaProductoTest` comprueba consulta por lector sin actividad nueva;
+`SolicitudChecklistDocumentalTest` cubre recepción, validación y actor originales.
+El diagnóstico de fecha documental fue una lectura de estado, sin corrección de
+datos ni cambios de regla. [Evidencia y alcance](../agent-notes/qa-recorrido-usabilidad.md).
+
+Punto 4 autorizado el mismo día: el checklist abre el expediente completo con el
+documento destacado; vigencias, alineación y orientación de revisión son de
+presentación. Abrir el expediente no abre el archivo ni genera actividad de
+archivo. Ver/descargar, recibir y revisar conservan sus eventos y emisores
+existentes, sin duplicarlos. `SolicitudChecklistDocumentalTest` comprueba que la
+navegación no emite lecturas de archivo y mantiene la evidencia de recepción y
+revisión con su actor; concurrencia y revisiones archivadas siguen protegidas.
+
 Entrega 7 del expediente de clientes: los cambios de tema, foco, distribución y
 etiquetas de estado son de presentación. Estas interacciones no generan actividad.
 El guardado de perfil, la recepción y revisión de documentos, el acceso al visor

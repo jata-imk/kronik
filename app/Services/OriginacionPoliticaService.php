@@ -83,6 +83,9 @@ class OriginacionPoliticaService
             'existe' => $politica !== null, 'numero' => $politica?->numero, 'politica_id' => $politica?->id,
             'version_retirada' => $retirada,
             'herencia_disponible' => $herenciaDisponible,
+            'condiciones_resumen' => $lee && $politica && is_array($politica->condiciones)
+                ? collect($politica->condiciones)->only(['modalidad', 'sic', 'monto_maximo', 'vigencia_dias', 'documentos'])->all()
+                : null,
             'mensaje' => $politica ? "Política vigente {$politica->numero}." : 'Política pendiente: puedes capturar y enviar solicitudes, pero cada solicitud enviada sin política deberá devolverse y reenviarse para incorporar la política a una nueva revisión antes de aprobarla.',
             'ubicacion' => "Productos crediticios › {$nombre} › Versión de producto {$version->numero} › Política de originación",
             'siguiente' => $gestiona ? 'Configura la política y envía una nueva revisión de la solicitud cuando corresponda.' : 'Solicita al administrador de productos la configuración o revisión de la política.',

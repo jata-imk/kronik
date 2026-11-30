@@ -82,9 +82,9 @@ class SolicitudDocumentoService
         };
 
         return [
-            'ruta' => 'solicitudes.documentos.show',
+            'ruta' => 'clientes.expediente.show',
             'parametros' => [
-                ...self::parametros($solicitud, $revision, $cliente, $tipo, $documento),
+                ...self::parametrosExpediente($solicitud, $revision, $cliente, $tipo, $documento),
                 ...($accion === 'cargar' && $documento ? ['carga' => 'pendiente'] : []),
             ],
             'etiqueta' => $verbo.' '.$nombre,
@@ -101,5 +101,10 @@ class SolicitudDocumentoService
             'tipo' => $tipo,
             'documento' => $documento?->id,
         ], fn ($value) => $value !== null);
+    }
+
+    public static function parametrosExpediente(Solicitud $solicitud, SolicitudRevision $revision, Cliente $cliente, string $tipo, ?ClienteDocumento $documento): array
+    {
+        return ['pestana' => 'documentos', ...self::parametros($solicitud, $revision, $cliente, $tipo, $documento)];
     }
 }

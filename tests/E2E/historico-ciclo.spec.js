@@ -91,7 +91,7 @@ for (const policy of ["periodicos", "al_vencimiento"]) {
         await page.getByRole("button", { name: "Enviar a revisión", exact: true }).click();
         for (const type of ["evaluacion", "pld"]) {
             // Brief capture: an ordinary result is registered without a comment.
-            const panel = page.getByRole("region", { name: type === "evaluacion" ? "Evaluación manual preliminar" : "Revisión PLD", exact: true });
+            const panel = page.getByRole("region", { name: type === "evaluacion" ? "Evaluación" : "Revisión PLD", exact: true });
             await panel.getByLabel("Resultado", { exact: true }).click();
             await page.getByRole("option", { name: type === "evaluacion" ? "Favorable" : "Sin observaciones", exact: true }).click();
             if (type === "pld") {
@@ -99,7 +99,7 @@ for (const policy of ["periodicos", "al_vencimiento"]) {
                 await page.getByRole("option", { name: "Bajo", exact: true }).click();
             }
             await panel.getByRole("button", { name: type === "evaluacion" ? "Registrar evaluación" : "Registrar revisión PLD", exact: true }).click();
-            await expect(panel.getByRole("heading", { name: type === "evaluacion" ? "Favorable · Último de la revisión actual" : "Sin observaciones · Último de la revisión actual", exact: true })).toBeVisible();
+            await expect(panel.getByRole("heading", { name: type === "evaluacion" ? "Favorable · Última evaluación" : "Sin observaciones · Último de la revisión actual", exact: true })).toBeVisible();
         }
         await page.getByLabel("Motivo de aprobación").fill("Aprobación sintética del recorrido completo Bullet.");
         await page.getByRole("button", { name: "Confirmar aprobación", exact: true }).click();

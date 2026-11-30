@@ -80,7 +80,7 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await expect(page).toHaveURL(detail);
     await expect(page.getByText("Captura: 6/6 datos obligatorios.", { exact: false })).toBeVisible();
     await expect(page.getByText(/^Destino:/)).toHaveCount(0);
-    await page.getByRole("button", { name: "Actualizar datos de la solicitud", exact: true }).click();
+    await page.getByRole("button", { name: "Actualizar información", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "Información actualizada" })).toBeVisible();
     await page.getByRole("link", { name: "Configurar política de originación", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Política de originación", exact: true })).toBeVisible();
@@ -105,12 +105,12 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await page.goto(detail);
     await page.getByRole("button", { name: "Enviar a revisión", exact: true }).click();
     await expect(page.getByRole("heading", { name: "En revisión", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Revisión 1 conservada" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Datos enviados en la revisión 1" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Enviar a revisión", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Confirmar aprobación", exact: true })).toBeDisabled();
     await expect(page.getByText("En modalidad dual debe aprobar una persona que no haya capturado ni enviado la solicitud.", { exact: true })).toBeVisible();
     // Brief capture: Evaluación Favorable is registered without a comment.
-    const evaluacion = page.getByRole("region", { name: "Evaluación manual preliminar", exact: true });
+    const evaluacion = page.getByRole("region", { name: "Evaluación", exact: true });
     const pld = page.getByRole("region", { name: "Revisión PLD", exact: true });
     await expect(evaluacion.getByLabel(/Metodología|Fuentes/)).toHaveCount(0);
     await evaluacion.getByLabel("Resultado", { exact: true }).click();
@@ -118,7 +118,7 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await expect(evaluacion.getByText("Opcional: anota algún matiz de la capacidad de pago.", { exact: true })).toBeVisible();
     await evaluacion.screenshot({ path: testInfo.outputPath("dictamen-captura-desktop.png"), animations: "disabled" });
     await evaluacion.getByRole("button", { name: "Registrar evaluación", exact: true }).click();
-    await expect(evaluacion.getByRole("heading", { name: "Favorable · Último de la revisión actual", exact: true })).toBeVisible();
+    await expect(evaluacion.getByRole("heading", { name: "Favorable · Última evaluación", exact: true })).toBeVisible();
     await expect(evaluacion.getByLabel("Resultado", { exact: true })).toHaveCount(0);
     // Help opens and closes with the keyboard and returns focus to its trigger.
     const ayuda = pld.getByRole("button", { name: "Ayuda: Comentario", exact: true });
@@ -172,7 +172,7 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await page.getByRole("button", { name: "Guardar borrador", exact: true }).click();
     await expect(page.getByText("Destino: Compra de herramienta y equipo de taller E2E.", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Enviar a revisión", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Revisión 2 conservada", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Datos enviados en la revisión 2", exact: true })).toBeVisible();
     for (const summary of await page.getByText("Últimos 20 dictámenes, del más reciente al más antiguo", { exact: true }).all()) await summary.click();
     await expect(page.getByRole("heading", { name: "Favorable · Histórico; no aplica a la revisión actual", exact: true })).toBeVisible();
     // A later review shows the previous assessment as read-only background without selecting it.

@@ -7,9 +7,9 @@ vi.mock("primevue/usetoast", () => ({ useToast: () => ({ add: vi.fn() }) }));
 vi.mock("primevue/useconfirm", () => ({ useConfirm: () => ({ require: vi.fn() }) }));
 let wrapper;
 afterEach(() => { wrapper?.unmount(); forgetUnsavedChanges(); vi.restoreAllMocks(); });
-function render(documentoSolicitud = null) {
+function render(documentoSolicitud = null, extra = {}) {
     wrapper = shallowMount(Expediente, {
-        props: { cliente: { id: 1, documentos: [] }, resumen: {}, opciones: { moneda: "MXN" }, can: {}, documentoSolicitud },
+        props: { cliente: { id: 1, documentos: [] }, resumen: {}, opciones: { moneda: "MXN" }, can: { update: true }, documentoSolicitud, ...extra },
         global: { directives: { "empresa-operacion": {} }, stubs: { AppLayout: true } },
     });
     return wrapper.vm;
@@ -17,13 +17,92 @@ function render(documentoSolicitud = null) {
 it("descarta la carga pendiente si el servidor ofrece sustituir otra versión", async () => {
     const contexto = { tipo: "comprobante_domicilio", carga_url: "/carga", accion: "cargar" };
     const vm = render(contexto);
-    vm.openDocumentUpload();
+    vm.openDocumentUpload({ tipo: "comprobante_domicilio" });
+    expect(vm.documentDialog).toBe(true);
     vm.documentForm.archivo = new File(["sintético"], "evidencia.pdf", { type: "application/pdf" });
     await wrapper.setProps({ documentoSolicitud: {
         ...contexto, carga_url: "/carga/2", accion: "sustituir", documento: { id: 2 },
     } });
     expect(vm.documentDialog).toBe(false);
     expect(vm.documentForm.archivo).toBe(null);
+});
+it("abre Documentos con el requisito destacado, otros actuales y sin abrir el visor", async () => {
+    const documento = { id: 4, tipo: "ine", estado: "recibido", es_actual: true };
+    const otro = { id: 5, tipo: "comprobante_domicilio", estado: "validado", es_actual: true };
+    const vm = render({ tipo: "ine", documento, revision_url: "/revision/4", archivo_disponible: true }, {
+        cliente: { id: 1, documentos: [documento, otro] },
+    });
+    await flushPromises();
+    expect(vm.activeTab).toBe("documentos");
+    expect(vm.visibleDocuments.map(item => item.id)).toEqual([4, 5]);
+    expect(vm.viewerVisible).toBe(false);
+    expect(vm.puedeRevisarDocumento(documento)).toBe(true);
+    expect(vm.puedeRevisarDocumento(otro)).toBe(false);
+    vm.openReview(otro);
+    expect(vm.reviewDialog).toBe(false);
+    vm.openReview(documento);
+    expect(vm.reviewDialog).toBe(true);
+});
+it("mantiene visible la versión histórica junto a la actual sin ofrecer mutaciones", () => {
+    const historico = { id: 4, tipo: "ine", estado: "rechazado", es_actual: false };
+    const actual = { id: 5, tipo: "ine", estado: "recibido", es_actual: true };
+    const vm = render({ tipo: "ine", documento: historico, historico: true }, {
+        cliente: { id: 1, documentos: [historico, actual] },
+    });
+    expect(vm.visibleDocuments.map(item => item.id)).toEqual([4, 5]);
+    expect(vm.esDocumentoContexto(historico)).toBe(true);
+    expect(vm.esDocumentoContexto(actual)).toBe(false);
+    for (const documento of vm.visibleDocuments) {
+        expect(vm.puedeRevisarDocumento(documento)).toBe(false);
+        expect(vm.puedeCargarDocumento(documento)).toBe(false);
+    }
+});
+it("un requisito sin archivo no adopta el documento actual de una revisión archivada", () => {
+    const actual = { id: 5, tipo: "ine", es_actual: true };
+    const vm = render({ tipo: "ine", documento: null, revision_vigente: false }, { cliente: { id: 1, documentos: [actual] } });
+    expect(vm.visibleDocuments).toHaveLength(2);
+    expect(vm.visibleDocuments[0].id).toBeUndefined();
+    expect(vm.esDocumentoContexto(actual)).toBe(false);
+    expect(vm.puedeCargarDocumento(vm.visibleDocuments[0])).toBe(false);
+});
+it("el lector no abre editores ni envía cargas o revisiones desde métodos internos", () => {
+    const vm = render(null, { can: { update: false } });
+    vm.openDocumentUpload();
+    vm.openReview({ id: 4, estado: "recibido" });
+    const post = vi.spyOn(vm.documentForm, "post");
+    const patch = vi.spyOn(vm.reviewForm, "patch");
+    vm.uploadDocument();
+    vm.updateDocumentStatus();
+    expect(vm.documentDialog).toBe(false);
+    expect(vm.reviewDialog).toBe(false);
+    expect(post).not.toHaveBeenCalled();
+    expect(patch).not.toHaveBeenCalled();
+});
+it("cambiar cliente limpia archivos, errores y diálogos incluso sin contexto de solicitud", async () => {
+    const vm = render();
+    vm.openDocumentUpload();
+    vm.documentForm.archivo = new File(["sintético"], "evidencia.pdf");
+    vm.documentForm.errors.archivo = "Revisa el archivo";
+    await wrapper.setProps({ cliente: { id: 2, documentos: [] }, pestanaInicial: "documentos" });
+    expect(vm.documentDialog).toBe(false);
+    expect(vm.documentForm.archivo).toBe(null);
+    expect(vm.documentForm.errors).toEqual({});
+    expect(vm.activeTab).toBe("documentos");
+});
+it("muestra el día exacto de vigencia y distingue vencidos y ausencia de fecha", () => {
+    const vm = render();
+    expect(vm.vigenciaDocumento({ nombre_original: "archivo.pdf", vence_en: "2027-02-28T00:00:00.000000Z" })).toBe("Válido hasta el 28/02/2027");
+    expect(vm.vigenciaDocumento({ nombre_original: "archivo.pdf", vence_en: "2026-02-28", fecha_vencida: true })).toBe("Venció el 28/02/2026");
+    expect(vm.vigenciaDocumento({ nombre_original: "archivo.pdf" })).toBe("Sin fecha de vencimiento registrada");
+    expect(vm.vigenciaDocumento({})).toBe("");
+});
+it("no pide revisar o sustituir la evidencia histórica ni de una revisión archivada", () => {
+    const historico = { id: 4, tipo: "ine", es_actual: false, fecha_vencida: true };
+    const vm = render({ tipo: "ine", documento: historico, revision_vigente: false });
+    expect(vm.siguientePasoDocumento(historico)).toBe("");
+    expect(vm.siguientePasoDocumento({ ...historico, es_actual: true, estado: "recibido" })).toBe("");
+    expect(vm.siguientePasoDocumento({ id: 5, es_actual: true, fecha_vencida: true })).toContain("sustituirlo");
+    expect(vm.siguientePasoDocumento({ id: 6, es_actual: true, estado: "recibido", archivo_disponible: true })).toContain("Falta revisar");
 });
 it("abrir referencias y garantías existentes establece una base limpia", async () => {
     const vm = render();

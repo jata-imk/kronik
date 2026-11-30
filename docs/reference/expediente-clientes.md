@@ -1,5 +1,13 @@
 # Expediente de Clientes
 
+## Superficies del tema
+
+La cabecera y el lateral usan un tinte sutil del primario del tema (5 % y 3 %)
+sobre la superficie de tarjeta, separado del contenido por el borde semántico.
+El contenido conserva su padding y su superficie. Este ajuste funciona en claro
+y oscuro. La navegación documental desde solicitudes se describe abajo.
+[Evidencia y alcance](../agent-notes/qa-recorrido-usabilidad.md).
+
 ## Flujo
 
 1. Crear el cliente con identidad, datos fiscales y domicilio.
@@ -32,6 +40,33 @@ Estados: `pendiente`, `recibido`, `validado`, `rechazado` y `vencido`.
 - Las rutas fisicas no se exponen en props Inertia ni recursos API.
 - Reemplazar un documento crea una nueva version y conserva la anterior.
 - Rechazar requiere motivo y registra fecha y usuario revisor.
+
+### Entrada desde una solicitud
+
+El checklist abre la ruta habitual `clientes/{cliente}/expediente` en Documentos,
+con `pestana=documentos`, `solicitud`, `revision`, `tipo` y, cuando existe,
+`documento`. El servidor verifica permisos y pertenencia entre todos esos recursos.
+La navegación lateral y el resto de documentos siguen disponibles. El requisito
+de origen se destaca y recibe foco; el visor solo se abre al elegir Ver.
+
+La fila muestra estado en una columna estable, versión y fecha de vencimiento
+completa, sin convertir la fecha de calendario a otra zona. Si no se registró
+fecha, lo indica explícitamente. Un recibido vigente indica que falta revisarlo
+y ofrece Revisar documento al gestor; un vencido explica que debe sustituirse.
+Estado y vigencia son independientes: Validado no vuelve vigente un vencido.
+
+Desde ese contexto solo se ofrecen cargas/revisiones para el requisito exacto
+que el servidor habilite. Las mutaciones conservan los endpoints de solicitud y
+verifican la revisión y el documento bajo bloqueo. Otros documentos se consultan;
+para gestionarlos libremente se usa Gestionar otros documentos del cliente,
+que conserva el regreso al folio sin fijar una revisión documental.
+El modo lector no ofrece ni ejecuta cargas o revisiones.
+
+Una versión sustituida se muestra junto a las actuales y no se reemplaza por la
+última. Una revisión archivada conserva su versión o su faltante original, sin
+acciones de gestión. Los enlaces antiguos de `solicitudes/.../documentos/...`
+siguen siendo compatibles y muestran este mismo expediente completo.
+Volver a la solicitud recalcula los requisitos y enfoca su encabezado.
 
 ## Permisos
 

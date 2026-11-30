@@ -119,11 +119,15 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
     await expect(upload.locator(".p-dialog-close-button")).toBeFocused();
     await upload.getByLabel("Archivo privado").setInputFiles({ name, mimeType: "image/png", buffer: png });
     await upload.getByRole("button", { name: "Guardar archivo" }).press("Enter");
+    const highlighted = page.locator(".document-row-highlighted");
+    await expect(upload).toHaveCount(0);
+    await expect(highlighted).toContainText("Falta revisar el archivo");
+    await highlighted.getByRole("button", { name: `Ver ${name}`, exact: true }).click();
     const preview = page.getByRole("img", { name });
     await expect(preview).toBeVisible();
     await expect.poll(() => preview.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
     const contextUrl = page.url();
-    const client = contextUrl.match(/\/clientes\/(\d+)\/documentos/)[1];
+    const client = contextUrl.match(/\/clientes\/(\d+)\/expediente/)[1];
     const dossierUrl = "/clientes/" + client + "/expediente";
     await picture(page, testInfo, "visor-recorrido-390-oscuro", false);
     await page.keyboard.press("Escape");
@@ -248,6 +252,7 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
 
     await selectAppearance(page, "Lara");
     await page.goto(contextUrl);
+    await highlighted.getByRole("button", { name: `Ver ${name}`, exact: true }).click();
     await expect(preview).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(upload).toHaveCount(0);

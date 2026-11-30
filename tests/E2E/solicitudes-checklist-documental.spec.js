@@ -11,13 +11,17 @@ const comprobante = {
 test.skip(process.env.E2E_CHECKLIST_DOCUMENTAL !== "true", "Requiere el fixture aislado del checklist documental.");
 
 async function validarConTeclado(page, nombreArchivo) {
+    const destacado = page.locator(".document-row-highlighted");
+    await expect(destacado).toContainText("Falta revisar el archivo");
+    await destacado.getByRole("button", { name: /^Ver / }).press("Enter");
     await expect(page.getByRole("img", { name: nombreArchivo })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await page.getByRole("button", { name: "Revisar documento" }).press("Enter");
+    await destacado.getByRole("button", { name: "Revisar documento" }).press("Enter");
     await page.getByRole("button", { name: "Aplicar estado" }).press("Enter");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByText("Validado", { exact: true })).toBeVisible();
+    await expect(destacado.getByText("Validado", { exact: true })).toBeVisible();
+    await expect(destacado).not.toContainText("Falta revisar el archivo");
 }
 
 async function volverConTeclado(page, detalle) {
@@ -27,6 +31,7 @@ async function volverConTeclado(page, detalle) {
 }
 
 test("resuelve dos requisitos documentales desde el mismo folio con permisos, teclado y móvil", async ({ browser, page }, testInfo) => {
+    test.setTimeout(180_000);
     const assertNoConsoleErrors = await failOnConsoleErrors(page);
     await login(page, perfilChecklist("operador"));
     await page.goto("/solicitudes");
@@ -40,6 +45,10 @@ test("resuelve dos requisitos documentales desde el mismo folio con permisos, te
     await login(lector, perfilChecklist("lector"));
     await lector.goto(detalle);
     await lector.getByRole("link", { name: "Ver identificación" }).first().press("Enter");
+    await expect(lector.getByRole("navigation", { name: "Secciones del expediente" })).toBeVisible();
+    await expect(lector.locator(".document-row")).not.toHaveCount(1);
+    await expect(lector.getByRole("dialog")).toHaveCount(0);
+    await lector.locator(".document-row-highlighted").getByRole("button", { name: /^Ver / }).press("Enter");
     await expect(lector.getByRole("img", { name: /identificacion-sintetica/ })).toBeVisible();
     await lector.keyboard.press("Escape");
     await expect(lector.getByRole("button", { name: "Revisar documento" })).toHaveCount(0);
@@ -59,7 +68,15 @@ test("resuelve dos requisitos documentales desde el mismo folio con permisos, te
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("link", { name: "Cargar comprobante de domicilio" }).first().press("Enter");
-    await page.getByRole("button", { name: "Cargar documento" }).press("Enter");
+    await expect(page.getByRole("navigation", { name: "Secciones del expediente" })).toBeVisible();
+    await expect(page.locator("#documento-solicitud-titulo")).toBeFocused();
+    await page.locator(".document-row-highlighted").getByRole("button", { name: "Cargar documento", exact: true }).press("Enter");
+    const fecha = new Date();
+    fecha.setDate(fecha.getDate() + 90);
+    const dia = String(fecha.getDate()).padStart(2, "0");
+    const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+    await page.getByLabel("Fecha de vencimiento").fill(`${dia}-${mes}-${fecha.getFullYear()}`);
+    await page.getByLabel("Fecha de vencimiento").press("Tab");
     await page.locator('input[type="file"]').setInputFiles(comprobante);
     const descarte = page.waitForEvent("dialog");
     const cancelar = page.getByRole("button", { name: "Cancelar", exact: true }).press("Enter");
@@ -69,11 +86,27 @@ test("resuelve dos requisitos documentales desde el mismo folio con permisos, te
     await cancelar;
     await expect(page.getByRole("button", { name: "Quitar selección" })).toBeVisible();
     await page.getByRole("button", { name: "Guardar archivo" }).press("Enter");
-    await expect(page).toHaveURL(/\/documentos\/comprobante_domicilio\/\d+$/);
+    await expect(page).toHaveURL(url => /\/clientes\/\d+\/expediente$/.test(url.pathname)
+        && url.searchParams.get("tipo") === "comprobante_domicilio" && !!url.searchParams.get("documento"));
+    await expect(page.locator(".document-row-highlighted")).toContainText(`Válido hasta el ${dia}/${mes}/${fecha.getFullYear()}`);
     await validarConTeclado(page, comprobante.name);
     await expect(page.getByRole("link", { name: "Volver a la solicitud" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.screenshot({ path: testInfo.outputPath("comprobante-validado-movil.png"), animations: "disabled" });
+    for (const width of [390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 1000 });
+        for (const oscuro of [false, true]) {
+            await page.evaluate(dark => document.documentElement.classList.toggle("app-dark", dark), oscuro);
+            await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+            await page.locator(".document-row-highlighted").scrollIntoViewIfNeeded();
+            await page.screenshot({ path: testInfo.outputPath(`documentos-${width}-${oscuro ? "oscuro" : "claro"}.png`), animations: "disabled" });
+        }
+    }
+    await page.getByRole("link", { name: "Gestionar otros documentos del cliente" }).click();
+    await expect(page).toHaveURL(url => url.pathname.endsWith("/expediente")
+        && url.searchParams.get("pestana") === "documentos" && !url.searchParams.has("revision"));
+    await expect(page.locator(".document-row-highlighted")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Documento adicional", exact: true })).toBeVisible();
     await volverConTeclado(page, detalle);
     await expect(page.getByRole("link", { name: "Cargar comprobante de domicilio" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Revisar comprobante de domicilio" })).toHaveCount(0);

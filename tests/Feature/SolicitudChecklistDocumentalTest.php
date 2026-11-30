@@ -61,6 +61,85 @@ function requisitoChecklist($response, string $clave): array
     return collect($response->viewData('page')['props']['aprobacion']['requisitos'])->firstWhere('clave', $clave);
 }
 
+function expedienteChecklist($solicitud, $revision, $cliente, string $tipo, $documento = null, bool $cargaPendiente = false): string
+{
+    return route('clientes.expediente.show', [
+        ...\App\Services\SolicitudDocumentoService::parametrosExpediente($solicitud, $revision, $cliente, $tipo, $documento),
+        ...($cargaPendiente ? ['carga' => 'pendiente'] : []),
+    ]);
+}
+
+test('el expediente completo recibe el requisito exacto y muestra vigencias sin registrar una lectura de archivo', function () {
+    $this->ine->update(['vence_en' => '2027-02-28']);
+    $otro = app(\App\Services\ClienteDocumentoService::class)->upload($this->cliente,
+        ['tipo' => 'comprobante_domicilio', 'vence_en' => '2000-01-01'], pdfChecklist('domicilio.pdf'));
+    $actividades = Activity::count();
+    $url = expedienteChecklist($this->solicitud, $this->revision, $this->cliente, 'ine', $this->ine);
+    $this->actingAs($this->operador)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('Clientes/Expediente')->where('pestanaInicial', 'documentos')
+        ->where('documentoSolicitud.documento.id', $this->ine->id)
+        ->where('documentoSolicitud.accion', 'revisar')
+        ->where('documentoSolicitud.expediente_url', route('clientes.expediente.show', ['cliente' => $this->cliente, 'pestana' => 'documentos', 'solicitud' => $this->solicitud]))
+        ->has('cliente.documentos', 2)
+        ->where('cliente.documentos', fn ($items) => collect($items)->firstWhere('id', $this->ine->id)['archivo_disponible']
+            && ! collect($items)->firstWhere('id', $this->ine->id)['fecha_vencida']
+            && collect($items)->firstWhere('id', $otro->id)['fecha_vencida']));
+    expect(Activity::count())->toBe($actividades);
+    $this->actingAs($this->lector)->get($url)->assertInertia(fn (Assert $page) => $page
+        ->where('can.update', false)->where('documentoSolicitud.accion', null)
+        ->where('documentoSolicitud.carga_url', null)->where('documentoSolicitud.revision_url', null));
+    $this->actingAs($this->sinAcceso)->get($url)->assertForbidden();
+});
+
+test('los parámetros de navegación inválidos no resuelven otro contexto', function (array $cambios) {
+    $parametros = \App\Services\SolicitudDocumentoService::parametrosExpediente(
+        $this->solicitud, $this->revision, $this->cliente, 'ine', $this->ine);
+    $this->actingAs($this->operador)->get(route('clientes.expediente.show', [...$parametros, ...$cambios]))->assertNotFound();
+})->with([
+    'revisión inexistente' => [['revision' => 99999]],
+    'revisión no escalar' => [['revision' => ['1']]],
+    'solicitud inexistente' => [['solicitud' => 99999]],
+    'tipo no escalar' => [['tipo' => ['ine']]],
+    'tipo no requerido' => [['tipo' => 'constancia_fiscal']],
+    'documento de otro tipo' => [['tipo' => 'comprobante_domicilio']],
+    'documento inexistente' => [['documento' => 99999]],
+]);
+
+test('la ruta del expediente conserva el aislamiento entre cliente solicitud y documento', function () {
+    $otro = Cliente::factory()->create(['sucursal_id' => $this->cliente->sucursal_id]);
+    $ajeno = $otro->documentos()->create($this->ine->getAttributes());
+    $this->actingAs($this->operador)->get(expedienteChecklist($this->solicitud, $this->revision, $this->cliente, 'ine', $ajeno))->assertNotFound();
+    $this->get(expedienteChecklist($this->solicitud, $this->revision, $otro, 'ine', $ajeno))->assertNotFound();
+});
+
+test('el comprobante recibido se revisa y al validarlo con tres meses de vigencia deja de estar pendiente', function (string $perfil) {
+    $actor = $perfil === 'superadmin' ? $this->admin : $this->operador;
+    $vence = app(\App\Services\FechaEmpresa::class)->hoy()->addMonthsNoOverflow(3)->toDateString();
+    $this->actingAs($actor)->post(route('clientes.documentos.store', $this->cliente), [
+        'tipo' => 'comprobante_domicilio', 'archivo' => pdfChecklist('comprobante-vigente.pdf'), 'vence_en' => $vence,
+    ])->assertSessionHasNoErrors();
+    $documento = $this->cliente->documentos()->where('tipo', 'comprobante_domicilio')->where('es_actual', true)->sole();
+    $detalle = route('solicitudes.show', $this->solicitud);
+    $respuesta = $this->get($detalle)->assertOk();
+    expect(requisitoChecklist($respuesta, 'documento_comprobante_domicilio')['accion']['etiqueta'])
+        ->toBe('Revisar comprobante de domicilio');
+    $accion = requisitoChecklist($respuesta, 'documento_comprobante_domicilio')['accion'];
+    $this->get(route($accion['ruta'], $accion['parametros']))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.accion', 'revisar'));
+    $this->patch(route('clientes.documentos.estado.update', [$this->cliente, $documento]), ['estado' => 'validado'])
+        ->assertSessionHasNoErrors();
+    $this->get(route('clientes.documentos.view', [$this->cliente, $documento]))->assertOk();
+    $respuesta = $this->get($detalle)->assertOk();
+    expect(requisitoChecklist($respuesta, 'documento_comprobante_domicilio'))
+        ->toHaveKey('cumplido', true)->not->toHaveKey('accion');
+    expect($documento->fresh()->vence_en->toDateString())->toBe($vence);
+    $actividades = Activity::where('event', ActivityEvent::ClientDocumentStatusUpdated->value)
+        ->where('properties->related->id', $documento->id)->get();
+    expect($actividades)->toHaveCount(1)
+        ->and($actividades->first()->causer_id)->toBe($actor->id)
+        ->and($actividades->first()->properties->get('state'))->toBe('validado');
+})->with(['operador', 'superadmin']);
+
 test('carga y revisa distintos requisitos, vuelve al folio y registra ambos dictámenes una vez', function () {
     $detalle = route('solicitudes.show', $this->solicitud);
     $volver = route('solicitudes.show', ['solicitud' => $this->solicitud, 'enfocar' => 'requisitos']);
@@ -73,31 +152,33 @@ test('carga y revisa distintos requisitos, vuelve al folio y registra ambos dict
         ->and(requisitoChecklist($respuesta, 'documento_adicional')['accion']['etiqueta'])->toBe('Cargar documento adicional');
     $urlIne = route($accionIne['ruta'], $accionIne['parametros']);
     $urlDomicilio = route($accionDomicilio['ruta'], $accionDomicilio['parametros']);
+    $gestionIne = route('solicitudes.documentos.estado.update', [$this->solicitud, $this->revision, $this->cliente, 'ine', $this->ine]);
+    $gestionDomicilio = route('solicitudes.documentos.store', [$this->solicitud, $this->revision, $this->cliente, 'comprobante_domicilio']);
     $this->get($urlIne)->assertInertia(fn (Assert $page) => $page->component('Clientes/Expediente')
         ->where('documentoSolicitud.documento.id', $this->ine->id)
         ->where('documentoSolicitud.accion', 'revisar')->where('documentoSolicitud.volver_url', $volver));
     $this->get(route('clientes.documentos.view', [$this->cliente, $this->ine]))->assertOk();
-    $this->from($urlIne)->patch($urlIne, [
+    $this->from($urlIne)->patch($gestionIne, [
         'estado' => 'validado',
     ])->assertSessionHasNoErrors()->assertRedirect($urlIne);
 
     $this->get($urlDomicilio)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento', null)
         ->where('documentoSolicitud.accion', 'cargar'));
     $carga = ['accion_documental' => 'cargar', 'tipo' => 'comprobante_domicilio', 'archivo' => pdfChecklist('domicilio.pdf')];
-    $respuesta = $this->from($urlDomicilio)->post($urlDomicilio, $carga)->assertSessionHasNoErrors();
+    $respuesta = $this->from($urlDomicilio)->post($gestionDomicilio, $carga)->assertSessionHasNoErrors();
     $comprobante = $this->cliente->documentos()->where('tipo', 'comprobante_domicilio')->sole();
-    $urlVersion = $urlDomicilio.'/'.$comprobante->id;
+    $urlVersion = expedienteChecklist($this->solicitud, $this->revision, $this->cliente, 'comprobante_domicilio', $comprobante);
     $respuesta->assertRedirect($urlVersion);
     $this->get($urlDomicilio)->assertRedirect($urlVersion);
     $this->get($urlVersion)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento.id', $comprobante->id)
         ->where('documentoSolicitud.accion', 'revisar'));
     $this->followingRedirects()->from($urlDomicilio)
-        ->post($urlDomicilio, [...$carga, 'archivo' => pdfChecklist('otra-carga.pdf')])
+        ->post($gestionDomicilio, [...$carga, 'archivo' => pdfChecklist('otra-carga.pdf')])
         ->assertInertia(fn (Assert $page) => $page
             ->where('documentoSolicitud.documento.id', $comprobante->id)
             ->where('errors.archivo', 'El requisito documental cambió. Vuelve a la solicitud para consultar el pendiente actualizado.'));
     expect($comprobante->fresh()->es_actual)->toBeTrue();
-    $this->from($urlVersion)->patch($urlVersion, [
+    $this->from($urlVersion)->patch(route('solicitudes.documentos.estado.update', [$this->solicitud, $this->revision, $this->cliente, 'comprobante_domicilio', $comprobante]), [
         'estado' => 'validado',
     ])->assertSessionHasNoErrors();
 
@@ -178,8 +259,8 @@ test('sustituye un rechazo y la revisión concurrente conserva exactamente la ve
     expect(requisitoChecklist($respuesta, 'documento_ine')['accion']['etiqueta'])->toBe('Sustituir identificación');
     $this->from($urlAnterior)->post($urlAnterior, ['tipo' => 'ine', 'accion_documental' => 'sustituir',
         'archivo' => pdfChecklist('ine-v2.pdf')])->assertSessionHasNoErrors()
-        ->assertRedirect(route('solicitudes.documentos.show', [$this->solicitud, $this->revision, $this->cliente, 'ine',
-            $this->cliente->documentos()->where('es_actual', true)->sole()]));
+        ->assertRedirect(expedienteChecklist($this->solicitud, $this->revision, $this->cliente, 'ine',
+            $this->cliente->documentos()->where('es_actual', true)->sole()));
     $nueva = $this->cliente->documentos()->where('es_actual', true)->sole();
     $this->from($urlAnterior)->patch($urlAnterior, ['estado' => 'validado'])
         ->assertSessionHasErrors(['estado' => 'Esta versión fue sustituida y solo está disponible para consulta.']);
@@ -206,7 +287,7 @@ test('una revisión archivada conserva la consulta y bloquea formularios abierto
     $urlIne = route('solicitudes.documentos.show', [$this->solicitud, $this->revision, $this->cliente, 'ine', $this->ine]);
     $urlCarga = route('solicitudes.documentos.show', [$this->solicitud, $this->revision, $this->cliente, 'comprobante_domicilio']);
     $urlCargaPendiente = $urlCarga.'/'.$pendiente->id;
-    $enlaceFaltante = $urlCargaPendiente.'?carga=pendiente';
+    $enlaceFaltante = expedienteChecklist($this->solicitud, $this->revision, $this->cliente, 'comprobante_domicilio', $pendiente, true);
     $this->actingAs($this->operador)->get($urlIne)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.revision_url', $urlIne));
     $respuesta = $this->get(route('solicitudes.show', $this->solicitud))->assertOk();
     $accion = requisitoChecklist($respuesta, 'documento_comprobante_domicilio')['accion'];
@@ -257,7 +338,7 @@ test('un enlace abierto para cargar conserva su versión si otra persona la reci
             'tipo' => 'comprobante_domicilio', 'archivo' => pdfChecklist($nombre),
         ])->assertSessionHasNoErrors();
     }
-    $this->get($url)->assertRedirect($urlVersion);
+    $this->get($url)->assertRedirect(expedienteChecklist($this->solicitud, $this->revision, $this->cliente, 'comprobante_domicilio', $pendiente));
     $this->get($urlVersion)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento.id', $pendiente->id)
         ->where('documentoSolicitud.documento.nombre_original', 'primera-copia.pdf')
         ->where('documentoSolicitud.historico', true)->where('documentoSolicitud.accion', null));

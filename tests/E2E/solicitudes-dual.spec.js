@@ -21,7 +21,7 @@ test("dual bloquea capturista y permite aprobar a otra persona sin superadmin", 
         await login(aprobador, { email: "aprobacion.dual@example.test", password: "password" });
         await aprobador.goto(detalle);
         await expect(aprobador.getByRole("button", { name: "Confirmar aprobación" })).toBeEnabled();
-        await expect(aprobador.getByRole("heading", { name: "Evaluación manual preliminar" })).toHaveCount(0);
+        await expect(aprobador.getByRole("region", { name: "Evaluación", exact: true })).toHaveCount(0);
         await expect(aprobador.getByRole("heading", { name: "Revisión PLD" })).toHaveCount(0);
         await aprobador.getByLabel("Motivo de aprobación").fill("Aprobación dual sintética verificada por una segunda persona.");
         await aprobador.getByRole("button", { name: "Confirmar aprobación" }).click();
@@ -165,7 +165,7 @@ test("dual bloquea capturista y permite aprobar a otra persona sin superadmin", 
     } finally {
         await context.close();
     }
-    await page.getByRole("button", { name: "Actualizar datos de la solicitud" }).click();
+    await page.getByRole("button", { name: "Actualizar información" }).click();
     await expect(page.getByRole("heading", { name: "Desembolsada · QA", exact: true })).toBeVisible();
     assertConsole();
 });
