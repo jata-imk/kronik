@@ -55,6 +55,9 @@ test("tablero conserva diseño, consulta y detalles en escritorio, móvil y oscu
     await page.getByLabel("Movimientos desde", { exact: true }).focus();
     await expect(page.getByLabel("Movimientos desde", { exact: true })).toBeFocused();
     await page.getByRole("button", { name: "Personalizar apariencia", exact: true }).click();
+    // StyleClass ignores the outside-click close while the panel is still animating in.
+    await expect(page.locator(".config-panel")).toBeVisible();
+    await expect(page.locator(".config-panel")).not.toHaveClass(/animate-scalein/);
     await page.getByRole("button", { name: "Color de énfasis indigo", exact: true }).click();
     await page.getByRole("button", { name: "Color de fondo zinc", exact: true }).click();
     await expect(page.getByRole("button", { name: "Color de énfasis indigo", exact: true })).toHaveAttribute("aria-pressed", "true");
