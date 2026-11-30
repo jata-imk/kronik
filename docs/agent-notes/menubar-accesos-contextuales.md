@@ -17,10 +17,10 @@ La tarea 9 queda abierta hasta completar ambos incrementos.
 
 ## Estado actual
 
-- Estado: en progreso. 9A integrada en `main` (`6bc861e`), pendiente de despliegue y QA; 9B implementada en su rama, pendiente de revisión e integración.
+- Estado: en progreso. 9A integrada en `main` (`6bc861e`), pendiente de despliegue y QA. 9B implementada y revisada en PR #109 (CI aprobado), pendiente de integración, despliegue y QA.
 - Ultima actualizacion: 2026-11-30
 - Ultimo punto estable: `origin/main` `0daa961` (9A integrada).
-- Integración y despliegue: 9A integrada en `main` (`6bc861e`). Despliegue en QA y validación del usuario pendientes; requiere ejecutar migraciones.
+- Integración y despliegue: 9A integrada en `main` (`6bc861e`); requiere `php artisan migrate`. 9B sin integrar; no requiere migraciones, seeders ni configuración. Despliegue en QA y validación del usuario pendientes para ambas.
 
 ## Decisiones
 
@@ -75,6 +75,24 @@ La tarea 9 queda abierta hasta completar ambos incrementos.
     rollback y contexto de equipo); Vitest 81 archivos/278; E2E 2/2 repetido dos veces
     (teclado, otra sesión, última asociación, grupo explicado y su acción quitada, 390 px
     y objetivos de 44 px, lectura con 403). Capturas de escritorio y móvil revisadas.
+- CI de PR #109 sobre `f5a4d63` ([ejecución 46434024535](https://github.com/jata-imk/kronik/actions/runs/46434024535)):
+  aprobado tras relanzar el trabajo fallido. El primer intento falló en
+  `expediente-tema.spec.js` (panel de apariencia que no se cerró), paso que aprobó sobre
+  `86a54ff` y cuyo código no cambia en `f5a4d63`; se trató como intermitente ajeno a 9B.
+- Barrido conjunto 9A + 9B (2026-11-30) sobre la rama 9B (`f5a4d63`, contiene `6bc861e`),
+  contra la base funcional `f762df0` y la aceptación de Notion:
+  - 9A: homónimos con varias páginas, cliente sin solicitudes, acceso directo sin permiso,
+    alcance de sucursal, teclado y 390 px → `SolicitudesClienteTest` y
+    `solicitudes-cliente.spec.js` aprobados en el mismo commit (local y CI).
+  - 9B: dos pantallas y persistencia para otro usuario, última asociación, grupo con
+    descendiente visible, perfil de lectura con 403, auditoría, teclado y 390 px →
+    `MenubarQuitarPantallaTest` y `menubar-quitar-pantalla.spec.js` aprobados (local y CI).
+  - Conjunto: suites de menú, consulta del menú y solicitudes del cliente 63/63 en local;
+    menú contextual y navegación E2E 13/13. Sin conflictos entre incrementos: el acceso
+    «Solicitudes del cliente» es un elemento más del catálogo y se puede quitar de una
+    pantalla con 9B; `menubarAdmin.canUpdate` no altera Configurar para perfiles de 9A.
+  - Pendiente para cerrar la tarea 9: integrar #109, desplegar ambos incrementos en QA y
+    registrar el resultado del usuario. Seguimiento separado: ninguno.
 - 9A · pruebas locales 2026-11-30 en el worktree (Windows, PHP 8.3.37, SQLite aislada), antes del commit:
   - Pest completo: 1103 aprobadas, 2 omitidas, 49 731 aserciones. Incluye
     `tests/Feature/SolicitudesClienteTest.php` (14 pruebas: homónimos con tres
@@ -103,13 +121,17 @@ La tarea 9 queda abierta hasta completar ambos incrementos.
 
 ## Siguiente paso
 
-Desplegar `main` en QA con `php artisan migrate` y registrar el resultado de QA
-del usuario (guion en [accesos del cliente](../how-to/accesos-contextuales-clientes.md#solicitudes-del-cliente)).
-Después, 9B · Quitar de esta pantalla en PR propia, con pruebas de permisos
-(perfil de lectura, última asociación, grupo con descendiente visible) y auditoría
-(`menubar_item.updated`).
+1. Revisar e integrar la PR [#109](https://github.com/jata-imk/kronik/pull/109) (decisión del usuario).
+2. Desplegar `main` en QA con `php artisan migrate` (lo requiere la migración de 9A; 9B no
+   añade migraciones).
+3. Registrar el QA del usuario con los guiones de
+   [accesos del cliente](../how-to/accesos-contextuales-clientes.md#solicitudes-del-cliente) y
+   [validación del menú](../how-to/validar-menu-contextual.md#revisar-la-experiencia) (paso 7).
+4. Con el QA confirmado, cerrar la tarea 9 en Notion y condensar esta nota.
 
 ## Cierre
 
-- Commit o merge: 9A integrada en `6bc861e`; 9B pendiente.
-- Pendientes diferidos: 9B completo.
+- Commit o merge: 9A integrada en `6bc861e`. 9B en `feat/menubar-quitar-pantalla`
+  (`86a54ff`, `f5a4d63`, más este registro), PR #109 sin integrar.
+- Pendientes diferidos: ninguno de implementación. Quedan la integración de #109 y el QA
+  de 9A y 9B.
