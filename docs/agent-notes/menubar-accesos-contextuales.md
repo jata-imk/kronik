@@ -4,7 +4,7 @@
 
 - Notion: [Menú contextual — solicitudes del cliente y quitar un acceso de la pantalla](https://app.notion.com/p/42761db7db7f8187b211ec6d908652b8)
 - Rama 9A: `feat/menubar-solicitudes-cliente` (worktree aislado desde `origin/main` `f762df0`).
-- PR 9A: [#108](https://github.com/jata-imk/kronik/pull/108), abierta; implementación `73a0279` y correcciones de `/review medium` en el commit siguiente de la rama.
+- PR 9A: [#108](https://github.com/jata-imk/kronik/pull/108), integrada en `main` por squash como `6bc861e` (2026-11-30). Commits de la rama: `73a0279` (implementación) y `ad00158` (correcciones de `/review medium`).
 - ADR relacionados: [ADR 0047](../explanation/adr-0047-menubar-contextual-compartido.md). Sin ADR nuevo: 9A reutiliza catálogo, resolvedor y autorización existentes.
 
 ## Objetivo
@@ -15,10 +15,10 @@ La tarea 9 queda abierta hasta completar ambos incrementos.
 
 ## Estado actual
 
-- Estado: en progreso (9A implementada y en revisión en PR #108; 9B por iniciar).
+- Estado: en progreso. 9A integrada en `main` (`6bc861e`), pendiente de despliegue y QA; 9B por iniciar.
 - Ultima actualizacion: 2026-11-30
 - Ultimo punto estable: `origin/main` `f762df0` (entregas 7 y 8 integradas).
-- Integración y despliegue: pendientes. PR #108 sin integrar; nada desplegado ni validado en QA.
+- Integración y despliegue: 9A integrada en `main` (`6bc861e`). Despliegue en QA y validación del usuario pendientes; requiere ejecutar migraciones.
 
 ## Decisiones
 
@@ -56,13 +56,15 @@ La tarea 9 queda abierta hasta completar ambos incrementos.
   previo, sin cambio). No se cambió el uso de `env()` en seeders E2E: sigue el patrón
   vigente de los demás seeders E2E. Tras las correcciones: pruebas de menú y bandeja
   48/48, Vitest de la bandeja 3/3, E2E 2/2 y build aprobados; Pest completo en el hook pre-push.
+- CI en GitHub sobre `ad00158` ([ejecución 46366690573](https://github.com/jata-imk/kronik/actions/runs/46366690573)):
+  aprobado (`success`), incluido el paso E2E `solicitudes-cliente.spec.js`.
 - Revision manual: capturas E2E de escritorio y móvil revisadas.
 - Confirmación de QA/usuario: pendiente.
 - Migraciones o seeders: migración de datos del menú indicada arriba; `ClienteAccesosMenubarSeeder::instalar()`.
 
 ## Siguiente paso
 
-Esperar CI de PR #108, integrar y desplegar en QA; registrar el resultado de QA
+Desplegar `main` en QA con `php artisan migrate` y registrar el resultado de QA
 del usuario (guion en [accesos del cliente](../how-to/accesos-contextuales-clientes.md#solicitudes-del-cliente)).
 Después, 9B · Quitar de esta pantalla en PR propia, con pruebas de permisos
 (perfil de lectura, última asociación, grupo con descendiente visible) y auditoría
@@ -70,5 +72,5 @@ Después, 9B · Quitar de esta pantalla en PR propia, con pruebas de permisos
 
 ## Cierre
 
-- Commit o merge: pendiente de integrar PR #108.
+- Commit o merge: 9A integrada en `6bc861e`; 9B pendiente.
 - Pendientes diferidos: 9B completo.
