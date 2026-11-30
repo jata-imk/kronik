@@ -188,10 +188,19 @@ test('el menú contextual enlaza la bandeja con el ID exacto de cada cliente', f
         }
     }
 
-    // Inside the client tray the system action returns instead of going home.
-    $this->get(route('clientes.solicitudes.index', $ana), ['referer' => route('clientes.show', $ana)])
-        ->assertInertia(fn (Assert $inertia) => $inertia->where('menubarItems.0.label', 'Regresar')
-            ->where('menubarItems.0.url', route('clientes.show', $ana)));
+    // Inside the client tray the system action returns to the client, also after
+    // paging (the listing itself is the referer) and on a direct visit (no referer).
+    $regresar = route('clientes.show', $ana);
+    foreach ([
+        ['referer' => route('clientes.expediente.show', $ana)],
+        ['referer' => route('clientes.solicitudes.index', ['cliente' => $ana->id, 'page' => 1])],
+        [],
+    ] as $headers) {
+        $esperado = ($headers['referer'] ?? null) === route('clientes.expediente.show', $ana) ? $headers['referer'] : $regresar;
+        $this->get(route('clientes.solicitudes.index', ['cliente' => $ana->id, 'page' => 2]), $headers)
+            ->assertInertia(fn (Assert $inertia) => $inertia->where('menubarItems.0.label', 'Regresar')
+                ->where('menubarItems.0.url', $esperado));
+    }
 });
 
 test('el menú contextual oculta el acceso sin permiso de solicitudes', function () {

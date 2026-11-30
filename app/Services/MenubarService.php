@@ -98,10 +98,22 @@ class MenubarService
         // A listing nested under a record (e.g. a client's solicitudes) returns to that record.
         $anidado = collect(Route::getRoutes()->getByName($name)?->parameterNames() ?? [])->isNotEmpty();
         $home = $name === $index || $name === 'dashboard' || (str_ends_with($name, '.index') && ! $anidado);
+        $back = null;
+        if (! $home) {
+            $back = $this->referer($request);
+            if ($anidado && str_ends_with($name, '.index')) {
+                // Filtering or paging sends the listing itself as referer; return to the owning record instead.
+                if ($back !== null && $this->nombreRuta($back) === $name) {
+                    $back = null;
+                }
+                $padre = preg_replace('/\.[^.]+\.index$/', '.show', $name);
+                $back ??= $padre !== $name && Route::has($padre) ? $this->buildRouteUrl($padre, null, $request) : null;
+            }
+        }
         array_unshift($menu, [
             'key' => 'system:'.($home ? 'home' : 'back'), 'kind' => 'system',
             'label' => $home ? 'Inicio' : 'Regresar', 'icon' => $home ? 'pi pi-home' : 'pi pi-arrow-left',
-            'url' => $home ? route('dashboard') : ($this->referer($request) ?? $this->buildRouteUrl($index, null, $request) ?? route('dashboard')),
+            'url' => $home ? route('dashboard') : ($back ?? $this->buildRouteUrl($index, null, $request) ?? route('dashboard')),
         ]);
 
         return $menu;
@@ -209,6 +221,15 @@ class MenubarService
         $url = $request->headers->get('referer');
 
         return $url && parse_url($url, PHP_URL_HOST) === $request->getHost() ? $this->staticUrl($url, $request) : null;
+    }
+
+    private function nombreRuta(string $url): ?string
+    {
+        try {
+            return Route::getRoutes()->match(Request::create($url))->getName();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function staticUrl(?string $url, Request $request): ?string

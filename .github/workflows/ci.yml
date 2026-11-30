@@ -207,4 +207,5 @@ jobs:
             test-results-politica/
             test-results-recorrido/
             test-results-sic-resumen/
+            test-results-solicitudes-cliente/
           retention-days: 7

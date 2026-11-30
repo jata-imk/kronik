@@ -15,7 +15,8 @@ cliente. El encabezado ya no repite esos botones. El expediente también ofrece
   alcance de sucursal (activa o «Consulta institucional»); el ID viaja en la ruta,
   así que un cliente homónimo nunca se mezcla. Desde la bandeja, «Regresar» vuelve
   a la pantalla de origen y «Nueva solicitud» precarga al cliente solo si se opera
-  en su sucursal. Contrato en [originación de solicitudes](../reference/originacion-solicitudes.md#bandeja-de-solicitudes-del-cliente).
+  en su sucursal. Si filtras o cambias de página, «Regresar» sigue llevando al
+  cliente. Contrato en [originación de solicitudes](../reference/originacion-solicitudes.md#bandeja-de-solicitudes-del-cliente).
 - Cambiar la sucursal no cambia al cliente de la pantalla. Para crear su solicitud,
   vuelve a seleccionar su sucursal; el servidor también verifica el enlace directo.
 
@@ -28,7 +29,11 @@ del expediente conserva los permisos actuales; no exige permisos para crear soli
 La migración `2026_09_26_000000_add_cliente_menubar_shortcuts` instala los accesos
 sin volver a ejecutar el catálogo completo de menús. Ejecutar las migraciones
 habituales del despliegue es suficiente; no se requiere un nuevo permiso ni bandera.
-En instalaciones nuevas se incluyen al sembrar los menús.
+En una instalación nueva las migraciones se ejecutan antes de existir el módulo
+Clientes, así que no instalan accesos, y el sembrado base crea las entradas sin
+pantallas activas. Para activarlos, ejecuta
+`php artisan db:seed --class=ClienteAccesosMenubarSeeder` o asígnalos desde
+Administración → Menubar.
 
 La migración `2026_11_29_000000_add_cliente_solicitudes_menubar_shortcut` instala
 solo «Solicitudes del cliente» en Ver información, Editar y Expediente. No vuelve a

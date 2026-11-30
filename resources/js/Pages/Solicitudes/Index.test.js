@@ -88,12 +88,26 @@ describe("Bandeja de solicitudes", () => {
         expect(router.get).toHaveBeenCalledWith(
             'clientes.solicitudes.index:{"cliente":7}',
             expect.objectContaining({
-                cliente: 7,
                 estado: "borrador",
                 page: 2,
                 por_pagina: 10,
             }),
             expect.any(Object),
+        );
+        // The exact ID travels only in the route path, never duplicated in the query.
+        expect(router.get.mock.calls[0][1]).not.toHaveProperty("cliente");
+    });
+
+    it("sin sucursal activa no presenta al cliente como vacío", () => {
+        const wrapper = render({
+            cliente: { id: 7, nombre: "Ana Pérez" },
+            rutaBandeja: "clientes.solicitudes.index",
+            filters: { scope: "current", requiereSucursal: true },
+        });
+
+        expect(wrapper.text()).toContain("Selecciona una sucursal activa");
+        expect(wrapper.text()).not.toContain(
+            "Este cliente no tiene solicitudes",
         );
     });
 

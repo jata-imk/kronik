@@ -13,11 +13,19 @@ watch(() => props.filters, value => Object.assign(filters, { scope: "current", s
 const loading = ref(false);
 const estados = [{ label: "Todos", value: null }, ...Object.entries(solicitudEstados).map(([value, { label }]) => ({ label, value }))];
 const titulo = computed(() => props.bandeja ?? (props.cliente ? `Solicitudes de ${props.cliente.nombre}` : props.miTrabajo ? "Mi trabajo" : "Solicitudes"));
+// Without an active branch the server does not search; never present that as an empty client.
+const vacio = computed(() => {
+    if (props.cliente && filters.requiereSucursal && filters.scope === "current") {
+        return { titulo: "Selecciona una sucursal activa", detalle: "La consulta de este cliente no se realizó: elige tu sucursal activa o la consulta institucional." };
+    }
+    return props.cliente
+        ? { titulo: "Este cliente no tiene solicitudes con estos filtros", detalle: "Prueba otro estado o la consulta institucional." }
+        : { titulo: "Sin solicitudes con estos filtros", detalle: "Prueba otro estado o crea una nueva solicitud." };
+});
 const descripcion = computed(() => props.cliente ? `Solo solicitudes del cliente #${props.cliente.id}, dentro del alcance de sucursal consultado.` : props.miTrabajo ? "Solicitudes bajo tu responsabilidad." : "Seguimiento desde la captura hasta la formalización.");
 // The client-scoped tray keeps its exact ID in the route on every filter, sort and page change.
 function buscar(page = 1) {
-    const params = props.cliente ? { cliente: props.cliente.id, ...filters, page } : { ...filters, page };
-    router.get(route(props.rutaBandeja ?? (props.miTrabajo ? "solicitudes.trabajo" : "solicitudes.index"), props.cliente ? { cliente: props.cliente.id } : undefined), params, {
+    router.get(route(props.rutaBandeja ?? (props.miTrabajo ? "solicitudes.trabajo" : "solicitudes.index"), props.cliente ? { cliente: props.cliente.id } : undefined), { ...filters, page }, {
         preserveState: true, preserveScroll: true,
         onStart: () => { loading.value = true; }, onFinish: () => { loading.value = false; },
     });
@@ -51,11 +59,11 @@ function buscar(page = 1) {
                     <Button type="submit" label="Buscar" :loading="loading" />
                 </form>
                 <div class="k-mobile-records" aria-label="Solicitudes">
-                    <div v-if="!solicitudes.data.length" class="k-empty k-surface"><i class="pi pi-folder-open" aria-hidden="true" /><strong>{{ cliente ? "Este cliente no tiene solicitudes con estos filtros" : "Sin solicitudes con estos filtros" }}</strong><span>{{ cliente ? "Prueba otro estado o la consulta institucional." : "Prueba otro estado o crea una nueva solicitud." }}</span></div>
+                    <div v-if="!solicitudes.data.length" class="k-empty k-surface"><i class="pi pi-folder-open" aria-hidden="true" /><strong>{{ vacio.titulo }}</strong><span>{{ vacio.detalle }}</span></div>
                     <article v-for="solicitud in solicitudes.data" :key="solicitud.id" class="k-surface k-record-card"><div><p class="k-eyebrow">{{ solicitud.folio ?? `SOL-${solicitud.id}` }}</p><h2 class="font-semibold">{{ solicitud.cliente?.primer_nombre }} {{ solicitud.cliente?.apellido_paterno }}</h2></div><p class="text-sm">{{ solicitudEstados[solicitud.estado]?.label }} · {{ solicitud.sucursal?.nombre ?? 'Sin sucursal' }}</p><p class="text-sm text-surface-500">{{ solicitudEstados[solicitud.estado]?.siguiente }}</p><Link :href="route('solicitudes.show', solicitud.id)" class="k-action-link">Abrir solicitud <i class="pi pi-arrow-right" aria-hidden="true" /></Link></article>
                 </div>
                 <DataTable class="k-desktop-records" :value="solicitudes.data" :loading="loading" striped-rows scrollable data-key="id">
-                    <template #empty>{{ cliente ? "Este cliente no tiene solicitudes con estos filtros. Prueba otro estado o la consulta institucional." : "No hay solicitudes con estos filtros. Puedes crear una o consultar todas las solicitudes." }}</template>
+                    <template #empty>{{ cliente ? `${vacio.titulo}. ${vacio.detalle}` : "No hay solicitudes con estos filtros. Puedes crear una o consultar todas las solicitudes." }}</template>
                     <Column header="Solicitud"><template #body="{ data }"><Link :href="route('solicitudes.show', data.id)" class="text-primary underline">{{ data.folio ?? `SOL-${data.id}` }}</Link></template></Column>
                     <Column header="Cliente"><template #body="{ data }">{{ data.cliente.primer_nombre }} {{ data.cliente.apellido_paterno }}</template></Column>
                     <Column header="Estado"><template #body="{ data }">{{ solicitudEstados[data.estado]?.label }}</template></Column>
