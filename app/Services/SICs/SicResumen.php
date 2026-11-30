@@ -51,9 +51,34 @@ final class SicResumen
         }
         ksort($meses);
         $filas = fn (array $valores) => array_map(fn ($key, $value) => ['etiqueta' => (string) $key, 'cantidad' => $value], array_keys($valores), $valores);
+        $monedasSalida = array_map(function (array $grupo): array {
+            $grupo['saldo_actual_cero'] = $grupo['saldo_actual'] !== null && D::compare($grupo['saldo_actual'], '0') === 0;
+            $grupo['saldo_vencido_cero'] = $grupo['saldo_vencido'] !== null && D::compare($grupo['saldo_vencido'], '0') === 0;
 
-        return ['conteos' => array_map('count', $secciones), 'monedas' => array_values($monedas), 'tipos' => $filas($tipos),
-            'atraso' => $tipos ? $filas($atraso) : [], 'consultas_meses' => $filas($meses), 'consultas_sin_fecha' => $sinFecha];
+            return $grupo;
+        }, array_values($monedas));
+
+        $seccionesEstado = [];
+        foreach (['creditos', 'domicilios', 'consultas', 'empleos', 'mensajes', 'persona', 'declaraciones'] as $clave) {
+            $presente = array_key_exists($clave, $secciones) && is_array($secciones[$clave]);
+            $cantidad = $presente ? count($secciones[$clave]) : null;
+            $seccionesEstado[$clave] = [
+                'presente' => $presente,
+                'cantidad' => $cantidad,
+                'estado' => ! $presente ? 'ausente' : ($cantidad === 0 ? 'cero_registros' : 'con_registros'),
+            ];
+        }
+
+        return [
+            'conteos' => array_map('count', $secciones),
+            'secciones_estado' => $seccionesEstado,
+            'scores' => app(SicEscalaScore::class)->enriquecer($resultado['scores'] ?? [], $resultado['estado'] ?? null),
+            'monedas' => $monedasSalida,
+            'tipos' => $filas($tipos),
+            'atraso' => $tipos ? $filas($atraso) : [],
+            'consultas_meses' => $filas($meses),
+            'consultas_sin_fecha' => $sinFecha,
+        ];
     }
 
     private function decimal(mixed $valor): ?string

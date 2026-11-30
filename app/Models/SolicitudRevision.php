@@ -19,4 +19,9 @@ class SolicitudRevision extends Model
         static::updating($reject);
         static::deleting($reject);
     }
+
+    public function solicitud()
+    {
+        return $this->belongsTo(Solicitud::class, 'solicitud_id');
+    }
 }
