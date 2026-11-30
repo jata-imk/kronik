@@ -88,7 +88,10 @@ La tarea 9 queda abierta hasta completar ambos incrementos.
 - CI de la PR documental #110 ([ejecución 46449731245](https://github.com/jata-imk/kronik/actions/runs/46449731245))
   falló en el E2E de 9B al navegar el Listbox con teclado: tras cada `ArrowDown` la prueba
   leía `data-p-focused` antes del nuevo render y se pasaba de la opción. Corregido
-  esperando a que cambie la opción enfocada antes de la siguiente tecla.
+  esperando a que cambie la opción enfocada antes de la siguiente tecla. PR
+  [#111](https://github.com/jata-imk/kronik/pull/111) con CI aprobado
+  ([ejecución 46452585731](https://github.com/jata-imk/kronik/actions/runs/46452585731)),
+  integrada en `main` como `5e8a168` (2026-11-30) a petición del usuario.
 - Barrido conjunto 9A + 9B (2026-11-30) sobre la rama 9B (`f5a4d63`, contiene `6bc861e`),
   contra la base funcional `f762df0` y la aceptación de Notion:
   - 9A: homónimos con varias páginas, cliente sin solicitudes, acceso directo sin permiso,
@@ -143,5 +146,6 @@ La tarea 9 queda abierta hasta completar ambos incrementos.
 
 ## Cierre
 
-- Commit o merge: 9A integrada en `6bc861e`; 9B integrada en `c3cb958`.
+- Commit o merge: 9A integrada en `6bc861e`; 9B integrada en `c3cb958`; estabilidad del
+  E2E de 9B en `5e8a168` (#111).
 - Pendientes diferidos: ninguno de implementación. Queda el despliegue y QA de 9A y 9B.
