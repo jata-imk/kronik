@@ -24,6 +24,7 @@ class MenubarDestinoService
         $permissions = match (true) {
             $name === 'clientes.create' => ['create clientes'],
             $name === 'clientes.edit' => ['update clientes'],
+            $name === 'clientes.solicitudes.index' => ['read clientes', 'read solicitudes'],
             str_starts_with($name, 'clientes.historial-crediticio.'), $name === 'consultas-sic.show' => ['read clientes', 'read historial-crediticio'],
             str_starts_with($name, 'clientes.') => ['read clientes'],
             str_starts_with($name, 'circulo-credito.') => ['read clientes', 'create circulo-credito'],
@@ -62,6 +63,10 @@ class MenubarDestinoService
         if (str_starts_with($name, 'clientes.historial-crediticio.')) {
             return $all(['read clientes', 'read historial-crediticio'])
                 && ($name !== 'clientes.historial-crediticio.show' || (($cliente = $model('cliente', Cliente::class)) && $gate->allows('view', $cliente)));
+        }
+        if ($name === 'clientes.solicitudes.index') {
+            return $gate->allows('viewAny', Solicitud::class)
+                && ($cliente = $model('cliente', Cliente::class)) && $gate->allows('view', $cliente);
         }
         if (str_starts_with($name, 'clientes.')) {
             if ($name === 'clientes.create') {

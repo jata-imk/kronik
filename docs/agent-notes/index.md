@@ -82,3 +82,4 @@ Consulta el [índice temático](../topic/index.md) para encontrar material relac
 - [Desembolsos históricos y captura cronológica](desembolsos-historicos.md).
 
 - [Usabilidad del Menubar](menubar-usabilidad.md).
+- [Accesos contextuales del menú (Entrega 9: solicitudes del cliente y quitar de esta pantalla)](menubar-accesos-contextuales.md).

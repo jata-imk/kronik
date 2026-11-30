@@ -9,6 +9,7 @@ consultas SIC se encuentran en el tema relacionado.
 - [Alta y expediente dentro del flujo QA](../how-to/qa-credito-simple.md).
 - [Validar un RFC](../how-to/validar-rfc.md).
 - [Accesos contextuales del cliente](../how-to/accesos-contextuales-clientes.md).
+- [Solicitudes del cliente: bandeja filtrada por ID exacto](../reference/originacion-solicitudes.md#bandeja-de-solicitudes-del-cliente).
 
 ## Referencia
 

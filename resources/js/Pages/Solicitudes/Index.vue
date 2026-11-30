@@ -3,17 +3,29 @@ import ConsultaSucursalFilter from "@/Components/ConsultaSucursalFilter.vue";
 import { Link, router } from "@inertiajs/vue3";
 import AppLayout from "@sakai-vue/layout/AppLayout.vue";
 import PageHeader from "@/Components/PageHeader.vue";
-import { reactive, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { solicitudEstados } from "@/Utils/solicitudEstados";
 import "../../../css/originacion.css";
 
-const props = defineProps({ solicitudes: Object, sucursales: Array, filters: Object, miTrabajo: Boolean, puedeCrear: Boolean, bandeja: String, rutaBandeja: String });
+const props = defineProps({ solicitudes: Object, sucursales: Array, filters: Object, miTrabajo: Boolean, puedeCrear: Boolean, bandeja: String, rutaBandeja: String, cliente: { type: Object, default: null } });
 const filters = reactive({ scope: "current", sucursal_id: null, ...props.filters, buscar: props.filters.buscar ?? "", estado: props.filters.estado ?? null, orden: props.filters.orden ?? "recientes", por_pagina: Number(props.filters.por_pagina ?? 25) });
 watch(() => props.filters, value => Object.assign(filters, { scope: "current", sucursal_id: null, buscar: "", estado: null, orden: "recientes", por_pagina: 25, ...value }));
 const loading = ref(false);
 const estados = [{ label: "Todos", value: null }, ...Object.entries(solicitudEstados).map(([value, { label }]) => ({ label, value }))];
+const titulo = computed(() => props.bandeja ?? (props.cliente ? `Solicitudes de ${props.cliente.nombre}` : props.miTrabajo ? "Mi trabajo" : "Solicitudes"));
+// Without an active branch the server does not search; never present that as an empty client.
+const vacio = computed(() => {
+    if (props.cliente && filters.requiereSucursal && filters.scope === "current") {
+        return { titulo: "Selecciona una sucursal activa", detalle: "La consulta de este cliente no se realizó: elige tu sucursal activa o la consulta institucional." };
+    }
+    return props.cliente
+        ? { titulo: "Este cliente no tiene solicitudes con estos filtros", detalle: "Prueba otro estado o la consulta institucional." }
+        : { titulo: "Sin solicitudes con estos filtros", detalle: "Prueba otro estado o crea una nueva solicitud." };
+});
+const descripcion = computed(() => props.cliente ? `Solo solicitudes del cliente #${props.cliente.id}, dentro del alcance de sucursal consultado.` : props.miTrabajo ? "Solicitudes bajo tu responsabilidad." : "Seguimiento desde la captura hasta la formalización.");
+// The client-scoped tray keeps its exact ID in the route on every filter, sort and page change.
 function buscar(page = 1) {
-    router.get(route(props.rutaBandeja ?? (props.miTrabajo ? "solicitudes.trabajo" : "solicitudes.index")), { ...filters, page }, {
+    router.get(route(props.rutaBandeja ?? (props.miTrabajo ? "solicitudes.trabajo" : "solicitudes.index"), props.cliente ? { cliente: props.cliente.id } : undefined), { ...filters, page }, {
         preserveState: true, preserveScroll: true,
         onStart: () => { loading.value = true; }, onFinish: () => { loading.value = false; },
     });
@@ -21,19 +33,24 @@ function buscar(page = 1) {
 </script>
 
 <template>
-    <AppLayout :title="bandeja ?? (miTrabajo ? 'Mi trabajo' : 'Solicitudes')">
+    <AppLayout :title="titulo">
         <template #card-header>
-            <PageHeader eyebrow="Operación · Originación" :title="bandeja ?? (miTrabajo ? 'Mi trabajo' : 'Solicitudes')" :description="miTrabajo ? 'Solicitudes bajo tu responsabilidad.' : 'Seguimiento desde la captura hasta la formalización.'">
+            <PageHeader eyebrow="Operación · Originación" :title="titulo" :description="descripcion">
                 <template #actions>
-                    <Link :href="route(miTrabajo ? 'solicitudes.index' : 'solicitudes.trabajo')" class="text-primary underline">{{ miTrabajo ? "Todas las solicitudes" : "Mis pendientes" }}</Link>
-                    <Link v-if="puedeCrear" :href="route('solicitudes.create')" class="k-action-link"><i class="pi pi-plus" aria-hidden="true" />Nueva solicitud</Link>
+                    <template v-if="cliente">
+                        <Link :href="route('clientes.show', cliente.id)" class="text-primary underline">Volver al cliente</Link>
+                        <Link :href="route('solicitudes.index')" class="text-primary underline">Todas las solicitudes</Link>
+                    </template>
+                    <Link v-else :href="route(miTrabajo ? 'solicitudes.index' : 'solicitudes.trabajo')" class="text-primary underline">{{ miTrabajo ? "Todas las solicitudes" : "Mis pendientes" }}</Link>
+                    <Link v-if="puedeCrear" :href="cliente ? route('solicitudes.create', { cliente_id: cliente.id }) : route('solicitudes.create')" class="k-action-link"><i class="pi pi-plus" aria-hidden="true" />Nueva solicitud</Link>
                 </template>
             </PageHeader>
         </template>
         <template #card-content>
             <div class="originacion-content space-y-5 p-4 md:p-6">
                 <Message v-if="bandeja" severity="info" :closable="false">Abre la solicitud para registrar tu dictamen sobre la revisión actual. Esta bandeja no sustituye la política de aprobación ni acredita cumplimiento legal por sí sola.</Message>
-                <p>{{ miTrabajo ? "Pendientes bajo tu responsabilidad. Las solicitudes cerradas se consultan con el filtro de estado." : "Captura, revisión, devoluciones y resolución. Aprobar exige políticas y habilitación explícitas; no permite desembolsar." }}</p>
+                <p v-if="cliente">Las búsquedas, el orden y la paginación conservan este cliente. Para revisar solicitudes de otras sucursales, elige «Consulta institucional».</p>
+                <p v-else>{{ miTrabajo ? "Pendientes bajo tu responsabilidad. Las solicitudes cerradas se consultan con el filtro de estado." : "Captura, revisión, devoluciones y resolución. Aprobar exige políticas y habilitación explícitas; no permite desembolsar." }}</p>
                 <ConsultaSucursalFilter :model-value="filters" :sucursales="sucursales" />
                 <form class="flex flex-wrap items-end gap-3" @submit.prevent="buscar()">
                     <div class="flex flex-col gap-1"><label for="buscar">Cliente</label><InputText id="buscar" v-model="filters.buscar" maxlength="100" /></div>
@@ -42,11 +59,11 @@ function buscar(page = 1) {
                     <Button type="submit" label="Buscar" :loading="loading" />
                 </form>
                 <div class="k-mobile-records" aria-label="Solicitudes">
-                    <div v-if="!solicitudes.data.length" class="k-empty k-surface"><i class="pi pi-folder-open" aria-hidden="true" /><strong>Sin solicitudes con estos filtros</strong><span>Prueba otro estado o crea una nueva solicitud.</span></div>
+                    <div v-if="!solicitudes.data.length" class="k-empty k-surface"><i class="pi pi-folder-open" aria-hidden="true" /><strong>{{ vacio.titulo }}</strong><span>{{ vacio.detalle }}</span></div>
                     <article v-for="solicitud in solicitudes.data" :key="solicitud.id" class="k-surface k-record-card"><div><p class="k-eyebrow">{{ solicitud.folio ?? `SOL-${solicitud.id}` }}</p><h2 class="font-semibold">{{ solicitud.cliente?.primer_nombre }} {{ solicitud.cliente?.apellido_paterno }}</h2></div><p class="text-sm">{{ solicitudEstados[solicitud.estado]?.label }} · {{ solicitud.sucursal?.nombre ?? 'Sin sucursal' }}</p><p class="text-sm text-surface-500">{{ solicitudEstados[solicitud.estado]?.siguiente }}</p><Link :href="route('solicitudes.show', solicitud.id)" class="k-action-link">Abrir solicitud <i class="pi pi-arrow-right" aria-hidden="true" /></Link></article>
                 </div>
                 <DataTable class="k-desktop-records" :value="solicitudes.data" :loading="loading" striped-rows scrollable data-key="id">
-                    <template #empty>No hay solicitudes con estos filtros. Puedes crear una o consultar todas las solicitudes.</template>
+                    <template #empty>{{ cliente ? `${vacio.titulo}. ${vacio.detalle}` : "No hay solicitudes con estos filtros. Puedes crear una o consultar todas las solicitudes." }}</template>
                     <Column header="Solicitud"><template #body="{ data }"><Link :href="route('solicitudes.show', data.id)" class="text-primary underline">{{ data.folio ?? `SOL-${data.id}` }}</Link></template></Column>
                     <Column header="Cliente"><template #body="{ data }">{{ data.cliente.primer_nombre }} {{ data.cliente.apellido_paterno }}</template></Column>
                     <Column header="Estado"><template #body="{ data }">{{ solicitudEstados[data.estado]?.label }}</template></Column>

@@ -61,7 +61,8 @@ Consultar [carga y operación](how-to/configurar-menu-contextual.md).
 `HandleInertiaRequests` comparte `menubarItems`, calculado por `MenubarService`.
 El resolvedor carga la jerarquía completa, mantiene orden `sort_order, id` y
 produce claves estables y `kind=system|group|action`. Inicio/Regresar son entradas
-automáticas independientes del catálogo.
+automáticas independientes del catálogo. Un listado `.index` anidado bajo un registro
+(con parámetros de ruta, como `clientes.solicitudes.index`) muestra Regresar.
 
 `MenubarDestinoService` reutiliza Gate y políticas del dominio. Configurar el
 menú no concede permisos; el servidor destino conserva su autorización propia.
