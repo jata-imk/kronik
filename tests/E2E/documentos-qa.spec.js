@@ -28,7 +28,9 @@ test("revisión y carga empiezan limpias entre documentos", async ({ page }) => 
     await rows.nth(1).getByRole("button", {name:"Revisar documento"}).click();
     await page.getByRole("button", {name:"Rechazar", exact:true}).click();
     await expect(page.getByRole("dialog").locator("textarea")).toHaveValue("");
+    page.once("dialog", dialog => dialog.accept());
     await page.getByRole("dialog").getByRole("button", {name:"Cancelar", exact:true}).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
 
     await rows.nth(0).getByRole("button", {name:"Sustituir documento"}).click();
     const dialog = page.getByRole("dialog");
