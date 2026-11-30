@@ -23,12 +23,20 @@ async function theme(page, dark) {
 async function selectAppearance(page, name) {
     const customize = page.getByRole("button", { name: "Personalizar apariencia" });
     const panel = page.locator(".config-panel");
+    // PrimeVue StyleClass ignores a toggle while its enter/leave animation runs (and then
+    // drops the outside-click close), so each click waits for the previous animation.
+    const settled = () => expect(panel).not.toHaveClass(/animate-(scalein|fadeout)/);
+    await settled();
     await customize.click();
+    await expect(panel).toBeVisible();
+    await settled();
     const option = panel.getByRole("button", { name, exact: true, includeHidden: true });
     await option.click();
     await expect(option).toHaveAttribute("aria-pressed", "true");
+    await settled();
     if (await panel.isVisible()) await customize.click();
     await expect(panel).toBeHidden();
+    await settled();
 }
 
 async function contrast(locator, minimum, property = "color") {

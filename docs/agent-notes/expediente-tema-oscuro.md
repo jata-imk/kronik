@@ -66,6 +66,18 @@ completó backend en MariaDB, frontend y Playwright, incluido el expediente
 junto al recorrido. La repetición local de la suite completa en Windows
 pasó 1062 pruebas y dejó tres fallos en ResetDevelopmentDataMinimalTest.
 
+## Estabilidad del E2E (2026-11-30)
+
+Entre el 29 y el 30 de noviembre, `expediente-tema.spec.js` falló de forma
+intermitente en CI en `selectAppearance`: el panel de apariencia seguía visible
+(ejecuciones 46338692812, 46342442120, 46434024535 y 46439048827). La causa es que
+PrimeVue StyleClass ignora el clic de cierre mientras dura la animación de entrada
+(`animate-scalein`) y además retira el cierre por clic exterior. En un runner lento,
+la prueba cerraba antes de que terminara la animación. El helper ahora espera a que
+terminen las animaciones antes de cada clic. Se aplicó la misma espera al panel de
+`tablero.spec.js`. En local, `expediente-tema.spec.js` pasó 1/1 y `tablero.spec.js` 2/2.
+El comportamiento del producto no cambia.
+
 ## Siguiente paso
 
 Después del despliegue, repetir en QA la matriz visual y el regreso de la evidencia al folio. Registrar en esta nota y en Notion el entorno y el resultado observado.
