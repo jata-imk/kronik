@@ -8,6 +8,8 @@ sus documentos específicos.
 
 - [Recorrido integral QA](../how-to/qa-credito-simple.md).
 - [Solicitudes, evaluación, aprobación y Mi trabajo](../reference/originacion-solicitudes.md).
+- [Resolver documentos desde el checklist](../reference/originacion-solicitudes.md#resolver-documentos-desde-el-checklist).
+- [Recorrido de la solicitud a desembolso (stepper)](../reference/originacion-solicitudes.md#recorrido-de-la-solicitud-entrega-5) y [cómo comprobarlo en QA](../how-to/qa-credito-simple.md#51-comprobar-el-recorrido-de-la-solicitud).
 - [Paquete contractual](../how-to/qa-paquete-contractual.md).
 - [Firma digitalizada](../how-to/qa-firma-digitalizada.md).
 - [Desembolso manual QA](../how-to/qa-desembolso.md).
@@ -16,6 +18,7 @@ sus documentos específicos.
 
 - [ADR 0010: originación por revisiones](../explanation/adr-0010-originacion-integrada.md).
 - [ADR 0014: políticas y aprobación](../explanation/adr-0014-politicas-y-aprobacion-originacion.md).
+- [ADR 0049: política dentro del producto, perfiles y herencia](../explanation/adr-0049-politica-originacion-en-producto.md).
 - [ADR 0015: paquete inmutable](../explanation/adr-0015-paquete-contractual-qa.md).
 
 ## Seguimiento y temas relacionados

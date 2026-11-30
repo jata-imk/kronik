@@ -62,10 +62,10 @@ function datosRevisionFirma(string $estado = 'aceptada', int $version = 6): arra
         'motivo' => $estado === 'rechazada' ? 'Falta la firma del cliente en el anexo.' : null];
 }
 
-function prepararSolicitudConContrato($test, bool $fiscalidad = true, bool $pagos = false): array
+function prepararSolicitudConContrato($test, bool $fiscalidad = true, bool $pagos = false, array $datos = []): array
 {
     \Illuminate\Support\Facades\Queue::fake();
-    [$user, $solicitud, $cliente, $producto, $doc] = prepararSolicitudAprobable($test, fiscalidad: $fiscalidad, pagos: $pagos);
+    [$user, $solicitud, $cliente, $producto, $doc] = prepararSolicitudAprobable($test, fiscalidad: $fiscalidad, pagos: $pagos, datos: $datos);
     config(['originacion.paquetes_qa_habilitados' => true]);
     $test->post(route('solicitudes.aprobar', $solicitud), ['lock_version' => 3, 'motivo' => 'Aprobación para probar paquete contractual.'])->assertSessionHasNoErrors();
     $service = app(\App\Services\Documentos\DocumentoPlantillaVersionService::class);
@@ -115,8 +115,6 @@ function solicitudDictamenDatos(int $lockVersion, string $tipo = 'evaluacion'): 
         'lock_version' => $lockVersion, 'tipo_dictamen' => $tipo,
         'resultado' => $tipo === 'pld' ? 'bloqueada' : 'favorable',
         'fundamento' => 'Dictamen reservado sustentado en las evidencias revisadas.',
-        'fuentes' => 'Expediente y evidencia documental identificada por el revisor.',
-        'metodologia' => 'Manual interno de pruebas versión 1',
         ...($tipo === 'pld' ? ['nivel_riesgo' => 'alto'] : []),
     ];
 }
@@ -129,7 +127,7 @@ function politicaSolicitudDatos(string $modalidad = 'individual', string $sic = 
         'criterio_capacidad' => 'Revisar ingresos y egresos y fundamentar capacidad manualmente.', 'confirmacion' => true];
 }
 
-function prepararSolicitudAprobable($test, string $modalidad = 'individual', string $sic = 'manual_permitido', bool $fiscalidad = true, bool $pagos = false, ?\Closure $prepararCliente = null): array
+function prepararSolicitudAprobable($test, string $modalidad = 'individual', string $sic = 'manual_permitido', bool $fiscalidad = true, bool $pagos = false, ?\Closure $prepararCliente = null, array $datos = []): array
 {
     activarEmpresaPrueba();
     \Illuminate\Support\Facades\Storage::fake('local');
@@ -147,7 +145,7 @@ function prepararSolicitudAprobable($test, string $modalidad = 'individual', str
         'tamano_bytes' => 10, 'revisado_en' => now(), 'revisado_por' => $user->id]);
     \Illuminate\Support\Facades\Storage::disk('local')->put('prueba/ine.pdf', 'fixture');
     $prepararCliente?->__invoke($cliente, $user);
-    $test->actingAs($user)->post(route('solicitudes.store'), solicitudDatos($cliente, $version))->assertSessionHasNoErrors();
+    $test->actingAs($user)->post(route('solicitudes.store'), [...solicitudDatos($cliente, $version), ...$datos])->assertSessionHasNoErrors();
     $solicitud = Solicitud::firstOrFail();
     $test->post(route('solicitudes.enviar', $solicitud), ['lock_version' => 0])->assertSessionHasNoErrors();
     $test->post(route('solicitudes.dictaminar', $solicitud), solicitudDictamenDatos(1))->assertSessionHasNoErrors();

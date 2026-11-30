@@ -23,6 +23,15 @@ class StoreClienteDocumentoRequest extends FormRequest
             'reemplaza_documento_id' => ['nullable', 'integer', 'exists:cliente_documentos,id'],
             'vence_en' => ['nullable', 'date'],
             'notas' => ['nullable', 'string', 'max:2000'],
+            'accion_documental' => $this->routeIs('solicitudes.documentos.store') ? ['required', Rule::in(['cargar', 'sustituir'])] : ['exclude'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'accion_documental.required' => 'Selecciona la acción documental desde la solicitud.',
+            'accion_documental.in' => 'La acción documental debe ser cargar o sustituir.',
         ];
     }
 }

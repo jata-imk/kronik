@@ -60,22 +60,21 @@ for (const policy of ["periodicos", "al_vencimiento"]) {
         await page.getByRole("combobox", { name: "Amortización", exact: true }).click();
         await page.getByRole("option", { name: "Bullet", exact: true }).click();
         await page.getByLabel("Fecha estimada de desembolso").fill("2027-01-01");
-        await page.getByLabel("Destino del crédito").fill("Ciclo Bullet sintético aislado.");
+        await page.getByLabel("Destino del crédito", { exact: true }).fill("Ciclo Bullet sintético aislado.");
         await page.getByRole("button", { name: "Guardar borrador", exact: true }).click();
         await expect(page).toHaveURL(/\/solicitudes\/\d+$/);
         await page.getByRole("button", { name: "Enviar a revisión", exact: true }).click();
         for (const type of ["evaluacion", "pld"]) {
-            await page.getByLabel(type === "evaluacion" ? "Resultado de evaluación" : "Resultado PLD", { exact: true }).click();
-            await page.getByRole("option", { name: type === "evaluacion" ? "Favorable" : "Sin observaciones en la revisión manual", exact: true }).click();
+            // Brief capture: an ordinary result is registered without a comment.
+            const panel = page.getByRole("region", { name: type === "evaluacion" ? "Evaluación manual preliminar" : "Revisión PLD", exact: true });
+            await panel.getByLabel("Resultado", { exact: true }).click();
+            await page.getByRole("option", { name: type === "evaluacion" ? "Favorable" : "Sin observaciones", exact: true }).click();
             if (type === "pld") {
-                await page.getByLabel("Nivel de riesgo", { exact: true }).click();
+                await panel.getByLabel("Riesgo", { exact: true }).click();
                 await page.getByRole("option", { name: "Bajo", exact: true }).click();
             }
-            await page.getByLabel(`Metodología y versión utilizadas (${type})`, { exact: true }).fill("Manual sintético Bullet E2E versión 1");
-            await page.getByLabel(`Fuentes y evidencias revisadas (${type})`, { exact: true }).fill("Expediente sintético aislado del recorrido Bullet.");
-            await page.getByLabel(`Fundamento reservado (${type})`, { exact: true }).fill("Revisión favorable para el escenario de pruebas Bullet.");
-            await page.getByRole("button", { name: type === "evaluacion" ? "Registrar evaluación" : "Registrar revisión PLD", exact: true }).click();
-            await expect(page.getByRole("heading", { name: type === "evaluacion" ? "Favorable · Último de la revisión actual" : "Sin observaciones en la revisión manual · Último de la revisión actual", exact: true })).toBeVisible();
+            await panel.getByRole("button", { name: type === "evaluacion" ? "Registrar evaluación" : "Registrar revisión PLD", exact: true }).click();
+            await expect(panel.getByRole("heading", { name: type === "evaluacion" ? "Favorable · Último de la revisión actual" : "Sin observaciones · Último de la revisión actual", exact: true })).toBeVisible();
         }
         await page.getByLabel("Motivo de aprobación").fill("Aprobación sintética del recorrido completo Bullet.");
         await page.getByRole("button", { name: "Confirmar aprobación", exact: true }).click();

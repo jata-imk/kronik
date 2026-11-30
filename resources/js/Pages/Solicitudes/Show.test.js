@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import Show from "./Show.vue";
 import { router } from "@inertiajs/vue3";
@@ -19,14 +19,48 @@ const solicitud = {
     producto_version_id: null, monto: null, plazo: null, periodicidad: null,
     metodo: null, destino: null, fecha_estimada: null, eventos: [],
 };
-function render(overrides = {}, can = { update: true, assign: true, sic: true }) {
+function render(overrides = {}, can = { update: true, assign: true, sic: true }, extra = {}) {
     return mount(Show, {
-        props: { solicitud: { ...solicitud, ...overrides }, can, responsables: [] },
+        attachTo: extra.enfocar || extra.recorrido ? document.body : undefined,
+        props: { solicitud: { ...solicitud, ...overrides }, can, responsables: [], ...extra },
         global: { mocks: { route: (name) => name }, stubs: { AppLayout: layout, Button: button, Message: passthrough, Select: true, DataTable: true, Column: true } },
     });
 }
 
 describe("Detalle de solicitud", () => {
+    it("enfoca la sección pedida por el recorrido y conserva la acción documental en el checklist", async () => {
+        const accion = { ruta: "solicitudes.documentos.show", parametros: {}, etiqueta: "Ver comprobante de domicilio" };
+        const wrapper = render({ estado: "en_revision" }, {}, {
+            enfocar: "requisitos",
+            aprobacion: { requisitos: [
+                { clave: "documento_ine", cumplido: false },
+                { clave: "documento_comprobante_domicilio", cumplido: false, accion },
+            ] },
+        });
+        await flushPromises();
+        expect(document.activeElement.textContent).toContain("Requisitos para aprobación");
+        expect(wrapper.findAll("a").filter(link => link.text() === accion.etiqueta)).toHaveLength(1);
+        wrapper.unmount();
+    });
+    it("vuelve al estado cuando la sección pedida no está disponible", async () => {
+        const wrapper = render({ estado: "en_revision" }, {}, { enfocar: "evaluacion" });
+        await flushPromises();
+        expect(document.activeElement.textContent).toContain("En revisión");
+        wrapper.unmount();
+    });
+    it("muestra el recorrido en el encabezado y atiende sus anclas", async () => {
+        const recorrido = {
+            etapas: [{ clave: "solicitud", titulo: "Solicitud", icono: "pi pi-file-edit", estado: "completada", actual: false, detalle: null, destino: null },
+                { clave: "revision", titulo: "Revisión", icono: "pi pi-search", estado: "en_curso", actual: true, detalle: null, destino: null }],
+            actual: { etapa: "revision", estado_label: "En revisión", mensaje: "Frentes pendientes.", aviso: null, accion_principal: { ancla: "resoluciones", etiqueta: "Ir a resoluciones" }, quien_resuelve: null },
+            revision: null,
+        };
+        const wrapper = render({ estado: "en_revision" }, {}, { recorrido, resoluciones: [{ id: 1, accion: "devolver", actor: { name: "Revisor" }, created_at: "2026-11-01T12:00:00Z", motivo: "Corregir monto." }] });
+        await wrapper.findAll("button").find(b => b.text().includes("Ir a resoluciones")).trigger("click");
+        await flushPromises();
+        expect(document.activeElement.textContent).toContain("Resoluciones recientes");
+        wrapper.unmount();
+    });
     it("describe el desembolso en la bitácora sin claves internas", () => {
         const wrapper = render({ estado: "desembolsada", eventos: [{ id: 1, tipo: "desembolso_qa", actor: { name: "Operador" }, created_at: "2026-09-29T12:00:00Z" }] });
         expect(wrapper.text()).toContain("Desembolso QA registrado");
@@ -53,11 +87,30 @@ describe("Detalle de solicitud", () => {
     });
     it("orienta la captura sin representar aprobación", () => {
         const wrapper = render();
-        expect(wrapper.text()).toContain("Captura: 0/7 datos");
+        expect(wrapper.text()).toContain("Captura: 0/6 datos obligatorios");
         expect(wrapper.text()).toContain("No representa avance de aprobación");
         expect(wrapper.text()).toContain("Enviar a revisión");
         expect(wrapper.text()).toContain("Expediente y documentos del cliente");
         expect(wrapper.get('a[href="solicitudes.edit"]').text()).toBe("Editar solicitud");
+    });
+    it("completa la captura sin destino y no lo lista como pendiente", () => {
+        const completa = { producto_version_id: 3, monto: "10000.00", plazo: 12, periodicidad: "mensual", metodo: "cuota_nivelada", fecha_estimada: "2026-12-01" };
+        const wrapper = render(completa);
+        expect(wrapper.text()).toContain("Captura: 6/6 datos obligatorios");
+        expect(wrapper.text()).not.toContain("Pendiente:");
+        expect(wrapper.findAll("li").some(item => item.text().includes("Destino"))).toBe(false);
+        expect(wrapper.text()).not.toContain("Destino:");
+    });
+    it("cuenta como pendientes los datos ausentes o con solo espacios", () => {
+        const wrapper = render({ producto_version_id: 3, monto: "  ", plazo: undefined, periodicidad: "mensual", metodo: "cuota_nivelada", fecha_estimada: "2026-12-01" });
+        expect(wrapper.text()).toContain("Captura: 4/6 datos obligatorios");
+        expect(wrapper.text()).toContain("Pendiente: Monto");
+        expect(wrapper.text()).toContain("Pendiente: Número de pagos");
+    });
+    it("muestra el destino en las condiciones solo cuando existe", () => {
+        const wrapper = render({ destino: "Compra de herramienta para el taller." });
+        expect(wrapper.findAll("p").map(item => item.text()).filter(text => text.startsWith("Destino:"))).toEqual(["Destino: Compra de herramienta para el taller."]);
+        expect(wrapper.text()).toContain("Captura: 0/6 datos obligatorios");
     });
     it("oculta acciones no autorizadas", () => {
         const wrapper = render({}, { update: false, assign: false, sic: false });
@@ -71,7 +124,6 @@ describe("Detalle de solicitud", () => {
         expect(wrapper.text()).toContain("En revisión");
         expect(wrapper.text()).not.toContain("Enviar a revisión");
         expect(wrapper.text()).not.toContain("Editar solicitud");
-        expect(wrapper.text()).toContain("no hay aprobación ni autorización de desembolso");
     });
     it("orienta la corrección de una devolución", () => {
         const wrapper = render({ estado: "devuelta" });
@@ -87,4 +139,22 @@ describe("Detalle de solicitud", () => {
         expect(wrapper.text()).not.toContain("Devolución o cierre");
         expect(wrapper.text()).not.toContain("Editar solicitud");
     });
+});
+
+describe("Aviso de envío sin política", () => {
+    it("advierte que deberá devolverse y reenviarse cuando la política está pendiente", () => {
+        const wrapper = render({ producto_version_id: 4 }, { update: true }, { originacion: { estado: "pendiente" } });
+        expect(wrapper.text()).toContain("habrá que devolver y reenviar la solicitud para incorporar la política");
+        expect(wrapper.findAll("button").some(b => b.text() === "Enviar a revisión")).toBe(true);
+    });
+    it("no muestra el aviso con política vigente ni sin permiso de envío", () => {
+        expect(render({ producto_version_id: 4 }, { update: true }, { originacion: { estado: "vigente" } }).text()).not.toContain("habrá que devolver");
+        expect(render({ producto_version_id: 4 }, { update: false }, { originacion: { estado: "pendiente" } }).text()).not.toContain("habrá que devolver");
+    });
+});
+
+it("con una versión retirada sin política orienta a elegir otra versión en lugar de configurar", () => {
+    const text = render({ producto_version_id: 4 }, { update: true }, { originacion: { estado: "pendiente", version_retirada: true } }).text();
+    expect(text).toContain("La versión del producto está retirada");
+    expect(text).not.toContain("habrá que devolver");
 });

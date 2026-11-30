@@ -1,5 +1,48 @@
 # Comunicaciones y notificaciones
 
+## Sincronización local — 30/11/2026
+
+Se actualizó `main` mediante avance rápido desde `217aceff` hasta
+`c3cb958b` de `origin/main` (19 commits) y se incorporó en
+`feat/comunicaciones-notificaciones`, conservando su historia I0–I4.
+También se actualizó `fix/clientes-sucursales-actividad` mediante avance rápido
+desde `56cc875` hasta `0c320f2`, igual que su remoto.
+
+Los cuatro conflictos se resolvieron conservando los artefactos CI de ambas
+ramas, los enlaces de explicación, la cobertura de auditoría SMS/notificaciones
+y el contrato actual del Menubar. La prueba de consulta histórica conserva la
+espera explícita de guardado y adopta el texto y la ausencia del campo retirado
+de la política vigente en main. No se introducen acciones auditables adicionales;
+se conserva la matriz de eventos de ambos lados.
+
+La primera selección backend detectó dos supuestos de preparación incompatibles
+con las migraciones acumuladas: un catálogo vacío y un menú anterior a la nueva
+bandeja del cliente. Se ajustaron únicamente los fixtures de
+`MenubarItemsSeederTest` y del caso de actualización en `SolicitudesClienteTest`
+para construir expresamente esos escenarios en la BD aislada; no se modificó el
+seeder ni el comportamiento de la aplicación.
+
+El checkout principal queda en comunicaciones. Su worktree anterior conserva
+`c79e2ff` en HEAD separado para liberar la rama. Los documentos locales de ambas
+carpetas se respaldaron en dos stashes identificados con
+`respaldo-sincronizacion-2026-11-30`; se restauran en el checkout principal al
+terminar. Las capturas, logs y `output/` permanecen fuera del commit.
+
+Validaciones locales sobre el árbol integrado: frontend completo, 295 pruebas
+en 87 archivos aprobadas; `npm run build` aprobado; cuatro guardas de preparación
+E2E aprobadas; sintaxis de la prueba E2E resuelta y 80 enlaces locales comprobados.
+Backend: la selección inicial de comunicaciones/notificaciones, menú, bandeja
+del cliente, recorrido, checklist, política y SIC aprobó 166 casos y detectó los
+dos fallos de fixtures descritos. Después de corregirlos, la revalidación de
+`MenubarItemsSeederTest`, `SolicitudesClienteTest` y la asignación con
+notificación aprobó 19 casos / 611 aserciones, incluidos ambos fallos iniciales.
+No se ejecutó la suite backend completa.
+La suite E2E de navegador no se ejecutó en esta sincronización.
+
+Alcance: integración local de ramas; no acredita publicación, despliegue ni
+aceptación funcional. No se ejecutan migraciones ni seeders sobre la BD de
+desarrollo. La evidencia de CI y QA anterior corresponde a sus propios SHA.
+
 ## Referencias
 
 - [Tarea en Notion](https://app.notion.com/p/3fe61db7db7f81e4af50c4f0f3ab7e41), estado Doing.

@@ -3,22 +3,40 @@ import { Link } from "@inertiajs/vue3";
 import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 import AppLayout from "@sakai-vue/layout/AppLayout.vue";
 import PageHeader from "@/Components/PageHeader.vue";
+import SolicitudRecorrido from "@/Components/Solicitudes/SolicitudRecorrido.vue";
 import { computed, ref } from "vue";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
-const props = defineProps({ solicitud: Object, preparacion: Object, puedeRegistrar: Boolean });
+const props = defineProps({ solicitud: Object, preparacion: Object, puedeRegistrar: Boolean, recorrido: { type: Object, default: null } });
 const drawer = ref(false);
 const pendientes = computed(() => props.preparacion.requisitos.filter(r => !r.cumplido));
 const resumen = computed(() => props.preparacion.resumen);
 const form = useForm({ fecha_desembolso: resumen.value?.fecha ?? "", importe: resumen.value?.importe ?? "", referencia: "", confirmacion_qa: false, confirmacion_historica: false, idempotency_key: crypto.randomUUID(), lock_version: props.solicitud.lock_version });
+const fieldKeys = new Set(["fecha_desembolso", "referencia", "confirmacion_qa", "confirmacion_historica"]);
+const erroresGenerales = computed(() => Object.entries(form.errors ?? {}).filter(([key]) => !fieldKeys.has(key)));
 function registrar() {
-    if (!props.puedeRegistrar || !props.preparacion.permitido || !form.confirmacion_qa || (resumen.value?.historica && !form.confirmacion_historica)) return;
+    if (!props.puedeRegistrar || !props.preparacion.permitido) return;
+    let bloqueado = false;
+    form.clearErrors?.("referencia", "confirmacion_qa", "confirmacion_historica");
+    if (!String(form.referencia ?? "").trim()) {
+        form.setError?.("referencia", "El campo referencia única de transferencia es obligatorio.");
+        bloqueado = true;
+    }
+    if (!form.confirmacion_qa) {
+        form.setError?.("confirmacion_qa", "Confirma que registras una transferencia sintética de QA, sin mover dinero real.");
+        bloqueado = true;
+    }
+    if (resumen.value?.historica && !form.confirmacion_historica) {
+        form.setError?.("confirmacion_historica", "Confirma el registro de una operación histórica sintética ya ocurrida; no se ejecutará una transferencia nueva.");
+        bloqueado = true;
+    }
+    if (bloqueado) return;
     form.post(route("solicitudes.desembolso.store", props.solicitud.id), { preserveScroll: true });
 }
 </script>
 
 <template>
     <AppLayout title="Registrar desembolso QA">
-        <template #card-header><PageHeader eyebrow="Operación · Cartera" title="Registrar desembolso" :description="`${solicitud.cliente.primer_nombre} ${solicitud.cliente.apellido_paterno} · ${solicitud.sucursal.nombre}`" /></template>
+        <template #card-header><PageHeader eyebrow="Operación · Cartera" title="Registrar desembolso" :description="`${solicitud.cliente.primer_nombre} ${solicitud.cliente.apellido_paterno} · ${solicitud.sucursal.nombre}`"><SolicitudRecorrido v-if="recorrido" :recorrido="recorrido" /></PageHeader></template>
         <template #card-content>
             <div class="space-y-6 p-4 md:p-6">
                 <nav class="flex flex-wrap gap-4 text-sm" aria-label="Contexto del desembolso">
@@ -51,14 +69,30 @@ function registrar() {
                     </aside>
                 </div>
                 <Drawer v-model:visible="drawer" header="Confirmar desembolso QA" position="right" class="!w-full md:!w-[36rem]">
-                    <form class="space-y-5" @submit.prevent="registrar">
+                    <form class="space-y-5" novalidate @submit.prevent="registrar">
                         <Message severity="info" :closable="false">Comprueba que los datos coinciden con la transferencia sintética. Si fecha o importe cambiaron, no registres: renueva las condiciones y la firma.</Message>
-                        <div><label for="desembolso-importe" class="mb-2 block font-semibold">Importe transferido (MXN)</label><InputText id="desembolso-importe" :modelValue="money(form.importe)" readonly class="w-full" /><p class="mt-2 text-sm text-surface-500">Congelado por el contrato; no se recaptura ni modifica.</p></div>
-                        <div><label for="desembolso-fecha" class="mb-2 block font-semibold">Fecha del desembolso</label><InputText id="desembolso-fecha" :modelValue="form.fecha_desembolso" readonly class="w-full" /></div>
-                        <div><label for="desembolso-referencia" class="mb-2 block font-semibold">Referencia única de transferencia *</label><InputText id="desembolso-referencia" v-model="form.referencia" required minlength="5" maxlength="120" class="w-full" /><p class="mt-2 text-sm text-surface-500">Identificador completo del comprobante sintético (por ejemplo QA-TRANSFERENCIA-001). No lo reutilices en otro crédito ni captures datos bancarios personales.</p></div>
-                        <label class="flex items-start gap-3"><Checkbox v-model="form.confirmacion_qa" binary /><span>Verifiqué fecha, cliente e importe. Confirmo el registro exclusivamente QA, sin dinero real.</span></label>
-                        <label v-if="resumen?.historica" class="flex items-start gap-3"><Checkbox v-model="form.confirmacion_historica" input-id="desembolso-historico" binary /><span>Confirmo que registro una operación histórica sintética ya ocurrida; no solicito una transferencia nueva.</span></label>
-                        <Message v-for="(error, key) in form.errors" :key="key" severity="error" :closable="false">{{ error }}</Message>
+                        <div><label for="desembolso-importe" class="mb-2 block font-semibold">Importe transferido (MXN)</label><InputText id="desembolso-importe" :modelValue="money(form.importe)" readonly aria-readonly="true" class="w-full" /><p class="mt-2 text-sm text-surface-500">Congelado por el contrato; no se recaptura ni modifica.</p></div>
+                        <div>
+                            <label for="desembolso-fecha" class="mb-2 block font-semibold">Fecha del desembolso</label>
+                            <InputText id="desembolso-fecha" :modelValue="form.fecha_desembolso" readonly aria-readonly="true" :invalid="!!form.errors.fecha_desembolso" :aria-invalid="form.errors.fecha_desembolso ? 'true' : undefined" :aria-describedby="form.errors.fecha_desembolso ? 'desembolso-fecha-ayuda desembolso-fecha-error' : 'desembolso-fecha-ayuda'" class="w-full" />
+                            <p id="desembolso-fecha-ayuda" class="mt-2 text-sm text-surface-500">Fecha efectiva de la tabla firmada; no se edita aquí. El momento real de registro y auditoría se conserva por separado.</p>
+                            <Message v-if="form.errors.fecha_desembolso" id="desembolso-fecha-error" severity="error" size="small" :closable="false" class="mt-2">{{ form.errors.fecha_desembolso }}</Message>
+                        </div>
+                        <div>
+                            <label for="desembolso-referencia" class="mb-2 block font-semibold">Referencia única de transferencia *</label>
+                            <InputText id="desembolso-referencia" v-model="form.referencia" required minlength="5" maxlength="120" :invalid="!!form.errors.referencia" :aria-invalid="form.errors.referencia ? 'true' : undefined" :aria-describedby="form.errors.referencia ? 'desembolso-referencia-ayuda desembolso-referencia-error' : 'desembolso-referencia-ayuda'" class="w-full" @update:model-value="form.clearErrors?.('referencia')" />
+                            <p id="desembolso-referencia-ayuda" class="mt-2 text-sm text-surface-500">Identificador completo del comprobante sintético (por ejemplo QA-TRANSFERENCIA-001). No lo reutilices en otro crédito ni captures datos bancarios personales.</p>
+                            <Message v-if="form.errors.referencia" id="desembolso-referencia-error" severity="error" size="small" :closable="false" class="mt-2">{{ form.errors.referencia }}</Message>
+                        </div>
+                        <div>
+                            <label for="desembolso-confirmacion-qa" class="flex items-start gap-3"><Checkbox input-id="desembolso-confirmacion-qa" v-model="form.confirmacion_qa" :invalid="!!form.errors.confirmacion_qa" :pt="{ input: { 'aria-describedby': form.errors.confirmacion_qa ? 'desembolso-confirmacion-qa-error' : undefined } }" binary @update:model-value="form.clearErrors?.('confirmacion_qa')" /><span>Verifiqué fecha, cliente e importe. Confirmo el registro exclusivamente QA, sin dinero real.</span></label>
+                            <Message v-if="form.errors.confirmacion_qa" id="desembolso-confirmacion-qa-error" severity="error" size="small" :closable="false" class="mt-2">{{ form.errors.confirmacion_qa }}</Message>
+                        </div>
+                        <div v-if="resumen?.historica">
+                            <label for="desembolso-historico" class="flex items-start gap-3"><Checkbox v-model="form.confirmacion_historica" input-id="desembolso-historico" :invalid="!!form.errors.confirmacion_historica" :pt="{ input: { 'aria-describedby': form.errors.confirmacion_historica ? 'desembolso-historico-error' : undefined } }" binary @update:model-value="form.clearErrors?.('confirmacion_historica')" /><span>Confirmo que registro una operación histórica sintética ya ocurrida; no solicito una transferencia nueva.</span></label>
+                            <Message v-if="form.errors.confirmacion_historica" id="desembolso-historico-error" severity="error" size="small" :closable="false" class="mt-2">{{ form.errors.confirmacion_historica }}</Message>
+                        </div>
+                        <Message v-for="[key, error] in erroresGenerales" :key="key" severity="error" :closable="false">{{ error }}</Message>
                         <Button type="submit" v-empresa-operacion="'desembolsar'" label="Confirmar registro QA" icon="pi pi-check" :loading="form.processing" :disabled="!preparacion.permitido" class="w-full" />
                     </form>
                 </Drawer>

@@ -8,6 +8,7 @@ use App\Models\Cliente;
 use App\Models\ProductoVersion;
 use App\Models\Solicitud;
 use App\Services\FechaEmpresa;
+use App\Services\SolicitudRecorridoService;
 use App\Services\SolicitudService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -19,6 +20,12 @@ class SolicitudController extends Controller
     public function index(Request $request)
     {
         Gate::authorize('viewAny', Solicitud::class);
+        // Client-scoped tray: the exact route ID filters server-side, never a name match.
+        // index() serves several routes, so the client is resolved here rather than by implicit binding.
+        $cliente = $request->routeIs('clientes.solicitudes.index') ? Cliente::findOrFail($request->route('cliente')) : null;
+        if ($cliente) {
+            Gate::authorize('view', $cliente);
+        }
         $consulta = app(\App\Services\ConsultaSucursal::class);
         $scope = $consulta->resolver($request);
         $mine = $request->routeIs('solicitudes.trabajo');
@@ -40,6 +47,7 @@ class SolicitudController extends Controller
             $filters['estado'] = SolicitudEstado::EnRevision->value;
         }
         $solicitudes = $consulta->aplicar(Solicitud::query(), $scope)->with($this->relations())
+            ->when($cliente, fn ($q) => $q->where('cliente_id', $cliente->id))
             ->when($mine, fn ($q) => $q->where('responsable_id', $request->user()->id))
             ->when($mine && empty($filters['estado']), fn ($q) => $q->whereNotIn('estado', [SolicitudEstado::Rechazada, SolicitudEstado::Cancelada, SolicitudEstado::Desembolsada]))
             ->when($filters['estado'] ?? null, fn ($q, $estado) => $q->where('estado', $estado))
@@ -51,8 +59,14 @@ class SolicitudController extends Controller
 
         return Inertia::render('Solicitudes/Index', [
             'solicitudes' => $solicitudes, 'filters' => [...$filters, ...$scope], 'sucursales' => $consulta->opciones(), 'miTrabajo' => $mine,
-            'puedeCrear' => ! $bandeja && Gate::allows('create', Solicitud::class),
+            'puedeCrear' => ! $bandeja && ($cliente
+                ? app(\App\Services\MenubarDestinoService::class)->permitido('solicitudes.create', ['cliente_id' => $cliente->id], $request->user())
+                : Gate::allows('create', Solicitud::class)),
             'bandeja' => $bandeja, 'rutaBandeja' => $request->route()->getName(),
+            'cliente' => $cliente ? [
+                'id' => $cliente->id,
+                'nombre' => collect([$cliente->primer_nombre, $cliente->segundo_nombre, $cliente->apellido_paterno, $cliente->apellido_materno])->filter()->implode(' '),
+            ] : null,
         ]);
     }
 
@@ -68,7 +82,9 @@ class SolicitudController extends Controller
         }
 
         return Inertia::render('Solicitudes/Form', ['solicitud' => null, 'productos' => $this->productos(), 'capacidadesCredito' => \App\Services\Credito\CatalogoCapacidadesCredito::paraVue(),
-            'clienteInicial' => $cliente?->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno'])]);
+            'clienteInicial' => $cliente?->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']),
+            'fechaEstimadaInicial' => app(FechaEmpresa::class)->hoy()->toDateString(),
+            'recorrido' => app(SolicitudRecorridoService::class)->nueva()]);
     }
 
     public function clientes(Request $request)
@@ -100,24 +116,32 @@ class SolicitudController extends Controller
         $solicitud->load($this->relations());
         $solicitud->load(['eventos' => fn ($q) => $q->latest('id')->limit(30)->with('actor:id,name')]);
         $revision = $solicitud->revisiones()->latest('numero')->first();
-        $ultimaAprobacion = $solicitud->estado === SolicitudEstado::Aprobada
-            ? $solicitud->resoluciones()->where('accion', 'aprobar')->latest('id')->first() : null;
+        $evaluacion = app(\App\Services\SolicitudRequisitosService::class)->evaluar($solicitud, auth()->user());
+        $enfocar = request()->query('enfocar');
         $dictamenes = [];
+        $numerosRevision = null;
         foreach (['evaluacion' => 'viewEvaluation', 'pld' => 'viewCompliance'] as $tipo => $ability) {
+            if (Gate::allows($ability, $solicitud)) {
+                $numerosRevision ??= $solicitud->revisiones()->pluck('numero', 'id');
+            }
             $dictamenes[$tipo] = Gate::allows($ability, $solicitud)
                 ? $solicitud->dictamenes()->where('tipo', $tipo)->with('actor:id,name')->latest('id')->limit(20)->get()
                     ->map(fn ($item) => [...$item->toArray(), 'contenido' => $item->contenido,
+                        'revision_numero' => $numerosRevision[$item->solicitud_revision_id] ?? null,
                         'revision_actual' => $item->solicitud_revision_id === $revision?->id && $solicitud->estado === SolicitudEstado::EnRevision])
                 : null;
         }
 
         return Inertia::render('Solicitudes/Show', [
             'solicitud' => $solicitud,
-            'creditoId' => Gate::allows('viewAny', \App\Models\Credito::class) ? $solicitud->credito()->value('id') : null,
+            'enfocar' => is_string($enfocar) && in_array($enfocar, SolicitudRecorridoService::ENFOQUES, true) ? $enfocar : null,
+            'recorrido' => app(SolicitudRecorridoService::class)->construir($solicitud, auth()->user(), 'detalle', $evaluacion),
             'revision' => $revision,
             'dictamenes' => $dictamenes,
-            'aprobacionVencida' => $ultimaAprobacion && $ultimaAprobacion->vigente_hasta->toDateString() < app(FechaEmpresa::class)->hoy()->toDateString(),
-            'aprobacion' => collect(app(\App\Services\SolicitudRequisitosService::class)->evaluar($solicitud, auth()->user()))->only(['requisitos', 'puede_aprobar', 'politica']),
+            'aprobacion' => collect($evaluacion)->only(['requisitos', 'puede_aprobar', 'politica']),
+            // Current policy state of the selected product version; drives the pre-submit notice.
+            'originacion' => $solicitud->producto_version_id && ($versionProducto = \App\Models\ProductoVersion::with('producto:id,nombre')->find($solicitud->producto_version_id))
+                ? app(\App\Services\OriginacionPoliticaService::class)->resumen($versionProducto, auth()->user()) : null,
             'resoluciones' => $solicitud->resoluciones()->with('actor:id,name')->latest('id')->limit(30)->get()
                 ->map(fn ($item) => [...$item->toArray(), 'motivo' => $item->motivo]),
             'can' => [
@@ -156,6 +180,7 @@ class SolicitudController extends Controller
 
         return Inertia::render('Solicitudes/Form', [
             'solicitud' => $solicitud->load($this->relations()), 'productos' => $this->productos(), 'capacidadesCredito' => \App\Services\Credito\CatalogoCapacidadesCredito::paraVue(),
+            'recorrido' => app(SolicitudRecorridoService::class)->construir($solicitud, auth()->user(), 'captura'),
         ]);
     }
 
@@ -193,7 +218,7 @@ class SolicitudController extends Controller
 
     public function dictaminar(Request $request, Solicitud $solicitud, SolicitudService $service)
     {
-        $service->dictaminar($solicitud, $request->only(['tipo_dictamen', 'resultado', 'fundamento', 'fuentes', 'metodologia', 'nivel_riesgo', 'lock_version']), $request->user());
+        $service->dictaminar($solicitud, $request->only(['tipo_dictamen', 'resultado', 'fundamento', 'nivel_riesgo', 'lock_version']), $request->user());
 
         return back();
     }

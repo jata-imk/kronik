@@ -65,11 +65,11 @@ class SolicitudFirmaService
                 }
                 $this->originalIntacto($paquete);
                 if ($hash === $paquete->documento->archivo_hash) {
-                    $this->error('Adjuntaste el mismo PDF original. Recibe una copia digitalizada con las firmas; generar el contrato no equivale a firmarlo.');
+                    $this->error('Adjuntaste el mismo PDF original. Recibe una copia digitalizada con las firmas; generar el contrato no equivale a firmarlo.', 'archivo');
                 }
                 $generado = $paquete->documento->generado_en->timezone(app(FechaEmpresa::class)->zonaHoraria())->toDateString();
                 if ($data['fecha_firma'] < $generado || $data['fecha_firma'] > app(FechaEmpresa::class)->hoy()->toDateString()) {
-                    $this->error('La fecha de firma debe estar entre la generación del contrato y hoy.');
+                    $this->error('La fecha de firma debe estar entre la generación del contrato y hoy.', 'fecha_firma');
                 }
                 $path = $archivo->store('solicitudes/'.$solicitud->id.'/firmas', $disk);
                 if (! $path) {
@@ -214,8 +214,8 @@ class SolicitudFirmaService
             ['related' => ['type' => 'solicitud_firma', 'id' => $firma->id]], $actor, sucursalId: $solicitud->sucursal_id);
     }
 
-    private function error(string $message): never
+    private function error(string $message, string $field = 'firma'): never
     {
-        throw ValidationException::withMessages(['firma' => $message]);
+        throw ValidationException::withMessages([$field => $message]);
     }
 }

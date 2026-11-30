@@ -18,15 +18,16 @@ en [Notion](https://app.notion.com/p/3e161db7db7f817a8c89ec30767d4666).
    devuelta muestra **Corregir solicitud**. Ambas acciones requieren permiso de
    edición y conservan las restricciones del estado.
 3. Completar versión vigente de producto, monto, periodicidad, número de pagos,
-   método, fecha estimada y destino. Este incremento usa solo comisiones obligatorias;
+   método y fecha estimada. El destino es opcional (ver [Destino del crédito](#destino-del-crédito)).
+   Este incremento usa solo comisiones obligatorias;
    la selección de opcionales sigue disponible en el simulador de productos.
 4. Enviar a revisión. El servidor verifica condiciones con el simulador existente,
    fotografía cliente/términos/producto y conserva el uso de producto por revisión.
 5. Asignar responsable autorizado de la sucursal. **Mi trabajo** muestra las
    solicitudes asignadas; aún no se emiten notificaciones externas.
 6. Desde **Evaluación** o **Cumplimiento**, abrir la misma solicitud y registrar
-   resultado, fundamento, fuentes y metodología/versionado usados. PLD exige
-   riesgo; no permite concluir sin observaciones con riesgo sin determinar.
+   el dictamen con captura breve (ver [Captura del dictamen](#captura-del-dictamen)).
+   PLD exige riesgo; no permite concluir sin observaciones con riesgo sin determinar.
 7. Devolver con motivo operativo y responsable activo con permiso de edición.
    El responsable corrige y reenvía: se genera otra revisión, sin alterar la previa.
    Los dictámenes anteriores quedan históricos, no aplicables a la nueva revisión.
@@ -55,11 +56,93 @@ fecha no vencida y archivo disponible. Si el almacén falla, se bloquea sin reve
 La huella es de metadatos, no una firma del contenido binario: conservar controles
 de escritura del almacén. La aprobación vencida se señala; debe devolverse/reenviarse.
 
-La captura 0/7–7/7 no representa aprobación ni cumplimiento documental. El
+La captura 0/6–6/6 cuenta solo los datos obligatorios para enviar y no representa
+aprobación ni cumplimiento documental. El
 expediente y las consultas SIC tienen enlaces propios. La tabla de revisión es
 informativa, sin IVA; no constituye formalización ni saldo real.
 
+### Destino del crédito
+
+- Dato complementario: crear, editar, enviar, devolver y reenviar no lo exigen.
+  El formulario muestra la etiqueta «Destino del crédito», la indicación «Opcional»
+  y la ayuda «?» (`FieldHelp`), que abre con clic, toque o Enter y cierra con Escape.
+- Validación sin cambios: texto de hasta 2000 caracteres. El servidor recorta
+  espacios y guarda `null` si queda vacío; el exceso muestra «El campo destino del
+  crédito no debe exceder 2000 caracteres.».
+- Cada envío congela `snapshot.condiciones.destino`. La clave siempre existe y vale
+  `null` cuando no se capturó. Las revisiones anteriores conservan su valor; un
+  destino capturado, editado o quitado tras una devolución solo afecta a la nueva revisión.
+- El detalle y el anexo del contrato QA muestran «Destino: …» solo cuando hay valor.
+  Los paquetes ya generados no se regeneran.
+- Auditoría sin eventos nuevos: siguen `solicitud.created`, `solicitud.updated`,
+  `solicitud.submitted` (envío y reenvío) y `solicitud.returned`; el texto del destino
+  no entra en la bitácora.
+- La opcionalidad corresponde a la captura actual. Los requisitos por tipo de
+  operación se siguen en el backlog de PLD y en la futura captura configurable.
+
+### Fechas editables del recorrido
+
+- **Solicitud nueva y edición (`fecha_estimada`):** `SolicitudController::create()`
+  calcula en el servidor la fecha inicial con `FechaEmpresa::hoy()` (zona horaria
+  de la Empresa, independiente del navegador) y la pasa como `fechaEstimadaInicial`.
+  El campo `#sol-fecha` usa `InputText` de PrimeVue (`type="date"`) con error en
+  línea (`aria-invalid` y `aria-describedby`). Al editar o reabrir un borrador no se
+  propone fecha alguna: se conserva la guardada (o vacío si quedó sin fecha). Ante un
+  error de validación se conserva la captura editada sin sobrescribirla.
+- **Copia firmada (`fecha_firma` y PDF):** la fecha de firma nunca se prellena; se
+  captura explícitamente desde el documento físico o digitalizado. El formulario
+  muestra la indicación visible de cotejo y los límites vigentes en servidor
+  (`fechaFirmaMin` desde `generado_en` en zona de la Empresa hasta `fechaFirmaMax`
+  igual a `FechaEmpresa::hoy()`), y registra la fecha real de recepción por separado
+  (`created_at`). El selector PDF reutiliza `DocumentFileInput` en modo exclusivo PDF
+  con el límite del servidor (`DOCUMENTOS_MAX_UPLOAD_KB`). Los errores de fecha y PDF
+  (incluidos fecha anterior a generación y archivo idéntico al original) se devuelven
+  bajo `fecha_firma` y `archivo` y aparecen junto a cada campo. Al reabrir la
+  recepción tras un envío previo se limpian los valores predeterminados para mantener
+  la captura explícita.
+- **Desembolso (`fecha_desembolso`):** la pantalla muestra en solo lectura
+  (`readonly`) la fecha efectiva congelada en la tabla firmada (`preparacion.resumen.fecha`)
+  y aclara que el momento real de registro y auditoría se guarda por separado. Cuando
+  la tabla firmada indica una fecha pasada (por ejemplo, día 10 registrado el día 15),
+  se conserva esa fecha efectiva, se exige `confirmacion_historica` y las fechas
+  reales de registro y auditoría reflejan el día de captura (día 15). Los vencimientos
+  opcionales del expediente permanecen vacíos hasta capturar una fecha real.
+  Ver [contrato de captura histórica](captura-historica-creditos.md),
+  [guía operativa QA](../how-to/qa-desembolsos-historicos.md) y
+  [Agent Note de desembolsos históricos](../agent-notes/desembolsos-historicos.md).
+- **Auditoría:** sin eventos nuevos. Proponer un valor inicial al abrir
+  `/solicitudes/create` es una lectura de presentación sin mutación de negocio.
+  Se mantienen `solicitud.created`, `solicitud.updated`, `solicitud.signature_received`,
+  `solicitud.signature_reviewed` y `credito.disbursed` con sus actores, sujetos,
+  sucursal, timestamps reales y metadatos permitidos.
+
 ## Acceso
+
+### Bandeja de solicitudes del cliente
+
+`GET /clientes/{cliente}/solicitudes` (`clientes.solicitudes.index`) reutiliza
+`SolicitudController::index` y la vista `Solicitudes/Index`. El ID numérico de la
+ruta filtra en servidor `solicitudes.cliente_id`; nunca se resuelve por nombre, de
+modo que los homónimos no se mezclan y `buscar` solo puede reducir el resultado.
+
+- **Autorización:** `viewAny` de solicitudes (lectura de solicitudes y clientes) y
+  `view` del cliente. Sin permiso responde 403; cliente inexistente o ID no numérico, 404.
+- **Alcance:** el mismo `ConsultaSucursal` de la bandeja general. Por defecto, sucursal
+  activa; «Consulta institucional» permite todas o una sucursal. Sin sucursal activa
+  no se amplía la consulta.
+- **Filtros, orden y paginación:** `estado`, `buscar`, `orden` y `por_pagina` validados
+  como en la bandeja general. Paginación con `withQueryString()` sobre la ruta del cliente.
+- **Acciones:** «Volver al cliente», «Todas las solicitudes» y «Nueva solicitud»
+  precargada con `cliente_id` solo cuando `MenubarDestinoService` lo permite
+  (creación y sucursal del cliente seleccionada).
+- **Menú contextual:** destino «Solicitudes del cliente» del catálogo `config/menubar.php`
+  (módulo Clientes). Se ofrece en pantallas con `{cliente}` cuando el usuario puede
+  consultar sus solicitudes; sin cliente identificado aparece deshabilitado con su
+  motivo. Instalación en [accesos del cliente](../how-to/accesos-contextuales-clientes.md).
+- **Auditoría:** sin eventos nuevos; es una consulta sin mutación de negocio.
+
+Las bandejas general, Mi trabajo, Evaluación y Cumplimiento no cambian e ignoran
+parámetros `cliente` o `cliente_id` en la consulta.
 
 ### Retroalimentación y navegación de QA
 
@@ -76,6 +159,62 @@ de registrar un dictamen se muestra su resumen y el formulario se abre mediante
 Los requisitos distinguen ausencia de dictamen, evidencia antigua y expediente
 modificado, e indican quién resuelve cada pendiente. Validar un documento también
 cambia la evidencia: conviene validar documentos antes de emitir ambos dictámenes.
+
+### Captura del dictamen
+
+| Especialidad | Campos | Comentario obligatorio |
+| --- | --- | --- |
+| Evaluación | Resultado · Comentario | Solo con resultado Desfavorable |
+| PLD | Resultado · Riesgo · Comentario | Solo con resultado Bloqueada |
+
+- «Comentario» es el único texto libre y se guarda cifrado en `contenido.fundamento`.
+  Se eliminan espacios antes de validar; vacío se guarda como ausente. Máximo
+  4000 caracteres, sin mínimo. Favorable, Pendiente y Sin observaciones admiten
+  comentario vacío.
+- PLD exige seleccionar riesgo en todos sus resultados. Sin observaciones con
+  riesgo «Sin determinar» se rechaza en servidor y en el formulario.
+- La captura nueva ya no pide ni guarda Metodología y Fuentes; si se envían, el
+  servidor las ignora. Los dictámenes históricos conservan y muestran esos textos
+  a quienes pueden consultar su especialidad.
+- Cada dictamen nuevo parte con Resultado, Riesgo y Comentario vacíos. El
+  antecedente más reciente de la especialidad se muestra en lectura con autor,
+  fecha y revisión, sin copiar ningún valor.
+- La sugerencia junto a Comentario cambia según especialidad y resultado. No
+  modifica lo ya escrito. El botón «?» ofrece ayuda con teclado, puntero o toque.
+- Si la política conservada en la revisión tiene criterio de capacidad, Evaluación
+  lo muestra como ayuda de lectura. No es requisito para registrar.
+- El comentario sigue separado del motivo operativo de aprobación. El evento
+  `solicitud.assessment_recorded` conserva solo `dictamen_id` y número de revisión.
+
+### Resolver documentos desde el checklist
+
+En revisión, el checklist ofrece **Cargar**, **Revisar** o **Sustituir** para
+los tipos requeridos por la política conservada en la revisión. La primera
+acción disponible aparece también en el frente **Documentos** del
+[recorrido de la solicitud](#recorrido-de-la-solicitud-entrega-5) y, si es la
+primera resoluble, como su acción principal. La consulta
+autorizada ofrece **Ver** cuando hay archivo, sin nombrar puestos. Las acciones de gestión usan el permiso existente de actualización
+del cliente en su sucursal.
+
+El enlace abre **Documentos** con la revisión de origen, el tipo y la versión
+exacta cuando existe.
+La carga usa ese tipo y abre la versión recibida. Si ya se recibió un archivo
+al abrir un enlace de carga de la revisión activa, el servidor fija su versión
+en la URL de consulta. Si alguien sustituyó el documento mientras estaba abierto, el enlace
+conserva la versión anterior en lectura. Una revisión archivada conserva la
+consulta de la versión enlazada. Un enlace de carga de esa revisión conserva el
+faltante original. La gestión exige que la revisión siga activa.
+**Volver a la solicitud** carga otra vez el mismo folio, recalcula sus
+requisitos y enfoca su encabezado. Los dictámenes conservan su vigencia según
+la huella de la evidencia revisada.
+
+Para reproducir el recorrido local, compilar con `npm run build`, activar
+`E2E_CHECKLIST_DOCUMENTAL=true` y ejecutar
+`npm run test:e2e -- solicitudes-checklist-documental.spec.js`. El harness
+crea una SQLite E2E y un almacén de archivos por ejecución, con un operador,
+un lector, una INE sintética recibida y un comprobante de domicilio faltante.
+
+### Actualización de requisitos
 
 «Actualizar datos de la solicitud» recarga y comprueba requisitos, muestra carga
 y confirma el resultado; no edita captura ni renueva dictámenes. La habilitación
@@ -183,7 +322,8 @@ acredita por sí misma validación jurídica. P4 debe revalidar aprobación/expe
 antes de formalizar. Esa revalidación está implementada en el paquete QA y sus
 etapas de firma/desembolso; véanse las guías QA correspondientes.
 El criterio de capacidad se evalúa por una persona; no hay cálculo automático de
-umbral ni score. Las fuentes son referencias documentadas, no nuevos adjuntos del dictamen.
+umbral ni score. El dictamen no adjunta evidencia: la huella del expediente
+identifica los datos y documentos evaluados.
 Pendientes: tareas por especialidad/asignación independiente, requisitos calculados,
 consulta paginada de toda la historia y prueba concurrente multi-conexión.
 Sin SIC productivo, selección de comisiones opcionales, exportación, acción masiva,
@@ -208,8 +348,8 @@ El catálogo muestra el número real de política actual, independiente del núm
 de versión del producto. El formulario permite seleccionar por `politica_id`
 exacto dentro de la versión, fuera de la página de historia; no lo sustituye por
 la actual. `modo=nueva` solo inicia captura cuando el servidor lo autoriza.
-Crear una revisión parte de la política actual y exige nueva confirmación y
-referencia interna. La ayuda explica los campos y sus restricciones existentes;
+Crear una revisión parte de la política actual y exige nueva confirmación; desde
+la Entrega 4 ya no pide referencia interna (ver la sección siguiente). La ayuda explica los campos y sus restricciones existentes;
 no prescribe umbrales financieros.
 
 El producto activo y vigente puede seleccionarse sin política: captura y envío
@@ -217,3 +357,173 @@ siguen permitidos; la aprobación exige política y demás requisitos vigentes.
 El catálogo, la captura y los requisitos muestran ubicación y enlace autorizado.
 Sin lectura de productos se indica pedir ayuda al administrador sin conceder acceso.
 Ver [contrato de consulta](consulta-edicion-historicos.md).
+
+## Política de originación dentro del producto (Entrega 4)
+
+Decisión: [ADR 0049](../explanation/adr-0049-politica-originacion-en-producto.md),
+que sustituye parcialmente [ADR 0014](../explanation/adr-0014-politicas-y-aprobacion-originacion.md).
+
+### Pestaña «Originación» del editor de versión
+
+El editor de cada versión del producto incluye la pestaña **Originación**, de solo
+lectura: muestra «Política pendiente» o «Política vigente N», el mensaje y la
+ubicación, y el enlace autorizado: `Configurar política` al editar un borrador si
+el actor puede gestionarla y la versión no tiene política; `Consultar política` en
+la consulta del producto, que no ofrece mutaciones (la página de la política muestra
+«Crear política» a quien puede gestionarla), y en los demás casos con lectura. Sin `read productos-crediticios` no hay enlace. Un producto
+nuevo indica que primero debe guardarse el borrador. Las versiones retiradas solo
+se consultan. La pestaña no modifica el formulario del producto: la política se
+captura y versiona en su página propia.
+
+### Alta de una política
+
+| Situación | Inicio del formulario | Registro |
+| --- | --- | --- |
+| Primera política de la versión | Perfil **Individual · revisión manual** (`individual` + `manual_permitido`) o **Dual · SIC integrado** (`dual` + `requerido`). Límite, vigencia, documentos, servicios SIC y tratamiento sin score quedan vacíos y se seleccionan explícitamente. | `origen_politica_id = null`; evento `originacion.politica_created`. |
+| Primera política con antecedente en una versión anterior del mismo producto | Además, **Heredar política anterior**: copia como borrador editable la vigente de la versión anterior más reciente con política, identificada como «Producto vN · Política M». | `origen_politica_id` = política de origen; evento `originacion.politica_inherited`. |
+| Nueva política en la misma versión | Precarga la vigente (sin perfiles ni herencia). | `origen_politica_id = null`; evento `originacion.politica_created`. |
+
+- El servidor valida el origen bajo bloqueo: debe ser la vigente de la versión
+  anterior más reciente con política (la misma que ofrece la página) y la versión
+  destino no debe tener política.
+- Un límite fuera del rango de la versión se señala en Vue antes de guardar y
+  Laravel lo rechaza con «El límite heredado (…) está fuera del rango de esta
+  versión (…). Ajústalo antes de guardar.»
+- Cada alta exige su propia confirmación, conserva número, `creada_por`, fecha y
+  hash, y es inmutable. La consulta muestra autor, fecha, «confirmada al
+  registrar» y el origen cuando es heredada.
+- **Referencia interna/folio**: no se captura en altas nuevas; si llega en la
+  petición no se persiste. Las políticas anteriores la conservan y la consulta la
+  muestra como «Referencia interna (histórica)».
+- **Instrucciones de evaluación** (`condiciones.criterio_capacidad`): opcional en
+  «Opciones avanzadas», sin mínimo, hasta 1000 caracteres, con ayuda «?» operable
+  con teclado y toque. Vacío se guarda como `null`. Cuando existe, se muestra en
+  el dictamen de Evaluación y en el checklist de aprobación; la aprobación y el
+  dictamen aceptan políticas sin ese texto.
+
+### Envío sin política
+
+Capturar y enviar una solicitud sin política sigue permitido. La captura
+(`OriginacionAyuda`) y el detalle de la solicitud, junto a «Enviar a revisión»,
+advierten que después de configurar la política habrá que devolver y reenviar la
+solicitud para incorporarla a una nueva revisión antes de aprobar. Si la versión
+está retirada, el detalle indica elegir una versión vigente, porque no admite
+políticas nuevas. La revisión
+enviada conserva `politica_originacion = null`; el requisito `politica` orienta al
+enlace autorizado.
+
+### Contrato de estado para el stepper (Entrega 5)
+
+`OriginacionPoliticaService::resumen(ProductoVersion, User)` es la única fuente del
+estado de la política de una versión. Se expone como `originacion` en cada versión
+del catálogo de productos (`CatalogoListadoService`), en las versiones ofrecidas
+por la captura de solicitudes y como prop `originacion` de `Solicitudes/Show`.
+
+| Clave | Contenido |
+| --- | --- |
+| `estado` | `pendiente` (sin política) o `vigente`. |
+| `existe`, `numero`, `politica_id` | Política vigente de la versión, si existe. |
+| `version_retirada` | La versión solo admite consulta. |
+| `herencia_disponible` | El actor puede gestionar y existe una política de una versión anterior para heredar. |
+| `mensaje`, `ubicacion`, `siguiente` | Textos en español para el usuario; `siguiente` depende del permiso. |
+| `accion` | Ruta y parámetros autorizados (`originacion-politicas.show`, `modo` `nueva` o `consulta`) o `null` sin lectura. |
+
+El stepper debe distinguir este estado del producto del estado de la revisión: la
+política aplicable a una solicitud es la conservada en su revisión
+(`snapshot.politica_originacion`) y los requisitos `politica` y
+`politica_vigente` de `SolicitudRequisitosService` indican si hay que devolver y
+reenviar. No debe inferir la política de la revisión desde `resumen()`.
+
+Implementado por `SolicitudRecorridoService` (Entrega 5): consume `evaluar()` con
+la política conservada y no lee `resumen()` para la revisión; ver la sección siguiente.
+
+## Recorrido de la solicitud (Entrega 5)
+
+Encabezado compartido **Solicitud → Revisión → Aprobación → Formalización y firma →
+Desembolso** en captura (`Solicitudes/Form`), detalle (`Solicitudes/Show`), contrato
+(`Solicitudes/Paquete`) y desembolso (`Creditos/Desembolso`). Lo calcula
+`App\Services\SolicitudRecorridoService` (`nueva()` y
+`construir($solicitud, $actor, $pagina, $evaluacion)`) y lo dibuja
+`Components/Solicitudes/SolicitudRecorrido.vue` en una banda propia de `PageHeader`
+(debajo del título, a todo el ancho, con la superficie de la tarjeta y borde
+superior). Es una lectura derivada: no persiste nada ni emite actividad.
+
+### Contrato del prop `recorrido`
+
+| Clave | Contenido |
+| --- | --- |
+| `etapas[]` | `clave`, `titulo`, `icono` (PrimeIcons), `estado` (`completada`, `en_curso`, `pendiente`, `devuelta`, `bloqueada`, `cerrada`, `vencida`), `actual` (una sola etapa), `detalle` y `destino`. |
+| `actual` | `etapa`, `estado_label` (texto breve que no repite la etapa, por ejemplo «Faltan 3 tareas para aprobar» o «Firma por revisar»), `aviso` (`devolucion`, `bloqueo`, `vencida`, `cierre`, `info`, con `accion` opcional) y `accion_principal`. |
+| `revision` | Solo en revisión: `pistas` **Documentos**, **SIC**, **Evaluación** y **PLD** (`cumplido`, `pendiente`, `bloqueado`, `no_aplica`), cada una con `detalle` corto, `accion` y `tipo_accion` (`resolver` o `consultar`). |
+
+No se muestran nombres de puestos («quién lo resuelve»): cada empresa nombra sus
+roles distinto. Sin permiso para actuar solo se ven el estado y su ícono. Tampoco
+se muestra el número de revisión; se consulta en «Revisión N conservada».
+
+Un `destino` es `{ruta, parametros, etiqueta}` o, en el detalle, `{ancla, etiqueta}`.
+Fuera del detalle, las anclas se convierten en `solicitudes.show?enfocar=…`.
+`enfocar` admite solo `estado`, `envio`, `requisitos`, `evaluacion`, `pld`,
+`resolucion`, `resoluciones` y `revision`; cualquier otro valor se ignora y, si la
+sección no está disponible para el usuario, el foco vuelve al estado.
+
+### Derivación
+
+| Estado persistido y hechos | Etapa actual | Acción principal (si está autorizada) |
+| --- | --- | --- |
+| Nueva o `borrador` | Solicitud · en curso | Completar captura o ir al envío. |
+| `devuelta` | Solicitud · devuelta; el aviso indica desde qué etapa se devolvió (último evento de estado previo). | Ir a corregir la captura; «Consultar motivo». |
+| `en_revision` con requisito que exige reenviar (`politica`, `politica_vigente`, `producto`, `cliente`, `persona_fisica`, `monto`, `fecha`) | Revisión · bloqueada | Devolver para corrección. |
+| `en_revision` con Evaluación desfavorable o PLD bloqueada en la revisión | Revisión · bloqueada; el frente queda «Bloqueado» | Devolver o rechazar (no registrar otro dictamen). |
+| `en_revision` con tareas pendientes | Revisión · en curso («Faltan N tareas para aprobar») | Primera tarea resoluble: documentos → SIC → evaluación → PLD. |
+| `en_revision` con tareas completas | Aprobación · en curso (bloqueada si falla `empresa` o `habilitacion`, con aviso breve) | Ir a la aprobación; en modalidad dual, quien capturó no recibe la acción. |
+| `aprobada` | Formalización y firma: sin contrato, generando, contrato con error (bloqueada), firma pendiente o firma por revisar. | Preparar, ver avance, reintentar, recibir o revisar la firma en la página del contrato. |
+| `aprobada` o `formalizada` con aprobación vencida | Aprobación · vencida y la etapa siguiente bloqueada (sin enlace al desembolso); el vencimiento se avisa una sola vez. | Devolver para nueva revisión. |
+| `formalizada` | Desembolso · en curso («Firma aceptada»). | Registrar desembolso QA. |
+| `desembolsada` | Todas completadas («Desembolso registrado»). | Abrir crédito. |
+| `rechazada` / `cancelada` | Cerrada en la etapa donde se detuvo (rechazo en Revisión; cancelación según el último estado previo). | Solo «Consultar motivo». |
+
+Después de aprobar, la derivación usa hechos de dominio (última resolución y su
+vigencia, contrato de esa resolución, estado de su PDF, última firma y crédito); no
+ejecuta las comprobaciones contractuales costosas, que siguen en cada página.
+
+### Permisos y destinos
+
+- Las acciones principales exigen la sucursal responsable y la habilidad de la
+  política (`update`, `review`, `approve`, `evaluate`, `compliance`,
+  `preparePackage`, `receiveSignature`, `reviewSignature`, `disburse`), igual que
+  los indicadores `can` del detalle. Sin permiso no se ofrece acción.
+- Las etapas pendientes no son interactivas. Las demás enlazan solo destinos de
+  consulta autorizados (`viewPackage`, `viewAny` de créditos, `viewEvaluation`,
+  `viewCompliance`) y nunca la página actual.
+- SIC requerido: con `create circulo-credito`, actualización del cliente y su
+  sucursal, ofrece `circulo-credito.create` con `solicitud_revision_id` de la
+  revisión exacta si hay consentimiento vigente, o el expediente con
+  `pestana=consentimientos&solicitud=…` si falta. Con solo lectura enlaza el
+  historial SIC.
+- `CirculoCreditoController::create` preselecciona `solicitud_revision_id` solo si
+  es la última revisión de una solicitud del cliente. `ClienteExpedienteController::show`
+  acepta `pestana` de una lista cerrada y `solicitud` del mismo cliente con
+  permiso de consulta para mostrar «Volver a la solicitud» (`enfocar=requisitos`).
+- La protección de cambios sin guardar de `useGuardedForm` cubre los enlaces del
+  recorrido en la captura.
+
+### Presentación
+
+Escritorio: estado breve y **Siguiente paso** (enlace compacto con indicador) en
+una línea; debajo, cinco etapas conectadas con detalle. Tableta y escritorio con
+sidebar (contenedor de 36 a 60 rem): fila compacta sin detalle, títulos de una
+línea. Móvil (menos de 36 rem): etapa actual y siguiente paso primero; «Ver las 5
+etapas» despliega la lista vertical (`aria-expanded`, `aria-controls`). Cada
+etapa indica su estado con una palabra (Completada, Actual, Pendiente, Devuelta,
+Bloqueada, Vencida, Cerrada). Las tareas para aprobar son tarjetas cuyo estado se
+indica solo con ícono, tooltip y texto para lector de pantalla. Los colores
+coinciden en etapas y tareas: verde completado, gris pendiente, ámbar bloqueo o
+devolución, rojo cierre; el primario se reserva para la etapa actual en curso y el
+siguiente paso. Los avisos usan `Message` de PrimeVue (`size="small"`). Semántica:
+`nav` con título, `ol` y `aria-current="step"`. Funciona en tema claro y oscuro,
+con foco visible y transiciones solo sin movimiento reducido.
+
+Pruebas: `SolicitudRecorridoTest`, `SolicitudRecorrido.test.js` y
+`tests/E2E/recorrido-solicitud.spec.js` (`E2E_RECORRIDO_SOLICITUD=true`, seeder
+`E2eRecorridoSolicitudSeeder` con un folio sintético por estado y los usuarios
+`operador.recorrido@example.test` y `lector.recorrido@example.test`).

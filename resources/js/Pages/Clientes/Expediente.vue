@@ -1,5 +1,5 @@
 <script setup>
-import { router, usePage } from "@inertiajs/vue3";
+import { Link, router, usePage } from "@inertiajs/vue3";
 import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 import { discardMessage } from "@/Utils/unsavedChanges";
 import axios from "axios";
@@ -16,6 +16,7 @@ import {
     Pencil,
     Plus,
     ShieldCheck,
+    ShieldX,
     Trash2,
     Upload,
     UserRound,
@@ -24,7 +25,7 @@ import {
 } from "lucide-vue-next";
 import { useConfirm } from "primevue/useconfirm";
 import { useToast } from "primevue/usetoast";
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 
 import DocumentFileInput from "@/Components/Documents/DocumentFileInput.vue";
 import DocumentVersionStatus from "@/Components/Documents/DocumentVersionStatus.vue";
@@ -41,6 +42,9 @@ const props = defineProps({
     resumen: { type: Object, required: true },
     opciones: { type: Object, required: true },
     can: { type: Object, required: true },
+    documentoSolicitud: { type: Object, default: null },
+    pestanaInicial: { type: String, default: null },
+    volverSolicitud: { type: Object, default: null },
     plantillasDocumentos: { type: Array, default: () => [] },
     documentosGenerados: {
         type: Object,
@@ -51,9 +55,11 @@ const props = defineProps({
 const toast = useToast();
 const page = usePage();
 const confirm = useConfirm();
-const activeTab = ref("perfil");
+const activeTab = ref(props.pestanaInicial ?? "perfil");
 const viewerVisible = ref(false);
 const viewer = ref({ url: "", downloadUrl: "", name: "" });
+const contextoTitulo = ref(null);
+const contextoError = ref("");
 const generationDialog = ref(false);
 
 const nombreCompleto = computed(() =>
@@ -396,6 +402,7 @@ const declaredFlow = computed(
 );
 
 const documentDialog = ref(false);
+let cargaSolicitud = null;
 const reviewDialog = ref(false);
 const selectedDocument = ref(null);
 const documentForm = useForm({
@@ -482,18 +489,29 @@ const saveProfile = () => {
 };
 
 const openDocumentUpload = (documento = null) => {
+    cargaSolicitud = props.documentoSolicitud;
     selectedDocument.value = documento;
-    documentForm.defaults({ tipo: documento?.tipo ?? "adicional", nombre: documento?.nombre ?? "", archivo: null, reemplaza_documento_id: documento?.id ?? null, vence_en: null, notas: "" });
+    documentForm.defaults({ tipo: props.documentoSolicitud?.tipo ?? documento?.tipo ?? "adicional", nombre: documento?.nombre ?? "", archivo: null, reemplaza_documento_id: documento?.id ?? null, vence_en: null, notas: "" });
     documentForm.reset();
     documentForm.clearErrors();
     documentDialog.value = true;
 };
 const uploadDocument = () => {
-    documentForm.post(route("clientes.documentos.store", props.cliente.id), {
+    if (props.documentoSolicitud && (!cargaSolicitud?.carga_url || cargaSolicitud.carga_url !== props.documentoSolicitud.carga_url
+        || cargaSolicitud.accion !== props.documentoSolicitud.accion)) return;
+    const carga = cargaSolicitud;
+    documentForm.transform(data => carga ? { ...data, accion_documental: carga.accion } : data);
+    documentForm.post(carga?.carga_url ?? route("clientes.documentos.store", props.cliente.id), {
         ...formOptions("Documento recibido", () => {
             documentDialog.value = false;
             documentForm.reset();
         }),
+        onError: errors => {
+            if (carga && (carga.carga_url !== props.documentoSolicitud?.carga_url || carga.accion !== props.documentoSolicitud?.accion)) {
+                contextoError.value = errors.documento ?? errors.archivo ?? "";
+                nextTick(() => contextoTitulo.value?.focus());
+            }
+        },
         forceFormData: true,
     });
 };
@@ -507,16 +525,70 @@ const openReview = (documento) => {
 };
 
 const updateDocumentStatus = () => {
+    const contexto = props.documentoSolicitud;
+    if (contexto && (!contexto.revision_url || contexto.documento?.id !== selectedDocument.value?.id)) return;
     reviewForm.patch(
-        route("clientes.documentos.estado.update", [
+        contexto?.revision_url ?? route("clientes.documentos.estado.update", [
             props.cliente.id,
             selectedDocument.value.id,
         ]),
-        formOptions("Estado documental actualizado", () => {
-            reviewDialog.value = false;
-        }),
+        {
+            ...formOptions("Estado documental actualizado", () => {
+                reviewDialog.value = false;
+                if (contexto) nextTick(() => contextoTitulo.value?.focus());
+            }),
+            onError: errors => {
+                if (contexto && props.documentoSolicitud?.accion !== "revisar") {
+                    contextoError.value = errors.documento ?? errors.estado ?? "";
+                    reviewDialog.value = false;
+                    reviewForm.reset();
+                    nextTick(() => contextoTitulo.value?.focus());
+                }
+            },
+        },
     );
 };
+
+function verDocumentoSolicitud() {
+    const documento = props.documentoSolicitud?.documento;
+    if (!documento || !props.documentoSolicitud.archivo_disponible) return;
+    const parametros = [props.cliente.id, documento.id];
+    openViewer(route("clientes.documentos.view", parametros), route("clientes.documentos.download", parametros), documento.nombre_original);
+}
+
+watch(
+    [() => props.cliente.id, () => props.documentoSolicitud?.volver_url,
+        () => props.documentoSolicitud?.tipo, () => props.documentoSolicitud?.documento?.id,
+        () => props.documentoSolicitud?.archivo_disponible],
+    async () => {
+        viewerVisible.value = false;
+        viewer.value = { url: "", downloadUrl: "", name: "" };
+        contextoError.value = "";
+        if (!props.documentoSolicitud) return;
+        await nextTick();
+        contextoTitulo.value?.focus();
+        verDocumentoSolicitud();
+    },
+    { immediate: true, flush: "post" },
+);
+
+watch(
+    [() => props.documentoSolicitud?.carga_url, () => props.documentoSolicitud?.accion, () => props.documentoSolicitud?.revision_url],
+    ([cargaUrl, accion, revisionUrl], [cargaAnterior, accionAnterior, revisionAnterior]) => {
+        if (cargaAnterior && (cargaUrl !== cargaAnterior || accion !== accionAnterior)) {
+            cargaSolicitud = null;
+            documentDialog.value = false;
+            documentForm.reset();
+            documentForm.clearErrors();
+        }
+        if (revisionAnterior && revisionUrl !== revisionAnterior) {
+            reviewDialog.value = false;
+            reviewForm.reset();
+            reviewForm.clearErrors();
+        }
+        if (!documentDialog.value && !reviewDialog.value) selectedDocument.value = null;
+    },
+);
 
 const openReference = (reference = null) => {
     editingReference.value = reference;
@@ -760,6 +832,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                         @click="router.visit(route('solicitudes.create', { cliente_id: cliente.id }))"
                     />
                     <Button
+                        v-if="can.update"
                         label="Datos generales"
                         severity="contrast"
                         outlined
@@ -800,29 +873,59 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                         <div><span>Vinculados</span><strong>{{ cliente.vinculos.length }}</strong></div>
                         <div><span>Garantías</span><strong>{{ cliente.garantias.length }}</strong></div>
                     </div>
-                    <nav class="rail-nav" aria-label="Secciones del expediente">
-                        <button :class="{ active: activeTab === 'perfil' }" @click="activeTab = 'perfil'">
+                    <nav v-if="!documentoSolicitud" class="rail-nav" aria-label="Secciones del expediente">
+                        <button :aria-current="activeTab === 'perfil' ? 'true' : undefined" @click="activeTab = 'perfil'">
                             <WalletCards :size="18" /> Perfil económico
                         </button>
-                        <button :class="{ active: activeTab === 'documentos' }" @click="activeTab = 'documentos'">
+                        <button :aria-current="activeTab === 'documentos' ? 'true' : undefined" @click="activeTab = 'documentos'">
                             <FileArchive :size="18" /> Documentos
                         </button>
-                        <button :class="{ active: activeTab === 'referencias' }" @click="activeTab = 'referencias'">
+                        <button :aria-current="activeTab === 'referencias' ? 'true' : undefined" @click="activeTab = 'referencias'">
                             <UsersRound :size="18" /> Referencias
                         </button>
-                        <button :class="{ active: activeTab === 'vinculados' }" @click="activeTab = 'vinculados'">
+                        <button :aria-current="activeTab === 'vinculados' ? 'true' : undefined" @click="activeTab = 'vinculados'">
                             <Link2 :size="18" /> Vinculados
                         </button>
-                        <button :class="{ active: activeTab === 'garantias' }" @click="activeTab = 'garantias'">
+                        <button :aria-current="activeTab === 'garantias' ? 'true' : undefined" @click="activeTab = 'garantias'">
                             <Landmark :size="18" /> Garantías
                         </button>
-                        <button :class="{ active: activeTab === 'consentimientos' }" @click="activeTab = 'consentimientos'">
+                        <button :aria-current="activeTab === 'consentimientos' ? 'true' : undefined" @click="activeTab = 'consentimientos'">
                             <ShieldCheck :size="18" /> Consentimiento SIC
                         </button>
                     </nav>
                 </aside>
 
                 <main class="dossier-content">
+                    <section v-if="volverSolicitud && !documentoSolicitud" class="workspace-section flex flex-wrap items-center justify-between gap-3" aria-label="Contexto de la solicitud">
+                        <p class="min-w-0">Llegaste desde la solicitud {{ volverSolicitud.folio }}. Al volver se recalculan sus requisitos.</p>
+                        <Link :href="volverSolicitud.url" class="return-link">Volver a la solicitud</Link>
+                    </section>
+                    <section v-if="documentoSolicitud" class="workspace-section space-y-4" aria-labelledby="documento-solicitud-titulo">
+                        <div class="section-heading items-start">
+                            <div class="min-w-0">
+                                <p class="section-kicker">Documentos del cliente</p>
+                                <h2 id="documento-solicitud-titulo" ref="contextoTitulo" tabindex="-1">{{ optionLabel(opciones.documentos, documentoSolicitud.tipo) }}</h2>
+                                <p v-if="documentoSolicitud.folio" class="mt-1 text-sm">Solicitud {{ documentoSolicitud.folio }}</p>
+                            </div>
+                            <Link :href="documentoSolicitud.volver_url" class="return-link">Volver a la solicitud</Link>
+                        </div>
+                        <div v-if="documentoSolicitud.documento" class="space-y-2">
+                            <p><Tag class="document-status" :value="optionLabel(opciones.estados_documento, documentoSolicitud.documento.estado)" :severity="statusSeverity(documentoSolicitud.documento.estado)" :icon="statusIcon(documentoSolicitud.documento.estado)" /> · Versión {{ documentoSolicitud.documento.version }}</p>
+                            <p v-if="documentoSolicitud.documento.nombre_original" class="document-copy">{{ documentoSolicitud.documento.nombre_original }}</p>
+                            <p v-if="documentoSolicitud.documento.motivo_rechazo" class="rejection-copy">{{ documentoSolicitud.documento.motivo_rechazo }}</p>
+                        </div>
+                        <Message v-if="documentoSolicitud.historico" severity="warn" :closable="false">La versión enlazada dejó de ser la actual. Está disponible para consulta.</Message>
+                        <Message v-else-if="!documentoSolicitud.revision_vigente" severity="warn" :closable="false">La revisión de origen ya no está activa. Vuelve a la solicitud para consultar sus requisitos actuales.</Message>
+                        <Message v-else-if="contextoError" severity="error" :closable="false">{{ contextoError }}</Message>
+                        <p v-if="!documentoSolicitud.archivo_disponible">El archivo de este requisito no está disponible.</p>
+                        <p v-if="documentoSolicitud.fecha_vencida">La vigencia de este documento terminó.</p>
+                        <div class="flex flex-wrap gap-2">
+                            <Button v-if="documentoSolicitud.archivo_disponible" type="button" outlined label="Ver archivo" @click="verDocumentoSolicitud" />
+                            <Button v-if="documentoSolicitud.accion === 'revisar'" type="button" label="Revisar documento" @click="openReview(documentoSolicitud.documento)" />
+                            <Button v-if="documentoSolicitud.carga_url" type="button" :label="documentoSolicitud.accion === 'cargar' ? 'Cargar documento' : 'Sustituir documento'" @click="openDocumentUpload(documentoSolicitud.documento)" />
+                        </div>
+                    </section>
+                    <template v-else>
                     <section v-show="activeTab === 'perfil'" class="workspace-section">
                         <div class="section-heading">
                             <div><p class="section-kicker">Capacidad declarada</p><h2>Perfil económico</h2></div>
@@ -843,11 +946,11 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                             </div>
                             <div class="field-span-1">
                                 <label for="ingresos">Ingresos mensuales</label>
-                                <InputNumber id="ingresos" v-model="profileForm.ingresos_mensuales" mode="currency" :currency="opciones.moneda" locale="es-MX" fluid :min="0" />
+                                <InputNumber input-id="ingresos" v-model="profileForm.ingresos_mensuales" mode="currency" :currency="opciones.moneda" locale="es-MX" fluid :min="0" />
                             </div>
                             <div class="field-span-1">
                                 <label for="egresos">Egresos mensuales</label>
-                                <InputNumber id="egresos" v-model="profileForm.egresos_mensuales" mode="currency" :currency="opciones.moneda" locale="es-MX" fluid :min="0" />
+                                <InputNumber input-id="egresos" v-model="profileForm.egresos_mensuales" mode="currency" :currency="opciones.moneda" locale="es-MX" fluid :min="0" />
                             </div>
                             <div class="field-span-2">
                                 <label for="origen">Origen de recursos</label>
@@ -871,11 +974,11 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                         </div>
                         <div class="document-list">
                             <article v-for="documento in currentDocuments" :key="documento.id" class="document-row">
-                                <div class="document-icon" :class="documento.estado"><FileText :size="22" /></div>
+                                <div class="document-icon" aria-hidden="true"><FileText :size="22" /></div>
                                 <div class="document-main">
                                     <div class="document-title-line">
                                         <strong>{{ documento.nombre || optionLabel(opciones.documentos, documento.tipo) }}</strong>
-                                        <Tag :value="optionLabel(opciones.estados_documento, documento.estado)" :severity="statusSeverity(documento.estado)" />
+                                        <Tag class="document-status" :value="optionLabel(opciones.estados_documento, documento.estado)" :severity="statusSeverity(documento.estado)" :icon="statusIcon(documento.estado)" />
                                         <span v-if="documento.version > 1" class="version-label">v{{ documento.version }}</span>
                                     </div>
                                     <p v-if="documento.nombre_original">{{ documento.nombre_original }} · {{ formatDate(documento.recibido_en) }}</p>
@@ -902,7 +1005,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                                         <div class="min-w-0">
                                             <div class="document-title-line">
                                                 <strong>V{{ historical.version }}</strong>
-                                                <Tag :value="optionLabel(opciones.estados_documento, historical.estado)" :severity="statusSeverity(historical.estado)" :icon="statusIcon(historical.estado)" />
+                                                <Tag class="document-status" :value="optionLabel(opciones.estados_documento, historical.estado)" :severity="statusSeverity(historical.estado)" :icon="statusIcon(historical.estado)" />
                                             </div>
                                             <p class="break-all">{{ historical.nombre_original }}</p>
                                             <p>{{ formatDate(historical.recibido_en) }}<span v-if="historical.revisor"> · Revisó {{ historical.revisor.name }}</span><span v-if="historical.revisado_en"> · {{ formatDate(historical.revisado_en) }}</span></p>
@@ -916,17 +1019,17 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                                 </details>
                             </article>
                         </div>
-                        <div class="mt-6 border-t border-surface-200 pt-5">
+                        <div class="document-final-section">
                             <div class="mb-3 flex flex-wrap items-center justify-between gap-3"><div><p class="section-kicker">Generados por Kronik</p><h3 class="text-lg font-semibold">Documentos finales</h3></div><div class="flex flex-wrap items-center justify-end gap-2"><Tag v-if="isGenerationPolling" value="Actualizando" icon="pi pi-spin pi-spinner" severity="info" /><Tag :value="`${documentosGenerados.total ?? 0} registros`" severity="secondary" /></div></div>
                             <div v-if="generationPollingTimedOut || generationPollingError" class="mb-3 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><span>{{ generationPollingTimedOut ? 'La comprobación automática terminó por tiempo. El servidor puede continuar generando el documento.' : 'No fue posible comprobar el estado automáticamente. La generación no fue cancelada.' }}</span><Button label="Actualizar estado" icon="pi pi-refresh" size="small" severity="warn" outlined @click="retryGenerationPolling" /></div>
                             <div v-if="documentosGenerados.data?.length" class="document-list">
                                 <article v-for="generated in documentosGenerados.data" :key="generated.id" class="document-row">
-                                    <div class="document-icon" :class="generated.estado"><FileText :size="22" /></div>
+                                    <div class="document-icon" aria-hidden="true"><FileText :size="22" /></div>
                                     <div class="document-main"><div class="document-title-line"><strong>{{ generated.version?.plantilla?.nombre }}</strong><DocumentVersionStatus :status="generated.estado" /><span class="version-label">v{{ generated.version?.numero }}</span></div><p>{{ generated.nombre_archivo || 'Archivo en preparación' }} · {{ formatDate(generated.solicitado_en) }}</p><p v-if="generated.error_mensaje" class="rejection-copy">{{ generated.error_mensaje }}</p></div>
-                                    <div v-if="generated.estado === 'generado'" class="row-actions"><Button v-if="can.read_documents" v-tooltip.top="'Ver documento final'" text rounded :aria-label="`Ver ${generated.nombre_archivo}`" @click="openViewer(route('documentos-generados.view', generated.id), can.download_documents ? route('documentos-generados.download', generated.id) : '', generated.nombre_archivo)"><template #icon><Eye :size="18" /></template></Button><Button v-if="can.download_documents" v-tooltip.top="'Descargar'" text rounded @click="download(route('documentos-generados.download', generated.id))"><template #icon><Download :size="18" /></template></Button></div>
+                                    <div v-if="generated.estado === 'generado'" class="row-actions"><Button v-if="can.read_documents" v-tooltip.top="'Ver documento final'" text rounded :aria-label="`Ver ${generated.nombre_archivo}`" @click="openViewer(route('documentos-generados.view', generated.id), can.download_documents ? route('documentos-generados.download', generated.id) : '', generated.nombre_archivo)"><template #icon><Eye :size="18" /></template></Button><Button v-if="can.download_documents" v-tooltip.top="'Descargar'" text rounded aria-label="Descargar documento final" @click="download(route('documentos-generados.download', generated.id))"><template #icon><Download :size="18" /></template></Button></div>
                                 </article>
                             </div>
-                            <div v-else class="empty-state"><FileText :size="30" /><strong>Aún no hay documentos generados</strong><span class="text-sm text-surface-500">Los archivos cargados arriba se conservan sin cambios.</span></div>
+                            <div v-else class="empty-state"><FileText :size="30" /><strong>Aún no hay documentos generados</strong><span class="text-sm">Los archivos cargados arriba se conservan sin cambios.</span></div>
                             <Paginator v-if="documentosGenerados.last_page > 1" class="mt-4" :first="(documentosGenerados.current_page - 1) * documentosGenerados.per_page" :rows="documentosGenerados.per_page" :total-records="documentosGenerados.total" @page="changeGeneratedPage" />
                         </div>
                     </section>
@@ -999,28 +1102,33 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                         </div>
                         <div v-if="cliente.consentimientos_sic.length" class="consent-timeline">
                             <article v-for="consent in cliente.consentimientos_sic" :key="consent.id" class="consent-row">
-                                <div class="timeline-dot" :class="{ revoked: consent.revocado_en }"><ShieldCheck :size="18" /></div>
+                                <div class="timeline-dot" :class="{ revoked: consent.revocado_en }" aria-hidden="true">
+                                    <ShieldX v-if="consent.revocado_en" :size="18" />
+                                    <ShieldCheck v-else :size="18" />
+                                </div>
                                 <div class="consent-copy"><strong>{{ consent.revocado_en ? 'Consentimiento revocado' : 'Consentimiento registrado' }}</strong><p>{{ optionLabel(opciones.medios_consentimiento, consent.medio) }} · {{ formatDate(consent.otorgado_en) }} · {{ consent.registrador.name }}</p><small v-if="consent.vence_en">Vigencia declarada hasta {{ formatDate(consent.vence_en) }}</small></div>
                                 <div class="row-actions">
-                                    <Button text rounded v-tooltip.top="'Ver evidencia segura'" @click="openViewer(route('clientes.consentimientos-sic.view', [cliente.id, consent.id]), route('clientes.consentimientos-sic.download', [cliente.id, consent.id]), consent.evidencia_nombre_original)"><template #icon><Eye :size="18" /></template></Button>
-                                    <Button text rounded v-tooltip.top="'Descargar evidencia'" @click="download(route('clientes.consentimientos-sic.download', [cliente.id, consent.id]))"><template #icon><Download :size="18" /></template></Button>
-                                    <Button v-if="can.update && !consent.revocado_en" text rounded severity="danger" v-tooltip.top="'Revocar'" @click="revokeConsent(consent)"><template #icon><Trash2 :size="18" /></template></Button>
+                                    <Button text rounded aria-label="Ver evidencia segura" v-tooltip.top="'Ver evidencia segura'" @click="openViewer(route('clientes.consentimientos-sic.view', [cliente.id, consent.id]), route('clientes.consentimientos-sic.download', [cliente.id, consent.id]), consent.evidencia_nombre_original)"><template #icon><Eye :size="18" /></template></Button>
+                                    <Button text rounded aria-label="Descargar evidencia" v-tooltip.top="'Descargar evidencia'" @click="download(route('clientes.consentimientos-sic.download', [cliente.id, consent.id]))"><template #icon><Download :size="18" /></template></Button>
+                                    <Button v-if="can.update && !consent.revocado_en" text rounded severity="danger" aria-label="Revocar" v-tooltip.top="'Revocar'" @click="revokeConsent(consent)"><template #icon><Trash2 :size="18" /></template></Button>
                                 </div>
                             </article>
                         </div>
                         <div v-else class="empty-state"><ShieldCheck :size="30" /><strong>Sin consentimiento SIC</strong></div>
                     </section>
+                    </template>
                 </main>
             </div>
         </div>
 
-        <Dialog :visible="documentDialog" @update:visible="visible => !visible && closeEditor('document')" modal :header="selectedDocument?.nombre_original ? 'Sustituir documento' : 'Recibir documento'" class="responsive-dialog">
+        <Dialog :visible="documentDialog" @update:visible="visible => !visible && closeEditor('document')" modal :header="(documentoSolicitud ? documentoSolicitud.accion === 'sustituir' : selectedDocument?.nombre_original) ? 'Sustituir documento' : 'Recibir documento'" class="expediente-dialog">
             <form class="dialog-form" @submit.prevent="uploadDocument">
-                <div><label>Tipo</label><Select v-model="documentForm.tipo" :options="opciones.documentos" optionLabel="label" optionValue="value" fluid :disabled="selectedDocument !== null" /></div>
-                <div v-if="documentForm.tipo === 'adicional'"><label>Nombre del documento</label><InputText v-model="documentForm.nombre" fluid /></div>
-                <div><label>Fecha de vencimiento</label><DatePicker v-model="documentForm.vence_en" dateFormat="dd-mm-yy" showIcon fluid /></div>
-                <div><label>Archivo privado</label><DocumentFileInput v-model="documentForm.archivo" :error="documentForm.errors.archivo" @clear-error="documentForm.clearErrors('archivo')" /></div>
-                <div><label>Notas</label><Textarea v-model="documentForm.notas" rows="3" fluid /></div>
+                <div v-if="documentoSolicitud"><p>Tipo de documento</p><p>{{ optionLabel(opciones.documentos, documentoSolicitud.tipo) }}</p></div>
+                <div v-else><label id="expediente-document-type-label">Tipo</label><Select aria-labelledby="expediente-document-type-label" v-model="documentForm.tipo" :options="opciones.documentos" optionLabel="label" optionValue="value" fluid :disabled="selectedDocument !== null" /></div>
+                <div v-if="documentForm.tipo === 'adicional'"><label for="expediente-document-name">Nombre del documento</label><InputText id="expediente-document-name" v-model="documentForm.nombre" fluid /></div>
+                <div><label for="expediente-document-expiry">Fecha de vencimiento</label><DatePicker input-id="expediente-document-expiry" v-model="documentForm.vence_en" dateFormat="dd-mm-yy" showIcon fluid /></div>
+                <div><label for="expediente-document-file">Archivo privado</label><DocumentFileInput input-id="expediente-document-file" error-id="expediente-document-file-error" v-model="documentForm.archivo" :error="documentForm.errors.archivo" @clear-error="documentForm.clearErrors('archivo')" /></div>
+                <div><label for="expediente-document-notes">Notas</label><Textarea id="expediente-document-notes" v-model="documentForm.notas" rows="3" fluid /></div>
                 <Message v-for="error in Object.fromEntries(Object.entries(documentForm.errors).filter(([key]) => key !== 'archivo'))" :key="error" severity="error" size="small">{{ error }}</Message>
                 <div class="dialog-actions"><Button type="button" label="Cancelar" text @click="closeEditor('document')" /><Button type="submit" label="Guardar archivo" :loading="documentForm.processing"><template #icon><Upload :size="17" /></template></Button></div>
             </form>
@@ -1069,10 +1177,10 @@ function formatCurrency(value, currency = props.opciones.moneda) {
         </Dialog>
         <PrivateDocumentViewer v-model:visible="viewerVisible" :url="viewer.url" :download-url="viewer.downloadUrl" :name="viewer.name" />
 
-        <Dialog :visible="reviewDialog" @update:visible="visible => !visible && closeEditor('review')" modal header="Revisión documental" class="responsive-dialog narrow-dialog">
+        <Dialog :visible="reviewDialog" @update:visible="visible => !visible && closeEditor('review')" modal header="Revisión documental" class="expediente-dialog expediente-dialog-narrow">
             <form class="dialog-form" @submit.prevent="updateDocumentStatus">
-                <SelectButton v-model="reviewForm.estado" :options="[{ label: 'Validar', value: 'validado' }, { label: 'Rechazar', value: 'rechazado' }, { label: 'Vencido', value: 'vencido' }]" optionLabel="label" optionValue="value" :allowEmpty="false" />
-                <div v-if="reviewForm.estado === 'rechazado'"><label for="document-rejection-reason">Motivo de rechazo</label><Textarea id="document-rejection-reason" v-model="reviewForm.motivo_rechazo" rows="4" maxlength="2000" fluid /><small class="text-surface-500">Entre 10 y 2000 caracteres.</small></div>
+                <SelectButton aria-label="Estado documental" v-model="reviewForm.estado" :options="[{ label: 'Validar', value: 'validado' }, { label: 'Rechazar', value: 'rechazado' }, { label: 'Vencido', value: 'vencido' }]" optionLabel="label" optionValue="value" :allowEmpty="false" />
+                <div v-if="reviewForm.estado === 'rechazado'"><label for="document-rejection-reason">Motivo de rechazo</label><Textarea id="document-rejection-reason" aria-describedby="document-rejection-hint" v-model="reviewForm.motivo_rechazo" rows="4" maxlength="2000" fluid /><small id="document-rejection-hint">Entre 10 y 2000 caracteres.</small></div>
                 <Message v-for="error in reviewForm.errors" :key="error" severity="error" size="small">{{ error }}</Message>
                 <div class="dialog-actions"><Button type="button" label="Cancelar" text @click="closeEditor('review')" /><Button type="submit" label="Aplicar estado" :loading="reviewForm.processing" /></div>
             </form>
@@ -1116,13 +1224,13 @@ function formatCurrency(value, currency = props.opciones.moneda) {
             </form>
         </Dialog>
 
-        <Dialog :visible="consentDialog" @update:visible="visible => !visible && closeEditor('consent')" modal header="Registrar consentimiento SIC" class="responsive-dialog">
+        <Dialog :visible="consentDialog" @update:visible="visible => !visible && closeEditor('consent')" modal header="Registrar consentimiento SIC" class="expediente-dialog">
             <form class="dialog-form two-columns" @submit.prevent="saveConsent">
-                <div><label>Medio</label><Select v-model="consentForm.medio" :options="opciones.medios_consentimiento" optionLabel="label" optionValue="value" fluid /></div>
-                <div><label>Fecha y hora</label><DatePicker v-model="consentForm.otorgado_en" dateFormat="dd-mm-yy" showTime hourFormat="24" showIcon fluid /></div>
-                <div><label>Vigencia declarada</label><DatePicker v-model="consentForm.vence_en" dateFormat="dd-mm-yy" showIcon fluid /></div>
-                <div><label>Evidencia privada</label><DocumentFileInput v-model="consentForm.evidencia" :error="consentForm.errors.evidencia" @clear-error="consentForm.clearErrors('evidencia')" /></div>
-                <div class="full-field"><label>Notas</label><Textarea v-model="consentForm.notas" rows="3" fluid /></div>
+                <div><label id="expediente-consent-medium-label">Medio</label><Select aria-labelledby="expediente-consent-medium-label" v-model="consentForm.medio" :options="opciones.medios_consentimiento" optionLabel="label" optionValue="value" fluid /></div>
+                <div><label for="expediente-consent-granted">Fecha y hora</label><DatePicker input-id="expediente-consent-granted" v-model="consentForm.otorgado_en" dateFormat="dd-mm-yy" showTime hourFormat="24" showIcon fluid /></div>
+                <div><label for="expediente-consent-expiry">Vigencia declarada</label><DatePicker input-id="expediente-consent-expiry" v-model="consentForm.vence_en" dateFormat="dd-mm-yy" showIcon fluid /></div>
+                <div><label for="expediente-consent-evidencia">Evidencia privada</label><DocumentFileInput input-id="expediente-consent-evidencia" error-id="expediente-consent-evidence-error" v-model="consentForm.evidencia" :error="consentForm.errors.evidencia" @clear-error="consentForm.clearErrors('evidencia')" /></div>
+                <div class="full-field"><label for="expediente-consent-notas">Notas</label><Textarea id="expediente-consent-notas" v-model="consentForm.notas" rows="3" fluid /></div>
                 <Message v-for="error in Object.fromEntries(Object.entries(consentForm.errors).filter(([key]) => key !== 'evidencia'))" :key="error" severity="error" size="small" class="full-field">{{ error }}</Message>
                 <div class="dialog-actions full-field"><Button type="button" label="Cancelar" text @click="closeEditor('consent')" /><Button type="submit" label="Registrar consentimiento" :loading="consentForm.processing"><template #icon><ShieldCheck :size="17" /></template></Button></div>
             </form>
@@ -1131,94 +1239,129 @@ function formatCurrency(value, currency = props.opciones.moneda) {
 </template>
 
 <style scoped>
-.dossier-shell { width: 100%; max-width: 100%; overflow: hidden; background: #f5f5f2; min-height: calc(100vh - 9rem); color: #20201e; }
-.dossier-header { background: var(--p-surface-900, #0f172a); color: #fff; padding: 1.75rem clamp(1rem, 3vw, 2.75rem); display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; border-bottom: 4px solid var(--p-primary-color); }
+.dossier-shell { width: 100%; max-width: 100%; background: var(--k-canvas); min-height: calc(100vh - 9rem); color: var(--text-color); }
+.dossier-header { background: var(--surface-card); color: var(--text-color); padding: 1.75rem clamp(1rem, 3vw, 2.75rem); display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; border-bottom: 4px solid var(--p-primary-color); }
 .identity-lockup { display: flex; align-items: center; gap: 1rem; min-width: 0; }
-.identity-mark { width: 3.75rem; height: 3.75rem; flex: 0 0 3.75rem; display: grid; place-items: center; background: var(--p-primary-100); color: var(--p-primary-800); font-size: 1.15rem; font-weight: 800; border-radius: 6px; }
+.identity-mark { width: 3.75rem; height: 3.75rem; flex: 0 0 3.75rem; display: grid; place-items: center; background: var(--p-highlight-background); color: var(--p-highlight-color); font-size: 1.15rem; font-weight: 800; border-radius: 6px; }
 .eyebrow, .section-kicker { text-transform: uppercase; font-size: .72rem; font-weight: 800; letter-spacing: .08em; color: var(--k-brand); margin: 0 0 .3rem; }
-.dossier-header .eyebrow { color: #6ee7b7; }
 .dossier-header h1 { margin: 0; font-size: clamp(1.45rem, 2vw, 2.15rem); line-height: 1.15; letter-spacing: 0; }
-.identity-meta { display: flex; flex-wrap: wrap; gap: .35rem 1rem; color: #c8c8c2; font-size: .82rem; margin-top: .55rem; }
+.identity-meta { display: flex; flex-wrap: wrap; gap: .35rem 1rem; color: var(--text-color); font-size: .82rem; margin-top: .55rem; }
 .header-actions { display: flex; gap: .65rem; flex-wrap: wrap; justify-content: flex-end; }
-.dossier-header :deep(.p-button.p-button-outlined) { color: #fff; border-color: #71716b; }
-.dossier-header :deep(.p-button.p-button-outlined:hover) { background: #30302d; border-color: #fff; }
 .dossier-grid { display: grid; grid-template-columns: minmax(235px, 285px) minmax(0, 1fr); width: 100%; max-width: 1500px; margin: 0 auto; }
-.dossier-rail { min-width: 0; padding: 1.5rem 1.25rem; border-right: 1px solid #d9d9d3; background: #ecece7; min-height: calc(100vh - 14rem); }
-.rail-metric { padding: .9rem 0; border-bottom: 1px solid #d1d1ca; }
+.dossier-rail { min-width: 0; padding: 1.5rem 1.25rem; border-right: 1px solid var(--surface-border); background: var(--surface-card); min-height: calc(100vh - 14rem); }
+.rail-metric { padding: .9rem 0; border-bottom: 1px solid var(--surface-border); }
 .metric-heading { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; margin-bottom: .55rem; font-size: .78rem; }
 .metric-heading strong { font-size: 1rem; }
-.rail-stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: #d1d1ca; margin: 1rem 0 1.4rem; border: 1px solid #d1d1ca; }
-.rail-stat-grid > div { background: #f5f5f2; padding: .75rem; display: flex; flex-direction: column; }
-.rail-stat-grid span { font-size: .68rem; color: #686862; }
+.rail-stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--surface-border); margin: 1rem 0 1.4rem; border: 1px solid var(--surface-border); }
+.rail-stat-grid > div { background: var(--k-canvas); padding: .75rem; display: flex; flex-direction: column; }
+.rail-stat-grid span { font-size: .68rem; color: var(--text-color); }
 .rail-stat-grid strong { font-size: 1.25rem; }
 .rail-nav { display: grid; gap: .25rem; }
-.rail-nav button { border: 0; background: transparent; color: #464641; display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 2.75rem; padding: .65rem .75rem; border-left: 3px solid transparent; font-weight: 650; text-align: left; cursor: pointer; }
-.rail-nav button:hover { background: #e2e2dc; }
-.rail-nav button.active { background: var(--p-content-background, #fff); color: var(--k-ink); border-left-color: var(--p-primary-color); }
-.dossier-content { min-width: 0; background: #fff; }
+.rail-nav button { border: 0; background: transparent; color: var(--text-color); display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 2.75rem; padding: .65rem .75rem; border-left: 3px solid transparent; font-weight: 650; text-align: left; cursor: pointer; }
+.rail-nav button:hover { background: var(--surface-hover); }
+.rail-nav button[aria-current="true"] { background: var(--surface-hover); font-weight: 800; border-left-color: var(--p-primary-color); }
+.dossier-content { min-width: 0; background: var(--surface-card); }
 .workspace-section { padding: clamp(1.25rem, 3vw, 2.75rem); min-height: 650px; }
-.section-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; padding-bottom: 1.25rem; border-bottom: 2px solid #242421; margin-bottom: 1.6rem; }
+.section-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; padding-bottom: 1.25rem; border-bottom: 2px solid var(--surface-border); margin-bottom: 1.6rem; }
 .section-heading h2 { font-size: clamp(1.35rem, 2vw, 1.85rem); margin: 0; letter-spacing: 0; }
-.flow-balance { text-align: right; padding-left: 1.25rem; border-left: 3px solid #3d9970; }
-.flow-balance.negative { border-left-color: #d1495b; }
-.flow-balance span { display: block; color: #6b6b65; font-size: .72rem; }
+.flow-balance { text-align: right; padding-left: 1.25rem; border-left: 3px solid var(--primary-color); }
+.flow-balance.negative { border-left-color: var(--k-chart-peligro); }
+.flow-balance span { display: block; color: var(--text-color); font-size: .72rem; }
 .flow-balance strong { font-size: 1.25rem; }
 .editor-grid, .two-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
-.editor-grid label, .dialog-form label { display: block; font-size: .78rem; font-weight: 700; margin-bottom: .42rem; color: #494944; }
+.editor-grid label, .dialog-form label { display: block; font-size: .78rem; font-weight: 700; margin-bottom: .42rem; color: var(--text-color); }
 .field-span-2, .full-field { grid-column: 1 / -1; }
-.form-actions, .dialog-actions { display: flex; justify-content: flex-end; gap: .6rem; padding-top: .5rem; }
-.document-list, .records-table, .consent-timeline { border-top: 1px solid #deded8; }
-.document-row, .record-row, .consent-row { display: grid; align-items: center; gap: 1rem; border-bottom: 1px solid #deded8; padding: 1rem .25rem; }
+.form-actions, .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6rem; padding-top: .5rem; }
+.document-list, .records-table, .consent-timeline { border-top: 1px solid var(--surface-border); }
+.document-row, .record-row, .consent-row { display: grid; align-items: center; gap: 1rem; border-bottom: 1px solid var(--surface-border); padding: 1rem .25rem; }
 .document-row { grid-template-columns: 44px minmax(0, 1fr) auto; }
-.document-icon, .record-symbol, .timeline-dot { width: 42px; height: 42px; display: grid; place-items: center; background: #e9e9e3; color: #60605a; border-radius: 5px; }
-.document-icon.validado { background: #d9eee2; color: #26734d; }
-.document-icon.rechazado, .timeline-dot.revoked { background: #f7dfe3; color: #a8273b; }
-.document-icon.recibido { background: #dcebf3; color: #24627f; }
-.document-icon.vencido { background: #f6ead5; color: #8a5d17; }
+.document-icon, .record-symbol, .timeline-dot { width: 42px; height: 42px; display: grid; place-items: center; background: var(--surface-hover); color: var(--text-color); border-radius: 5px; }
+.document-status, .timeline-dot, .record-symbol.coral {
+    --expediente-status-accent: var(--p-surface-500);
+    background: color-mix(in srgb, var(--expediente-status-accent) 18%, var(--surface-card));
+    color: var(--text-color);
+}
+.document-status.p-tag-info { --expediente-status-accent: var(--p-sky-500); }
+.document-status.p-tag-success, .timeline-dot { --expediente-status-accent: var(--p-green-500); }
+.document-status.p-tag-danger, .timeline-dot.revoked { --expediente-status-accent: var(--p-red-500); }
+.document-status.p-tag-warn, .record-symbol.coral { --expediente-status-accent: var(--p-orange-500); }
 .document-title-line { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
-.document-main p, .record-row p, .guarantee-item p, .consent-copy p { margin: .3rem 0 0; color: #6b6b65; font-size: .8rem; }
-.rejection-copy { color: #a8273b !important; }
-.version-label { font-size: .7rem; color: #777770; font-weight: 700; }
-.row-actions { display: flex; align-items: center; justify-content: flex-end; gap: .15rem; }
-.document-history { grid-column: 1 / -1; margin-top: .25rem; border: 1px solid #deded8; border-radius: .5rem; background: #fafaf8; }
+.document-main p, .record-row p, .guarantee-item p, .consent-copy p { margin: .3rem 0 0; color: var(--text-color); font-size: .8rem; }
+.document-main .rejection-copy, .rejection-copy { color: var(--text-color); }
+.version-label { font-size: .7rem; color: var(--text-color); font-weight: 700; }
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .15rem; }
+.document-history { grid-column: 1 / -1; margin-top: .25rem; border: 1px solid var(--surface-border); border-radius: .5rem; background: var(--k-canvas); }
 .document-history summary { padding: .7rem .85rem; display: flex; align-items: center; gap: .5rem; cursor: pointer; font-size: .8rem; font-weight: 700; }
-.history-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; align-items: center; padding: .75rem .85rem; border-top: 1px solid #e8e8e3; font-size: .8rem; }
+.history-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; align-items: center; padding: .75rem .85rem; border-top: 1px solid var(--surface-border); font-size: .8rem; }
 .record-row { grid-template-columns: 44px minmax(0, 1.2fr) minmax(150px, .8fr) auto; }
-.record-symbol.coral { background: #fde4dd; color: #a53d25; }
 .record-contact { display: flex; flex-direction: column; font-size: .8rem; }
-.record-contact small { color: #74746e; }
-.related-client-link { border: 0; padding: 0; background: transparent; color: #1f5f8b; font-weight: 750; text-align: left; cursor: pointer; }
+.record-contact small { color: var(--text-color); }
+.related-client-link { border: 0; padding: 0; background: transparent; color: var(--k-brand); font-weight: 750; text-align: left; cursor: pointer; }
 .related-client-link:hover { text-decoration: underline; }
-.guarantee-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1px; background: #deded8; border: 1px solid #deded8; }
-.guarantee-item { background: #fff; padding: 1.15rem; min-height: 205px; display: flex; flex-direction: column; }
-.guarantee-top { display: flex; justify-content: space-between; align-items: center; color: #7a5420; }
+.guarantee-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1px; background: var(--surface-border); border: 1px solid var(--surface-border); }
+.guarantee-item { background: var(--surface-card); padding: 1.15rem; min-height: 205px; display: flex; flex-direction: column; }
+.guarantee-top { display: flex; justify-content: space-between; align-items: center; color: var(--text-color); }
 .guarantee-item h3 { font-size: 1rem; margin: 1.15rem 0 .4rem; }
 .guarantee-value { font-size: 1.45rem; }
 .guarantee-actions { display: flex; justify-content: flex-end; margin-top: auto; }
 .consent-row { grid-template-columns: 44px minmax(0, 1fr) auto; position: relative; }
-.timeline-dot { background: #d9eee2; color: #26734d; }
-.consent-copy small { color: #777770; }
-.empty-state { min-height: 260px; display: grid; place-content: center; justify-items: center; gap: .75rem; color: #777770; border: 1px dashed #cecec6; }
-.dialog-form { display: grid; gap: 1rem; padding-top: .4rem; }
+.consent-copy small { color: var(--text-color); }
+.empty-state { text-align: center; padding: 1rem; min-height: 260px; display: grid; place-content: center; justify-items: center; gap: .75rem; color: var(--text-color); border: 1px dashed var(--surface-border); }
+.dialog-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding-top: .4rem; }
+.dialog-form.two-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 :deep(.responsive-dialog) { width: min(680px, calc(100vw - 2rem)); }
 :deep(.narrow-dialog) { width: min(520px, calc(100vw - 2rem)); }
-:deep(.p-progressbar) { height: .42rem; border-radius: 0; background: #d7d7d0; }
-:deep(.p-progressbar-value) { background: #3d9970; }
+:global(.expediente-dialog) { width: min(680px, calc(100vw - 2rem)); }
+:global(.expediente-dialog-narrow) { width: min(520px, calc(100vw - 2rem)); }
+:deep(.p-progressbar) { height: .42rem; border-radius: 0; background: var(--p-progressbar-background); }
+
+.identity-lockup, .document-main, .history-row, .consent-copy, .document-copy, .rejection-copy {
+    overflow-wrap: anywhere;
+}
+.document-final-section { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--surface-border); }
+.return-link { color: var(--k-brand); text-decoration: underline; }
+.rail-nav button:focus-visible, .document-history summary:focus-visible, .return-link:focus-visible,
+#documento-solicitud-titulo:focus {
+    outline: 2px solid var(--k-brand);
+    outline-offset: 2px;
+}
+.rail-nav button:focus-visible, .document-history summary:focus-visible { outline-offset: -2px; }
+.dialog-form small, .dialog-form :deep(.text-surface-500) { color: var(--text-color); }
+.editor-grid, .dialog-form {
+    --expediente-field-border: color-mix(in srgb, var(--text-color) 65%, var(--surface-card));
+}
+.editor-grid :deep(.p-inputtext:not(.p-invalid)), .dialog-form :deep(.p-inputtext:not(.p-invalid)) {
+    --p-inputtext-border-color: var(--expediente-field-border);
+}
+.editor-grid :deep(.p-textarea:not(.p-invalid)), .dialog-form :deep(.p-textarea:not(.p-invalid)) {
+    --p-textarea-border-color: var(--expediente-field-border);
+}
+.dialog-form :deep(.p-select:not(.p-invalid):not(.p-disabled)) {
+    --p-select-border-color: var(--expediente-field-border);
+}
+.dossier-shell :deep(.p-button:disabled:not(.p-button-loading)), .dialog-form :deep(.p-select.p-disabled) {
+    opacity: 1;
+    color: var(--text-color);
+    background: var(--surface-hover);
+    border-color: var(--surface-border);
+}
+.dialog-form :deep(.p-select.p-disabled .p-select-label) { color: var(--text-color); }
+.dialog-form :deep(.p-selectbutton) { flex-wrap: wrap; }
 
 @media (max-width: 900px) {
     .dossier-header { align-items: flex-start; flex-direction: column; }
     .header-actions { width: 100%; justify-content: flex-start; }
     .dossier-grid { grid-template-columns: minmax(0, 1fr); }
-    .dossier-rail { overflow: hidden; min-height: auto; border-right: 0; border-bottom: 1px solid #d9d9d3; padding-bottom: .7rem; }
+    .dossier-rail { min-height: auto; border-right: 0; border-bottom: 1px solid var(--surface-border); padding-bottom: .7rem; }
     .rail-stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .rail-nav { display: flex; max-width: 100%; overflow-x: auto; padding-bottom: .3rem; }
-    .rail-nav button { min-width: max-content; border-left: 0; border-bottom: 3px solid transparent; }
-    .rail-nav button.active { border-left: 0; border-bottom-color: var(--p-primary-color); }
+    .rail-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-bottom: .3rem; }
+    .rail-nav button { min-width: 0; border-left: 0; border-bottom: 3px solid transparent; }
+    .rail-nav button[aria-current="true"] { border-left: 0; border-bottom-color: var(--p-primary-color); }
     .workspace-section { min-height: 540px; }
 }
 
 @media (max-width: 640px) {
-    .rail-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+    .rail-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .rail-nav button { min-width: 0; min-height: 3rem; line-height: 1.25; }
     .identity-mark { width: 3rem; height: 3rem; flex-basis: 3rem; }
     .identity-meta { flex-direction: column; gap: .2rem; }
@@ -1227,7 +1370,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
     .section-heading { align-items: flex-start; flex-direction: column; }
     .section-heading > :deep(.p-button) { width: 100%; }
     .flow-balance { text-align: left; }
-    .editor-grid, .two-columns { grid-template-columns: 1fr; }
+    .editor-grid, .dialog-form.two-columns { grid-template-columns: minmax(0, 1fr); }
     .field-span-2, .full-field { grid-column: auto; }
     .document-row { grid-template-columns: 40px minmax(0, 1fr); }
     .document-row .row-actions { grid-column: 1 / -1; justify-content: flex-end; }

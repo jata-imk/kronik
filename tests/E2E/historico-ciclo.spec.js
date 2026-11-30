@@ -75,6 +75,7 @@ for (const policy of ["periodicos", "al_vencimiento"]) {
         await page.keyboard.press("Escape");
 
         await page.goto(`/solicitudes/create?cliente_id=${fixture.cliente}`, { waitUntil: "domcontentloaded" });
+        await expect(page.getByLabel("Fecha estimada de desembolso", { exact: true })).toHaveValue(fixture.hoy);
         await page.getByLabel("Producto y versión", { exact: true }).click();
         await page.getByRole("option", { name: new RegExp(`Bullet QA ${policy}`) }).click();
         await page.getByLabel("Monto solicitado (MXN)").pressSequentially("12000");
@@ -84,22 +85,21 @@ for (const policy of ["periodicos", "al_vencimiento"]) {
         await page.getByRole("combobox", { name: "Amortización", exact: true }).click();
         await page.getByRole("option", { name: "Bullet", exact: true }).click();
         await page.getByLabel("Fecha estimada de desembolso").fill(fixture.fecha);
-        await page.getByLabel("Destino del crédito").fill("Ciclo Bullet sintético aislado.");
+        await page.getByLabel("Destino del crédito", { exact: true }).fill("Ciclo Bullet sintético aislado.");
         await page.getByRole("button", { name: "Guardar borrador", exact: true }).click();
         await expect(page).toHaveURL(/\/solicitudes\/\d+$/);
         await page.getByRole("button", { name: "Enviar a revisión", exact: true }).click();
         for (const type of ["evaluacion", "pld"]) {
-            await page.getByLabel(type === "evaluacion" ? "Resultado de evaluación" : "Resultado PLD", { exact: true }).click();
-            await page.getByRole("option", { name: type === "evaluacion" ? "Favorable" : "Sin observaciones en la revisión manual", exact: true }).click();
+            // Brief capture: an ordinary result is registered without a comment.
+            const panel = page.getByRole("region", { name: type === "evaluacion" ? "Evaluación manual preliminar" : "Revisión PLD", exact: true });
+            await panel.getByLabel("Resultado", { exact: true }).click();
+            await page.getByRole("option", { name: type === "evaluacion" ? "Favorable" : "Sin observaciones", exact: true }).click();
             if (type === "pld") {
-                await page.getByLabel("Nivel de riesgo", { exact: true }).click();
+                await panel.getByLabel("Riesgo", { exact: true }).click();
                 await page.getByRole("option", { name: "Bajo", exact: true }).click();
             }
-            await page.getByLabel(`Metodología y versión utilizadas (${type})`, { exact: true }).fill("Manual sintético Bullet E2E versión 1");
-            await page.getByLabel(`Fuentes y evidencias revisadas (${type})`, { exact: true }).fill("Expediente sintético aislado del recorrido Bullet.");
-            await page.getByLabel(`Fundamento reservado (${type})`, { exact: true }).fill("Revisión favorable para el escenario de pruebas Bullet.");
-            await page.getByRole("button", { name: type === "evaluacion" ? "Registrar evaluación" : "Registrar revisión PLD", exact: true }).click();
-            await expect(page.getByRole("heading", { name: type === "evaluacion" ? "Favorable · Último de la revisión actual" : "Sin observaciones en la revisión manual · Último de la revisión actual", exact: true })).toBeVisible();
+            await panel.getByRole("button", { name: type === "evaluacion" ? "Registrar evaluación" : "Registrar revisión PLD", exact: true }).click();
+            await expect(panel.getByRole("heading", { name: type === "evaluacion" ? "Favorable · Último de la revisión actual" : "Sin observaciones · Último de la revisión actual", exact: true })).toBeVisible();
         }
         await page.getByLabel("Motivo de aprobación").fill("Aprobación sintética del recorrido completo Bullet.");
         await page.getByRole("button", { name: "Confirmar aprobación", exact: true }).click();
@@ -121,9 +121,32 @@ for (const policy of ["periodicos", "al_vencimiento"]) {
         await expect(page.locator('iframe[title^="PDF:"]')).toBeVisible();
         await page.keyboard.press("Escape");
         await page.getByRole("button", { name: "Recibir copia firmada", exact: true }).click();
-        await page.getByLabel("Contrato firmado en PDF").setInputFiles({ name: "bullet-firma-qa.pdf", mimeType: "application/pdf", buffer: Buffer.concat([originalPdf, Buffer.from("\n% Firma sintetica Bullet")]) });
-        await page.getByLabel("Fecha de firma", { exact: false }).fill(fixture.hoy);
-        await page.getByRole("checkbox").check();
+        const fechaFirmaInput = page.getByLabel("Fecha de firma", { exact: false });
+        await expect(fechaFirmaInput).toHaveValue("");
+        await expect(page.locator("#firma-fecha-ayuda")).toContainText("Coteja y captura explícitamente");
+        await expect(page.locator("#firma-fecha-ayuda")).toContainText("La fecha real de recepción se registra por separado.");
+        if (policy === "periodicos") {
+            await page.getByRole("button", { name: "Enviar copia para revisión", exact: true }).click();
+            await expect(page.locator("#firma-archivo-error")).toBeVisible();
+            await expect(page.locator("#firma-fecha-error")).toBeVisible();
+            await expect(page.locator("#firma-confirmacion-qa-error")).toBeVisible();
+            await page.getByLabel("Contrato firmado en PDF").setInputFiles({ name: "bullet-firma-qa.pdf", mimeType: "application/pdf", buffer: Buffer.concat([originalPdf, Buffer.from("\n% Firma sintetica Bullet")]) });
+            await fechaFirmaInput.fill("2099-01-01");
+            await page.getByRole("checkbox").check();
+            await page.getByRole("button", { name: "Enviar copia para revisión", exact: true }).click();
+            await expect(page.locator("#firma-fecha-error")).toBeVisible();
+            await expect(fechaFirmaInput).toHaveAttribute("aria-invalid", "true");
+            await expect(fechaFirmaInput).toHaveValue("2099-01-01");
+            await page.setViewportSize({ width: 390, height: 844 });
+            await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+            await page.screenshot({ path: testInfo.outputPath("firma-cotejo-mobile.png"), animations: "disabled" });
+            await page.setViewportSize({ width: 1280, height: 720 });
+            await fechaFirmaInput.fill(fixture.hoy);
+        } else {
+            await page.getByLabel("Contrato firmado en PDF").setInputFiles({ name: "bullet-firma-qa.pdf", mimeType: "application/pdf", buffer: Buffer.concat([originalPdf, Buffer.from("\n% Firma sintetica Bullet")]) });
+            await fechaFirmaInput.fill(fixture.hoy);
+            await page.getByRole("checkbox").check();
+        }
         await page.getByRole("button", { name: "Enviar copia para revisión", exact: true }).click();
         await page.getByRole("button", { name: "Revisar firma", exact: true }).click();
         await page.getByRole("checkbox").nth(0).check();
@@ -131,8 +154,21 @@ for (const policy of ["periodicos", "al_vencimiento"]) {
         await page.getByRole("button", { name: "Aceptar firma y formalizar QA", exact: true }).click();
         await page.getByRole("link", { name: "Registrar desembolso QA", exact: true }).click();
         await page.getByRole("button", { name: "Revisar y registrar desembolso QA", exact: true }).click();
+        const desembolsoFecha = page.locator("#desembolso-fecha");
+        await expect(desembolsoFecha).toHaveValue(fixture.fecha);
+        await expect(desembolsoFecha).toHaveAttribute("readonly", "");
+        await expect(desembolsoFecha).toHaveAttribute("aria-readonly", "true");
+        await expect(page.locator("#desembolso-fecha-ayuda")).toContainText("Fecha efectiva de la tabla firmada");
         await page.getByLabel("Referencia única de transferencia", { exact: false }).fill(`BULLET-DES-${policy}`);
         await page.getByRole("checkbox").first().check();
+        if (policy === "periodicos") {
+            await page.getByRole("button", { name: "Confirmar registro QA", exact: true }).click();
+            await expect(page.locator("#desembolso-historico-error")).toBeVisible();
+            await page.setViewportSize({ width: 390, height: 844 });
+            await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+            await page.screenshot({ path: testInfo.outputPath("desembolso-historico-drawer-mobile.png"), animations: "disabled" });
+            await page.setViewportSize({ width: 1280, height: 720 });
+        }
         await page.getByLabel("Confirmo que registro una operación histórica sintética ya ocurrida; no solicito una transferencia nueva.", { exact: true }).check();
         await page.getByRole("button", { name: "Confirmar registro QA", exact: true }).click();
         await expect(page).toHaveURL(/\/creditos\/\d+$/);

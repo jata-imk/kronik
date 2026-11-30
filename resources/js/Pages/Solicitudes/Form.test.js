@@ -41,8 +41,9 @@ const product = (id, metodo, maximo = 24) => ({
         },
     },
 });
-function render() {
+function render(extraStubs = {}, attach = false, propOverrides = {}) {
     return mount(Form, {
+        attachTo: attach ? document.body : undefined,
         props: {
             capacidadesCredito: {},
             productos: [
@@ -59,6 +60,7 @@ function render() {
                 cliente: { primer_nombre: "Ana" },
                 sucursal: { nombre: "Matriz" },
             },
+            ...propOverrides,
         },
         global: {
             mocks: { route: () => "/" },
@@ -71,12 +73,15 @@ function render() {
                 Message: { template: "<div><slot /></div>" },
                 InputText: {
                     props: ["modelValue", "disabled"],
+                    emits: ["update:modelValue"],
                     template:
-                        '<input :value="modelValue" :disabled="disabled" />',
+                        '<input :value="modelValue" :disabled="disabled" @input="$emit(\'update:modelValue\', $event.target.value)" />',
                 },
+                AutoComplete: true,
                 Button: true,
                 InputNumber: true,
                 Textarea: true,
+                ...extraStubs,
             },
         },
     });
@@ -123,6 +128,145 @@ describe("capacidades de solicitud", () => {
         await wrapper.get("#sol-producto").setValue("1");
         expect(wrapper.text()).not.toContain(
             "Intereses al vencimiento. Sin capitalización",
+        );
+    });
+});
+const popover = {
+    emits: ["show", "hide"],
+    data: () => ({ open: false }),
+    methods: {
+        toggle() {
+            this.open = !this.open;
+            this.$emit(this.open ? "show" : "hide");
+        },
+        hide() {
+            this.open = false;
+            this.$emit("hide");
+        },
+    },
+    template: '<div v-if="open"><slot /></div>',
+};
+const destinoStubs = {
+    Button: { template: "<button><slot /></button>" },
+    Popover: popover,
+    Textarea: {
+        props: ["modelValue"],
+        template: '<textarea :value="modelValue"></textarea>',
+    },
+};
+describe("destino del crédito opcional", () => {
+    it("muestra la etiqueta, la indicación Opcional y conserva el límite", () => {
+        const wrapper = render(destinoStubs);
+        expect(wrapper.get('label[for="sol-destino"]').text()).toBe(
+            "Destino del crédito",
+        );
+        expect(wrapper.get("#sol-destino-opcional").text()).toBe("Opcional");
+        const campo = wrapper.get("#sol-destino");
+        expect(campo.attributes("maxlength")).toBe("2000");
+        expect(campo.attributes("aria-describedby")).toBe(
+            "sol-destino-opcional sol-destino-ayuda",
+        );
+        expect(wrapper.get("#sol-destino-ayuda").text()).toContain(
+            "Máximo 2000 caracteres",
+        );
+    });
+    it("abre la ayuda al tocarla y la cierra con Escape devolviendo el foco", async () => {
+        const wrapper = render(destinoStubs, true);
+        const ayuda = wrapper.get(
+            'button[aria-label="Ayuda: Destino del crédito"]',
+        );
+        await ayuda.trigger("click");
+        expect(wrapper.text()).toContain(
+            "puedes guardar y enviar la solicitud sin capturarlo",
+        );
+        await ayuda.trigger("keydown", { key: "Escape", code: "Escape" });
+        expect(wrapper.text()).not.toContain("puedes guardar y enviar");
+        expect(document.activeElement).toBe(ayuda.element);
+        wrapper.unmount();
+    });
+    it("presenta en español el error de longitud devuelto por el servidor", async () => {
+        const wrapper = render(destinoStubs);
+        wrapper.vm.form.errors = {
+            destino: "El campo destino del crédito no debe exceder 2000 caracteres.",
+        };
+        await nextTick();
+        expect(wrapper.text()).toContain(
+            "El campo destino del crédito no debe exceder 2000 caracteres.",
+        );
+        expect(wrapper.text()).not.toContain("validation.");
+        const campo = wrapper.get("#sol-destino");
+        expect(campo.attributes("aria-invalid")).toBe("true");
+        expect(campo.attributes("aria-describedby")).toBe(
+            "sol-destino-opcional sol-destino-ayuda sol-destino-error",
+        );
+        expect(wrapper.get("#sol-destino-error").text()).toBe(
+            "El campo destino del crédito no debe exceder 2000 caracteres.",
+        );
+    });
+});
+describe("fecha estimada de desembolso", () => {
+    it("propone en solicitud nueva el valor del servidor sin usar el reloj del navegador", () => {
+        const wrapper = render({}, false, {
+            solicitud: null,
+            fechaEstimadaInicial: "2026-11-28",
+        });
+        expect(wrapper.get("#sol-fecha").element.value).toBe("2026-11-28");
+        expect(wrapper.get("#sol-fecha").attributes("type")).toBe("date");
+        expect(wrapper.get("#sol-fecha").attributes("aria-describedby")).toBe(
+            "sol-fecha-ayuda",
+        );
+    });
+    it("no propone fecha al editar un borrador con fecha guardada ni con fecha vacía", () => {
+        const conFecha = render({}, false, {
+            fechaEstimadaInicial: "2026-11-29",
+            solicitud: {
+                id: 1,
+                cliente_id: 5,
+                producto_version_id: 1,
+                metodo: "cuota_nivelada",
+                periodicidad: "mensual",
+                plazo: 12,
+                fecha_estimada: "2026-11-10",
+                cliente: { primer_nombre: "Ana" },
+                sucursal: { nombre: "Matriz" },
+            },
+        });
+        expect(conFecha.get("#sol-fecha").element.value).toBe("2026-11-10");
+
+        const sinFecha = render({}, false, {
+            fechaEstimadaInicial: "2026-11-29",
+            solicitud: {
+                id: 2,
+                cliente_id: 5,
+                fecha_estimada: null,
+                cliente: { primer_nombre: "Ana" },
+                sucursal: { nombre: "Matriz" },
+            },
+        });
+        expect(sinFecha.get("#sol-fecha").element.value).toBe("");
+    });
+    it("conserva la fecha editada ante error de validación aunque cambien los props y muestra el error junto al campo", async () => {
+        const wrapper = render({}, false, {
+            solicitud: null,
+            fechaEstimadaInicial: "2026-11-28",
+        });
+        await wrapper.get("#sol-fecha").setValue("2026-11-10");
+        await wrapper.setProps({ fechaEstimadaInicial: "2026-11-29" });
+        wrapper.vm.form.errors = {
+            fecha_estimada:
+                "El campo fecha estimada de desembolso debe tener el formato Y-m-d y ser una fecha válida.",
+        };
+        await nextTick();
+        expect(wrapper.get("#sol-fecha").element.value).toBe("2026-11-10");
+        expect(wrapper.get("#sol-fecha").attributes("aria-invalid")).toBe("true");
+        expect(wrapper.get("#sol-fecha").attributes("aria-describedby")).toBe(
+            "sol-fecha-ayuda sol-fecha-error",
+        );
+        expect(wrapper.get("#sol-fecha-error").text()).toContain(
+            "fecha estimada de desembolso",
+        );
+        expect(wrapper.get("#sol-fecha-error").text()).not.toContain(
+            "validation.",
         );
     });
 });

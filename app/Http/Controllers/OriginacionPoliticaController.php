@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ClienteDocumentoTipo;
+use App\Enums\ProductoVersionEstado;
 use App\Http\Requests\GuardarOriginacionPoliticaRequest;
 use App\Models\OriginacionPolitica;
 use App\Models\ProductoVersion;
 use App\Services\OriginacionPoliticaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class OriginacionPoliticaController extends Controller
@@ -16,11 +18,13 @@ class OriginacionPoliticaController extends Controller
     public function show(Request $request, ProductoVersion $version, OriginacionPoliticaService $service)
     {
         Gate::authorize('read productos-crediticios');
-        $request->validate(['politica_id' => 'nullable|integer|min:1', 'modo' => ['nullable', \Illuminate\Validation\Rule::in(['consulta', 'nueva'])]]);
-        $actual = $service->vigente($version->id);
+        $request->validate(['politica_id' => 'nullable|integer|min:1', 'modo' => ['nullable', Rule::in(['consulta', 'nueva'])]]);
+        $trazabilidad = ['creador:id,name', 'origen:id,producto_version_id,numero', 'origen.productoVersion:id,numero'];
+        $actual = $service->vigente($version->id)?->load($trazabilidad);
         $seleccionada = $request->filled('politica_id')
-            ? OriginacionPolitica::where('producto_version_id', $version->id)->findOrFail($request->integer('politica_id')) : $actual;
-        $puedeCrear = Gate::allows('manage origination productos-crediticios') && $version->estado !== \App\Enums\ProductoVersionEstado::Retirada;
+            ? OriginacionPolitica::with($trazabilidad)->where('producto_version_id', $version->id)->findOrFail($request->integer('politica_id')) : $actual;
+        $puedeCrear = Gate::allows('manage origination productos-crediticios') && $version->estado !== ProductoVersionEstado::Retirada;
+        $origen = $puedeCrear ? $service->origenHerencia($version) : null;
 
         return Inertia::render('ProductosCrediticios/PoliticaOriginacion', [
             'version' => $version->load('producto:id,nombre'),
@@ -28,7 +32,10 @@ class OriginacionPoliticaController extends Controller
             'politicaSeleccionada' => $seleccionada,
             'puedeCrear' => $puedeCrear,
             'modoPolitica' => $puedeCrear && $request->input('modo') === 'nueva' ? 'nueva' : 'consulta',
-            'historial' => OriginacionPolitica::where('producto_version_id', $version->id)->latest('numero')->paginate(10)->withQueryString(),
+            // Inheritance source for the first policy of a newer version; conditions are copied as an editable draft.
+            'herencia' => $origen ? ['politica_id' => $origen->id, 'numero' => $origen->numero,
+                'version_numero' => $origen->productoVersion->numero, 'condiciones' => $origen->condiciones] : null,
+            'historial' => OriginacionPolitica::with($trazabilidad)->where('producto_version_id', $version->id)->latest('numero')->paginate(10)->withQueryString(),
             'tiposDocumento' => array_map(fn ($tipo) => ['value' => $tipo->value, 'label' => ucfirst(str_replace('_', ' ', $tipo->value))], ClienteDocumentoTipo::cases()),
         ]);
     }

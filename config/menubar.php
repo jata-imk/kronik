@@ -9,7 +9,7 @@ return [
         'clientes.index' => 'Listado de clientes', 'clientes.create' => 'Nuevo cliente',
         'clientes.show' => 'Información del cliente', 'clientes.edit' => 'Editar cliente',
         'clientes.expedientes.index' => 'Expedientes de clientes', 'clientes.expediente.show' => 'Abrir expediente',
-        'solicitudes.create' => 'Nueva solicitud',
+        'clientes.solicitudes.index' => 'Solicitudes del cliente', 'solicitudes.create' => 'Nueva solicitud',
     ]],
     'solicitudes' => ['Solicitudes', [
         'solicitudes.index' => 'Listado de solicitudes', 'solicitudes.trabajo' => 'Mi trabajo',

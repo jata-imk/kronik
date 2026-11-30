@@ -10,6 +10,7 @@ use App\Models\DocumentoPlantillaVersion;
 use App\Models\Solicitud;
 use App\Models\SolicitudFirma;
 use App\Models\SolicitudPaquete;
+use App\Services\FechaEmpresa;
 use App\Services\SolicitudFirmaService;
 use App\Services\SolicitudPaqueteService;
 use Illuminate\Http\Request;
@@ -48,6 +49,8 @@ class SolicitudPaqueteController extends Controller
                     'download_url' => $ready && $request->user()->can('download', $doc) ? route('documentos-generados.download', $doc) : null] : null];
         };
 
+        $fechaEmpresa = app(FechaEmpresa::class);
+
         return Inertia::render('Solicitudes/Paquete', [
             'solicitud' => ['id' => $solicitud->id, 'folio' => $solicitud->folio, 'estado' => $solicitud->estado->value, 'lock_version' => $solicitud->lock_version,
                 'cliente_id' => $solicitud->cliente_id, 'cliente' => trim($solicitud->cliente->primer_nombre.' '.$solicitud->cliente->apellido_paterno.' '.$solicitud->cliente->apellido_materno),
@@ -56,18 +59,19 @@ class SolicitudPaqueteController extends Controller
             'actual' => $actual ? [...$serialize($actual), 'tabla' => $actual->snapshot['tabla']] : null,
             'firmas' => $firmas,
             'formalizacion' => $actual?->formalizacion?->only(['id', 'modo', 'created_at', 'snapshot_hash']),
-            'creditoId' => Gate::allows('viewAny', \App\Models\Credito::class) ? $solicitud->credito()->value('id') : null,
             'firmaRequisitos' => $actual ? app(SolicitudFirmaService::class)->requisitos($solicitud, $actual, $request->user(),
                 Gate::allows('reviewSignature', $solicitud) ? 'reviewSignature' : 'receiveSignature') : null,
             'firmaPendiente' => $actual?->firmas()->where('estado', 'recibida')->exists() ?? false,
+            'fechaFirmaMin' => $actual?->documento?->generado_en?->timezone($fechaEmpresa->zonaHoraria())->toDateString(),
+            'fechaFirmaMax' => $fechaEmpresa->hoy()->toDateString(),
             'maxArchivoKb' => config('documentos.max_upload_kb'),
+            'recorrido' => app(\App\Services\SolicitudRecorridoService::class)->construir($solicitud, $request->user(), 'paquete'),
             'paquetes' => $paquetes->through($serialize),
             'plantillas' => ($request->user()->operaEnSucursal($solicitud->sucursal_id) && Gate::allows('preparePackage', $solicitud)) ? DocumentoPlantillaVersion::with('plantilla:id,nombre')
                 ->where('estado', DocumentoPlantillaVersionEstado::Activa)
                 ->whereHas('plantilla', fn ($q) => $q->where('tipo', DocumentoPlantillaTipo::Contrato)->where('activa', true))
                 ->get()->map(fn ($v) => ['id' => $v->id, 'label' => $v->plantilla->nombre.' · v'.$v->numero]) : [],
             'can' => ['preparar' => ($request->user()->operaEnSucursal($solicitud->sucursal_id) && Gate::allows('preparePackage', $solicitud)),
-                'desembolso' => Gate::allows('viewAny', \App\Models\Credito::class),
                 'recibirFirma' => $request->user()->operaEnSucursal($solicitud->sucursal_id) && Gate::allows('receiveSignature', $solicitud),
                 'revisarFirma' => $request->user()->operaEnSucursal($solicitud->sucursal_id) && Gate::allows('reviewSignature', $solicitud)],
         ]);

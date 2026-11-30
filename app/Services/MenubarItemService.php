@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\ActivityEvent;
 use App\Models\MenubarItem;
+use App\Models\MenubarItemModule;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -14,12 +15,7 @@ class MenubarItemService
 {
     public function guardar(?MenubarItem $item, array $fields, User $actor): MenubarItem
     {
-        $previous = getPermissionsTeamId();
-        try {
-            setPermissionsTeamId($actor->current_team_id);
-            $actor->unsetRelation('roles')->unsetRelation('permissions');
-            Gate::forUser($actor)->authorize($item ? 'update menubar-items' : 'create menubar-items');
-
+        return $this->conContextoEquipo($actor, $item ? 'update menubar-items' : 'create menubar-items', function () use ($item, $fields, $actor) {
             return DB::transaction(function () use ($item, $fields, $actor) {
                 MenubarItem::orderBy('id')->lockForUpdate()->get(['id']);
                 $creating = $item === null;
@@ -52,19 +48,12 @@ class MenubarItemService
 
                 return $item;
             });
-        } finally {
-            setPermissionsTeamId($previous);
-            $actor->unsetRelation('roles')->unsetRelation('permissions');
-        }
+        });
     }
 
     public function eliminar(MenubarItem $item, User $actor): void
     {
-        $previous = getPermissionsTeamId();
-        try {
-            setPermissionsTeamId($actor->current_team_id);
-            $actor->unsetRelation('roles')->unsetRelation('permissions');
-            Gate::forUser($actor)->authorize('delete menubar-items');
+        $this->conContextoEquipo($actor, 'delete menubar-items', function () use ($item, $actor) {
             DB::transaction(function () use ($item, $actor) {
                 MenubarItem::orderBy('id')->lockForUpdate()->get(['id']);
                 $item = MenubarItem::whereKey($item->id)->lockForUpdate()->firstOrFail();
@@ -76,6 +65,85 @@ class MenubarItemService
                 app(ActivityLogService::class)->log(ActivityEvent::MenubarItemDeleted,
                     'Elemento de menú eliminado', $item, ['result' => 'deleted'], $actor);
             });
+        });
+    }
+
+    /**
+     * Removes only the given screen from an action's shared activations.
+     * Other screens and module links stay; the item itself is never deleted.
+     * Groups are rejected with the reason: the resolver shows a group only while
+     * it has visible descendants, so its own activation never controls visibility.
+     */
+    public function quitarDePantalla(MenubarItem $item, string $pantalla, User $actor): MenubarItem
+    {
+        return $this->conContextoEquipo($actor, 'update menubar-items', function () use ($item, $pantalla, $actor) {
+            return DB::transaction(function () use ($item, $pantalla, $actor) {
+                $items = MenubarItem::with('menubarItemModules')->orderBy('id')->lockForUpdate()->get();
+                $item = $items->firstWhere('id', $item->id) ?? throw (new \Illuminate\Database\Eloquent\ModelNotFoundException)->setModel(MenubarItem::class, [$item->id]);
+                $asignado = fn (MenubarItem $candidate) => $candidate->menubarItemModules->contains(fn ($link) => in_array($pantalla, $link->routes ?? [], true));
+                $links = $item->menubarItemModules->filter(fn ($link) => in_array($pantalla, $link->routes ?? [], true));
+                $descendientes = $item->type === 'menu' ? $this->descendientesAsignados($items, $item->id, $asignado) : [];
+                if ($descendientes !== []) {
+                    throw ValidationException::withMessages(['screen' => sprintf(
+                        '«%s» es un grupo: aparece en esta pantalla mientras contenga elementos asignados aquí (%s). Quítalos para ocultarlo.',
+                        $item->label, $this->lista($descendientes))]);
+                }
+                if ($item->type === 'menu' || $links->isEmpty()) {
+                    throw ValidationException::withMessages(['screen' => sprintf('«%s» ya no aparece en esta pantalla. Actualiza el menú para ver la configuración vigente.', $item->label)]);
+                }
+                foreach ($links as $link) {
+                    $routes = array_values(array_filter($link->routes ?? [], fn ($route) => $route !== $pantalla));
+                    // A link without screens is the editor's "unassigned" state: drop it, keep the item.
+                    $query = MenubarItemModule::where('menubar_item_id', $item->id)->where('module_id', $link->module_id);
+                    $routes === [] ? $query->delete() : $query->update(['routes' => json_encode($routes), 'updated_at' => now()]);
+                }
+                app(ActivityLogService::class)->log(ActivityEvent::MenubarItemUpdated, 'Elemento de menú actualizado',
+                    $item, ['changed_fields' => ['modules'], 'result' => 'applied'], $actor);
+
+                return $item;
+            });
+        });
+    }
+
+    /** Labels of descendants (any depth) still assigned to the screen; they keep a group visible. */
+    private function descendientesAsignados(\Illuminate\Support\Collection $items, int $id, \Closure $asignado): array
+    {
+        $byParent = $items->groupBy('parent_id');
+        $labels = [];
+        $visited = [$id];
+        $pending = [$id];
+        while ($pending !== []) {
+            foreach ($byParent->get(array_shift($pending), []) as $child) {
+                if (in_array($child->id, $visited, true)) {
+                    continue;
+                }
+                $visited[] = $child->id;
+                $pending[] = $child->id;
+                if ($child->type !== 'menu' && $asignado($child)) {
+                    $labels[] = $child->label;
+                }
+            }
+        }
+
+        return $labels;
+    }
+
+    private function lista(array $labels): string
+    {
+        $shown = array_map(fn ($label) => '«'.$label.'»', array_slice($labels, 0, 3));
+
+        return implode(', ', $shown).(count($labels) > 3 ? sprintf(' y %d más', count($labels) - 3) : '');
+    }
+
+    private function conContextoEquipo(User $actor, string $permiso, \Closure $callback): mixed
+    {
+        $previous = getPermissionsTeamId();
+        try {
+            setPermissionsTeamId($actor->current_team_id);
+            $actor->unsetRelation('roles')->unsetRelation('permissions');
+            Gate::forUser($actor)->authorize($permiso);
+
+            return $callback();
         } finally {
             setPermissionsTeamId($previous);
             $actor->unsetRelation('roles')->unsetRelation('permissions');

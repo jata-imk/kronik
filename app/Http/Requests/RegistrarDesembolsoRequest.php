@@ -34,6 +34,7 @@ class RegistrarDesembolsoRequest extends FormRequest
 
     public function attributes(): array
     {
-        return ['fecha_desembolso' => 'fecha del desembolso', 'referencia' => 'referencia única de transferencia', 'importe' => 'importe transferido'];
+        return ['fecha_desembolso' => 'fecha del desembolso', 'referencia' => 'referencia única de transferencia', 'importe' => 'importe transferido',
+            'confirmacion_historica' => 'confirmación de operación histórica'];
     }
 }

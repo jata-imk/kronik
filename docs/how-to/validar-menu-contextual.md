@@ -67,6 +67,24 @@ $env:E2E_FRESH_DATABASE = 'true'
 npm run test:e2e -- menubar.spec.js menubar-navegacion.spec.js sidebar.spec.js contexto-sucursal.spec.js --workers=1
 ```
 
+«Solicitudes del cliente» usa su propia base nueva y un seeder aislado con dos
+clientes homónimos, varias páginas, otra sucursal y un cliente sin solicitudes.
+Recorre el acceso con teclado (flechas y Enter) y en 390 px:
+
+```powershell
+$env:E2E_SOLICITUDES_CLIENTE = 'true'
+npm run test:e2e -- solicitudes-cliente.spec.js --output=test-results-solicitudes-cliente
+```
+
+«Quitar de esta pantalla» usa otra base nueva con un elemento en dos pantallas,
+uno en una sola, un grupo con asociación propia y una acción descendiente, y un
+perfil de consulta del menú:
+
+```powershell
+$env:E2E_MENUBAR_PANTALLA = 'true'
+npm run test:e2e -- menubar-quitar-pantalla.spec.js --output=test-results-menubar-pantalla
+```
+
 El harness prepara su propia base y detiene su servidor al terminar. Conserva
 `test-results/` y `playwright-report/` cuando falle: inspecciona captura, vídeo,
 traza y consola antes de ajustar código o esperas. No reutilices un servidor
@@ -97,7 +115,13 @@ de cada commit se registran en la [nota de la tarea](../agent-notes/menubar-usab
 6. Cambia equipo/sucursal y comprueba limpieza de datos y permisos anteriores,
    incluidas otras pestañas. La captura del contexto anterior no debe reaparecer
    al volver por el historial. Revisa también filtros y recargas parciales.
-7. Comprueba vacío, carga, fallo con Reintentar, validación española y cancelación
+7. Con permiso de actualización, usa Configurar → Quitar de esta pantalla en un
+   elemento asignado a dos pantallas: desaparece aquí y sigue en la otra, también
+   para otro usuario. Repite con la última asociación (queda sin asignación en
+   Administrar menú) y con un grupo: el diálogo nombra la acción que lo mantiene
+   visible y no permite confirmar; al quitar esa acción, el grupo desaparece. Recorre el diálogo con teclado y en 390 px; con un perfil de
+   consulta del menú la opción no aparece y la petición directa responde 403.
+8. Comprueba vacío, carga, fallo con Reintentar, validación española y cancelación
    de respuestas tardías. En el sidebar, conserva expansión manual, acordeón,
    selección, teclado y navegación Inertia; usa su [guía específica](validar-sidebar.md).
 

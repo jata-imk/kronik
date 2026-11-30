@@ -60,4 +60,9 @@ class SicQuery extends Model
     {
         return $this->hasMany(SicEvidencia::class);
     }
+
+    public function solicitudRevision()
+    {
+        return $this->belongsTo(SolicitudRevision::class, 'solicitud_revision_id');
+    }
 }

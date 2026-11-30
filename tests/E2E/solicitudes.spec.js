@@ -1,12 +1,41 @@
 import { expect, test } from "@playwright/test";
 import { failOnConsoleErrors, login } from "./support/auth.js";
 
-test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async ({ page }, testInfo) => {
-    test.setTimeout(240_000);
+test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async ({ browser, page }, testInfo) => {
+    test.setTimeout(300_000);
     page.setDefaultTimeout(15_000);
     await login(page);
     const assertNoConsoleErrors = await failOnConsoleErrors(page);
+    const hoyEn = (timeZone) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+    const hoyEmpresa = hoyEn("America/Mexico_City");
+    const tzDistinta = hoyEn("Pacific/Kiritimati") !== hoyEmpresa ? "Pacific/Kiritimati" : "Pacific/Pago_Pago";
+    expect(hoyEn(tzDistinta)).not.toBe(hoyEmpresa);
+
+    // Navegador en una zona garantizada en otro día calendario que la Empresa: el valor inicial viene del servidor y se conserva ante error de validación.
+    const tzContext = await browser.newContext({ baseURL: new URL(page.url()).origin, timezoneId: tzDistinta, viewport: { width: 390, height: 844 } });
+    try {
+        const tzPage = await tzContext.newPage();
+        const assertTzConsole = await failOnConsoleErrors(tzPage);
+        await login(tzPage);
+        await tzPage.goto("/solicitudes/create");
+        const fechaTz = tzPage.getByLabel("Fecha estimada de desembolso", { exact: true });
+        await expect(fechaTz).toHaveValue(hoyEmpresa);
+        await fechaTz.focus();
+        await expect(fechaTz).toBeFocused();
+        await fechaTz.fill("2026-11-10");
+        await tzPage.getByRole("button", { name: "Guardar borrador", exact: true }).click();
+        await expect(tzPage.getByText("El campo cliente es obligatorio.", { exact: true })).toBeVisible();
+        await expect(fechaTz).toHaveValue("2026-11-10");
+        expect(await tzPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        await tzPage.screenshot({ path: testInfo.outputPath("solicitud-fecha-captura-mobile.png"), fullPage: true, animations: "disabled" });
+        assertTzConsole();
+    } finally {
+        await tzContext.close();
+    }
+
     await page.goto("/solicitudes/create");
+    await expect(page.getByLabel("Fecha estimada de desembolso", { exact: true })).toHaveValue(hoyEmpresa);
+    await page.getByLabel("Fecha estimada de desembolso", { exact: true }).fill("");
     await page.getByLabel("Cliente (obligatorio)").fill("Ma");
     await page.getByRole("option").first().click();
     await page.getByRole("button", { name: "Guardar borrador", exact: true }).click();
@@ -17,6 +46,8 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await page.getByRole("button", { name: "Enviar a revisión", exact: true }).click();
     await expect(page.getByText("Completa este dato antes de enviar la solicitud a revisión.")).toBeVisible();
     await page.getByRole("link", { name: "Editar solicitud", exact: true }).click();
+    // Reabrir un borrador guardado sin fecha no propone hoy al editar.
+    await expect(page.getByLabel("Fecha estimada de desembolso", { exact: true })).toHaveValue("");
     await page.getByLabel("Producto y versión", { exact: true }).click();
     await page.getByRole("option", { name: /Crédito Simple Esencial/ }).click();
     await page.getByLabel("Monto solicitado (MXN)").pressSequentially("10000.00");
@@ -29,18 +60,32 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await page.getByRole("option", { name: "Cuota nivelada", exact: true }).click();
     const date = new Date();
     date.setDate(date.getDate() + 7);
-    await page.getByLabel("Fecha estimada de desembolso").fill(date.toISOString().slice(0, 10));
-    await page.getByLabel("Destino del crédito").fill("Equipo de trabajo E2E.");
+    const fechaPersonalizada = date.toISOString().slice(0, 10);
+    await page.getByLabel("Fecha estimada de desembolso", { exact: true }).fill(fechaPersonalizada);
+    // Destino is optional: the first revision is submitted without it.
+    const destino = page.getByLabel("Destino del crédito", { exact: true });
+    await expect(destino).toHaveValue("");
+    await expect(destino).toHaveAttribute("maxlength", "2000");
+    await expect(page.locator("#sol-destino-opcional")).toHaveText("Opcional");
+    const ayudaDestino = page.getByRole("button", { name: "Ayuda: Destino del crédito", exact: true });
+    await ayudaDestino.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("puedes guardar y enviar la solicitud sin capturarlo", { exact: false })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("puedes guardar y enviar la solicitud sin capturarlo", { exact: false })).toBeHidden();
+    await expect(ayudaDestino).toBeFocused();
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: testInfo.outputPath("solicitud-captura-desktop.png"), fullPage: true });
     await page.getByRole("button", { name: "Guardar borrador", exact: true }).click();
     await expect(page).toHaveURL(detail);
+    await expect(page.getByText("Captura: 6/6 datos obligatorios.", { exact: false })).toBeVisible();
+    await expect(page.getByText(/^Destino:/)).toHaveCount(0);
     await page.getByRole("button", { name: "Actualizar datos de la solicitud", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "Información actualizada" })).toBeVisible();
     await page.getByRole("link", { name: "Configurar política de originación", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Política de originación", exact: true })).toBeVisible();
-    const policyText = await page.getByText(/^Política actual:/).innerText();
-    const previousPolicy = Number(policyText.match(/versión (\d+)/)?.[1] ?? 0);
+    const policyText = await page.getByText(/^Política (vigente|pendiente)/).innerText();
+    const previousPolicy = Number(policyText.match(/vigente (\d+)/)?.[1] ?? 0);
     await page.getByRole("button", { name: previousPolicy ? "Nueva versión de política" : "Crear política", exact: true }).click();
     await page.getByLabel("Separación de funciones", { exact: true }).click();
     await page.getByRole("option", { name: "Dual: quien capturó no aprueba", exact: true }).click();
@@ -52,11 +97,9 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await expect(page.getByLabel("Límite de aprobación (MXN)", { exact: true })).toHaveValue(/50,000\.00/);
     await page.getByLabel("Vigencia de aprobación en días", { exact: true }).fill("15");
     await page.getByLabel("Ine", { exact: true }).check();
-    await page.getByLabel("Criterio de capacidad de pago para evaluación manual", { exact: true }).fill("Verificar ingresos y egresos documentados bajo metodología de prueba E2E.");
-    await page.getByLabel("Referencia de validación del operador", { exact: true }).fill("Validación sintética E2E; no configura una instalación productiva.");
     await page.locator("#pol-confirmacion").check();
     await page.getByRole("button", { name: "Guardar nueva versión de política", exact: true }).click();
-    await expect(page.getByText(`Política actual: versión ${previousPolicy + 1}.`, { exact: true })).toBeVisible();
+    await expect(page.getByText(`Política vigente ${previousPolicy + 1}.`, { exact: true })).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: testInfo.outputPath("politica-originacion-desktop.png"), fullPage: true });
     await page.goto(detail);
@@ -66,23 +109,35 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await expect(page.getByRole("button", { name: "Enviar a revisión", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Confirmar aprobación", exact: true })).toBeDisabled();
     await expect(page.getByText("En modalidad dual debe aprobar una persona que no haya capturado ni enviado la solicitud.", { exact: true })).toBeVisible();
-    await page.getByLabel("Resultado de evaluación", { exact: true }).click();
+    // Brief capture: Evaluación Favorable is registered without a comment.
+    const evaluacion = page.getByRole("region", { name: "Evaluación manual preliminar", exact: true });
+    const pld = page.getByRole("region", { name: "Revisión PLD", exact: true });
+    await expect(evaluacion.getByLabel(/Metodología|Fuentes/)).toHaveCount(0);
+    await evaluacion.getByLabel("Resultado", { exact: true }).click();
     await page.getByRole("option", { name: "Favorable", exact: true }).click();
-    await page.getByLabel("Metodología y versión utilizadas (evaluacion)", { exact: true }).fill("Manual de evaluación E2E versión 1");
-    await page.getByLabel("Fuentes y evidencias revisadas (evaluacion)", { exact: true }).fill("Documentos del expediente y entrevista de prueba E2E.");
-    await page.getByLabel("Fundamento reservado (evaluacion)", { exact: true }).fill("Evaluación manual preliminar favorable únicamente para el recorrido de pruebas.");
-    await page.getByRole("button", { name: "Registrar evaluación", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Favorable · Último de la revisión actual", exact: true })).toBeVisible();
-    await expect(page.getByLabel("Resultado de evaluación", { exact: true })).toHaveCount(0);
-    await page.getByLabel("Resultado PLD", { exact: true }).click();
-    await page.getByRole("option", { name: "Bloqueada para seguimiento", exact: true }).click();
-    await page.getByLabel("Nivel de riesgo", { exact: true }).click();
+    await expect(evaluacion.getByText("Opcional: anota algún matiz de la capacidad de pago.", { exact: true })).toBeVisible();
+    await evaluacion.screenshot({ path: testInfo.outputPath("dictamen-captura-desktop.png"), animations: "disabled" });
+    await evaluacion.getByRole("button", { name: "Registrar evaluación", exact: true }).click();
+    await expect(evaluacion.getByRole("heading", { name: "Favorable · Último de la revisión actual", exact: true })).toBeVisible();
+    await expect(evaluacion.getByLabel("Resultado", { exact: true })).toHaveCount(0);
+    // Help opens and closes with the keyboard and returns focus to its trigger.
+    const ayuda = pld.getByRole("button", { name: "Ayuda: Comentario", exact: true });
+    await ayuda.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("No copies respuestas completas de SIC ni credenciales.")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("No copies respuestas completas de SIC ni credenciales.")).toBeHidden();
+    await expect(ayuda).toBeFocused();
+    await pld.getByLabel("Resultado", { exact: true }).click();
+    await page.getByRole("option", { name: "Bloqueada", exact: true }).click();
+    await pld.getByLabel("Riesgo", { exact: true }).click();
     await page.getByRole("option", { name: "Alto", exact: true }).click();
-    await page.getByLabel("Metodología y versión utilizadas (pld)", { exact: true }).fill("Metodología PLD E2E versión 1");
-    await page.getByLabel("Fuentes y evidencias revisadas (pld)", { exact: true }).fill("Expediente y fuentes manuales de prueba E2E.");
-    await page.getByLabel("Fundamento reservado (pld)", { exact: true }).fill("Se requiere aclarar información de prueba antes de concluir la revisión manual.");
-    await page.getByRole("button", { name: "Registrar revisión PLD", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Bloqueada para seguimiento · Último de la revisión actual", exact: true })).toBeVisible();
+    await pld.getByLabel("Comentario", { exact: true }).fill("   ");
+    await pld.getByRole("button", { name: "Registrar revisión PLD", exact: true }).click();
+    await expect(pld.getByText("Escribe un comentario que explique por qué la revisión PLD queda Bloqueada.", { exact: true })).toBeVisible();
+    await pld.getByLabel("Comentario", { exact: true }).fill("Aclarar origen de recursos.");
+    await pld.getByRole("button", { name: "Registrar revisión PLD", exact: true }).click();
+    await expect(pld.getByRole("heading", { name: "Bloqueada · Último de la revisión actual", exact: true })).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: testInfo.outputPath("solicitud-revision-desktop.png"), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -95,12 +150,42 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await page.getByRole("button", { name: "Confirmar devolución", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Devuelta para corrección", exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Corregir solicitud", exact: true }).click();
-    await page.getByLabel("Destino del crédito").fill("Compra de herramienta y equipo de taller E2E.");
+    // Touch at 390 px: the help opens with a tap and the form has no horizontal scroll.
+    await expect(page).toHaveURL(/\/solicitudes\/\d+\/edit$/);
+    await expect(page.getByLabel("Fecha estimada de desembolso", { exact: true })).toHaveValue(fechaPersonalizada);
+    const correccion = page.url();
+    const touchContext = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+    try {
+        const touch = await touchContext.newPage();
+        const assertNoTouchConsoleErrors = await failOnConsoleErrors(touch);
+        await login(touch);
+        await touch.goto(correccion);
+        await touch.getByRole("button", { name: "Ayuda: Destino del crédito", exact: true }).tap();
+        await expect(touch.getByText("puedes guardar y enviar la solicitud sin capturarlo", { exact: false })).toBeVisible();
+        expect(await touch.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        await touch.screenshot({ path: testInfo.outputPath("solicitud-destino-ayuda-mobile.png"), animations: "disabled" });
+        assertNoTouchConsoleErrors();
+    } finally {
+        await touchContext.close();
+    }
+    await page.getByLabel("Destino del crédito", { exact: true }).fill("Compra de herramienta y equipo de taller E2E.");
     await page.getByRole("button", { name: "Guardar borrador", exact: true }).click();
+    await expect(page.getByText("Destino: Compra de herramienta y equipo de taller E2E.", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Enviar a revisión", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Revisión 2 conservada", exact: true })).toBeVisible();
     for (const summary of await page.getByText("Últimos 20 dictámenes, del más reciente al más antiguo", { exact: true }).all()) await summary.click();
     await expect(page.getByRole("heading", { name: "Favorable · Histórico; no aplica a la revisión actual", exact: true })).toBeVisible();
+    // A later review shows the previous assessment as read-only background without selecting it.
+    const antecedente = evaluacion.getByRole("complementary", { name: "Antecedente para consulta" });
+    await expect(antecedente.getByRole("heading", { name: "Favorable · Revisión anterior", exact: true })).toBeVisible();
+    await expect(evaluacion.getByRole("combobox", { name: "Resultado", exact: true })).toHaveText("Selecciona un resultado");
+    await expect(pld.getByLabel("Comentario", { exact: true })).toHaveValue("");
+    await expect(pld.getByRole("complementary", { name: "Antecedente para consulta" })).toContainText("Aclarar origen de recursos.");
+    await pld.getByRole("button", { name: "Ayuda: Riesgo", exact: true }).click();
+    await expect(page.getByText("Para concluir sin observaciones debe quedar determinado.", { exact: false })).toBeVisible();
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await pld.screenshot({ path: testInfo.outputPath("dictamen-antecedente-mobile.png"), animations: "disabled" });
     await page.goto("/mi-trabajo");
     await expect(page.locator(`a[href="${detail}"]`).first()).toBeVisible();
     await page.goto(detail);

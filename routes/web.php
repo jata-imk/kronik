@@ -89,6 +89,9 @@ Route::middleware([
     Route::get('cumplimiento', [\App\Http\Controllers\SolicitudController::class, 'index'])->name('cumplimiento.index');
     Route::get('solicitudes/clientes', [\App\Http\Controllers\SolicitudController::class, 'clientes'])->name('solicitudes.clientes');
     Route::get('solicitudes/{solicitud}/responsables', [\App\Http\Controllers\SolicitudController::class, 'responsables'])->name('solicitudes.responsables.index');
+    Route::get('solicitudes/{solicitud}/revisiones/{revision}/clientes/{cliente}/documentos/{tipo}/{documento?}', [ClienteExpedienteController::class, 'documentoSolicitud'])->name('solicitudes.documentos.show');
+    Route::post('solicitudes/{solicitud}/revisiones/{revision}/clientes/{cliente}/documentos/{tipo}/{documento?}', [ClienteDocumentoController::class, 'storeParaSolicitud'])->name('solicitudes.documentos.store');
+    Route::patch('solicitudes/{solicitud}/revisiones/{revision}/clientes/{cliente}/documentos/{tipo}/{documento}', [ClienteDocumentoController::class, 'updateStatusParaSolicitud'])->name('solicitudes.documentos.estado.update');
     Route::get('solicitudes/{solicitud}/paquete', [\App\Http\Controllers\SolicitudPaqueteController::class, 'show'])->name('solicitudes.paquete.show');
     Route::post('solicitudes/{solicitud}/paquete', [\App\Http\Controllers\SolicitudPaqueteController::class, 'store'])->name('solicitudes.paquete.store');
     Route::post('solicitudes/{solicitud}/paquetes/{paquete}/reintentar', [\App\Http\Controllers\SolicitudPaqueteController::class, 'retry'])->name('solicitudes.paquete.retry');
@@ -123,6 +126,7 @@ Route::middleware([
 
     Route::get('clientes/{cliente}/expediente/clientes', [ClienteExpedienteController::class, 'clientes'])->name('clientes.expediente.clientes');
     Route::get('clientes/{cliente}/expediente', [ClienteExpedienteController::class, 'show'])->name('clientes.expediente.show');
+    Route::get('clientes/{cliente}/solicitudes', [\App\Http\Controllers\SolicitudController::class, 'index'])->whereNumber('cliente')->name('clientes.solicitudes.index');
     Route::patch('clientes/{cliente}/expediente/perfil', [ClienteExpedienteController::class, 'updateProfile'])->name('clientes.expediente.perfil.update');
 
     Route::post('clientes/{cliente}/documentos', [ClienteDocumentoController::class, 'store'])->name('clientes.documentos.store');
@@ -236,6 +240,7 @@ Route::middleware([
         Route::get('menubar-items/catalogo', [MenubarItemController::class, 'catalogo'])->name('menubar-items.catalogo');
         Route::post('menubar-items/previsualizacion', [MenubarItemController::class, 'previsualizacion'])->name('menubar-items.previsualizacion');
         Route::get('menubar-items/routes', [MenubarItemController::class, 'availableRoutes'])->name('menubar-items.available-routes');
+        Route::delete('menubar-items/{menubar_item}/pantalla', [MenubarItemController::class, 'quitarPantalla'])->name('menubar-items.quitar-pantalla');
         Route::resource('menubar-items', MenubarItemController::class);
         Route::resource('roles', RoleController::class);
     });

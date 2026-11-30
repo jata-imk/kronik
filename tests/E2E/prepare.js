@@ -1,16 +1,27 @@
 import { execFileSync } from "node:child_process";
-import { closeSync, existsSync, openSync, rmSync, writeFileSync } from "node:fs";
-import { resolve, dirname, basename } from "node:path";
+import { closeSync, existsSync, mkdirSync, openSync, rmSync, writeFileSync } from "node:fs";
+import { resolve, dirname, basename, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 export function e2eEnvironment() {
     const historical = process.env.E2E_HISTORICO_FIXTURES === "true";
+    const checklistDocumental = process.env.E2E_CHECKLIST_DOCUMENTAL === "true";
+    const recorrido = process.env.E2E_RECORRIDO_SOLICITUD === "true";
+    const sicResumen = process.env.E2E_SIC_RESUMEN === "true";
+    const solicitudesCliente = process.env.E2E_SOLICITUDES_CLIENTE === "true";
+    const menubarPantalla = process.env.E2E_MENUBAR_PANTALLA === "true";
+    if (recorrido && (checklistDocumental || process.env.E2E_ORIGINACION_DUAL === "true" || process.env.E2E_BULLET_FIXTURES === "true" || historical)) {
+        throw new Error("Ejecuta el recorrido de solicitud en una base E2E propia, sin otros fixtures de originación.");
+    }
+    if (checklistDocumental && process.env.E2E_ORIGINACION_DUAL === "true") {
+        throw new Error("Ejecuta el checklist documental y el recorrido dual en bases E2E separadas.");
+    }
     if (historical && process.env.E2E_BULLET_FIXTURES === "true") {
         throw new Error("El recorrido histórico usa reloj real: desactiva E2E_BULLET_FIXTURES antes de iniciarlo.");
     }
-    const fresh = historical || process.env.E2E_FRESH_DATABASE === "true";
-    const cycle = historical || process.env.E2E_ORIGINACION_DUAL === "true" || process.env.E2E_BULLET_FIXTURES === "true";
+    const fresh = historical || checklistDocumental || recorrido || sicResumen || solicitudesCliente || menubarPantalla || process.env.E2E_POLITICA_ORIGINACION === "true" || process.env.E2E_FRESH_DATABASE === "true";
+    const cycle = historical || recorrido || sicResumen || process.env.E2E_ORIGINACION_DUAL === "true" || process.env.E2E_BULLET_FIXTURES === "true";
     const localDatabase = fileURLToPath(
         new URL(fresh ? `../../storage/framework/testing/kronik-e2e-${randomUUID()}.sqlite` : "../../storage/framework/testing/kronik-e2e.sqlite", import.meta.url),
     );
@@ -27,6 +38,12 @@ export function e2eEnvironment() {
         E2E_FRESH_DATABASE: fresh ? "true" : "false",
         E2E_BULLET_FIXTURES: process.env.E2E_BULLET_FIXTURES === "true" ? "true" : "false",
         E2E_ORIGINACION_DUAL: process.env.E2E_ORIGINACION_DUAL === "true" ? "true" : "false",
+        E2E_CHECKLIST_DOCUMENTAL: checklistDocumental ? "true" : "false",
+        E2E_POLITICA_ORIGINACION: process.env.E2E_POLITICA_ORIGINACION === "true" ? "true" : "false",
+        E2E_RECORRIDO_SOLICITUD: recorrido ? "true" : "false",
+        E2E_SIC_RESUMEN: sicResumen ? "true" : "false",
+        E2E_SOLICITUDES_CLIENTE: solicitudesCliente ? "true" : "false",
+        E2E_MENUBAR_PANTALLA: menubarPantalla ? "true" : "false",
         ORIGINACION_APROBACIONES_HABILITADAS: cycle ? "true" : "false",
         ORIGINACION_PAQUETES_QA_HABILITADOS: cycle ? "true" : "false",
         ORIGINACION_FIRMAS_QA_HABILITADAS: cycle ? "true" : "false",
@@ -34,8 +51,9 @@ export function e2eEnvironment() {
         ORIGINACION_PAGOS_QA_HABILITADOS: cycle ? "true" : "false",
         ORIGINACION_ANTICIPOS_QA_HABILITADOS: cycle ? "true" : "false",
         E2E_SIC_FIXTURES: process.env.E2E_SIC_FIXTURES === "true" ? "true" : "false",
-        SIC_QA_ESCENARIOS_HABILITADOS: process.env.E2E_SIC_FIXTURES === "true" ? "true" : "false",
-        SIC_QA_HABILITADO: process.env.E2E_SIC_FIXTURES === "true" ? "true" : "false",
+        SIC_QA_ESCENARIOS_HABILITADOS: process.env.E2E_SIC_FIXTURES === "true" || sicResumen ? "true" : "false",
+        SIC_QA_APROBACION_SINTETICA_HABILITADA: sicResumen ? "true" : "false",
+        SIC_QA_HABILITADO: process.env.E2E_SIC_FIXTURES === "true" || sicResumen ? "true" : "false",
         SIC_CA_BUNDLE: "",
         CIRCULO_CREDITO_HOST: "https://services.circulodecredito.com.mx",
         CIRCULO_CREDITO_SANDBOX: "true",
@@ -108,6 +126,13 @@ export function prepareE2eDatabase(environment = e2eEnvironment()) {
     }
 
     const prepend = [];
+    if (environment.E2E_CHECKLIST_DOCUMENTAL === "true" || environment.E2E_RECORRIDO_SOLICITUD === "true") {
+        const storage = environment.DB_DATABASE + ".files";
+        for (const directory of ["app/private", "framework/views", "framework/cache/data", "framework/sessions", "logs"]) {
+            mkdirSync(join(storage, directory), { recursive: true });
+        }
+        environment.LARAVEL_STORAGE_PATH = storage;
+    }
     if (environment.E2E_BULLET_FIXTURES === "true") {
         writeFileSync(resolve(root, "storage/framework/testing/bullet-e2e-clock.txt"), "2027-01-01T12:00:00-06:00\n");
         prepend.push("-d", `auto_prepend_file=${resolve(root, "tests/E2E/support/clock.php")}`);

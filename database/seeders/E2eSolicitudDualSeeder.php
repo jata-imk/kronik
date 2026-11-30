@@ -76,7 +76,6 @@ class E2eSolicitudDualSeeder extends Seeder
             $service->dictaminar($solicitud, ['lock_version' => $index + 1, 'tipo_dictamen' => $tipo,
                 'resultado' => $tipo === 'pld' ? 'sin_observaciones' : 'favorable',
                 ...($tipo === 'pld' ? ['nivel_riesgo' => 'bajo'] : []),
-                'metodologia' => 'Manual sintético E2E versión 1', 'fuentes' => 'Expediente ficticio del escenario dual.',
                 'fundamento' => 'Evidencia revisada solo para probar separación de funciones.'], $admin);
         }
     }

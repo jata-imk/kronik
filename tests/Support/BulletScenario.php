@@ -99,15 +99,14 @@ final class BulletScenario
                 'lock_version' => $solicitud->lock_version, 'tipo_dictamen' => $tipo,
                 'resultado' => $tipo === 'pld' ? 'sin_observaciones' : 'favorable',
                 ...($tipo === 'pld' ? ['nivel_riesgo' => 'bajo'] : []),
-                'fundamento' => 'Revisión sintética del ciclo Bullet.', 'fuentes' => 'Expediente aislado de pruebas.',
-                'metodologia' => 'Fixture Bullet versión 1',
+                'fundamento' => 'Revisión sintética del ciclo Bullet.',
             ], $actor);
         }
 
         return $service->aprobar($solicitud, $solicitud->lock_version, 'Aprobación sintética para comprobar el ciclo Bullet.', $actor);
     }
 
-    public static function formalizar(Solicitud $solicitud, User $actor): SolicitudPaquete
+    public static function formalizar(Solicitud $solicitud, User $actor, bool $aceptar = true): SolicitudPaquete
     {
         $templates = app(DocumentoPlantillaVersionService::class);
         $template = $templates->create(['clave' => 'BUL-'.Str::random(10), 'nombre' => 'Contrato Bullet QA',
@@ -126,6 +125,9 @@ final class BulletScenario
             'lock_version' => $solicitud->fresh()->lock_version, 'fecha_firma' => app(FechaEmpresa::class)->hoy()->toDateString(),
             'idempotency_key' => (string) Str::uuid(), 'confirmacion_qa' => true,
         ], UploadedFile::fake()->createWithContent('firma.pdf', "%PDF-1.4\nFirma sintética ".Str::uuid()."\n%%EOF"), $actor);
+        if (! $aceptar) {
+            return $paquete->fresh();
+        }
         $firmaService->revisar($solicitud->fresh(), $firma, ['lock_version' => $solicitud->fresh()->lock_version,
             'estado_firma' => 'aceptada', 'confirmacion_revision' => true, 'confirmacion_qa' => true], $actor);
 

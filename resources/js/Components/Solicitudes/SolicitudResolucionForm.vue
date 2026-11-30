@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 
 const props = defineProps({ solicitud: Object, can: Object, responsables: Array });
@@ -9,6 +9,15 @@ const opciones = computed(() => [
     ...(props.can.review && ["aprobada", "formalizada"].includes(props.solicitud.estado) ? [{ label: "Devolver para nueva revisión (invalida aprobación y firma vigentes)", value: "devolver" }] : []),
     ...(props.can.cancel && ["borrador", "devuelta", "en_revision", "aprobada", "formalizada"].includes(props.solicitud.estado) ? [{ label: "Cancelar solicitud", value: "cancelar" }] : []),
 ]);
+const tituloRef = ref(null);
+defineExpose({
+    enfocar() {
+        if (!tituloRef.value) return false;
+        tituloRef.value.focus();
+        tituloRef.value.scrollIntoView?.({ block: "start" });
+        return true;
+    },
+});
 function guardar() {
     form.lock_version = props.solicitud.lock_version;
     form.post(route("solicitudes.resolver", props.solicitud.id), { preserveScroll: true, onSuccess: () => form.reset("accion", "motivo") });
@@ -17,7 +26,7 @@ function guardar() {
 
 <template>
     <form v-if="opciones.length" class="space-y-3 rounded border border-surface-200 p-4 dark:border-surface-700" @submit.prevent="guardar">
-        <h2 class="text-lg font-semibold">Devolución o cierre</h2>
+        <h2 ref="tituloRef" tabindex="-1" class="text-lg font-semibold">Devolución o cierre</h2>
         <div class="flex flex-col gap-1"><label for="sol-accion">Acción</label><Select input-id="sol-accion" aria-label="Acción" v-model="form.accion" :options="opciones" option-label="label" option-value="value" placeholder="Selecciona una acción" /></div>
         <template v-if="form.accion">
             <Message severity="warn" :closable="false">{{ form.accion === "devolver" ? "Se conservará la revisión actual. La corrección deberá enviarse nuevamente a revisión." : "Esta acción cerrará la solicitud y no puede deshacerse desde esta pantalla. No elimina el expediente." }}</Message>

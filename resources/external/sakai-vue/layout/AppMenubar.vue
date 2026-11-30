@@ -2,16 +2,21 @@
 import { computed, ref } from "vue";
 import { router, usePage } from "@inertiajs/vue3";
 import MenubarQuickAdd from "@/Components/MenubarQuickAdd.vue";
+import MenubarQuitarPantalla from "@/Components/MenubarQuitarPantalla.vue";
 import MenubarModel from "@/Components/MenubarModel.vue";
 
 const page = usePage();
 const items = computed(() => (page.props.menubarItems ?? []).filter(item => item.kind !== "system"));
 const admin = computed(() => page.props.menubarAdmin);
 const quickAdd = ref(null);
+const removeFromScreen = ref(null);
+// Catalog items (not Inicio/Regresar) on this screen that an editor can detach from it.
+const removable = computed(() => items.value.some(item => String(item.key ?? "").startsWith("item:")));
 const configuration = ref(null);
 const configurationOpen = ref(false);
 const options = computed(() => [
     ...(admin.value?.canCreate ? [{ label: "Agregar acción aquí", command: () => quickAdd.value?.open() }] : []),
+    ...(admin.value?.canUpdate && removable.value ? [{ label: "Quitar de esta pantalla", command: () => removeFromScreen.value?.open() }] : []),
     ...(admin.value?.canRead ? [{ label: "Administrar menú", command: () => router.visit(route("admin.menubar-items.index")) }] : []),
 ]);
 </script>
@@ -31,6 +36,7 @@ const options = computed(() => [
         {{ page.props.menubarEstado.message }} <Button label="Reintentar" text size="small" severity="secondary" @click="router.reload({ only: ['menubarItems', 'menubarEstado', 'menubarAdmin', 'auth'] })" />
     </div>
     <MenubarQuickAdd ref="quickAdd" />
+    <MenubarQuitarPantalla v-if="admin?.canUpdate" ref="removeFromScreen" />
 </template>
 
 <style scoped>

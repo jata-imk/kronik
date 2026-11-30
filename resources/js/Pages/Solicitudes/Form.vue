@@ -1,6 +1,8 @@
 <script setup>
+import FieldHelp from "@/Components/FieldHelp.vue";
 import OriginacionAyuda from "@/Components/Products/OriginacionAyuda.vue";
 import PageHeader from "@/Components/PageHeader.vue";
+import SolicitudRecorrido from "@/Components/Solicitudes/SolicitudRecorrido.vue";
 import { Link } from "@inertiajs/vue3";
 import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 import AppLayout from "@sakai-vue/layout/AppLayout.vue";
@@ -9,7 +11,7 @@ import { computed, ref, watch } from "vue";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
 import "../../../css/originacion.css";
 
-const props = defineProps({ solicitud: { type: Object, default: null }, productos: Array, capacidadesCredito: { type: Object, required: true }, clienteInicial: { type: Object, default: null } });
+const props = defineProps({ solicitud: { type: Object, default: null }, productos: Array, capacidadesCredito: { type: Object, required: true }, clienteInicial: { type: Object, default: null }, fechaEstimadaInicial: { type: String, default: "" }, recorrido: { type: Object, default: null } });
 const selectedClient = ref(props.clienteInicial ? { ...props.clienteInicial, label: [props.clienteInicial.primer_nombre, props.clienteInicial.apellido_paterno, props.clienteInicial.apellido_materno].filter(Boolean).join(" ") } : null);
 const suggestions = ref([]);
 const searchError = ref("");
@@ -24,7 +26,7 @@ const form = useForm({
     periodicidad: props.solicitud?.periodicidad ?? null,
     metodo: props.solicitud?.metodo ?? null,
     destino: props.solicitud?.destino ?? "",
-    fecha_estimada: props.solicitud?.fecha_estimada ?? "",
+    fecha_estimada: props.solicitud ? (props.solicitud.fecha_estimada ?? "") : (props.fechaEstimadaInicial || ""),
 });
 const productos = computed(() => props.productos.map((p) => ({ ...p, label: `${p.producto.nombre} — versión ${p.numero}` })));
 const selectedProduct = computed(() => props.productos.find((p) => p.id === form.producto_version_id));
@@ -78,7 +80,7 @@ function save() {
 
 <template>
     <AppLayout :title="solicitud ? 'Editar borrador' : 'Nueva solicitud'">
-        <template #card-header><PageHeader eyebrow="Operación · Captura" :title="solicitud ? `Editar ${solicitud.folio ?? `SOL-${solicitud.id}`}` : 'Nueva solicitud'" description="Relaciona un cliente y un producto para comenzar su evaluación." /></template>
+        <template #card-header><PageHeader eyebrow="Operación · Captura" :title="solicitud ? `Editar ${solicitud.folio ?? `SOL-${solicitud.id}`}` : 'Nueva solicitud'" description="Relaciona un cliente y un producto para comenzar su evaluación."><SolicitudRecorrido v-if="recorrido" :recorrido="recorrido" /></PageHeader></template>
         <template #card-content>
             <form class="originacion-content originacion-captura space-y-5 p-4 md:p-6" @submit.prevent="save">
                 <Message severity="info" :closable="false">Solo se muestran clientes de tu sucursal activa. Guarda un borrador con el cliente y completa las condiciones después. Evaluación y PLD se habilitan al enviar a revisión, no al guardar.</Message>
@@ -106,9 +108,23 @@ function save() {
                     <div class="flex flex-col gap-1"><label for="sol-periodicidad">{{ bullet ? "Frecuencia para definir duración" : "Periodicidad" }}</label><Select input-id="sol-periodicidad" aria-label="Periodicidad" v-model="form.periodicidad" :disabled="!periodicidades.length" :options="periodicidades" option-label="label" option-value="value" /><small>{{ ayuda(periodicidades, form.periodicidad) || "Selecciona la frecuencia de pagos del producto." }}</small></div>
                     <div class="flex flex-col gap-1"><label for="sol-plazo">{{ bullet ? "Número de periodos hasta vencer el capital" : "Número de pagos" }}</label><InputText id="sol-plazo" v-model="form.plazo" :disabled="!selectedProduct" inputmode="numeric" maxlength="3" /><small>{{ bullet ? "Define la duración, no el número de abonos de capital. El capital vence al final." : "Cantidad de pagos, no días. Debe estar dentro del plazo permitido por el producto." }}</small><small v-if="politicaBullet">{{ politicaBullet.label }}. {{ politicaBullet.ayuda }}</small></div>
                     <div class="flex flex-col gap-1"><label for="sol-metodo">Amortización</label><Select input-id="sol-metodo" aria-label="Amortización" v-model="form.metodo" :disabled="!metodos.length" :options="metodos" option-label="label" option-value="value" /><small>{{ ayuda(metodos, form.metodo) || "Selecciona un método autorizado por esta versión." }}</small></div>
-                    <div class="flex flex-col gap-1"><label for="sol-fecha">Fecha estimada de desembolso</label><input id="sol-fecha" type="date" v-model="form.fecha_estimada" class="rounded border border-surface-300 bg-surface-0 p-2 text-surface-900 dark:bg-surface-900 dark:text-surface-0" /><small>Es la fecha efectiva del escenario y debe respetar la vigencia de la versión. Puede ser pasada en QA para reconstruir pagos cronológicos; no programa una transferencia ni cambia la fecha real de captura.</small></div>
+                    <div class="flex flex-col gap-1">
+                        <label for="sol-fecha">Fecha estimada de desembolso</label>
+                        <InputText id="sol-fecha" v-model="form.fecha_estimada" type="date" :invalid="!!form.errors.fecha_estimada" :aria-invalid="form.errors.fecha_estimada ? 'true' : undefined" :aria-describedby="form.errors.fecha_estimada ? 'sol-fecha-ayuda sol-fecha-error' : 'sol-fecha-ayuda'" fluid />
+                        <small id="sol-fecha-ayuda">En solicitudes nuevas se propone la fecha de hoy según la zona horaria de la empresa; puedes editarla respetando la vigencia de la versión. Puede ser pasada en QA para reconstruir pagos cronológicos; no programa una transferencia ni cambia la fecha real de captura.</small>
+                        <small v-if="form.errors.fecha_estimada" id="sol-fecha-error" class="text-red-600 dark:text-red-400">{{ form.errors.fecha_estimada }}</small>
+                    </div>
                 </div>
-                <div class="flex flex-col gap-1"><label for="sol-destino">Destino del crédito</label><Textarea id="sol-destino" v-model="form.destino" rows="3" maxlength="2000" /><small>Explica para qué se utilizarán los recursos, por ejemplo: compra de herramientas para el taller.</small></div>
+                <div class="flex flex-col gap-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label for="sol-destino">Destino del crédito</label>
+                        <span id="sol-destino-opcional" class="rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-600 dark:bg-surface-800 dark:text-surface-300">Opcional</span>
+                        <FieldHelp title="Destino del crédito" description="Dato complementario: puedes guardar y enviar la solicitud sin capturarlo. Si lo escribes, queda conservado en la revisión que envíes." example="Compra de herramientas para el taller." />
+                    </div>
+                    <Textarea id="sol-destino" v-model="form.destino" rows="3" maxlength="2000" :invalid="!!form.errors.destino" :aria-invalid="form.errors.destino ? 'true' : undefined" :aria-describedby="form.errors.destino ? 'sol-destino-opcional sol-destino-ayuda sol-destino-error' : 'sol-destino-opcional sol-destino-ayuda'" />
+                    <small id="sol-destino-ayuda">Explica para qué se utilizarán los recursos. Máximo 2000 caracteres.</small>
+                    <small v-if="form.errors.destino" id="sol-destino-error" class="text-red-600 dark:text-red-400">{{ form.errors.destino }}</small>
+                </div>
                 <div class="flex items-center gap-4"><Button type="submit" v-empresa-operacion="'capturar'" label="Guardar borrador" :loading="form.processing" /><Link :href="solicitud ? route('solicitudes.show', solicitud.id) : route('solicitudes.index')" class="text-primary underline">Volver</Link></div>
             </form>
         </template>

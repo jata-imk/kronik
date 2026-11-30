@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\MenubarItemRequest;
+use App\Http\Requests\QuitarMenubarPantallaRequest;
 use App\Models\MenubarItem;
 use App\Models\Module;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +21,7 @@ class MenubarItemController extends Controller implements HasMiddleware
         return [
             new Middleware('permission:read menubar-items', only: ['index', 'show', 'availableRoutes']),
             new Middleware('permission:create menubar-items', only: ['create', 'store']),
-            new Middleware('permission:update menubar-items', only: ['edit', 'update']),
+            new Middleware('permission:update menubar-items', only: ['edit', 'update', 'quitarPantalla']),
             new Middleware('permission:delete menubar-items', only: ['destroy']),
         ];
     }
@@ -102,6 +103,16 @@ class MenubarItemController extends Controller implements HasMiddleware
         app(\App\Services\MenubarItemService::class)->guardar($menubarItem, $request->validated(), $request->user());
 
         return redirect()->back()->with('success', 'Item actualizado');
+    }
+
+    /** Removes the current screen from one item's shared activations, from the contextual menu. */
+    public function quitarPantalla(QuitarMenubarPantallaRequest $request, MenubarItem $menubarItem)
+    {
+        $item = app(\App\Services\MenubarItemService::class)->quitarDePantalla($menubarItem, $request->validated('screen'), $request->user());
+
+        // Merge so other flash entries (e.g. Jetstream banners) survive.
+        return redirect()->back()->with('flash', [...(array) $request->session()->get('flash', []),
+            'menubarPantalla' => ['message' => sprintf('«%s» se quitó de esta pantalla para todos los usuarios.', $item->label)]]);
     }
 
     public function destroy(MenubarItem $menubarItem)

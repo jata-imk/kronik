@@ -4,19 +4,51 @@ import PageHeader from "@/Components/PageHeader.vue";
 import { Link, router } from "@inertiajs/vue3";
 import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 import AppLayout from "@sakai-vue/layout/AppLayout.vue";
-import { computed, ref } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { solicitudEstados, solicitudEditable } from "@/Utils/solicitudEstados";
 import SolicitudResolucionForm from "@/Components/Solicitudes/SolicitudResolucionForm.vue";
 import SolicitudDictamenPanel from "@/Components/Solicitudes/SolicitudDictamenPanel.vue";
 import SolicitudAprobacion from "@/Components/Solicitudes/SolicitudAprobacion.vue";
+import SolicitudRecorrido from "@/Components/Solicitudes/SolicitudRecorrido.vue";
 import "../../../css/originacion.css";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
-const props = defineProps({ solicitud: Object, creditoId: Number, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, aprobacionVencida: Boolean });
+const props = defineProps({ solicitud: Object, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
+const estadoSolicitud = ref(null);
+const checklist = ref(null);
+const evaluacionPanel = ref(null);
+const pldPanel = ref(null);
+const resolucionForm = ref(null);
+const envioBoton = ref(null);
+const resolucionesTitulo = ref(null);
+const revisionTitulo = ref(null);
+const enfocarElemento = (el) => { if (!el) return false; el.focus(); el.scrollIntoView?.({ block: "start", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return true; };
+// Sections reachable from the stepper (?enfocar=… or in-page anchors); falls back to the status heading.
+const destinos = {
+    estado: () => enfocarElemento(estadoSolicitud.value),
+    envio: () => enfocarElemento(envioBoton.value?.$el ?? envioBoton.value),
+    requisitos: () => checklist.value?.enfocar() ?? false,
+    evaluacion: () => evaluacionPanel.value?.enfocar() ?? false,
+    pld: () => pldPanel.value?.enfocar() ?? false,
+    resolucion: () => resolucionForm.value?.enfocar() ?? false,
+    resoluciones: () => enfocarElemento(resolucionesTitulo.value),
+    revision: () => enfocarElemento(revisionTitulo.value),
+};
+async function irA(seccion) {
+    await nextTick();
+    if (!destinos[seccion]?.()) enfocarElemento(estadoSolicitud.value);
+}
+watch([() => props.enfocar, estadoSolicitud], ([seccion, estado]) => {
+    if (seccion && estado) irA(seccion);
+}, { flush: "post" });
 const envio = useForm({ lock_version: props.solicitud.lock_version });
 const assignment = useForm({ lock_version: props.solicitud.lock_version, responsable_id: props.solicitud.responsable_id });
 const choices = useOpcionesRemotas(() => [...(props.responsables ?? []), ...(props.solicitud.responsable ? [props.solicitud.responsable] : [])], () => route("solicitudes.responsables.index", props.solicitud.id), () => assignment.responsable_id);
-const campos = { producto_version_id: "Producto y versión", monto: "Monto", plazo: "Número de pagos", periodicidad: "Periodicidad", metodo: "Amortización", destino: "Destino", fecha_estimada: "Fecha estimada" };
-const completos = computed(() => Object.keys(campos).filter((k) => props.solicitud[k] !== null && props.solicitud[k] !== "").length);
+// Required capture only: destino is optional and shown with the conditions when present.
+const campos = { producto_version_id: "Producto y versión", monto: "Monto", plazo: "Número de pagos", periodicidad: "Periodicidad", metodo: "Amortización", fecha_estimada: "Fecha estimada" };
+const totalCampos = Object.keys(campos).length;
+// Mirrors SolicitudService::REQUERIDOS_ENVIO and Laravel's blank(); the server remains authoritative on submit.
+const capturado = (valor) => valor !== null && valor !== undefined && String(valor).trim() !== "";
+const completos = computed(() => Object.keys(campos).filter((k) => capturado(props.solicitud[k])).length);
 const actualizando = ref(false);
 const actualizacion = ref("");
 function actualizar() {
@@ -45,26 +77,22 @@ function asignar() {
         <template #card-header>
             <PageHeader eyebrow="Operación · Originación" :title="`Solicitud ${solicitud.folio ?? `SOL-${solicitud.id}`}`" :description="`${solicitud.cliente.primer_nombre} ${solicitud.cliente.apellido_paterno} · ${solicitud.sucursal.nombre}`">
                 <template #actions><Link :href="route('solicitudes.index')" class="text-primary underline">Volver a solicitudes</Link></template>
+                <SolicitudRecorrido v-if="recorrido" :recorrido="recorrido" @enfocar="irA" />
             </PageHeader>
         </template>
         <template #card-content>
             <Message v-if="solicitud.folio_historico" severity="info" :closable="false">Folio asignado posteriormente. Los documentos y evidencias históricos conservan su contenido original.</Message>
             <div class="originacion-content space-y-6 p-4 md:p-6">
-                <Message severity="info" :closable="false">{{ solicitudEditable(solicitud.estado) ? 'Siguiente paso: completa la captura y envía a revisión. Guardar el borrador todavía no habilita Evaluación ni PLD.' : solicitudEstados[solicitud.estado]?.siguiente }}</Message>
-                <Message v-if="aprobacionVencida" severity="warn" :closable="false">La aprobación venció. Devuelve y reenvía para obtener nuevos dictámenes y resolución antes de formalizar.</Message>
                 <section class="rounded border border-surface-200 p-4 dark:border-surface-700">
-                    <h2 class="text-lg font-semibold">{{ solicitudEstados[solicitud.estado]?.label }}</h2>
+                    <h2 ref="estadoSolicitud" tabindex="-1" class="text-lg font-semibold">{{ solicitudEstados[solicitud.estado]?.label }}</h2>
                     <p>Responsable: {{ solicitud.responsable.name }}</p>
-                    <p>Siguiente paso: {{ solicitudEstados[solicitud.estado]?.siguiente }}</p>
-                    <p class="mt-3">Captura: {{ completos }}/7 datos. No representa avance de aprobación.</p>
-                    <ul class="mt-3 grid gap-2 md:grid-cols-2"><li v-for="(label, field) in campos" :key="field" class="flex items-center gap-2"><i :class="solicitud[field] !== null && solicitud[field] !== '' ? 'pi pi-check-circle text-green-600' : 'pi pi-clock text-amber-600'" aria-hidden="true" /><span><span class="sr-only">{{ solicitud[field] !== null && solicitud[field] !== '' ? 'Completo:' : 'Pendiente:' }}</span> {{ label }}</span></li></ul>
+                    <p class="mt-3">Captura: {{ completos }}/{{ totalCampos }} datos obligatorios. No representa avance de aprobación.</p>
+                    <ul class="mt-3 grid gap-2 md:grid-cols-2"><li v-for="(label, field) in campos" :key="field" class="flex items-center gap-2"><i :class="capturado(solicitud[field]) ? 'pi pi-check-circle text-green-600' : 'pi pi-clock text-amber-600'" aria-hidden="true" /><span><span class="sr-only">{{ capturado(solicitud[field]) ? 'Completo:' : 'Pendiente:' }}</span> {{ label }}</span></li></ul>
                 </section>
                 <div class="flex flex-wrap gap-4">
-                    <Link v-if="creditoId" :href="route('creditos.show', creditoId)" class="rounded-lg bg-primary px-4 py-2 font-semibold text-primary-contrast"><i class="pi pi-wallet mr-2" />Abrir crédito CR-{{ creditoId }}</Link>
-                    <Link v-else-if="can.desembolso && solicitud.estado === 'formalizada'" :href="route('solicitudes.desembolso.create', solicitud.id)" class="rounded-lg bg-primary px-4 py-2 font-semibold text-primary-contrast"><i class="pi pi-send mr-2" aria-hidden="true" />Registrar desembolso QA</Link>
                     <Link v-if="can.paquete" :href="route('solicitudes.paquete.show', solicitud.id)" class="text-primary underline"><i class="pi pi-file-pdf mr-2" aria-hidden="true" />Contrato y tabla de pagos</Link>
                     <Link :href="route('clientes.expediente.show', solicitud.cliente_id)" class="text-primary underline">Expediente y documentos del cliente</Link>
-                    <Link v-if="can.sic" :href="route('clientes.historial-crediticio.show', solicitud.cliente_id)" class="text-primary underline">Historial SIC</Link>
+                    <Link v-if="can.sic" :href="route('clientes.historial-crediticio.show', { cliente: solicitud.cliente_id, solicitud: solicitud.id })" class="text-primary underline">Historial SIC</Link>
                     <Link v-if="can.politica && solicitud.producto_version_id" :href="route('originacion-politicas.show', solicitud.producto_version_id)" class="text-primary underline">Configurar política de originación</Link>
                     <Link v-if="can.update && solicitudEditable(solicitud.estado)" :href="route('solicitudes.edit', solicitud.id)" class="text-primary underline">{{ solicitud.estado === 'devuelta' ? 'Corregir solicitud' : 'Editar solicitud' }}</Link>
                 </div>
@@ -72,11 +100,13 @@ function asignar() {
                     <h2 class="text-lg font-semibold">Condiciones solicitadas</h2>
                     <p>Producto: {{ solicitud.producto_version?.producto?.nombre ?? "Pendiente" }} · Monto: {{ solicitud.monto == null ? "Pendiente" : money(solicitud.monto) }} MXN</p>
                     <p>{{ solicitud.plazo ?? "—" }} pagos · {{ solicitud.periodicidad ?? "Periodicidad pendiente" }} · Fecha estimada: {{ solicitud.fecha_estimada ?? "Pendiente" }}</p>
-                    <p class="whitespace-pre-wrap">{{ solicitud.destino }}</p>
+                    <p v-if="solicitud.destino" class="whitespace-pre-wrap">Destino: {{ solicitud.destino }}</p>
                 </section>
                 <section v-if="can.update && solicitudEditable(solicitud.estado)">
                     <Message v-for="(error, key) in envio.errors" :key="key" severity="error" :closable="false">{{ error }}</Message>
-                    <Button v-empresa-operacion="'originar'" label="Enviar a revisión" :loading="envio.processing" @click="enviar" />
+                    <Message v-if="originacion?.estado === 'pendiente' && originacion.version_retirada" severity="warn" :closable="false" class="mb-3">La versión del producto está retirada y no admite una política nueva. Corrige la solicitud para elegir una versión vigente antes de enviarla.</Message>
+                    <Message v-else-if="originacion?.estado === 'pendiente'" severity="warn" :closable="false" class="mb-3">Este producto aún no tiene política de originación. Puedes enviar, pero después de configurarla habrá que devolver y reenviar la solicitud para incorporar la política a una nueva revisión antes de aprobar.</Message>
+                    <Button ref="envioBoton" v-empresa-operacion="'originar'" label="Enviar a revisión" :loading="envio.processing" @click="enviar" />
                     <p class="mt-2 text-sm">Al enviar se congela la revisión y se validan las condiciones contra el producto vigente. No genera consultas SIC ni movimientos monetarios.</p>
                 </section>
                 <form v-if="can.assign && !['rechazada', 'cancelada'].includes(solicitud.estado)" class="flex flex-wrap items-end gap-3 rounded-2xl border border-surface-200 p-4 dark:border-surface-700" @submit.prevent="asignar">
@@ -85,13 +115,13 @@ function asignar() {
                     <Message v-for="(error, key) in assignment.errors" :key="key" severity="error" :closable="false">{{ error }}</Message>
                 </form>
                 <div class="originacion-dictamenes grid items-start gap-4 xl:grid-cols-2">
-                    <SolicitudDictamenPanel v-if="dictamenes.evaluacion !== null" tipo="evaluacion" :solicitud="solicitud" :registros="dictamenes.evaluacion" :puede-registrar="can.evaluate" />
-                    <SolicitudDictamenPanel v-if="dictamenes.pld !== null" tipo="pld" :solicitud="solicitud" :registros="dictamenes.pld" :puede-registrar="can.compliance" />
+                    <SolicitudDictamenPanel v-if="dictamenes.evaluacion !== null" ref="evaluacionPanel" tipo="evaluacion" :solicitud="solicitud" :registros="dictamenes.evaluacion" :puede-registrar="can.evaluate" :instrucciones="aprobacion?.politica?.condiciones?.criterio_capacidad ?? ''" />
+                    <SolicitudDictamenPanel v-if="dictamenes.pld !== null" ref="pldPanel" tipo="pld" :solicitud="solicitud" :registros="dictamenes.pld" :puede-registrar="can.compliance" />
                 </div>
-                <SolicitudAprobacion :solicitud="solicitud" :estado="aprobacion" :puede-aprobar="can.approve" />
-                <SolicitudResolucionForm :solicitud="solicitud" :can="can" :responsables="responsables" />
+                <SolicitudAprobacion ref="checklist" :solicitud="solicitud" :estado="aprobacion" :puede-aprobar="can.approve" />
+                <SolicitudResolucionForm ref="resolucionForm" :solicitud="solicitud" :can="can" :responsables="responsables" />
                 <section v-if="resoluciones.length">
-                    <h2 class="text-lg font-semibold">Resoluciones recientes</h2>
+                    <h2 ref="resolucionesTitulo" tabindex="-1" class="text-lg font-semibold">Resoluciones recientes</h2>
                     <p class="text-sm">Últimas 30 operaciones. Las revisiones anteriores se conservan aunque corrijas la captura.</p>
                     <article v-for="item in resoluciones" :key="item.id" class="mt-3 border-l-2 pl-3">
                         <p>{{ { devolver: 'Devolución', rechazar: 'Rechazo', cancelar: 'Cancelación', aprobar: 'Aprobación' }[item.accion] }} · {{ item.actor.name }} · {{ new Date(item.created_at).toLocaleString('es-MX') }}</p>
@@ -100,7 +130,7 @@ function asignar() {
                     </article>
                 </section>
                 <section v-if="revision">
-                    <h2 class="text-lg font-semibold">Revisión {{ revision.numero }} conservada</h2>
+                    <h2 ref="revisionTitulo" tabindex="-1" class="text-lg font-semibold">Revisión {{ revision.numero }} conservada</h2>
                     <p class="break-all text-sm">Huella: {{ revision.snapshot_hash }}</p>
                     <p>La simulación guardada es informativa y no incluye IVA. No es contrato ni saldo real.</p>
                     <DataTable :value="revision.snapshot.simulacion_informativa.tabla" scrollable paginator :rows="10">
