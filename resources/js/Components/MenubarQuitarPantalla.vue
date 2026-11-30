@@ -18,6 +18,11 @@ const currentScreen = computed(
 let controller = null;
 let revision = 0;
 
+/** Leaf actions shown under a group: they are what keeps the group visible. */
+const acciones = (items) =>
+    (items ?? []).flatMap((item) =>
+        item.items?.length ? acciones(item.items) : [item.label],
+    );
 /** Catalog items shown on this screen (groups and actions), labelled with their group path. */
 const options = computed(() => {
     const result = [];
@@ -30,7 +35,14 @@ const options = computed(() => {
             // Listbox exposes the label as the accessible name, so the group marker belongs in it.
             const label =
                 [...path, item.label].join(" › ") + (group ? " (grupo)" : "");
-            if (id) result.push({ value: id, label, group });
+            if (id)
+                result.push({
+                    value: id,
+                    label,
+                    group,
+                    nombre: item.label,
+                    acciones: group ? acciones(item.items) : [],
+                });
             walk(item.items, id ? [...path, item.label] : path);
         }
     };
@@ -78,7 +90,7 @@ function open() {
     loadScreenLabel(revision);
 }
 function submit() {
-    if (!chosen.value || form.processing) return;
+    if (!chosen.value || chosen.value.group || form.processing) return;
     const current = revision;
     form.screen = currentScreen.value;
     form.delete(
@@ -102,13 +114,6 @@ function submit() {
                     detail: result?.message,
                     life: 4000,
                 });
-                if (result?.aviso)
-                    toast.add({
-                        severity: "warn",
-                        summary: "El grupo sigue visible",
-                        detail: result.aviso,
-                        life: 12000,
-                    });
                 close();
             },
             onError: () => {
@@ -163,9 +168,10 @@ defineExpose({ open, options });
                 </template>
                 <template #empty>No hay elementos del menú en esta pantalla.</template>
             </Listbox>
-            <p v-if="chosen?.group" class="m-0 text-xs">
-                Un grupo sigue visible mientras contenga elementos asignados a esta pantalla.
-            </p>
+            <Message v-if="chosen?.group" severity="info" :closable="false" data-testid="menubar-quitar-grupo">
+                «{{ chosen.nombre }}» es un grupo: aparece en esta pantalla mientras contenga
+                elementos asignados aquí ({{ chosen.acciones.map(label => `«${label}»`).join(", ") }}). Quítalos para ocultarlo.
+            </Message>
             <Message v-if="form.errors.screen" severity="error" :closable="false" role="alert">{{ form.errors.screen }}</Message>
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <Link v-if="canRead" :href="route('admin.menubar-items.index')" class="k-quitar-enlace text-sm underline">Administrar menú</Link>
@@ -173,7 +179,7 @@ defineExpose({ open, options });
                 <div class="flex flex-wrap gap-2">
                     <Button type="button" label="Cancelar" severity="secondary" text class="k-quitar-boton" @click="close" />
                     <Button type="submit" label="Quitar de esta pantalla" severity="danger" class="k-quitar-boton"
-                        :disabled="!chosen || form.processing" :loading="form.processing" />
+                        :disabled="!chosen || chosen.group || form.processing" :loading="form.processing" />
                 </div>
             </div>
         </form>

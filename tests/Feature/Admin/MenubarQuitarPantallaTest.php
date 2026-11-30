@@ -57,7 +57,6 @@ test('quita solo la pantalla actual y conserva la otra para todos los usuarios',
 
     quitar($item)->assertRedirect(route('clientes.index'))->assertSessionHas('flash.menubarPantalla.message',
         '«Acción compartida» se quitó de esta pantalla para todos los usuarios.');
-    expect(session('flash.menubarPantalla.aviso'))->toBeNull();
 
     expect(MenubarItemModule::where('menubar_item_id', $item->id)->sole()->routes)->toBe(['clientes.show']);
     $otro = actingAsSuperAdmin();
@@ -76,27 +75,30 @@ test('la última asociación deja el elemento sin asignación sin borrarlo', fun
         ->and(labelsEn($this->get(route('clientes.index'))))->not->toContain('Acción compartida');
 });
 
-test('un grupo con un descendiente asignado se quita pero explica por qué sigue visible', function () {
-    $grupo = pantallaItem($this->module, ['clientes.index', 'clientes.show'], ['label' => 'Grupo compartido', 'type' => 'menu', 'value' => null]);
+test('un grupo visible por un descendiente asignado explica el motivo sin cambios ni auditoría', function (bool $activacionPropia) {
+    $grupo = pantallaItem($this->module, $activacionPropia ? ['clientes.index', 'clientes.show'] : ['clientes.show'],
+        ['label' => 'Grupo compartido', 'type' => 'menu', 'value' => null]);
     $subgrupo = pantallaItem($this->module, [], ['label' => 'Subgrupo', 'type' => 'menu', 'value' => null, 'parent_id' => $grupo->id]);
     pantallaItem($this->module, ['clientes.index'], ['label' => 'Acción hija', 'parent_id' => $subgrupo->id]);
-
-    quitar($grupo)->assertRedirect()->assertSessionHas('flash.menubarPantalla.aviso',
-        '«Grupo compartido» sigue visible en esta pantalla porque contiene elementos asignados aquí («Acción hija»). Quítalos también para ocultar el grupo.');
-
-    expect(MenubarItemModule::where('menubar_item_id', $grupo->id)->sole()->routes)->toBe(['clientes.show'])
-        ->and(labelsEn($this->get(route('clientes.index'))))->toContain('Grupo compartido', 'Acción hija');
-});
-
-test('un grupo visible solo por sus descendientes explica el motivo sin cambios ni auditoría', function () {
-    $grupo = pantallaItem($this->module, ['clientes.show'], ['label' => 'Grupo compartido', 'type' => 'menu', 'value' => null]);
-    pantallaItem($this->module, ['clientes.index'], ['label' => 'Acción hija', 'parent_id' => $grupo->id]);
+    $routes = MenubarItemModule::where('menubar_item_id', $grupo->id)->sole()->routes;
     $before = Activity::count();
 
-    quitar($grupo)->assertSessionHasErrors(['screen' => '«Grupo compartido» no está asignado a esta pantalla: aparece porque contiene elementos asignados aquí («Acción hija»). Quítalos para ocultar el grupo.']);
+    quitar($grupo)->assertSessionHasErrors(['screen' => '«Grupo compartido» es un grupo: aparece en esta pantalla mientras contenga elementos asignados aquí («Acción hija»). Quítalos para ocultarlo.']);
 
-    expect(MenubarItemModule::where('menubar_item_id', $grupo->id)->sole()->routes)->toBe(['clientes.show'])
-        ->and(Activity::count())->toBe($before);
+    expect(MenubarItemModule::where('menubar_item_id', $grupo->id)->sole()->routes)->toBe($routes)
+        ->and(Activity::count())->toBe($before)
+        ->and(labelsEn($this->get(route('clientes.index'))))->toContain('Grupo compartido', 'Acción hija');
+})->with(['con activación propia' => true, 'solo por descendientes' => false]);
+
+test('quitar la acción descendiente oculta el grupo sin tocar su configuración', function () {
+    $grupo = pantallaItem($this->module, [], ['label' => 'Grupo compartido', 'type' => 'menu', 'value' => null]);
+    $hija = pantallaItem($this->module, ['clientes.index', 'clientes.show'], ['label' => 'Acción hija', 'parent_id' => $grupo->id]);
+
+    quitar($hija)->assertRedirect();
+
+    expect(labelsEn($this->get(route('clientes.index'))))->not->toContain('Grupo compartido')
+        ->and(labelsEn($this->get(route('clientes.show', $this->cliente))))->toContain('Grupo compartido', 'Acción hija')
+        ->and(MenubarItem::find($grupo->id))->not->toBeNull();
 });
 
 test('un elemento que ya no está en la pantalla responde en español sin auditar', function () {
@@ -154,7 +156,8 @@ test('audita una modificación con actor, sujeto y campos cambiados sin datos de
     $item = pantallaItem($this->module, ['clientes.index', 'clientes.show']);
     setPermissionsTeamId(987654);
 
-    quitar($item)->assertRedirect();
+    $this->withSession(['flash' => ['banner' => 'Aviso previo']]);
+    quitar($item)->assertRedirect()->assertSessionHas('flash.banner', 'Aviso previo');
 
     $activity = Activity::where('event', 'menubar_item.updated')->sole();
     expect($activity->causer_id)->toBe($this->actor->id)

@@ -77,8 +77,8 @@ npm run test:e2e -- solicitudes-cliente.spec.js --output=test-results-solicitude
 ```
 
 «Quitar de esta pantalla» usa otra base nueva con un elemento en dos pantallas,
-uno en una sola, un grupo con asociación propia y un descendiente, y un perfil de
-consulta del menú:
+uno en una sola, un grupo con asociación propia y una acción descendiente, y un
+perfil de consulta del menú:
 
 ```powershell
 $env:E2E_MENUBAR_PANTALLA = 'true'
@@ -118,8 +118,8 @@ de cada commit se registran en la [nota de la tarea](../agent-notes/menubar-usab
 7. Con permiso de actualización, usa Configurar → Quitar de esta pantalla en un
    elemento asignado a dos pantallas: desaparece aquí y sigue en la otra, también
    para otro usuario. Repite con la última asociación (queda sin asignación en
-   Administrar menú) y con un grupo que conserva un descendiente asignado (aviso
-   con sus nombres). Recorre el diálogo con teclado y en 390 px; con un perfil de
+   Administrar menú) y con un grupo: el diálogo nombra la acción que lo mantiene
+   visible y no permite confirmar; al quitar esa acción, el grupo desaparece. Recorre el diálogo con teclado y en 390 px; con un perfil de
    consulta del menú la opción no aparece y la petición directa responde 403.
 8. Comprueba vacío, carga, fallo con Reintentar, validación española y cancelación
    de respuestas tardías. En el sidebar, conserva expansión manual, acordeón,

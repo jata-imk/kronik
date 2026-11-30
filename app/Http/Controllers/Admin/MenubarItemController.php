@@ -108,12 +108,11 @@ class MenubarItemController extends Controller implements HasMiddleware
     /** Removes the current screen from one item's shared activations, from the contextual menu. */
     public function quitarPantalla(QuitarMenubarPantallaRequest $request, MenubarItem $menubarItem)
     {
-        $result = app(\App\Services\MenubarItemService::class)->quitarDePantalla($menubarItem, $request->validated('screen'), $request->user());
+        $item = app(\App\Services\MenubarItemService::class)->quitarDePantalla($menubarItem, $request->validated('screen'), $request->user());
 
-        return redirect()->back()->with('flash', ['menubarPantalla' => [
-            'message' => sprintf('«%s» se quitó de esta pantalla para todos los usuarios.', $result['label']),
-            'aviso' => $result['aviso'],
-        ]]);
+        // Merge so other flash entries (e.g. Jetstream banners) survive.
+        return redirect()->back()->with('flash', [...(array) $request->session()->get('flash', []),
+            'menubarPantalla' => ['message' => sprintf('«%s» se quitó de esta pantalla para todos los usuarios.', $item->label)]]);
     }
 
     public function destroy(MenubarItem $menubarItem)

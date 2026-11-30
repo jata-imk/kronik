@@ -103,7 +103,7 @@ permisos separados y auditoría transaccional en `MenubarItemService`.
 | `GET /admin/menubar-items/catalogo` | Devuelve `acciones`, `pantallas`, `grupos`. Lectura o gestión; los grupos guardados solo se incluyen con lectura. |
 | `POST /admin/menubar-items/previsualizacion` | Recibe `screen`, `selected_item_id` opcional y `draft` opcional con campos CRUD. Lectura y, para borrador, creación/actualización. Devuelve `items`, `message`; no persiste ni ejecuta destinos. |
 | `GET /admin/menubar-items/routes` | Compatibilidad avanzada: nombres de rutas GET; requiere lectura. |
-| `DELETE /admin/menubar-items/{id}/pantalla` | Recibe `screen` (ruta completa de la pantalla actual). Requiere `update menubar-items`. Quita solo esa pantalla de las activaciones del elemento y responde con `flash.menubarPantalla` (`message`, `aviso`). |
+| `DELETE /admin/menubar-items/{id}/pantalla` | Recibe `screen` (ruta completa de la pantalla actual). Requiere `update menubar-items`. Quita solo esa pantalla de las activaciones de una acción y responde con `flash.menubarPantalla.message`; un grupo responde 422 con el motivo. |
 
 Las respuestas auxiliares usan `Cache-Control: private, no-store`.
 `modules: []` retira todas las activaciones. Se rechazan ciclos, orden inválido,
@@ -125,10 +125,11 @@ otro módulo) y conserva las demás pantallas. Un vínculo sin pantallas se elim
 si era la última asociación, el elemento queda sin asignación y no se borra. El
 borrado global conserva su acción administrativa y `delete menubar-items`.
 
-Un grupo se muestra mientras tenga descendientes asignados a la pantalla. Si el
-grupo tenía activación propia, se retira y el aviso nombra los descendientes que
-lo mantienen visible. Si solo aparece por ellos, la solicitud se rechaza con esa
-explicación, sin cambios ni auditoría. Un elemento que ya no está en la pantalla
+Un grupo se muestra solo mientras tenga descendientes visibles; su activación
+propia nunca controla su visibilidad. Al elegir un grupo, el diálogo explica que
+aparece por sus acciones visibles, las nombra y no permite confirmar. El servidor
+rechaza igualmente un grupo con esa explicación (descendientes asignados a la
+pantalla), sin cambios ni auditoría. Quitar las acciones descendientes oculta el grupo. Un elemento que ya no está en la pantalla
 (vista desactualizada) responde con un error en español y el menú se recarga.
 La consulta de menú no ofrece la acción y el servidor responde 403.
 

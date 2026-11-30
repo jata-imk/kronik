@@ -69,24 +69,27 @@ class MenubarItemService
     }
 
     /**
-     * Removes only the given screen from the item's shared activations.
+     * Removes only the given screen from an action's shared activations.
      * Other screens and module links stay; the item itself is never deleted.
-     *
-     * @return array{label: string, aviso: ?string} aviso explains why a group stays visible
+     * Groups are rejected with the reason: the resolver shows a group only while
+     * it has visible descendants, so its own activation never controls visibility.
      */
-    public function quitarDePantalla(MenubarItem $item, string $pantalla, User $actor): array
+    public function quitarDePantalla(MenubarItem $item, string $pantalla, User $actor): MenubarItem
     {
         return $this->conContextoEquipo($actor, 'update menubar-items', function () use ($item, $pantalla, $actor) {
             return DB::transaction(function () use ($item, $pantalla, $actor) {
                 $items = MenubarItem::with('menubarItemModules')->orderBy('id')->lockForUpdate()->get();
                 $item = $items->firstWhere('id', $item->id) ?? throw (new \Illuminate\Database\Eloquent\ModelNotFoundException)->setModel(MenubarItem::class, [$item->id]);
                 $asignado = fn (MenubarItem $candidate) => $candidate->menubarItemModules->contains(fn ($link) => in_array($pantalla, $link->routes ?? [], true));
-                $descendientes = $this->descendientesAsignados($items, $item->id, $asignado);
                 $links = $item->menubarItemModules->filter(fn ($link) => in_array($pantalla, $link->routes ?? [], true));
-                if ($links->isEmpty()) {
-                    throw ValidationException::withMessages(['screen' => $descendientes !== []
-                        ? sprintf('«%s» no está asignado a esta pantalla: aparece porque contiene elementos asignados aquí (%s). Quítalos para ocultar el grupo.', $item->label, $this->lista($descendientes))
-                        : sprintf('«%s» ya no aparece en esta pantalla. Actualiza el menú para ver la configuración vigente.', $item->label)]);
+                $descendientes = $item->type === 'menu' ? $this->descendientesAsignados($items, $item->id, $asignado) : [];
+                if ($descendientes !== []) {
+                    throw ValidationException::withMessages(['screen' => sprintf(
+                        '«%s» es un grupo: aparece en esta pantalla mientras contenga elementos asignados aquí (%s). Quítalos para ocultarlo.',
+                        $item->label, $this->lista($descendientes))]);
+                }
+                if ($item->type === 'menu' || $links->isEmpty()) {
+                    throw ValidationException::withMessages(['screen' => sprintf('«%s» ya no aparece en esta pantalla. Actualiza el menú para ver la configuración vigente.', $item->label)]);
                 }
                 foreach ($links as $link) {
                     $routes = array_values(array_filter($link->routes ?? [], fn ($route) => $route !== $pantalla));
@@ -97,9 +100,7 @@ class MenubarItemService
                 app(ActivityLogService::class)->log(ActivityEvent::MenubarItemUpdated, 'Elemento de menú actualizado',
                     $item, ['changed_fields' => ['modules'], 'result' => 'applied'], $actor);
 
-                return ['label' => $item->label, 'aviso' => $descendientes === [] ? null : sprintf(
-                    '«%s» sigue visible en esta pantalla porque contiene elementos asignados aquí (%s). Quítalos también para ocultar el grupo.',
-                    $item->label, $this->lista($descendientes))];
+                return $item;
             });
         });
     }

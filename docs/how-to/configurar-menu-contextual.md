@@ -68,7 +68,7 @@ rápido usa este formulario y preselecciona la pantalla desde la que se abrió.
 3. Elige el grupo o la acción y pulsa Quitar de esta pantalla.
 
 Solo se retira esta pantalla; las demás asociaciones se conservan. Si era la
-última, el elemento queda sin asignación en Administrar menú. Un grupo sigue
-visible mientras contenga elementos asignados aquí: el aviso los nombra para
-quitarlos también. Para eliminar el elemento en todas partes usa Administrar
+última, el elemento queda sin asignación en Administrar menú. Un grupo aparece
+mientras contenga acciones visibles en la pantalla: al elegirlo, el diálogo las
+nombra y no permite confirmar; quita esas acciones para ocultarlo. Para eliminar el elemento en todas partes usa Administrar
 menú con el permiso de eliminación.

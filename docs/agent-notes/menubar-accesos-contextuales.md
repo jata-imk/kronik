@@ -6,7 +6,7 @@
 - Rama 9A: `feat/menubar-solicitudes-cliente` (worktree aislado desde `origin/main` `f762df0`).
 - PR 9A: [#108](https://github.com/jata-imk/kronik/pull/108), integrada en `main` por squash como `6bc861e` (2026-11-30). Commits de la rama: `73a0279` (implementación) y `ad00158` (correcciones de `/review medium`).
 - Rama 9B: `feat/menubar-quitar-pantalla` (worktree aislado `crysis-entrega-9b` desde `origin/main` `0daa961`, `.env` sintético con SQLite).
-- PR 9B: pendiente de apertura.
+- PR 9B: [#109](https://github.com/jata-imk/kronik/pull/109), abierta 2026-11-30. Commits: `86a54ff` (implementación) y correcciones de `/review medium` y CI.
 - ADR relacionados: [ADR 0047](../explanation/adr-0047-menubar-contextual-compartido.md). Sin ADR nuevo: 9A y 9B reutilizan catálogo compartido, resolvedor y autorización existentes.
 
 ## Objetivo
@@ -44,32 +44,37 @@ La tarea 9 queda abierta hasta completar ambos incrementos.
   mediante el helper común de `guardar`/`eliminar`). Retira la ruta exacta de todo vínculo
   que la contenga, incluidas activaciones históricas bajo otro módulo; un vínculo vacío se
   elimina y el elemento queda sin asignación, nunca borrado. Borrado global intacto.
-- 9B: grupo con activación propia y descendientes asignados → se retira y el aviso los
-  nombra; grupo visible solo por descendientes o elemento ya retirado → 422 en español,
-  sin cambios ni auditoría, y el diálogo recarga el menú.
+- 9B: un grupo se muestra solo por sus descendientes visibles; su activación propia no
+  controla la visibilidad. Elegir un grupo explica qué acciones lo mantienen visible y no
+  permite confirmar; el servidor responde 422 con el motivo, sin cambios ni auditoría.
+  Un elemento ya retirado (vista desactualizada) → 422 en español y recarga del menú.
 - 9B: auditoría con el `menubar_item.updated` existente (`changed_fields: ["modules"]`,
   `result: applied`); sin pantallas ni etiquetas en metadatos. Sin migraciones ni permisos.
 
 ## Evidencia
 
-- 9B · pruebas locales 2026-11-30 en `crysis-entrega-9b` (Windows, PHP 8.3.37, SQLite aislada), antes del commit:
-  - Pest completo: 1113 aprobadas, 2 omitidas, 49 820 aserciones. Incluye
-    `tests/Feature/Admin/MenubarQuitarPantallaTest.php` (10 pruebas: dos pantallas y
-    persistencia para otro usuario, última asociación sin borrar, grupo con descendiente
-    asignado y aviso, grupo visible solo por descendientes con 422 sin auditoría, elemento
-    ya retirado y validación en español, activación histórica en otro módulo, lectura con
-    403, actualización sin borrado global, auditoría sin datos de configuración, rollback
-    y contexto de equipo restaurado).
-  - Vitest completo: 81 archivos, 277 pruebas (incluye `MenubarQuitarPantalla.test.js` y
-    `AppMenubar.test.js`).
-  - E2E `menubar-quitar-pantalla.spec.js` con `E2E_MENUBAR_PANTALLA=true`: 2 aprobadas
-    (teclado: Configurar, opción, Listbox y Enter; persistencia en la sesión de otro
-    usuario; última asociación visible en Administrar menú; grupo con aviso y reintento
-    con error en español; 390 px sin desplazamiento horizontal y objetivos de 44 px;
-    lectura del menú sin la opción y DELETE directo 403). Paso añadido a CI.
-  - Regresión E2E: `solicitudes-cliente.spec.js` 2/2, `menubar.spec.js` y
-    `menubar-navegacion.spec.js` 13/13. `npm run build` y `prepare-guards.mjs` aprobados.
-  - Capturas de escritorio y móvil revisadas manualmente.
+- 9B · pruebas locales 2026-11-30 en `crysis-entrega-9b` (Windows, PHP 8.3.37, SQLite aislada):
+  - `86a54ff`: Pest completo 1113 aprobadas y 2 omitidas; Vitest 81 archivos/277; E2E
+    `menubar-quitar-pantalla.spec.js` 2/2; regresión `solicitudes-cliente.spec.js` 2/2,
+    `menubar.spec.js` y `menubar-navegacion.spec.js` 13/13; build y guardas aprobados.
+  - CI de `86a54ff` ([ejecución 46430549634](https://github.com/jata-imk/kronik/actions/runs/46430549634))
+    falló en el paso E2E nuevo: midió el botón (42,37 px) durante la animación de entrada
+    del diálogo y el reintento partió de la base ya modificada. Corregido: espera a que
+    terminen las animaciones y seeder idempotente sembrado antes de cada prueba.
+  - `/review medium` de PR #109: corregido (importante) que quitar un grupo «tenía éxito»
+    sin efecto visible ni sentido auditable, porque el resolvedor muestra grupos solo por
+    sus descendientes; ahora se explica y se rechaza. También: `flash` se fusiona con
+    entradas previas y el E2E usa el ID sembrado para el 403. Se mantiene `env()` en el
+    seeder E2E (patrón vigente de los seeders E2E, como en 9A). Un primer `/review` se
+    ejecutó por error sobre cambios locales ajenos del checkout principal y se descartó.
+  - Tras las correcciones: `MenubarQuitarPantallaTest` 11/11 (dos pantallas y persistencia
+    para otro usuario, última asociación sin borrar, grupo con y sin activación propia
+    con 422 sin auditoría, acción descendiente que oculta el grupo, elemento ya retirado y
+    validación en español, activación histórica, lectura con 403, actualización sin
+    borrado global, auditoría sin datos de configuración y `flash` previo conservado,
+    rollback y contexto de equipo); Vitest 81 archivos/278; E2E 2/2 repetido dos veces
+    (teclado, otra sesión, última asociación, grupo explicado y su acción quitada, 390 px
+    y objetivos de 44 px, lectura con 403). Capturas de escritorio y móvil revisadas.
 - 9A · pruebas locales 2026-11-30 en el worktree (Windows, PHP 8.3.37, SQLite aislada), antes del commit:
   - Pest completo: 1103 aprobadas, 2 omitidas, 49 731 aserciones. Incluye
     `tests/Feature/SolicitudesClienteTest.php` (14 pruebas: homónimos con tres

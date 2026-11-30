@@ -36,6 +36,12 @@ final class E2eMenubarPantallaSeeder extends Seeder
         $module = Module::where('name', 'clientes')->firstOrFail();
 
         DB::transaction(function () use ($admin, $reader, $module) {
+            // Idempotent per test: a retry restores the same shared configuration.
+            $labels = ['Acción hija E2E', 'Acción compartida E2E', 'Acción única E2E', 'Grupo E2E'];
+            $previos = MenubarItem::whereIn('label', $labels)->pluck('id');
+            MenubarItemModule::whereIn('menubar_item_id', $previos)->delete();
+            MenubarItem::whereIn('id', $previos)->whereNotNull('parent_id')->delete();
+            MenubarItem::whereIn('id', $previos)->delete();
             $cliente = Cliente::factory()->create(['sucursal_id' => $admin->current_sucursal_id]);
             $crear = function (string $label, array $routes, array $extra = []) use ($module) {
                 $item = MenubarItem::create([...['label' => $label, 'type' => 'route:name', 'value' => 'clientes.index', 'sort_order' => 900], ...$extra]);
@@ -43,7 +49,7 @@ final class E2eMenubarPantallaSeeder extends Seeder
 
                 return $item;
             };
-            $crear('Acción compartida E2E', ['clientes.index', 'clientes.show']);
+            $compartida = $crear('Acción compartida E2E', ['clientes.index', 'clientes.show']);
             $crear('Acción única E2E', ['clientes.show']);
             $grupo = $crear('Grupo E2E', ['clientes.show'], ['type' => 'menu', 'value' => null]);
             $crear('Acción hija E2E', ['clientes.show'], ['parent_id' => $grupo->id]);
@@ -56,6 +62,7 @@ final class E2eMenubarPantallaSeeder extends Seeder
             app(PermissionRegistrar::class)->forgetCachedPermissions();
 
             $this->command->line('MENUBAR_PANTALLA_CLIENTE='.$cliente->id);
+            $this->command->line('MENUBAR_PANTALLA_COMPARTIDA='.$compartida->id);
         });
     }
 }

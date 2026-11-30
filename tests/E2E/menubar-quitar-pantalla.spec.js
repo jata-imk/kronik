@@ -6,14 +6,17 @@ test.setTimeout(240_000);
 test.describe.configure({ mode: "serial" });
 
 let clienteId;
+let compartidaId;
 
-test.beforeAll(() => {
+// Seeds per test so a CI retry starts from the same shared configuration.
+test.beforeEach(() => {
     const output = execFileSync("php", ["artisan", "db:seed", "--class=E2eMenubarPantallaSeeder", "--force"], {
         cwd: new URL("../..", import.meta.url),
         encoding: "utf8",
     });
     clienteId = output.match(/^MENUBAR_PANTALLA_CLIENTE=(\d+)$/m)?.[1];
-    expect(clienteId, output).toBeTruthy();
+    compartidaId = output.match(/^MENUBAR_PANTALLA_COMPARTIDA=(\d+)$/m)?.[1];
+    expect(clienteId && compartidaId, output).toBeTruthy();
 });
 
 const menubar = (page) => page.getByRole("menubar", { name: "Acciones de esta pantalla" });
@@ -92,16 +95,15 @@ test("quitar de esta pantalla: compartido, última asociación, grupo, teclado y
     await page.goto(`/clientes/${clienteId}`);
     await abrirDialogo(page);
     await dialog(page).getByRole("option", { name: "Grupo E2E (grupo)" }).click();
-    await expect(dialog(page)).toContainText("Un grupo sigue visible mientras contenga elementos asignados a esta pantalla.");
+    await expect(dialog(page).getByTestId("menubar-quitar-grupo")).toContainText(
+        "«Grupo E2E» es un grupo: aparece en esta pantalla mientras contenga elementos asignados aquí («Acción hija E2E»). Quítalos para ocultarlo.",
+    );
+    await expect(dialog(page).getByRole("button", { name: "Quitar de esta pantalla", exact: true })).toBeDisabled();
+    // Removing the descendant is what hides the group.
+    await dialog(page).getByRole("option", { name: "Grupo E2E › Acción hija E2E", exact: true }).click();
     await dialog(page).getByRole("button", { name: "Quitar de esta pantalla", exact: true }).click();
-    await expect(page.getByText("«Grupo E2E» sigue visible en esta pantalla porque contiene elementos asignados aquí («Acción hija E2E»). Quítalos también para ocultar el grupo.")).toBeVisible();
-    await expect(menubar(page).getByRole("menuitem", { name: "Grupo E2E", exact: true })).toBeVisible();
-    // Retrying from a stale view explains it in Spanish instead of failing silently.
-    await abrirDialogo(page);
-    await dialog(page).getByRole("option", { name: "Grupo E2E (grupo)" }).click();
-    await dialog(page).getByRole("button", { name: "Quitar de esta pantalla", exact: true }).click();
-    await expect(dialog(page).getByRole("alert").filter({ hasText: "no está asignado" })).toContainText("«Grupo E2E» no está asignado a esta pantalla: aparece porque contiene elementos asignados aquí («Acción hija E2E»).");
-    await dialog(page).getByRole("button", { name: "Cancelar", exact: true }).click();
+    await expect(page.getByText("«Acción hija E2E» se quitó de esta pantalla para todos los usuarios.")).toBeVisible();
+    await expect(menubar(page).getByRole("menuitem", { name: "Grupo E2E", exact: true })).toHaveCount(0);
 
     // Mobile: the dialog fits 390 px without horizontal scrolling and keeps 44 px targets.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -109,6 +111,8 @@ test("quitar de esta pantalla: compartido, última asociación, grupo, teclado y
     const toggle = page.getByRole("button", { name: "Abrir acciones de esta pantalla", exact: true });
     if (await toggle.isVisible()) await toggle.click();
     await abrirDialogo(page);
+    // The dialog scales in; measure only after its enter transition has finished.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
     const box = await dialog(page).boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(390);
@@ -128,14 +132,14 @@ test("quitar de esta pantalla: la lectura del menú no ofrece la acción y el se
     await configurar(page).click();
     await expect(page.getByRole("menuitem", { name: "Administrar menú", exact: true })).toBeVisible();
     await expect(opcion(page)).toHaveCount(0);
-    const status = await page.evaluate(async () => {
+    const status = await page.evaluate(async (id) => {
         const token = decodeURIComponent(document.cookie.split("; ").find(row => row.startsWith("XSRF-TOKEN="))?.split("=")[1] ?? "");
-        const response = await fetch("/admin/menubar-items/1/pantalla", {
+        const response = await fetch(`/admin/menubar-items/${id}/pantalla`, {
             method: "DELETE",
             headers: { "X-XSRF-TOKEN": token, "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify({ screen: "clientes.show" }),
         });
         return response.status;
-    });
+    }, compartidaId);
     expect(status).toBe(403);
 });

@@ -55,18 +55,16 @@ beforeEach(() => {
     globalThis.route = (name, id) => (id ? `/${name}/${id}` : `/${name}`);
     state.reload = vi.fn();
     state.toast = { add: vi.fn() };
-    state.get = vi
-        .fn()
-        .mockResolvedValue({
-            data: {
-                pantallas: [
-                    {
-                        key: "clientes.show",
-                        label: "Clientes · Ver información",
-                    },
-                ],
-            },
-        });
+    state.get = vi.fn().mockResolvedValue({
+        data: {
+            pantallas: [
+                {
+                    key: "clientes.show",
+                    label: "Clientes · Ver información",
+                },
+            ],
+        },
+    });
     state.page = reactive({
         url: "/clientes/1",
         props: {
@@ -105,14 +103,42 @@ const mountDialog = async () => {
     await nextTick();
     return wrapper;
 };
+const elegir = async (wrapper, id) => {
+    wrapper
+        .findComponent({ name: "Listbox" })
+        .vm.$emit("update:modelValue", id);
+    await nextTick();
+};
+const confirmar = (wrapper) =>
+    wrapper
+        .findAll("button")
+        .find((button) => button.text() === "Quitar de esta pantalla");
 
 it("ofrece los elementos del catálogo de la pantalla con su grupo, sin acciones del sistema", async () => {
     const wrapper = await mountDialog();
     expect(wrapper.findComponent({ name: "Listbox" }).props("options")).toEqual(
         [
-            { value: 7, label: "Cliente (grupo)", group: true },
-            { value: 8, label: "Cliente › Editar", group: false },
-            { value: 9, label: "Solicitudes", group: false },
+            {
+                value: 7,
+                label: "Cliente (grupo)",
+                group: true,
+                nombre: "Cliente",
+                acciones: ["Editar"],
+            },
+            {
+                value: 8,
+                label: "Cliente › Editar",
+                group: false,
+                nombre: "Editar",
+                acciones: [],
+            },
+            {
+                value: 9,
+                label: "Solicitudes",
+                group: false,
+                nombre: "Solicitudes",
+                acciones: [],
+            },
         ],
     );
     expect(wrapper.text()).toContain("Pantalla: Clientes · Ver información");
@@ -120,64 +146,58 @@ it("ofrece los elementos del catálogo de la pantalla con su grupo, sin acciones
     expect(wrapper.text()).toContain("para todos los usuarios");
 });
 
-it("solo envía la pantalla actual tras elegir un elemento", async () => {
+it("solo envía la pantalla actual tras elegir una acción", async () => {
     const wrapper = await mountDialog();
-    const confirm = wrapper
-        .findAll("button")
-        .find((button) => button.text() === "Quitar de esta pantalla");
-    expect(confirm.attributes("disabled")).toBeDefined();
-    wrapper.findComponent({ name: "Listbox" }).vm.$emit("update:modelValue", 8);
-    await nextTick();
-    expect(confirm.attributes("disabled")).toBeUndefined();
-    expect(wrapper.text()).not.toContain("Un grupo sigue visible");
+    expect(confirmar(wrapper).attributes("disabled")).toBeDefined();
+    await elegir(wrapper, 8);
+    expect(confirmar(wrapper).attributes("disabled")).toBeUndefined();
+    expect(wrapper.find("[data-testid=menubar-quitar-grupo]").exists()).toBe(
+        false,
+    );
     await wrapper.find("form").trigger("submit");
     expect(state.form.screen).toBe("clientes.show");
     expect(state.form.delete).toHaveBeenCalledWith(
         "/admin.menubar-items.quitar-pantalla/8",
         expect.objectContaining({ preserveScroll: true }),
     );
-    const options = state.form.delete.mock.calls[0][1];
-    options.onSuccess({
+    state.form.delete.mock.calls[0][1].onSuccess({
         props: {
             jetstream: {
-                flash: {
-                    menubarPantalla: {
-                        message: "«Editar» se quitó",
-                        aviso: "«Cliente» sigue visible",
-                    },
-                },
+                flash: { menubarPantalla: { message: "«Editar» se quitó" } },
             },
         },
     });
     await nextTick();
+    expect(state.toast.add).toHaveBeenCalledTimes(1);
     expect(state.toast.add).toHaveBeenCalledWith(
         expect.objectContaining({
             severity: "success",
             detail: "«Editar» se quitó",
         }),
     );
-    expect(state.toast.add).toHaveBeenCalledWith(
-        expect.objectContaining({
-            severity: "warn",
-            detail: "«Cliente» sigue visible",
-        }),
-    );
     expect(wrapper.find("[role=dialog]").exists()).toBe(false);
 });
 
-it("explica el grupo y muestra el error del servidor recargando el menú", async () => {
+it("explica por qué un grupo sigue visible sin permitir confirmarlo", async () => {
     const wrapper = await mountDialog();
-    wrapper.findComponent({ name: "Listbox" }).vm.$emit("update:modelValue", 7);
-    await nextTick();
-    expect(wrapper.text()).toContain(
-        "Un grupo sigue visible mientras contenga elementos asignados a esta pantalla.",
+    await elegir(wrapper, 7);
+    expect(wrapper.get("[data-testid=menubar-quitar-grupo]").text()).toContain(
+        "«Cliente» es un grupo: aparece en esta pantalla mientras contenga elementos asignados aquí («Editar»). Quítalos para ocultarlo.",
     );
+    expect(confirmar(wrapper).attributes("disabled")).toBeDefined();
     await wrapper.find("form").trigger("submit");
-    state.form.errors.screen = "«Cliente» no está asignado a esta pantalla";
+    expect(state.form.delete).not.toHaveBeenCalled();
+});
+
+it("muestra el error del servidor y recarga el menú", async () => {
+    const wrapper = await mountDialog();
+    await elegir(wrapper, 9);
+    await wrapper.find("form").trigger("submit");
+    state.form.errors.screen = "«Solicitudes» ya no aparece en esta pantalla";
     state.form.delete.mock.calls[0][1].onError();
     await nextTick();
     expect(wrapper.find("[role=alert]").text()).toContain(
-        "no está asignado a esta pantalla",
+        "ya no aparece en esta pantalla",
     );
     expect(state.reload).toHaveBeenCalledWith({
         only: ["menubarItems", "menubarEstado", "menubarAdmin"],
@@ -186,8 +206,7 @@ it("explica el grupo y muestra el error del servidor recargando el menú", async
 
 it("se cierra al cambiar de pantalla e ignora respuestas tardías", async () => {
     const wrapper = await mountDialog();
-    wrapper.findComponent({ name: "Listbox" }).vm.$emit("update:modelValue", 8);
-    await nextTick();
+    await elegir(wrapper, 8);
     await wrapper.find("form").trigger("submit");
     state.page.url = "/clientes/2";
     await nextTick();
