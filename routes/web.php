@@ -114,6 +114,7 @@ Route::middleware([
 
     Route::get('clientes/{cliente}/expediente/clientes', [ClienteExpedienteController::class, 'clientes'])->name('clientes.expediente.clientes');
     Route::get('clientes/{cliente}/expediente', [ClienteExpedienteController::class, 'show'])->name('clientes.expediente.show');
+    Route::get('clientes/{cliente}/solicitudes', [\App\Http\Controllers\SolicitudController::class, 'index'])->whereNumber('cliente')->name('clientes.solicitudes.index');
     Route::patch('clientes/{cliente}/expediente/perfil', [ClienteExpedienteController::class, 'updateProfile'])->name('clientes.expediente.perfil.update');
 
     Route::post('clientes/{cliente}/documentos', [ClienteDocumentoController::class, 'store'])->name('clientes.documentos.store');

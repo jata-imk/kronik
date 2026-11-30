@@ -178,6 +178,11 @@ jobs:
           E2E_SIC_RESUMEN: "true"
         run: npm run test:e2e -- sic-resumen-detalle.spec.js --output=test-results-sic-resumen
 
+      - name: Verify client-scoped solicitudes from the contextual menu
+        env:
+          E2E_SOLICITUDES_CLIENTE: "true"
+        run: npm run test:e2e -- solicitudes-cliente.spec.js --output=test-results-solicitudes-cliente
+
       - name: Verify client generic RFC capture end to end
         run: npm run test:e2e -- clientes-rfc-genericos.spec.js --output=test-results-rfc
 

@@ -16,6 +16,8 @@ destinos de las rutas donde se activa cada entrada.
 
 - [ADR 0047: catálogo compartido y contexto del Menubar](../explanation/adr-0047-menubar-contextual-compartido.md).
 - [Seguimiento de usabilidad del Menubar](../agent-notes/menubar-usabilidad.md).
+- [Seguimiento de la Entrega 9: accesos contextuales del menú](../agent-notes/menubar-accesos-contextuales.md).
+- [Bandeja de solicitudes del cliente](../reference/originacion-solicitudes.md#bandeja-de-solicitudes-del-cliente).
 
 - [Tablero financiero y composición de su interfaz](../reference/tablero-financiero.md).
 - [Validar el tablero en escritorio, móvil y temas](../how-to/validar-tablero.md).

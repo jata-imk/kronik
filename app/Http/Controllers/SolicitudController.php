@@ -20,6 +20,12 @@ class SolicitudController extends Controller
     public function index(Request $request)
     {
         Gate::authorize('viewAny', Solicitud::class);
+        // Client-scoped tray: the exact route ID filters server-side, never a name match.
+        // index() serves several routes, so the client is resolved here rather than by implicit binding.
+        $cliente = $request->routeIs('clientes.solicitudes.index') ? Cliente::findOrFail($request->route('cliente')) : null;
+        if ($cliente) {
+            Gate::authorize('view', $cliente);
+        }
         $consulta = app(\App\Services\ConsultaSucursal::class);
         $scope = $consulta->resolver($request);
         $mine = $request->routeIs('solicitudes.trabajo');
@@ -41,6 +47,7 @@ class SolicitudController extends Controller
             $filters['estado'] = SolicitudEstado::EnRevision->value;
         }
         $solicitudes = $consulta->aplicar(Solicitud::query(), $scope)->with($this->relations())
+            ->when($cliente, fn ($q) => $q->where('cliente_id', $cliente->id))
             ->when($mine, fn ($q) => $q->where('responsable_id', $request->user()->id))
             ->when($mine && empty($filters['estado']), fn ($q) => $q->whereNotIn('estado', [SolicitudEstado::Rechazada, SolicitudEstado::Cancelada, SolicitudEstado::Desembolsada]))
             ->when($filters['estado'] ?? null, fn ($q, $estado) => $q->where('estado', $estado))
@@ -52,8 +59,14 @@ class SolicitudController extends Controller
 
         return Inertia::render('Solicitudes/Index', [
             'solicitudes' => $solicitudes, 'filters' => [...$filters, ...$scope], 'sucursales' => $consulta->opciones(), 'miTrabajo' => $mine,
-            'puedeCrear' => ! $bandeja && Gate::allows('create', Solicitud::class),
+            'puedeCrear' => ! $bandeja && ($cliente
+                ? app(\App\Services\MenubarDestinoService::class)->permitido('solicitudes.create', ['cliente_id' => $cliente->id], $request->user())
+                : Gate::allows('create', Solicitud::class)),
             'bandeja' => $bandeja, 'rutaBandeja' => $request->route()->getName(),
+            'cliente' => $cliente ? [
+                'id' => $cliente->id,
+                'nombre' => collect([$cliente->primer_nombre, $cliente->segundo_nombre, $cliente->apellido_paterno, $cliente->apellido_materno])->filter()->implode(' '),
+            ] : null,
         ]);
     }
 

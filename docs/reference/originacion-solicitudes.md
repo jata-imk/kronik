@@ -118,6 +118,32 @@ informativa, sin IVA; no constituye formalización ni saldo real.
 
 ## Acceso
 
+### Bandeja de solicitudes del cliente
+
+`GET /clientes/{cliente}/solicitudes` (`clientes.solicitudes.index`) reutiliza
+`SolicitudController::index` y la vista `Solicitudes/Index`. El ID numérico de la
+ruta filtra en servidor `solicitudes.cliente_id`; nunca se resuelve por nombre, de
+modo que los homónimos no se mezclan y `buscar` solo puede reducir el resultado.
+
+- **Autorización:** `viewAny` de solicitudes (lectura de solicitudes y clientes) y
+  `view` del cliente. Sin permiso responde 403; cliente inexistente o ID no numérico, 404.
+- **Alcance:** el mismo `ConsultaSucursal` de la bandeja general. Por defecto, sucursal
+  activa; «Consulta institucional» permite todas o una sucursal. Sin sucursal activa
+  no se amplía la consulta.
+- **Filtros, orden y paginación:** `estado`, `buscar`, `orden` y `por_pagina` validados
+  como en la bandeja general. Paginación con `withQueryString()` sobre la ruta del cliente.
+- **Acciones:** «Volver al cliente», «Todas las solicitudes» y «Nueva solicitud»
+  precargada con `cliente_id` solo cuando `MenubarDestinoService` lo permite
+  (creación y sucursal del cliente seleccionada).
+- **Menú contextual:** destino «Solicitudes del cliente» del catálogo `config/menubar.php`
+  (módulo Clientes). Se ofrece en pantallas con `{cliente}` cuando el usuario puede
+  consultar sus solicitudes; sin cliente identificado aparece deshabilitado con su
+  motivo. Instalación en [accesos del cliente](../how-to/accesos-contextuales-clientes.md).
+- **Auditoría:** sin eventos nuevos; es una consulta sin mutación de negocio.
+
+Las bandejas general, Mi trabajo, Evaluación y Cumplimiento no cambian e ignoran
+parámetros `cliente` o `cliente_id` en la consulta.
+
 ### Retroalimentación y navegación de QA
 
 La URL canónica `/solicitudes/create?cliente_id=ID` precarga el cliente. Hay

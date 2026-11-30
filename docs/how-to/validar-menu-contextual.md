@@ -67,6 +67,15 @@ $env:E2E_FRESH_DATABASE = 'true'
 npm run test:e2e -- menubar.spec.js menubar-navegacion.spec.js sidebar.spec.js contexto-sucursal.spec.js --workers=1
 ```
 
+«Solicitudes del cliente» usa su propia base nueva y un seeder aislado con dos
+clientes homónimos, varias páginas, otra sucursal y un cliente sin solicitudes.
+Recorre el acceso con teclado (flechas y Enter) y en 390 px:
+
+```powershell
+$env:E2E_SOLICITUDES_CLIENTE = 'true'
+npm run test:e2e -- solicitudes-cliente.spec.js --output=test-results-solicitudes-cliente
+```
+
 El harness prepara su propia base y detiene su servidor al terminar. Conserva
 `test-results/` y `playwright-report/` cuando falle: inspecciona captura, vídeo,
 traza y consola antes de ajustar código o esperas. No reutilices un servidor

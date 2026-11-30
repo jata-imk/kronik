@@ -49,7 +49,7 @@ class MenubarService
         }
         $byParent = $items->sortBy(fn ($item) => sprintf('%010d:%010d', $item->sort_order, $item->id))->groupBy(fn ($item) => $item->parent_id ?? 'root');
         $destinations = app(MenubarDestinoService::class);
-        $build = function ($parent, array $ancestors = []) use (&$build, $byParent, $module, $request, $name, $destinations, $preview) {
+        $build = function ($parent, array $ancestors = []) use (&$build, $byParent, $request, $name, $destinations, $preview) {
             $result = [];
             foreach ($byParent->get($parent, []) as $item) {
                 if (in_array($item->id, $ancestors, true)) {
@@ -95,7 +95,9 @@ class MenubarService
         if (str_starts_with($name, 'productos-crediticios.calendario.')) {
             $index = 'productos-crediticios.calendario.index';
         }
-        $home = $name === $index || $name === 'dashboard' || str_ends_with($name, '.index');
+        // A listing nested under a record (e.g. a client's solicitudes) returns to that record.
+        $anidado = collect(Route::getRoutes()->getByName($name)?->parameterNames() ?? [])->isNotEmpty();
+        $home = $name === $index || $name === 'dashboard' || (str_ends_with($name, '.index') && ! $anidado);
         array_unshift($menu, [
             'key' => 'system:'.($home ? 'home' : 'back'), 'kind' => 'system',
             'label' => $home ? 'Inicio' : 'Regresar', 'icon' => $home ? 'pi pi-home' : 'pi pi-arrow-left',
