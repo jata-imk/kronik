@@ -72,9 +72,11 @@ class HandleInertiaRequests extends Middleware
             }
             try {
                 $items = app(MenubarService::class)->getMenuItems($request);
+
                 return $menu = ['items' => $items, 'state' => ['status' => collect($items)->contains(fn ($item) => ($item['kind'] ?? null) !== 'system') ? 'ready' : 'empty']];
             } catch (\Throwable $exception) {
                 report($exception);
+
                 return $menu = ['items' => [], 'state' => ['status' => 'unavailable', 'message' => 'No pudimos cargar las acciones de esta pantalla. Inténtalo de nuevo.']];
             }
         };
@@ -85,10 +87,11 @@ class HandleInertiaRequests extends Middleware
             'navigation' => fn () => app(\App\Services\NavigationService::class)->forUser($request->user()),
             'menubarItems' => Inertia::always(fn () => $resolveMenu()['items']),
             'menubarEstado' => Inertia::always(fn () => $resolveMenu()['state']),
-            'menubarAdmin' => Inertia::always(function () use ($request) {
+            'menubarAdmin' => Inertia::always(function () {
                 $read = Gate::allows('read menubar-items');
                 $create = Gate::allows('create menubar-items');
-                if (! $read && ! $create) {
+                $update = Gate::allows('update menubar-items');
+                if (! $read && ! $create && ! $update) {
                     return null;
                 }
 
@@ -97,6 +100,7 @@ class HandleInertiaRequests extends Middleware
                     'currentRouteName' => Route::current()?->getName(),
                     'canRead' => $read,
                     'canCreate' => $create,
+                    'canUpdate' => $update,
                 ];
             }),
             'jetstream' => [

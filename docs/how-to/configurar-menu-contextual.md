@@ -58,3 +58,17 @@ La configuración se comparte en toda la instalación. No concede permisos sobre
 los destinos. Consulta usa el mismo formulario sin controles de mutación.
 Los valores técnicos existentes permanecen en Opciones avanzadas. El agregado
 rápido usa este formulario y preselecciona la pantalla desde la que se abrió.
+
+## Quitar un elemento de la pantalla actual
+
+1. En la pantalla, abre Configurar → Quitar de esta pantalla (requiere permiso
+   para actualizar el menú).
+2. Revisa la pantalla indicada y el aviso: el cambio es compartido para todos los
+   usuarios.
+3. Elige el grupo o la acción y pulsa Quitar de esta pantalla.
+
+Solo se retira esta pantalla; las demás asociaciones se conservan. Si era la
+última, el elemento queda sin asignación en Administrar menú. Un grupo aparece
+mientras contenga acciones visibles en la pantalla: al elegirlo, el diálogo las
+nombra y no permite confirmar; quita esas acciones para ocultarlo. Para eliminar el elemento en todas partes usa Administrar
+menú con el permiso de eliminación.

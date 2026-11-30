@@ -4,8 +4,8 @@
 
 La barra usa PrimeVue Menubar con texto y flecha en los grupos superiores e iconos
 opcionales dentro. En escritorio usa 13 px; en móvil mantiene objetivos de 44 px.
-Configurar es un control neutro: Agregar acción aquí requiere creación y
-Administrar menú requiere lectura. No depende de Super Admin. Las acciones del
+Configurar es un control neutro: Agregar acción aquí requiere creación,
+Quitar de esta pantalla requiere actualización y Administrar menú requiere lectura. No depende de Super Admin. Las acciones del
 sistema se distinguen por identidad, sin reservar etiquetas de grupos del usuario.
 
 Un fallo de resolución se muestra como error con reintento, distinto de un menú
@@ -103,16 +103,41 @@ permisos separados y auditoría transaccional en `MenubarItemService`.
 | `GET /admin/menubar-items/catalogo` | Devuelve `acciones`, `pantallas`, `grupos`. Lectura o gestión; los grupos guardados solo se incluyen con lectura. |
 | `POST /admin/menubar-items/previsualizacion` | Recibe `screen`, `selected_item_id` opcional y `draft` opcional con campos CRUD. Lectura y, para borrador, creación/actualización. Devuelve `items`, `message`; no persiste ni ejecuta destinos. |
 | `GET /admin/menubar-items/routes` | Compatibilidad avanzada: nombres de rutas GET; requiere lectura. |
+| `DELETE /admin/menubar-items/{id}/pantalla` | Recibe `screen` (ruta completa de la pantalla actual). Requiere `update menubar-items`. Quita solo esa pantalla de las activaciones de una acción y responde con `flash.menubarPantalla.message`; un grupo responde 422 con el motivo. |
 
 Las respuestas auxiliares usan `Cache-Control: private, no-store`.
 `modules: []` retira todas las activaciones. Se rechazan ciclos, orden inválido,
 destinos no GET, direcciones inseguras y nuevas asociaciones a pantallas inválidas.
 Eliminar un grupo con contenido requiere mover o eliminar sus elementos primero.
 
+## Quitar de esta pantalla
+
+Configurar ofrece «Quitar de esta pantalla» a quien tiene `update menubar-items`
+cuando la barra muestra elementos del catálogo (Inicio/Regresar no cuentan). El
+diálogo identifica la pantalla con su etiqueta del catálogo y advierte que la
+configuración es compartida: el elemento deja de aparecer en ella para todos los
+usuarios. Lista los grupos y acciones visibles con su ruta de grupo; los grupos
+indican «(grupo)» en su nombre accesible.
+
+`MenubarItemService::quitarDePantalla` bloquea el catálogo, retira la ruta exacta
+de cada vínculo de módulo que la contenga (incluidas activaciones históricas bajo
+otro módulo) y conserva las demás pantallas. Un vínculo sin pantallas se elimina:
+si era la última asociación, el elemento queda sin asignación y no se borra. El
+borrado global conserva su acción administrativa y `delete menubar-items`.
+
+Un grupo se muestra solo mientras tenga descendientes visibles; su activación
+propia nunca controla su visibilidad. Al elegir un grupo, el diálogo explica que
+aparece por sus acciones visibles, las nombra y no permite confirmar. El servidor
+rechaza igualmente un grupo con esa explicación (descendientes asignados a la
+pantalla), sin cambios ni auditoría. Quitar las acciones descendientes oculta el grupo. Un elemento que ya no está en la pantalla
+(vista desactualizada) responde con un error en español y el menú se recarga.
+La consulta de menú no ofrece la acción y el servidor responde 403.
+
 ## Auditoría y validación
 
 Crear/modificar/eliminar emite los eventos existentes `menubar_item.*` dentro de
-la transacción. Un guardado sin cambios no emite un evento duplicado. Consulta,
+la transacción. Quitar de esta pantalla emite un único `menubar_item.updated`
+con `changed_fields: ["modules"]` y `result: applied`, sin pantallas ni etiquetas. Un guardado sin cambios no emite un evento duplicado. Consulta,
 previsualización y apertura visual de grupos no agregan eventos ni mutan negocio.
 Ver [matriz de auditoría](reference/auditoria-eventos.md).
 
