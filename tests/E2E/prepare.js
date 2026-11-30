@@ -114,7 +114,7 @@ export function prepareE2eDatabase(environment = e2eEnvironment()) {
     }
 
     const prepend = [];
-    if (environment.E2E_CHECKLIST_DOCUMENTAL === "true") {
+    if (environment.E2E_CHECKLIST_DOCUMENTAL === "true" || environment.E2E_RECORRIDO_SOLICITUD === "true") {
         const storage = environment.DB_DATABASE + ".files";
         for (const directory of ["app/private", "framework/views", "framework/cache/data", "framework/sessions", "logs"]) {
             mkdirSync(join(storage, directory), { recursive: true });

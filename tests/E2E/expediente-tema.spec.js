@@ -20,13 +20,15 @@ async function theme(page, dark) {
     await expect(root).toHaveClass(dark ? /app-dark/ : /^(?!.*app-dark)/);
 }
 
-async function selectAppearance(page, preset) {
+async function selectAppearance(page, name) {
     const customize = page.getByRole("button", { name: "Personalizar apariencia" });
+    const panel = page.locator(".config-panel");
     await customize.click();
-    const option = page.getByRole("button", { name: preset, exact: true });
+    const option = panel.getByRole("button", { name, exact: true, includeHidden: true });
     await option.click();
     await expect(option).toHaveAttribute("aria-pressed", "true");
-    await customize.click();
+    if (await panel.isVisible()) await customize.click();
+    await expect(panel).toBeHidden();
 }
 
 async function contrast(locator, minimum, property = "color") {

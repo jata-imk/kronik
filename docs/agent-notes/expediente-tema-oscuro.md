@@ -17,7 +17,7 @@ Integración, despliegue y validación en QA pendientes. La entrega es de presen
 
 - `npm run build` y `npm run test:unit -- resources/js/Pages/Clientes/ExpedienteNavigation.test.js` completados. Vitest pasó 3 pruebas.
 - `php artisan test --filter 'Cliente(Expediente|Documento|ConsentimientoSic)|Solicitud(ChecklistDocumental|Recorrido)|AuditDomainCoverage'` pasó 56 pruebas y 1177 aserciones.
-- Playwright Chromium pasó 4 pruebas de clientes y flujos documentales, 1 del checklist documental y 6 del recorrido. Se usaron bases SQLite aisladas. En Windows, el checklist usó `variables_order=EGPCS` para que el servidor PHP leyera la ruta aislada de los archivos.
+- Playwright Chromium pasó 4 pruebas de clientes y flujos documentales, 1 del checklist documental y 6 del recorrido. Se usaron bases SQLite aisladas. El servidor E2E usa `variables_order=EGPCS` para que el servidor PHP leyera la ruta aislada de los archivos.
 - Exploración con Playwright MCP a 768 px en oscuro. Se comprobó la sección Documentos activa, la apertura de carga por teclado y el ancho de la página.
 - La prueba visual pasó los seis pares de tema y ancho con la paleta predeterminada. Se midieron contraste de texto y foco, se comprobó el estado de los controles deshabilitados y el ajuste horizontal, y se abrió la imagen exacta en el visor. Escape cerró el visor y Enter en «Volver a la solicitud» enfocó el checklist del mismo folio.
 - Se inspeccionaron 33 capturas sintéticas. La matriz completa quedó en `test-results-expediente-review/` dentro del worktree.
@@ -48,6 +48,11 @@ reforzó el contraste de las etiquetas con Lara y Nora y de los metadatos con el
 SQLite resuelta antes de sembrar y se añadió la prueba del expediente al paso
 de CI del recorrido. La prueba espera a que el diálogo de revisión coloque el
 foco antes de moverlo por teclado.
+
+El tercer `/review medium` pidió aislar el almacenamiento de la solicitud y
+mantener legible el icono de garantías. El entorno del recorrido ahora
+reserva archivos y sesiones junto a su SQLite dedicada. El icono de garantías
+usa el color de texto de la tarjeta.
 
 ## Siguiente paso
 
