@@ -33,14 +33,36 @@ const meta = computed(() => SECCIONES_CATALOGO[props.seccion] ?? {
 
 const monedasDisponibles = computed(() => props.resumen?.monedas ?? []);
 
+function monedaDeItem(item) {
+    if (typeof item?.claveUnidadMonetaria !== "string") {
+        return "Sin moneda informada";
+    }
+    const limpia = item.claveUnidadMonetaria.trim();
+    return limpia !== "" ? limpia : "Sin moneda informada";
+}
+
+function textoLimpio(valor) {
+    if (valor === null || valor === undefined) return null;
+    const texto = String(valor).trim();
+    return texto !== "" ? texto : null;
+}
+
+function textoO(valor, respaldo) {
+    return textoLimpio(valor) ?? respaldo;
+}
+
+const itemsNumerados = computed(() =>
+    props.items.map((item, indiceOriginal) => ({
+        item,
+        indiceOriginal,
+    })),
+);
+
 const itemsFiltrados = computed(() => {
     if (props.seccion !== "creditos" || filtroMoneda.value === "TODAS") {
-        return props.items;
+        return itemsNumerados.value;
     }
-    return props.items.filter((item) => {
-        const moneda = typeof item?.claveUnidadMonetaria === "string" ? item.claveUnidadMonetaria : "Sin moneda informada";
-        return moneda === filtroMoneda.value;
-    });
+    return itemsNumerados.value.filter(({ item }) => monedaDeItem(item) === filtroMoneda.value);
 });
 
 const itemsPagina = computed(() =>
@@ -92,6 +114,7 @@ function estadoSaldo(valor) {
     const n = numeroValido(valor);
     if (n === null) return "ausente";
     if (n === 0) return "cero";
+    if (n < 0) return "negativo";
     return "positivo";
 }
 </script>
@@ -124,7 +147,7 @@ function estadoSaldo(valor) {
                             id="sic-detalle-titulo"
                             ref="encabezadoRef"
                             tabindex="-1"
-                            class="text-xl font-bold outline-none"
+                            class="rounded-sm text-xl font-bold"
                         >
                             {{ meta.titulo }}
                         </h2>
@@ -158,23 +181,29 @@ function estadoSaldo(valor) {
                     <dl class="mt-3 grid gap-3 sm:grid-cols-2">
                         <div>
                             <dt class="text-xs text-muted-color">Saldo actual informado</dt>
-                            <dd class="k-financial mt-1 text-lg font-bold">
-                                {{ formatearMontoSic(grupo.saldo_actual, grupo.moneda) }}
+                            <dd class="k-financial mt-1 flex flex-wrap items-center gap-2 text-lg font-bold">
+                                <span>{{ formatearMontoSic(grupo.saldo_actual, grupo.moneda) }}</span>
+                                <Tag v-if="grupo.saldo_actual == null" value="Dato ausente" severity="secondary" />
+                                <Tag v-else-if="grupo.saldo_actual_cero || esSaldoCero(grupo.saldo_actual)" value="Saldo en cero" severity="info" />
                             </dd>
                             <p class="mt-0.5 text-xs text-muted-color">
-                                <span v-if="grupo.saldo_actual == null">Dato no informado</span>
-                                <span v-else-if="esSaldoCero(grupo.saldo_actual)">Saldo reportado en cero</span>
+                                <span v-if="grupo.saldo_actual == null">
+                                    Dato no informado (0 de {{ grupo.cuentas.length }} con dato)
+                                </span>
                                 <span v-else>{{ grupo.cuentas_con_saldo }} de {{ grupo.cuentas.length }} con dato</span>
                             </p>
                         </div>
                         <div>
                             <dt class="text-xs text-muted-color">Saldo vencido informado</dt>
-                            <dd class="k-financial mt-1 text-lg font-bold">
-                                {{ formatearMontoSic(grupo.saldo_vencido, grupo.moneda) }}
+                            <dd class="k-financial mt-1 flex flex-wrap items-center gap-2 text-lg font-bold">
+                                <span>{{ formatearMontoSic(grupo.saldo_vencido, grupo.moneda) }}</span>
+                                <Tag v-if="grupo.saldo_vencido == null" value="Dato ausente" severity="secondary" />
+                                <Tag v-else-if="grupo.saldo_vencido_cero || esSaldoCero(grupo.saldo_vencido)" value="Saldo en cero" severity="success" />
                             </dd>
                             <p class="mt-0.5 text-xs text-muted-color">
-                                <span v-if="grupo.saldo_vencido == null">Dato no informado</span>
-                                <span v-else-if="esSaldoCero(grupo.saldo_vencido)">Saldo vencido en cero</span>
+                                <span v-if="grupo.saldo_vencido == null">
+                                    Dato no informado (0 de {{ grupo.cuentas.length }} con dato)
+                                </span>
                                 <span v-else>{{ grupo.cuentas_con_vencido }} de {{ grupo.cuentas.length }} con dato</span>
                             </p>
                         </div>
@@ -210,13 +239,22 @@ function estadoSaldo(valor) {
             </div>
         </div>
 
-        <div v-if="seccion === 'consultas' && resumen?.consultas_meses?.length" class="k-surface p-4">
+        <div
+            v-if="seccion === 'consultas' && (resumen?.consultas_meses?.length || (resumen?.consultas_sin_fecha ?? 0) > 0)"
+            class="k-surface p-4"
+            data-testid="sic-consultas-temporal"
+        >
             <p class="text-sm font-semibold">Resumen temporal de consultas reportadas</p>
             <p class="mt-1 text-sm text-muted-color">
-                {{ resumen.consultas_meses.length }}
-                {{ resumen.consultas_meses.length === 1 ? "mes" : "meses" }} con fecha válida ·
+                <template v-if="resumen?.consultas_meses?.length">
+                    {{ resumen.consultas_meses.length }}
+                    {{ resumen.consultas_meses.length === 1 ? "mes" : "meses" }} con fecha válida ·
+                </template>
+                <template v-else>
+                    Sin fechas válidas agrupables por mes ·
+                </template>
                 Registros sin fecha válida:
-                <strong class="k-financial text-color">{{ resumen.consultas_sin_fecha }}</strong>.
+                <strong class="k-financial text-color">{{ resumen?.consultas_sin_fecha ?? 0 }}</strong>.
             </p>
         </div>
 
@@ -228,8 +266,8 @@ function estadoSaldo(valor) {
 
         <div v-else class="space-y-3">
             <article
-                v-for="(item, idx) in itemsPagina"
-                :key="`${seccion}-${primerRegistro + idx}`"
+                v-for="{ item, indiceOriginal } in itemsPagina"
+                :key="`${seccion}-${indiceOriginal}`"
                 class="k-surface p-4 md:p-5 space-y-4"
                 data-testid="sic-detail-item"
             >
@@ -237,13 +275,13 @@ function estadoSaldo(valor) {
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div class="min-w-0">
                             <p class="text-xs font-semibold uppercase tracking-wide text-muted-color">
-                                Cuenta {{ primerRegistro + idx + 1 }}
-                                <span v-if="item.cuentaActual || item.numeroCuenta">
-                                    · {{ item.cuentaActual ?? item.numeroCuenta }}
+                                Cuenta {{ indiceOriginal + 1 }}
+                                <span v-if="textoLimpio(item.cuentaActual) || textoLimpio(item.numeroCuenta)">
+                                    · {{ textoLimpio(item.cuentaActual) ?? textoLimpio(item.numeroCuenta) }}
                                 </span>
                             </p>
                             <h3 class="mt-0.5 text-base font-bold break-words">
-                                {{ item.nombreOtorgante ?? "Otorgante no informado" }}
+                                {{ textoO(item.nombreOtorgante, "Otorgante no informado") }}
                             </h3>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
@@ -257,6 +295,11 @@ function estadoSaldo(valor) {
                                 v-else-if="estadoSaldo(item.saldoVencido) === 'cero'"
                                 value="Saldo vencido en cero"
                                 severity="success"
+                            />
+                            <Tag
+                                v-else-if="estadoSaldo(item.saldoVencido) === 'negativo'"
+                                value="Saldo vencido negativo"
+                                severity="secondary"
                             />
                             <Tag v-else value="Vencido sin dato" severity="secondary" />
                         </div>
@@ -296,8 +339,8 @@ function estadoSaldo(valor) {
                         <div class="min-w-0">
                             <dt class="text-xs text-muted-color">Actualización · Tipo</dt>
                             <dd class="mt-1 text-sm">
-                                {{ item.fechaActualizacion ?? "Sin fecha" }}
-                                <span v-if="item.tipoCredito"> · {{ item.tipoCredito }}</span>
+                                {{ textoO(item.fechaActualizacion, "Sin fecha") }}
+                                <span v-if="textoLimpio(item.tipoCredito)"> · {{ textoLimpio(item.tipoCredito) }}</span>
                             </dd>
                         </div>
                     </dl>
@@ -319,13 +362,17 @@ function estadoSaldo(valor) {
                     <div class="flex flex-wrap items-start justify-between gap-2">
                         <div class="min-w-0">
                             <p class="text-xs font-semibold uppercase tracking-wide text-muted-color">
-                                Domicilio {{ primerRegistro + idx + 1 }}
+                                Domicilio {{ indiceOriginal + 1 }}
                             </p>
                             <h3 class="mt-0.5 text-base font-bold break-words">
-                                {{ item.direccion ?? "Dirección no informada" }}
+                                {{ textoO(item.direccion, "Dirección no informada") }}
                             </h3>
                         </div>
-                        <Tag v-if="item.CP || item.cp" :value="`CP ${item.CP ?? item.cp}`" severity="secondary" />
+                        <Tag
+                            v-if="textoLimpio(item.CP) || textoLimpio(item.cp)"
+                            :value="`CP ${textoLimpio(item.CP) ?? textoLimpio(item.cp)}`"
+                            severity="secondary"
+                        />
                     </div>
                     <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <div v-for="(v, k) in item" :key="k" class="min-w-0">
@@ -339,14 +386,14 @@ function estadoSaldo(valor) {
                     <div class="flex flex-wrap items-start justify-between gap-2">
                         <div class="min-w-0">
                             <p class="text-xs font-semibold uppercase tracking-wide text-muted-color">
-                                Consulta {{ primerRegistro + idx + 1 }}
-                                · {{ item.fechaConsulta ?? "Sin fecha informada" }}
+                                Consulta {{ indiceOriginal + 1 }}
+                                · {{ textoO(item.fechaConsulta, "Sin fecha informada") }}
                             </p>
                             <h3 class="mt-0.5 text-base font-bold break-words">
-                                {{ item.nombreOtorgante ?? "Otorgante no informado" }}
+                                {{ textoO(item.nombreOtorgante, "Otorgante no informado") }}
                             </h3>
                         </div>
-                        <Tag v-if="item.tipoCredito" :value="item.tipoCredito" severity="secondary" />
+                        <Tag v-if="textoLimpio(item.tipoCredito)" :value="textoLimpio(item.tipoCredito)" severity="secondary" />
                     </div>
                     <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <div v-for="(v, k) in item" :key="k" class="min-w-0">

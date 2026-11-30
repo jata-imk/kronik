@@ -108,7 +108,7 @@ class HistorialCrediticioController extends Controller
         $volverSolicitud = $this->resolverSolicitudContexto($request, $consulta->cliente_id, $consulta->solicitudRevision?->solicitud);
 
         return Inertia::render('HistorialCrediticio/Show', [
-            'resumen' => $resultado ? app(\App\Services\SICs\SicResumen::class)->construir($resultado) : null,
+            'resumen' => $resultado ? app(\App\Services\SICs\SicResumen::class)->construir($resultado, $consulta->ambiente !== null) : null,
             'puedeConciliar' => $consulta->ambiente === 'qa' && $consulta->estado_operacion === 'incierta'
                 && Gate::allows('reconcile circulo-credito') && Gate::allows('create circulo-credito') && app(\App\Services\SICs\SicOperacionService::class)->puedeConciliar($consulta, $request->user()),
             'evolucion' => $evolucion,

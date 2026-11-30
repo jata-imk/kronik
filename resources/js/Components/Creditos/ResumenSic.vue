@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive } from "vue";
+import { computed, reactive, watch } from "vue";
 import SerieFinanciera from "./SerieFinanciera.vue";
 import { esSaldoCero, formatearMontoSic, unidadMoneda } from "@/Utils/sicPresentacion";
 
@@ -9,6 +9,14 @@ const props = defineProps({
 });
 
 const paginas = reactive({});
+watch(
+    () => props.resumen,
+    () => {
+        for (const key of Object.keys(paginas)) {
+            delete paginas[key];
+        }
+    },
+);
 const nombres = {
     creditos: "Cuentas reportadas",
     consultas: "Consultas reportadas",

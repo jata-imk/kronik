@@ -34,6 +34,8 @@ test('leer un reporte SIC almacenado conserva ID exacto, escalas, saldos por mon
 
     // A second consultation exists for the same client; opening the first must never substitute it.
     $segunda = historicalSicQuery($cliente, ['response_data' => ['score' => 500]]);
+    // A historical consultation whose payload says FICO still has unverified provenance and must not draw a gauge.
+    $tercera = historicalSicQuery($cliente, ['response_data' => ['score' => ['nombreScore' => 'FICO', 'valor' => 790]]]);
 
     Http::fake(fn () => throw new RuntimeException('No debe consultarse al proveedor al leer el reporte almacenado.'));
     Queue::fake();
@@ -63,12 +65,23 @@ test('leer un reporte SIC almacenado conserva ID exacto, escalas, saldos por mon
             ->where('consulta.id', $segunda->id)
             ->where('consulta.ambiente', null)
             ->where('resumen.scores.0.modelo', 'Valor heredado sin modelo acreditado')
-            ->where('resumen.scores.0.escala.medidor', false));
+            ->where('resumen.scores.0.escala.medidor', false)
+            ->where('resumen.scores.0.escala.motivo', 'procedencia_no_verificada'));
+
+    $this->actingAs($actor)->get(route('consultas-sic.show', $tercera))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('consulta.id', $tercera->id)
+            ->where('consulta.ambiente', null)
+            ->where('resumen.scores.0.modelo', 'FICO')
+            ->where('resumen.scores.0.valor', '790')
+            ->where('resumen.scores.0.escala.medidor', false)
+            ->where('resumen.scores.0.escala.motivo', 'procedencia_no_verificada'));
 
     Http::assertNothingSent();
     Queue::assertNothingPushed();
-    expect(SicQuery::count())->toBe(2)
-        ->and(Activity::where('event', 'cliente.sic.evidence_viewed')->count())->toBe(2);
+    expect(SicQuery::count())->toBe(3)
+        ->and(Activity::where('event', 'cliente.sic.evidence_viewed')->count())->toBe(3);
 });
 
 test('recorrido integrado de la solicitud enlaza el resultado SIC exacto y respeta permisos y aislamiento de cliente', function () {

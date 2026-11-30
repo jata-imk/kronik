@@ -95,12 +95,12 @@ final class SicEscalaScore
      * @param  array<int, array<string, mixed>>  $scores
      * @return array<int, array<string, mixed>>
      */
-    public function enriquecer(array $scores, ?string $estadoResultado = null): array
+    public function enriquecer(array $scores, ?string $estadoResultado = null, bool $procedenciaVerificada = true): array
     {
         $bloqueado = $estadoResultado === 'bloqueado';
         $sinScore = $estadoResultado === 'sin_score';
 
-        return array_values(array_map(function ($score) use ($bloqueado, $sinScore): array {
+        return array_values(array_map(function ($score) use ($bloqueado, $sinScore, $procedenciaVerificada): array {
             $modelo = is_string($score['modelo'] ?? null) ? $score['modelo'] : 'Modelo no informado';
             $valor = $score['valor'] ?? null;
             $razones = is_array($score['razones'] ?? null) ? array_values($score['razones']) : [];
@@ -115,6 +115,15 @@ final class SicEscalaScore
                 $escala['medidor'] = false;
                 $escala['motivo'] = 'sin_score_positivo';
                 $escala['porcentaje'] = null;
+            } elseif (! $procedenciaVerificada) {
+                $escala['documentada'] = false;
+                $escala['medidor'] = false;
+                $escala['motivo'] = 'procedencia_no_verificada';
+                $escala['minimo'] = null;
+                $escala['maximo'] = null;
+                $escala['porcentaje'] = null;
+                $escala['etiqueta'] = 'Procedencia histórica no verificada';
+                $escala['nota'] = 'Este registro histórico no tiene procedencia verificada. Se muestra el valor y el modelo conservados sin medidor ni acreditación.';
             }
 
             return [

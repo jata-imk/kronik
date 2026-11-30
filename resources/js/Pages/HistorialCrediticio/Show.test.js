@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
+import ResumenSic from "@/Components/Creditos/ResumenSic.vue";
 import Show from "./Show.vue";
 
 vi.mock("@inertiajs/vue3", () => ({
@@ -174,6 +175,178 @@ describe("Detalle de reporte SIC almacenado", () => {
         expect(wrapper.find('[data-testid="sic-section-detail"]').exists()).toBe(false);
         expect(scrollTo).toHaveBeenCalledWith({ top: 420, behavior: "auto" });
         expect(document.activeElement?.getAttribute("data-section")).toBe("creditos");
+        wrapper.unmount();
+    });
+
+    it("no dibuja medidor en histórico de procedencia no verificada y preserva el modelo seleccionado al navegar", async () => {
+        const historico = montar({
+            consulta: { id: 10, estado_operacion: null, status: "success", ambiente: null, cliente: { id: 1, primer_nombre: "Ana" } },
+            resultado: { estado: "con_score", scores: [{ modelo: "FICO", valor: "790" }], secciones: {} },
+            resumen: {
+                scores: [
+                    { modelo: "FICO", valor: "790", razones: [], escala: { documentada: true, medidor: true, minimo: 300, maximo: 850, bandas: [], etiqueta: "300-850", nota: "" } },
+                ],
+            },
+        });
+        expect(historico.find('[data-testid="sic-score-gauge"]').exists()).toBe(false);
+        expect(historico.find('[data-testid="sic-score-sin-escala"]').exists()).toBe(true);
+        expect(historico.get('[data-testid="sic-score-value"]').text()).toBe("790");
+        historico.unmount();
+
+        const multi = montar({
+            resultado: {
+                estado: "con_score",
+                scores: [{ modelo: "FICO", valor: "680" }, { modelo: "Fintech Score", valor: "730" }],
+                secciones: { creditos: [{ nombreOtorgante: "Banco A", claveUnidadMonetaria: "MX", saldoActual: 100 }] },
+            },
+            resumen: {
+                scores: [
+                    { modelo: "FICO", valor: "680", razones: ["A1"], escala: { documentada: true, medidor: true, minimo: 300, maximo: 850, bandas: [], etiqueta: "300-850", nota: "" } },
+                    { modelo: "Fintech Score", valor: "730", razones: [], escala: { documentada: false, medidor: false, motivo: "escala_desconocida", bandas: [], etiqueta: "Escala no documentada", nota: "" } },
+                ],
+                secciones_estado: {
+                    creditos: { presente: true, cantidad: 1, estado: "con_registros" },
+                    domicilios: { presente: false, cantidad: null, estado: "ausente" },
+                    consultas: { presente: false, cantidad: null, estado: "ausente" },
+                },
+            },
+        });
+
+        await multi.findAll("button.k-sic-selector-btn")[1].trigger("click");
+        expect(multi.get('[data-testid="sic-score-model"]').text()).toBe("Fintech Score");
+        // Does not cross-attribute reasons from score #1 onto score #2.
+        expect(multi.text()).not.toContain("A1");
+
+        await multi.get('button[data-section="creditos"]').trigger("click");
+        await flushPromises();
+        await multi.get('[data-testid="sic-volver-resumen"]').trigger("click");
+        await flushPromises();
+        expect(multi.get('[data-testid="sic-score-model"]').text()).toBe("Fintech Score");
+
+        await multi.setProps({
+            consulta: { id: 99, estado_operacion: "completada", ambiente: "qa", cliente: { id: 1, primer_nombre: "Ana" } },
+        });
+        await flushPromises();
+        expect(multi.get('[data-testid="sic-score-model"]').text()).toBe("FICO");
+        multi.unmount();
+    });
+
+    it("muestra códigos de bloqueo de cualquier score, oculta tarjetas en error y conserva índices, cobertura y estados al filtrar", async () => {
+        const bloqueado = montar({
+            resultado: {
+                estado: "bloqueado",
+                scores: [
+                    { modelo: "FICO", valor: "0", razones: ["A1"] },
+                    { modelo: "FICO 4", valor: "0", razones: ["E2"] },
+                ],
+                razones: [],
+                secciones: {},
+            },
+        });
+        expect(bloqueado.text()).toContain("E2");
+        expect(bloqueado.find('[data-testid="sic-score-gauge"]').exists()).toBe(false);
+        bloqueado.unmount();
+
+        const errorOp = montar({
+            consulta: { id: 12, estado_operacion: "error", ambiente: "qa", codigo_error: "proveedor", cliente: { id: 1, primer_nombre: "Ana" } },
+            resultado: { estado: "error", scores: [], secciones: {} },
+        });
+        expect(errorOp.find('button[data-section="creditos"]').exists()).toBe(false);
+        expect(errorOp.find('[data-section="creditos"]').exists()).toBe(false);
+        errorOp.unmount();
+
+        const cuentas = [
+            { nombreOtorgante: "   ", cuentaActual: "   ", claveUnidadMonetaria: "   ", saldoActual: 0, saldoVencido: null, tipoCredito: " " },
+            { nombreOtorgante: "Banco US", claveUnidadMonetaria: "US", saldoActual: 0, saldoVencido: -50, tipoCredito: "TC" },
+        ];
+        const detalle = montar({
+            resultado: {
+                estado: "con_score",
+                scores: [{ modelo: "FICO", valor: "700" }],
+                secciones: {
+                    creditos: cuentas,
+                    consultas: [{ nombreOtorgante: " ", fechaConsulta: null, tipoCredito: " " }],
+                },
+            },
+            resumen: {
+                scores: [{ modelo: "FICO", valor: "700", razones: [], escala: { documentada: true, medidor: true, minimo: 300, maximo: 850, bandas: [], etiqueta: "300-850", nota: "" } }],
+                secciones_estado: {
+                    creditos: { presente: true, cantidad: 2, estado: "con_registros" },
+                    domicilios: { presente: false, cantidad: null, estado: "ausente" },
+                    consultas: { presente: true, cantidad: 1, estado: "con_registros" },
+                },
+                monedas: [
+                    { moneda: "Sin moneda informada", saldo_actual: "0.00", saldo_vencido: null, saldo_actual_cero: true, saldo_vencido_cero: false, cuentas_con_saldo: 1, cuentas_con_vencido: 0, cuentas: [cuentas[0]] },
+                    { moneda: "US", saldo_actual: "0.00", saldo_vencido: "-50.00", saldo_actual_cero: true, saldo_vencido_cero: false, cuentas_con_saldo: 1, cuentas_con_vencido: 1, cuentas: [cuentas[1]] },
+                ],
+                atraso: [
+                    { etiqueta: "Con saldo vencido", cantidad: 0 },
+                    { etiqueta: "Sin saldo vencido", cantidad: 0 },
+                    { etiqueta: "Saldo vencido no informado", cantidad: 2 },
+                ],
+                consultas_meses: [],
+                consultas_sin_fecha: 1,
+            },
+        });
+
+        // Uninformed overdue balances never claim "Sin saldo vencido reportado" and exclude "Sin moneda informada" from currency count.
+        const cardCreditos = detalle.get('button[data-section="creditos"]').text();
+        expect(cardCreditos).toContain("1 moneda");
+        expect(cardCreditos).toContain("Saldo vencido no informado");
+        expect(cardCreditos).not.toContain("Sin saldo vencido reportado");
+
+        await detalle.get('button[data-section="creditos"]').trigger("click");
+        await flushPromises();
+        expect(detalle.text()).toContain("Otorgante no informado");
+        expect(detalle.text()).toContain("1 de 1 con dato");
+        expect(detalle.text()).toContain("Saldo vencido negativo");
+
+        // Filtering by USD keeps original account numbering ("Cuenta 2", not "Cuenta 1").
+        const usdBtn = detalle.findAll("button.k-sic-filter-chip").find((b) => b.text().includes("USD"));
+        await usdBtn.trigger("click");
+        await flushPromises();
+        expect(detalle.findAll('[data-testid="sic-detail-item"]')).toHaveLength(1);
+        expect(detalle.get('[data-testid="sic-detail-item"]').text()).toContain("Cuenta 2");
+        expect(detalle.get('[data-testid="sic-detail-item"]').text()).not.toContain("Cuenta 1");
+
+        // Undated consultations still display the temporal summary banner.
+        await detalle.get('[data-testid="sic-volver-resumen"]').trigger("click");
+        await flushPromises();
+        await detalle.get('button[data-section="consultas"]').trigger("click");
+        await flushPromises();
+        expect(detalle.find('[data-testid="sic-consultas-temporal"]').exists()).toBe(true);
+        expect(detalle.get('[data-testid="sic-consultas-temporal"]').text()).toContain("Sin fechas válidas");
+        detalle.unmount();
+    });
+
+    it("reinicia la paginación de ResumenSic al cambiar el resumen de consulta", async () => {
+        const cuentas = (prefijo) =>
+            Array.from({ length: 10 }, (_, i) => ({ etiqueta: `${prefijo} ${i + 1}`, actual: "100.00", vencido: "0.00" }));
+        const wrapper = mount(ResumenSic, {
+            props: {
+                resumen: {
+                    monedas: [{ moneda: "MX", saldo_actual: "1000.00", saldo_vencido: "0.00", cuentas_con_saldo: 10, cuentas_con_vencido: 10, cuentas: cuentas("A") }],
+                },
+            },
+            global: {
+                stubs: {
+                    Tag: stubs.Tag,
+                    Paginator: stubs.Paginator,
+                    SerieFinanciera: { props: ["filas"], template: '<div data-testid="serie-primera">{{ filas[0]?.etiqueta }}</div>' },
+                },
+            },
+        });
+
+        expect(wrapper.get('[data-testid="serie-primera"]').text()).toBe("A 1");
+        await wrapper.get('[data-testid="paginator"] button').trigger("click");
+        expect(wrapper.get('[data-testid="serie-primera"]').text()).toBe("A 9");
+
+        await wrapper.setProps({
+            resumen: {
+                monedas: [{ moneda: "MX", saldo_actual: "500.00", saldo_vencido: "0.00", cuentas_con_saldo: 10, cuentas_con_vencido: 10, cuentas: cuentas("B") }],
+            },
+        });
+        expect(wrapper.get('[data-testid="serie-primera"]').text()).toBe("B 1");
         wrapper.unmount();
     });
 });

@@ -42,3 +42,26 @@ test('SIC summary distinguishes absent sections, zero records, zero balances, an
         ->and($r['scores'][1]['escala']['medidor'])->toBeFalse()
         ->and($r['scores'][1]['escala']['motivo'])->toBe('escala_desconocida');
 });
+
+test('SIC summary normalizes blank currency, credit type, and lender strings and disables gauge when provenance is unverified', function () {
+    $r = (new SicResumen)->construir([
+        'estado' => 'con_score',
+        'scores' => [
+            ['modelo' => 'FICO', 'valor' => '790', 'razones' => []],
+        ],
+        'secciones' => [
+            'creditos' => [
+                ['claveUnidadMonetaria' => '', 'tipoCredito' => '   ', 'nombreOtorgante' => '  ', 'saldoActual' => '10.00'],
+                ['claveUnidadMonetaria' => null, 'tipoCredito' => null, 'saldoActual' => '5.00'],
+            ],
+        ],
+    ], false);
+
+    expect($r['monedas'])->toHaveCount(1)
+        ->and($r['monedas'][0]['moneda'])->toBe('Sin moneda informada')
+        ->and($r['monedas'][0]['saldo_actual'])->toBe('15.00')
+        ->and($r['monedas'][0]['cuentas'][0]['etiqueta'])->toBe('Cuenta 1 · Otorgante no informado')
+        ->and($r['tipos'])->toBe([['etiqueta' => 'Sin tipo informado', 'cantidad' => 2]])
+        ->and($r['scores'][0]['escala']['medidor'])->toBeFalse()
+        ->and($r['scores'][0]['escala']['motivo'])->toBe('procedencia_no_verificada');
+});

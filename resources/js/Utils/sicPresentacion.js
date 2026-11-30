@@ -184,8 +184,10 @@ export function procedenciaConsulta(consulta, escenarioQa = null, resultado = nu
 }
 
 export function unidadMoneda(codigo) {
-    if (!codigo) return "Sin moneda informada";
-    return UNIDADES_MONEDA[codigo] ?? codigo;
+    if (typeof codigo !== "string") return "Sin moneda informada";
+    const limpio = codigo.trim();
+    if (!limpio) return "Sin moneda informada";
+    return UNIDADES_MONEDA[limpio] ?? limpio;
 }
 
 export function formatearFechaHora(valor) {
@@ -216,7 +218,8 @@ export function formatearMontoSic(valor, codigoMoneda = null) {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
     }).format(n);
-    return codigoMoneda ? `${monto} ${unidadMoneda(codigoMoneda)}` : monto;
+    const limpia = typeof codigoMoneda === "string" ? codigoMoneda.trim() : "";
+    return limpia && limpia !== "Sin moneda informada" ? `${monto} ${unidadMoneda(limpia)}` : monto;
 }
 
 export function etiquetaCampoSic(clave) {
@@ -224,9 +227,18 @@ export function etiquetaCampoSic(clave) {
 }
 
 export function valorCampoSic(valor) {
-    if (valor === null || valor === undefined || valor === "") return "Sin dato";
+    if (valor === null || valor === undefined) return "Sin dato";
+    if (typeof valor === "string") {
+        return valor.trim() === "" ? "Sin dato" : valor;
+    }
+    if (Array.isArray(valor)) {
+        const items = valor.map((item) => valorCampoSic(item)).filter((item) => item !== "Sin dato");
+        return items.length ? items.join(" · ") : "Sin dato";
+    }
     if (typeof valor === "object") {
-        return Object.entries(valor)
+        const entries = Object.entries(valor);
+        if (!entries.length) return "Sin dato";
+        return entries
             .map(([k, x]) => `${etiquetaCampoSic(k)}: ${valorCampoSic(x)}`)
             .join(" · ");
     }

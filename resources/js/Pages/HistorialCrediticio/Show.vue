@@ -31,6 +31,7 @@ const props = defineProps({
 
 const conciliacion = useForm({ motivo: "", referencia: "", confirmacion_revision: false });
 const seccionActiva = ref(null);
+const indiceScore = ref(0);
 const tarjetaOrigen = ref(null);
 const posicionGuardada = ref(0);
 const anuncioNavegacion = ref("");
@@ -40,6 +41,7 @@ watch(
     () => props.consulta?.id,
     () => {
         seccionActiva.value = null;
+        indiceScore.value = 0;
         tarjetaOrigen.value = null;
         posicionGuardada.value = 0;
         anuncioNavegacion.value = "";
@@ -75,9 +77,18 @@ const itemsSeccionActiva = computed(() => {
 
 const mostrarTarjetasSecciones = computed(() => {
     if (!props.resultado) return false;
-    return !["preparada", "enviando", "incierta", "cancelada", "conciliada_sin_resultado"].includes(
-        props.consulta?.estado_operacion,
-    );
+    if (
+        ["preparada", "enviando", "incierta", "cancelada", "conciliada_sin_resultado", "error"].includes(
+            props.consulta?.estado_operacion,
+        )
+    ) {
+        return false;
+    }
+    if (props.resultado.estado === "error") return false;
+    if (props.resultado.estado === "formato_desconocido") {
+        return Object.keys(props.resultado.secciones ?? {}).length > 0;
+    }
+    return true;
 });
 
 const responsable = (evento) =>
@@ -251,6 +262,7 @@ onUnmounted(() => clearInterval(timer));
 
                 <template v-else>
                     <SicScoreGauge
+                        v-model:indice-seleccionado="indiceScore"
                         :scores="scoresConEscala"
                         :estado-resultado="resultado?.estado ?? null"
                         :estado-operacion="consulta.estado_operacion"
@@ -342,7 +354,7 @@ onUnmounted(() => clearInterval(timer));
                         :moneda="false"
                     />
 
-                    <ResumenSic :resumen="resumen" :ocultar-conteos="mostrarTarjetasSecciones" />
+                    <ResumenSic :key="consulta.id" :resumen="resumen" :ocultar-conteos="mostrarTarjetasSecciones" />
 
                     <section class="k-surface p-5" aria-labelledby="sic-actividad-heading">
                         <h2 id="sic-actividad-heading" class="mb-3 text-base font-semibold">

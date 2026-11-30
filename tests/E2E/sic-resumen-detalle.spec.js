@@ -107,11 +107,14 @@ test("recorrido desde solicitud integrada al reporte voluminoso, selector multi-
     await expect(page.getByRole("heading", { name: "Financiera Sintética 06", exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("sic-cuentas-detalle-1440-claro.png"), fullPage: true, animations: "disabled" });
 
-    // Filter by USD and verify zero overdue balance vs UDI absent data.
+    // Filter by USD and verify original account numbering (Cuenta 11 / Cuenta 12) + zero overdue balance vs UDI absent data.
     await page.getByRole("button", { name: /USD \(2\)/ }).click();
     await expect(page.getByTestId("sic-detail-item")).toHaveCount(2);
+    await expect(page.getByTestId("sic-detail-item").first()).toContainText("Cuenta 11");
+    await expect(page.getByTestId("sic-detail-item").nth(1)).toContainText("Cuenta 12");
     await expect(page.getByText("0.00 USD").first()).toBeVisible();
     await page.getByRole("button", { name: /UDI \(2\)/ }).click();
+    await expect(page.getByTestId("sic-detail-item").first()).toContainText("Cuenta 13");
     await expect(page.getByText("Dato no informado").first()).toBeVisible();
 
     // Return to summary and verify scroll position and focus recovery.
@@ -194,6 +197,15 @@ test("estados especiales, cero registros, histórico de escala desconocida y per
     await expect(page.getByTestId("sic-score-model")).toHaveText("Valor heredado sin modelo acreditado");
     await expect(page.getByTestId("sic-score-gauge")).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath("sic-historico-desconocido-1440-claro.png"), fullPage: true, animations: "disabled" });
+
+    // Historical consultation with unverified provenance never draws a semicircular gauge even when payload names FICO.
+    await page.goto(`/consultas-sic/${ids.historico_reciente}`);
+    await expect(page.getByRole("heading", { name: `Consulta #${ids.historico_reciente}` })).toBeVisible();
+    await expect(page.getByTestId("sic-procedencia-tag")).toContainText("Histórico · procedencia no verificada");
+    await expect(page.getByTestId("sic-score-sin-escala")).toBeVisible();
+    await expect(page.getByTestId("sic-score-value")).toHaveText("790");
+    await expect(page.getByTestId("sic-score-model")).toHaveText("FICO");
+    await expect(page.getByTestId("sic-score-gauge")).toHaveCount(0);
 
     assertConsole();
 

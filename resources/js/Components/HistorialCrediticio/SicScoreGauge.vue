@@ -12,15 +12,30 @@ const props = defineProps({
     escenarioQa: { type: Object, default: null },
     razonesGenerales: { type: Array, default: () => [] },
     consultaId: { type: [Number, String], default: null },
+    indiceSeleccionado: { type: Number, default: null },
 });
 
-const indiceActivo = ref(0);
+const emit = defineEmits(["update:indiceSeleccionado"]);
+
+const indiceLocal = ref(0);
 const listoParaAnimar = ref(false);
+
+const indiceActivo = computed({
+    get: () => {
+        const valor = props.indiceSeleccionado ?? indiceLocal.value;
+        if (!props.scores.length) return 0;
+        return valor >= 0 && valor < props.scores.length ? valor : 0;
+    },
+    set: (valor) => {
+        indiceLocal.value = valor;
+        emit("update:indiceSeleccionado", valor);
+    },
+});
 
 watch(
     () => [props.consultaId, props.scores.length],
     () => {
-        indiceActivo.value = 0;
+        indiceLocal.value = 0;
     },
 );
 
@@ -115,7 +130,7 @@ const estadoEspecial = computed(() => {
 });
 
 const usaMedidor = computed(() => {
-    if (estadoEspecial.value || !scoreActivo.value) return false;
+    if (estadoEspecial.value || !scoreActivo.value || !props.ambiente) return false;
     return Boolean(scoreActivo.value.escala?.documentada && scoreActivo.value.escala?.medidor);
 });
 
@@ -178,6 +193,16 @@ const notaOrigenScore = computed(() => {
 });
 
 const razonesVisibles = computed(() => {
+    if (estadoEspecial.value) {
+        const combinadas = [
+            ...(Array.isArray(props.razonesGenerales) ? props.razonesGenerales : []),
+            ...props.scores.flatMap((s) => (Array.isArray(s?.razones) ? s.razones : [])),
+        ].filter((v) => typeof v === "string" && v.trim() !== "");
+        return [...new Set(combinadas)];
+    }
+    if (props.scores.length > 1) {
+        return Array.isArray(scoreActivo.value?.razones) ? scoreActivo.value.razones : [];
+    }
     if (scoreActivo.value?.razones?.length) return scoreActivo.value.razones;
     return props.razonesGenerales ?? [];
 });
@@ -238,8 +263,8 @@ const textoAccesibleMedidor = computed(() => {
                     <div v-if="razonesVisibles.length" class="flex flex-wrap items-center gap-2 pt-1">
                         <span class="text-xs font-semibold uppercase tracking-wide text-muted-color">Razones reportadas:</span>
                         <Tag
-                            v-for="razon in razonesVisibles"
-                            :key="razon"
+                            v-for="(razon, idx) in razonesVisibles"
+                            :key="`${razon}-${idx}`"
                             :value="razon"
                             :severity="estadoEspecial.tipo === 'bloqueado' ? 'danger' : 'secondary'"
                         />
@@ -326,8 +351,8 @@ const textoAccesibleMedidor = computed(() => {
                         </p>
                         <div v-if="razonesVisibles.length" class="mt-2 flex flex-wrap gap-2">
                             <Tag
-                                v-for="razon in razonesVisibles"
-                                :key="razon"
+                                v-for="(razon, idx) in razonesVisibles"
+                                :key="`${razon}-${idx}`"
                                 :value="razon"
                                 severity="secondary"
                             />
@@ -371,8 +396,8 @@ const textoAccesibleMedidor = computed(() => {
                         </p>
                         <div v-if="razonesVisibles.length" class="mt-2 flex flex-wrap gap-2">
                             <Tag
-                                v-for="razon in razonesVisibles"
-                                :key="razon"
+                                v-for="(razon, idx) in razonesVisibles"
+                                :key="`${razon}-${idx}`"
                                 :value="razon"
                                 severity="secondary"
                             />

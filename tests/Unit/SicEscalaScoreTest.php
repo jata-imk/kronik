@@ -49,3 +49,17 @@ test('SicEscalaScore nunca habilita medidor cuando el estado del resultado es bl
     ['bloqueado', 'bloqueado'],
     ['sin_score', 'sin_score_positivo'],
 ]);
+
+test('SicEscalaScore deshabilita el medidor para registros históricos con procedencia no verificada aunque digan FICO', function () {
+    $scores = (new SicEscalaScore)->enriquecer([
+        ['modelo' => 'FICO', 'valor' => '790', 'razones' => ['A1']],
+    ], 'con_score', false);
+
+    expect($scores)->toHaveCount(1)
+        ->and($scores[0]['escala']['documentada'])->toBeFalse()
+        ->and($scores[0]['escala']['medidor'])->toBeFalse()
+        ->and($scores[0]['escala']['motivo'])->toBe('procedencia_no_verificada')
+        ->and($scores[0]['escala']['minimo'])->toBeNull()
+        ->and($scores[0]['escala']['maximo'])->toBeNull()
+        ->and($scores[0]['escala']['porcentaje'])->toBeNull();
+});

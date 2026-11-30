@@ -7,7 +7,7 @@ use App\Support\Decimal as D;
 /** Read-only summaries of reported facts. Never mixes currencies or invents missing balances. */
 final class SicResumen
 {
-    public function construir(array $resultado): array
+    public function construir(array $resultado, bool $procedenciaVerificada = true): array
     {
         $secciones = $resultado['secciones'] ?? [];
         $monedas = [];
@@ -17,11 +17,15 @@ final class SicResumen
             if (! is_array($c)) {
                 continue;
             }
-            $tipo = is_string($c['tipoCredito'] ?? null) ? $c['tipoCredito'] : 'Sin tipo informado';
+            $tipo = is_string($c['tipoCredito'] ?? null) && trim($c['tipoCredito']) !== ''
+                ? trim($c['tipoCredito'])
+                : 'Sin tipo informado';
             $tipos[$tipo] = ($tipos[$tipo] ?? 0) + 1;
             $vencido = $this->decimal($c['saldoVencido'] ?? null);
             $atraso[$vencido === null ? 'Saldo vencido no informado' : (D::compare($vencido, '0') > 0 ? 'Con saldo vencido' : 'Sin saldo vencido')]++;
-            $moneda = is_string($c['claveUnidadMonetaria'] ?? null) ? $c['claveUnidadMonetaria'] : 'Sin moneda informada';
+            $moneda = is_string($c['claveUnidadMonetaria'] ?? null) && trim($c['claveUnidadMonetaria']) !== ''
+                ? trim($c['claveUnidadMonetaria'])
+                : 'Sin moneda informada';
             $actual = $this->decimal($c['saldoActual'] ?? null);
             $monedas[$moneda] ??= ['moneda' => $moneda, 'saldo_actual' => null, 'saldo_vencido' => null,
                 'cuentas_con_saldo' => 0, 'cuentas_con_vencido' => 0, 'cuentas' => []];
@@ -36,7 +40,10 @@ final class SicResumen
             if ($vencido !== null) {
                 $monedas[$moneda]['cuentas_con_vencido']++;
             }
-            $monedas[$moneda]['cuentas'][] = ['etiqueta' => 'Cuenta '.($i + 1).' · '.($c['nombreOtorgante'] ?? 'Otorgante no informado'), 'actual' => $actual, 'vencido' => $vencido];
+            $otorgante = is_string($c['nombreOtorgante'] ?? null) && trim($c['nombreOtorgante']) !== ''
+                ? trim($c['nombreOtorgante'])
+                : 'Otorgante no informado';
+            $monedas[$moneda]['cuentas'][] = ['etiqueta' => 'Cuenta '.($i + 1).' · '.$otorgante, 'actual' => $actual, 'vencido' => $vencido];
         }
         $meses = [];
         $sinFecha = 0;
@@ -72,7 +79,7 @@ final class SicResumen
         return [
             'conteos' => array_map('count', $secciones),
             'secciones_estado' => $seccionesEstado,
-            'scores' => app(SicEscalaScore::class)->enriquecer($resultado['scores'] ?? [], $resultado['estado'] ?? null),
+            'scores' => app(SicEscalaScore::class)->enriquecer($resultado['scores'] ?? [], $resultado['estado'] ?? null, $procedenciaVerificada),
             'monedas' => $monedasSalida,
             'tipos' => $filas($tipos),
             'atraso' => $tipos ? $filas($atraso) : [],

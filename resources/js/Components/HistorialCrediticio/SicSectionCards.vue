@@ -49,14 +49,29 @@ function pistaSeccion(clave, info) {
         return "Reportada con cero registros";
     }
     if (clave === "creditos") {
-        const monedas = props.resumen?.monedas ?? [];
-        const conVencido = props.resumen?.atraso?.find((a) => a.etiqueta === "Con saldo vencido")?.cantidad ?? 0;
+        const monedasInformadas = (props.resumen?.monedas ?? []).filter(
+            (m) => typeof m?.moneda === "string" && m.moneda.trim() !== "" && m.moneda !== "Sin moneda informada",
+        );
+        const atraso = props.resumen?.atraso ?? [];
+        const conVencido = atraso.find((a) => a.etiqueta === "Con saldo vencido")?.cantidad ?? 0;
+        const sinVencido = atraso.find((a) => a.etiqueta === "Sin saldo vencido")?.cantidad ?? 0;
+        const noInformado = atraso.find((a) => a.etiqueta === "Saldo vencido no informado")?.cantidad ?? 0;
         const partes = [];
-        if (monedas.length) {
-            partes.push(monedas.length === 1 ? `1 moneda` : `${monedas.length} monedas`);
+        if (monedasInformadas.length) {
+            partes.push(monedasInformadas.length === 1 ? "1 moneda" : `${monedasInformadas.length} monedas`);
         }
-        partes.push(conVencido > 0 ? `${conVencido} con saldo vencido` : "Sin saldo vencido reportado");
-        return partes.join(" · ");
+        if (conVencido > 0) {
+            partes.push(`${conVencido} con saldo vencido`);
+            if (noInformado > 0) partes.push(`${noInformado} sin dato de vencido`);
+        } else if (sinVencido > 0 && noInformado > 0) {
+            partes.push(`Sin saldo vencido en ${sinVencido}`);
+            partes.push(`${noInformado} sin dato de vencido`);
+        } else if (sinVencido > 0) {
+            partes.push("Sin saldo vencido reportado");
+        } else if (noInformado > 0) {
+            partes.push("Saldo vencido no informado");
+        }
+        return partes.length ? partes.join(" · ") : "Abrir detalle almacenado";
     }
     if (clave === "consultas") {
         const meses = props.resumen?.consultas_meses?.length ?? 0;
