@@ -79,6 +79,12 @@ La tarea 9 queda abierta hasta completar ambos incrementos.
   aprobado tras relanzar el trabajo fallido. El primer intento falló en
   `expediente-tema.spec.js` (panel de apariencia que no se cerró), paso que aprobó sobre
   `86a54ff` y cuyo código no cambia en `f5a4d63`; se trató como intermitente ajeno a 9B.
+- CI del registro documental `dc39b69` ([ejecución 46439048827](https://github.com/jata-imk/kronik/actions/runs/46439048827))
+  falló en el E2E de 9B: `animation.finished` rechaza con `AbortError` cuando otra
+  transición se cancela. Corregido midiendo con `expect.poll` la geometría estable del
+  diálogo. Localmente la medición pasó 3/3; dos ejecuciones locales posteriores quedaron
+  en blanco por `net::ERR_NO_BUFFER_SPACE` de Windows (agotamiento de sockets del servidor
+  PHP integrado), ajeno al código.
 - Barrido conjunto 9A + 9B (2026-11-30) sobre la rama 9B (`f5a4d63`, contiene `6bc861e`),
   contra la base funcional `f762df0` y la aceptación de Notion:
   - 9A: homónimos con varias páginas, cliente sin solicitudes, acceso directo sin permiso,

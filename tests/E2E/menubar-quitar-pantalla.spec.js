@@ -111,13 +111,19 @@ test("quitar de esta pantalla: compartido, última asociación, grupo, teclado y
     const toggle = page.getByRole("button", { name: "Abrir acciones de esta pantalla", exact: true });
     if (await toggle.isVisible()) await toggle.click();
     await abrirDialogo(page);
-    // The dialog scales in; measure only after its enter transition has finished.
-    await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
-    const box = await dialog(page).boundingBox();
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(390);
-    for (const target of [dialog(page).getByRole("button", { name: "Cancelar", exact: true }), dialog(page).getByRole("link", { name: "Administrar menú" })]) {
-        expect((await target.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    // The dialog scales in and other transitions may be cancelled meanwhile; poll the
+    // settled geometry instead of awaiting individual animations.
+    await expect
+        .poll(async () => {
+            const box = await dialog(page).boundingBox();
+            return box && box.x >= 0 && box.x + box.width <= 390;
+        })
+        .toBe(true);
+    for (const target of [
+        dialog(page).getByRole("button", { name: "Cancelar", exact: true }),
+        dialog(page).getByRole("link", { name: "Administrar menú" }),
+    ]) {
+        await expect.poll(async () => (await target.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath("quitar-pantalla-movil.png"), fullPage: true });
