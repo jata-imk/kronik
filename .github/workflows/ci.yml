@@ -183,6 +183,11 @@ jobs:
           E2E_SOLICITUDES_CLIENTE: "true"
         run: npm run test:e2e -- solicitudes-cliente.spec.js --output=test-results-solicitudes-cliente
 
+      - name: Verify removing a menu item from the current screen
+        env:
+          E2E_MENUBAR_PANTALLA: "true"
+        run: npm run test:e2e -- menubar-quitar-pantalla.spec.js --output=test-results-menubar-pantalla
+
       - name: Verify client generic RFC capture end to end
         run: npm run test:e2e -- clientes-rfc-genericos.spec.js --output=test-results-rfc
 
@@ -208,4 +213,5 @@ jobs:
             test-results-recorrido/
             test-results-sic-resumen/
             test-results-solicitudes-cliente/
+            test-results-menubar-pantalla/
           retention-days: 7

@@ -219,6 +219,7 @@ Route::middleware([
         Route::get('menubar-items/catalogo', [MenubarItemController::class, 'catalogo'])->name('menubar-items.catalogo');
         Route::post('menubar-items/previsualizacion', [MenubarItemController::class, 'previsualizacion'])->name('menubar-items.previsualizacion');
         Route::get('menubar-items/routes', [MenubarItemController::class, 'availableRoutes'])->name('menubar-items.available-routes');
+        Route::delete('menubar-items/{menubar_item}/pantalla', [MenubarItemController::class, 'quitarPantalla'])->name('menubar-items.quitar-pantalla');
         Route::resource('menubar-items', MenubarItemController::class);
         Route::resource('roles', RoleController::class);
     });
