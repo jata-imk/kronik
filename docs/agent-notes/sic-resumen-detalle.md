@@ -5,6 +5,7 @@
 - Notion: [Kronik · Resumen SIC — medidor semicircular y detalle del reporte](https://app.notion.com/p/42761db7db7f81849c5dfb0ba3755dfe)
 - Roadmap QA: [Kronik · Solicitud a desembolso](https://app.notion.com/p/42761db7db7f815e9f63ed56c8c4598b)
 - Rama: `feat/sic-resumen-detalle` (base `origin/main` `4799650`, worktree `output/sic-resumen-detalle/worktree`)
+- Commit de implementación: `273a702` (`273a70217cd7ffce4f9c807cb40bab0103775679`)
 - PR: pendiente de abrir (implementado y verificado localmente)
 - ADR relacionados: [ADR 0011](../explanation/adr-0011-integracion-sic-segura.md), [ADR 0022](../explanation/adr-0022-sic-qa-evidencia.md), [ADR 0043](../explanation/adr-0043-escenarios-sic-qa.md)
 - Contratos y guías actualizados: [estado de la integración SIC](../reference/sic-estado-integracion.md#resumen-y-detalle-del-reporte-almacenado-entrega-8), [guía QA SIC](../how-to/qa-sic.md), [matriz de auditoría](../reference/auditoria-eventos.md)
@@ -54,5 +55,5 @@ Ejecutar `/review medium` sobre el diff contra `origin/main` (`4799650`), resolv
 
 ## Cierre
 
-- Commit o merge: pendiente de registrar tras commit local (ver actualización siguiente).
-- Pendientes diferidos: validación manual en entorno QA desplegado; contratación y habilitación de SIC productivo siguen fuera de alcance.
+- Commit de implementación: `273a702` en `feat/sic-resumen-detalle` (no integrado aún en `main`).
+- Pendientes diferidos: `/review medium`, apertura de PR, CI en GitHub, integración en `main`, despliegue (`npm run build`, sin migraciones) y validación manual en entorno QA; contratación y habilitación de SIC productivo siguen fuera de alcance.
