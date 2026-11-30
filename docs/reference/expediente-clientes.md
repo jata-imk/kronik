@@ -76,11 +76,15 @@ Perfil económico, Documentos y Consentimientos SIC siguen el tema seleccionado
 en Kronik, incluidos los diálogos de carga y revisión. Los campos tienen bordes
 contrastados y los controles deshabilitados tienen una superficie diferenciada.
 La sección actual se indica visualmente y se anuncia al navegar con teclado.
-Los selectores de tipo documental y medio de consentimiento exponen su etiqueta. Los documentos muestran
-su estado con texto e icono tanto en la lista como al consultar una versión desde
-una solicitud. Los consentimientos registrados y revocados tienen iconos
-distintos. Los nombres de archivo y motivos largos se ajustan al ancho disponible.
+Los selectores de tipo documental y medio de consentimiento exponen su etiqueta.
+Los documentos muestran su estado con texto e icono en la lista y en la versión
+abierta desde una solicitud. Los consentimientos registrados y revocados tienen
+iconos distintos. Los nombres de archivo y motivos largos se ajustan al ancho.
 
+La Entrega 7 se revisó localmente en claro y oscuro a 390, 768 y 1440 px con
+datos sintéticos. [Matriz de capturas y pruebas de la Entrega 7](../agent-notes/expediente-tema-oscuro.md#evidencia-local).
+
+Evidencia histórica del Backlog 02:
 
 - [Workspace de consentimiento en escritorio](../assets/backlog-02/expediente-consentimiento-desktop.png)
 - [Perfil economico en viewport movil](../assets/backlog-02/expediente-mobile.png)

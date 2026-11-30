@@ -63,6 +63,7 @@ Consulta el [índice temático](../topic/index.md) para encontrar material relac
 
 ## Notas
 
+- [Entrega 7 del expediente en tema oscuro](expediente-tema-oscuro.md).
 - [Clientes: admisión de RFC genéricos](clientes-rfc-genericos.md).
 
 - [Backlog 01.5 - Gestion de usuarios, equipos y sucursales](01.5-gestion-usuarios-equipos-sucursales.md)

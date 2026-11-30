@@ -16,7 +16,7 @@ async function theme(page, dark) {
 }
 
 async function contrast(locator, minimum, property = "color") {
-    const ratio = await locator.evaluate((element, property) => {
+    const ratio = () => locator.evaluate((element, property) => {
         const canvas = document.createElement("canvas");
         canvas.width = canvas.height = 1;
         const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -43,7 +43,7 @@ async function contrast(locator, minimum, property = "color") {
         const foreground = luminance();
         return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
     }, property);
-    expect(ratio, property + " en " + locator).toBeGreaterThanOrEqual(minimum);
+    await expect.poll(ratio, { message: property + " en " + locator }).toBeGreaterThanOrEqual(minimum);
 }
 
 async function picture(page, testInfo, label, fullPage = true) {
@@ -54,6 +54,9 @@ async function picture(page, testInfo, label, fullPage = true) {
         return elements.filter(element => element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1)
             .map(element => element.className || element.tagName);
     })).toEqual([]);
+    if (fullPage) {
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    }
     await page.screenshot({ path: testInfo.outputPath(label + ".png"), fullPage, animations: "disabled" });
 }
 
