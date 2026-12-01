@@ -56,6 +56,8 @@ completa, sin convertir la fecha de calendario a otra zona. Si no se registró
 fecha, lo indica explícitamente. Un recibido vigente indica que falta revisarlo
 y ofrece Revisar documento al gestor; un vencido explica que debe sustituirse.
 Estado y vigencia son independientes: Validado no vuelve vigente un vencido.
+Si el archivo registrado falta, la fila lo indica y orienta a sustituirlo cuando
+la acción está autorizada en el contexto actual.
 
 Desde ese contexto solo se ofrecen cargas/revisiones para el requisito exacto
 que el servidor habilite. Las mutaciones conservan los endpoints de solicitud y

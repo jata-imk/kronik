@@ -59,12 +59,17 @@ describe("pestaña Originación del editor de versión", () => {
         });
         expect(wrapper.text()).toContain("Configuradas");
         expect(wrapper.text()).toContain("Aprueba otra persona");
+        expect(wrapper.text()).toContain("Monto máximo de aprobación");
         expect(wrapper.text()).toContain("25,000.00");
-        expect(wrapper.text()).toContain("15 días después de aprobar");
+        expect(wrapper.text()).toContain("15 días. El día de aprobación cuenta como el primero.");
         expect(wrapper.text()).toContain("Comprobante de domicilio");
         expect(wrapper.text()).not.toMatch(/Política vigente|Versión de producto|Productos ›/);
         expect(wrapper.text()).not.toContain("heredar");
         expect(wrapper.get("a").text()).toBe("Consultar política");
+    });
+    it("cuenta el día de aprobación en una vigencia de un solo día", () => {
+        const wrapper = render({ estado: "vigente", condiciones_resumen: { vigencia_dias: 1 } });
+        expect(wrapper.text()).toContain("1 día. El día de aprobación cuenta como el primero.");
     });
     it("sin permiso de lectura no ofrece enlace y una versión retirada solo se consulta", () => {
         const sinLectura = render({

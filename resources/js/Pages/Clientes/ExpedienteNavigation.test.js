@@ -104,6 +104,15 @@ it("no pide revisar o sustituir la evidencia histórica ni de una revisión arch
     expect(vm.siguientePasoDocumento({ id: 5, es_actual: true, fecha_vencida: true })).toContain("sustituirlo");
     expect(vm.siguientePasoDocumento({ id: 6, es_actual: true, estado: "recibido", archivo_disponible: true })).toContain("Falta revisar");
 });
+it("explica un archivo faltante y ofrece sustituirlo cuando corresponde al documento editable", async () => {
+    const documento = { id: 4, nombre_original: "evidencia.pdf", archivo_disponible: false, es_actual: true };
+    const vm = render();
+    expect(vm.siguientePasoDocumento(documento)).toBe("El archivo registrado no está disponible. Puedes sustituirlo.");
+    await wrapper.setProps({ can: { update: false } });
+    expect(vm.siguientePasoDocumento(documento)).toBe("El archivo registrado no está disponible.");
+    await wrapper.setProps({ can: { update: true }, documentoSolicitud: { documento: { id: 8 }, carga_url: "/carga" } });
+    expect(vm.siguientePasoDocumento(documento)).toBe("El archivo registrado no está disponible.");
+});
 it("abrir referencias y garantías existentes establece una base limpia", async () => {
     const vm = render();
     vm.openReference({ id: 2, tipo: "personal", nombre: "Referencia sintética", telefono: "5555555555" });

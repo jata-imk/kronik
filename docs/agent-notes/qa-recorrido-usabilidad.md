@@ -102,6 +102,15 @@ su despliegue en QA.
   pruebas, 2 491 aserciones) y Pint (4 archivos) aprobados. Chromium con SQLite
   aislada aprobó reenvío, checklist con paginación y recarga, tema del expediente
   y acceso desde el recorrido. Se actualizaron las capturas del requisito.
+- La segunda revisión precisó el máximo de aprobación, el cómputo inclusivo de
+  la vigencia, el aviso de archivo faltante y quién puede consultar comentarios.
+  Ninguno de estos textos agrega permisos, movimientos ni eventos de auditoría.
+  La nueva compilación y las 306 pruebas de Vitest pasaron. Chromium aprobó
+  los cuatro escenarios de originación y el checklist documental. Se actualizaron
+  las vistas de la tarjeta en escritorio y móvil.
+- [CI de `984dce8`](https://github.com/jata-imk/kronik/actions/runs/46570697974/job/142380825810)
+  falló al buscar «Acción única E2E» en el catálogo de menús. Se reprodujo en
+  Chromium con SQLite aislada en `a0b04c8`. El paso de menú sigue pendiente.
 
 ## Evidencia adicional del punto 4 — 30/11/2026
 

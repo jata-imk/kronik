@@ -136,6 +136,10 @@ function vigenciaDocumento(documento) {
     return `${documento.fecha_vencida ? "Venció el" : "Válido hasta el"} ${fecha}`;
 }
 function siguientePasoDocumento(documento) {
+    if (documento.nombre_original && documento.archivo_disponible === false) {
+        const aviso = "El archivo registrado no está disponible.";
+        return puedeCargarDocumento(documento) ? `${aviso} Puedes sustituirlo.` : aviso;
+    }
     if (documento.es_actual === false || (esDocumentoContexto(documento) && !props.documentoSolicitud.revision_vigente)) return "";
     if (documento.fecha_vencida) return "Necesitas sustituirlo por un documento vigente.";
     if (documento.estado === "recibido" && documento.archivo_disponible !== false) return "Falta revisar el archivo y aprobarlo o rechazarlo.";
@@ -1000,7 +1004,6 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                                     <p v-else>Sin archivo recibido</p>
                                     <p v-if="vigenciaDocumento(documento)" class="document-validity" :class="{ 'document-expired': documento.fecha_vencida }">{{ vigenciaDocumento(documento) }}</p>
                                     <p v-if="siguientePasoDocumento(documento)">{{ siguientePasoDocumento(documento) }}</p>
-                                    <p v-if="esDocumentoContexto(documento) && documentoSolicitud.documento && !documentoSolicitud.archivo_disponible">El archivo de la versión enlazada no está disponible.</p>
                                     <p v-if="documento.motivo_rechazo" class="rejection-copy">{{ documento.motivo_rechazo }}</p>
                                 </div>
                                 <div class="document-status-column"><Tag class="document-status" :value="optionLabel(opciones.estados_documento, documento.estado)" :severity="statusSeverity(documento.estado)" :icon="statusIcon(documento.estado)" /><span v-if="documento.version" class="version-label">Versión {{ documento.version }}{{ documento.es_actual === false ? ' · Anterior' : '' }}</span></div>

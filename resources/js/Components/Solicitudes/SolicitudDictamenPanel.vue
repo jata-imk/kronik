@@ -147,7 +147,7 @@ watch(
             <div class="flex flex-col gap-1">
                 <div class="flex flex-wrap items-center gap-1">
                     <label :for="id('comentario')" class="font-medium">Comentario</label>
-                    <FieldHelp title="Comentario" :description="pld ? 'Texto reservado para quienes consultan esta especialidad. No forma parte del motivo operativo de aprobación ni de la bitácora.' : 'Añade lo que ayude a entender tu resultado. Solo lo ven las personas autorizadas para evaluar.'" note="No copies respuestas completas de SIC ni credenciales." />
+                    <FieldHelp title="Comentario" :description="pld ? 'Texto reservado para quienes consultan esta especialidad. No forma parte del motivo operativo de aprobación ni de la bitácora.' : 'Añade lo que ayude a entender tu resultado. Solo lo ven las personas con permiso para consultar evaluaciones.'" note="No copies respuestas completas de SIC ni credenciales." />
                     <span :id="id('comentario-requisito')" class="text-xs" :class="comentarioObligatorio ? 'font-semibold text-surface-900 dark:text-surface-0' : 'text-surface-500'">{{ comentarioObligatorio ? "Obligatorio" : "Opcional" }} · requerido si el resultado es {{ labels[adverso] }}</span>
                 </div>
                 <Textarea :id="id('comentario')" v-model="form.fundamento" rows="3" maxlength="4000" :required="comentarioObligatorio" :invalid="!!error('fundamento')" :aria-describedby="[id('comentario-requisito'), id('comentario-sugerencia'), error('fundamento') ? id('comentario-error') : null].filter(Boolean).join(' ')" fluid />

@@ -18,7 +18,8 @@ de evaluar otra vez si cambia el expediente. La tabla de una revisión se presen
 como «Datos enviados en la revisión N» y no muestra su huella técnica.
 
 La pestaña Originación del producto muestra una tarjeta con las reglas guardadas:
-modalidad, monto máximo, consulta SIC, vigencia de aprobación y documentos. El
+modalidad, monto máximo de aprobación, consulta SIC, vigencia y documentos.
+El día de aprobación cuenta como el primero de la vigencia. El
 resumen de lectura `originacion.condiciones_resumen` solo incluye `modalidad`,
 `sic`, `monto_maximo`, `vigencia_dias` y `documentos`; no publica referencias
 históricas ni instrucciones. Los datos ausentes no se reconstruyen con defaults.

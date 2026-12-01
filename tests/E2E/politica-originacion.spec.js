@@ -103,7 +103,8 @@ test("la tarjeta de reglas muestra el resumen autorizado en ambos temas sin acti
     await expect(tarjeta).toContainText("Configuradas");
     await expect(tarjeta).toContainText("La misma persona puede capturar y aprobar");
     await expect(tarjeta).toContainText("50,000.00");
-    await expect(tarjeta).toContainText("20 días después de aprobar");
+    await expect(tarjeta).toContainText("Monto máximo de aprobación");
+    await expect(tarjeta).toContainText("20 días. El día de aprobación cuenta como el primero.");
     await expect(tarjeta).toContainText("Comprobante de domicilio");
     await expect(tarjeta).not.toContainText("Política vigente");
     await expect(tarjeta).not.toContainText("Versión de producto");
