@@ -113,7 +113,7 @@ jobs:
         run: npm run test:unit
 
       - name: Verify isolated E2E database guards
-        run: node --test tests/E2E/prepare-guards.mjs
+        run: node --test tests/E2E/prepare-guards.mjs tests/E2E/historico-oracle-cases.mjs
 
       - name: Run backend tests
         run: php artisan test

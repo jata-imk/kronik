@@ -33,6 +33,15 @@ de su apertura antes de cambiar la paleta. El E2E del catálogo usa el parámetr
 admitido `buscar`, corrigiendo el fallo anterior de menú. CI incorpora el ciclo
 documental con sustitución desde otra sesión y conserva sus artefactos.
 La integración sigue condicionada a CI completo verde y revisión sin pendientes.
+El [CI #386 de `d16dfa5`](https://github.com/jata-imk/kronik/actions/runs/46714257425)
+aprobó backend/frontend, cinco harness MariaDB y PDF real, pero se detuvo en el
+oráculo del E2E histórico al cambiar al primer día del mes: sumaba una cuota
+exigible hoy al interés vencido. La traza conserva `98.00` vencido y `340.65`
+exigible, conforme al [contrato financiero](../reference/tablero-financiero.md).
+Se corrige exclusivamente el oráculo independiente del harness, con regresiones
+para ese día, el siguiente, reverso y el corte anterior; no cambia el motor ni
+sus proyecciones. Traza, captura, vídeo y consola se revisan en los artefactos
+aislados `storage/framework/testing/pr113-ci386-historico/`.
 Sin migraciones, seeders operativos ni configuración nuevas; despliegue y
 aceptación funcional de estas correcciones en QA siguen pendientes.
 
