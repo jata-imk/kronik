@@ -24,6 +24,8 @@ async function selectAppearance(page, name) {
     const customize = page.getByRole("button", { name: "Personalizar apariencia" });
     const panel = page.locator(".config-panel");
     await customize.click();
+    await expect(panel).toBeVisible();
+    await expect(panel).not.toHaveClass(/animate-scalein/);
     const option = panel.getByRole("button", { name, exact: true, includeHidden: true });
     await option.click();
     await expect(option).toHaveAttribute("aria-pressed", "true");

@@ -352,3 +352,82 @@ test('un enlace abierto para cargar conserva su versión si otra persona la reci
         ->where('documentoSolicitud.documento.id', $pendiente->id)->where('documentoSolicitud.revision_vigente', false));
     $this->get($url)->assertInertia(fn (Assert $page) => $page->where('documentoSolicitud.documento', null));
 });
+
+test('la recarga parcial retira acciones obsoletas y conserva el ID documental original', function (string $cambio) {
+    $url = expedienteChecklist($this->solicitud, $this->revision, $this->cliente, 'ine', $this->ine).'&documentos_page=2';
+    $this->actingAs($this->operador)->get($url)->assertInertia(fn (Assert $page) => $page
+        ->where('documentoSolicitud.accion', 'revisar')->where('can.update', true));
+
+    if ($cambio === 'sustitucion') {
+        $this->actingAs($this->admin)->post(route('clientes.documentos.store', $this->cliente), [
+            'tipo' => 'ine', 'reemplaza_documento_id' => $this->ine->id, 'archivo' => pdfChecklist('ine-nueva.pdf'),
+        ])->assertSessionHasNoErrors();
+    } elseif ($cambio === 'devolucion') {
+        $this->actingAs($this->admin)->post(route('solicitudes.resolver', $this->solicitud), [
+            'accion' => 'devolver', 'lock_version' => 1, 'responsable_id' => $this->admin->id,
+            'motivo' => 'Verificar la actualización de una consulta abierta.',
+        ])->assertSessionHasNoErrors();
+    } else {
+        setPermissionsTeamId($this->operador->current_team_id);
+        $this->operador->revokePermissionTo('update clientes');
+        $this->operador->unsetRelation('permissions')->unsetRelation('roles');
+    }
+    $actividades = Activity::count();
+    $documentosAntes = $this->cliente->documentos()->get()->toArray();
+    $this->actingAs($this->operador)->get($url, [
+        'X-Inertia' => 'true', 'X-Inertia-Version' => \Inertia\Inertia::getVersion(),
+        'X-Inertia-Partial-Component' => 'Clientes/Expediente',
+        'X-Inertia-Partial-Data' => 'documentosGenerados,cliente,documentoSolicitud,can,resumen,auth',
+    ])->assertOk()->assertJsonPath('props.documentoSolicitud.documento.id', $this->ine->id)
+        ->assertJsonPath('props.documentoSolicitud.accion', null)
+        ->assertJsonPath('props.documentoSolicitud.revision_url', null)
+        ->assertJsonPath('props.documentoSolicitud.carga_url', null)
+        ->assertJsonPath('props.documentoSolicitud.historico', $cambio === 'sustitucion')
+        ->assertJsonPath('props.documentoSolicitud.revision_vigente', $cambio !== 'devolucion')
+        ->assertJsonPath('props.can.update', $cambio !== 'permiso')
+        ->assertJsonPath('props.documentosGenerados.current_page', 2);
+    expect(Activity::count())->toBe($actividades)
+        ->and($this->cliente->documentos()->get()->toArray())->toBe($documentosAntes);
+})->with(['sustitucion', 'devolucion', 'permiso']);
+
+test('fijar el documento de un enlace al faltante conserva la página de documentos finales', function (bool $conPlaceholder) {
+    $pendiente = $conPlaceholder ? $this->cliente->documentos()->create([
+        'tipo' => 'comprobante_domicilio', 'estado' => 'pendiente', 'es_actual' => true, 'version' => 1,
+    ]) : null;
+    $url = expedienteChecklist($this->solicitud, $this->revision, $this->cliente, 'comprobante_domicilio', $pendiente, $conPlaceholder).'&documentos_page=2';
+    $this->actingAs($this->admin)->post(route('clientes.documentos.store', $this->cliente), [
+        'tipo' => 'comprobante_domicilio', 'archivo' => pdfChecklist('domicilio-recibido.pdf'),
+    ])->assertSessionHasNoErrors();
+    $documento = $this->cliente->documentos()->where('tipo', 'comprobante_domicilio')->sole();
+    $destino = expedienteChecklist($this->solicitud, $this->revision, $this->cliente, 'comprobante_domicilio', $documento).'&documentos_page=2';
+    $this->actingAs($this->operador)->get($url)->assertRedirect($destino);
+    $this->get($destino)->assertInertia(fn (Assert $page) => $page
+        ->where('documentoSolicitud.documento.id', $documento->id)->where('documentosGenerados.current_page', 2));
+})->with([true, false]);
+
+test('la vigencia se serializa como fecha civil en el requisito y en todos los documentos', function (string $zona, ?string $fecha, bool $vencida) {
+    $zonaAnterior = date_default_timezone_get();
+    try {
+        config(['app.timezone' => $zona]);
+        date_default_timezone_set($zona);
+        \App\Models\EmpresaConfiguracion::query()->update(['zona_horaria' => $zona]);
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2027-02-28 12:00:00', $zona));
+        $this->ine->update(['vence_en' => $fecha]);
+        expect($this->ine->fresh()->toArray()['vence_en'])->toBe($fecha);
+        $actividades = Activity::count();
+        $this->actingAs($this->operador)->get(expedienteChecklist($this->solicitud, $this->revision, $this->cliente, 'ine', $this->ine), [
+            'X-Inertia' => 'true', 'X-Inertia-Version' => \Inertia\Inertia::getVersion(),
+        ])->assertOk()->assertJsonPath('props.documentoSolicitud.documento.vence_en', $fecha)
+            ->assertJsonPath('props.cliente.documentos.0.vence_en', $fecha)
+            ->assertJsonPath('props.documentoSolicitud.fecha_vencida', $vencida)
+            ->assertJsonPath('props.cliente.documentos.0.fecha_vencida', $vencida);
+        expect(Activity::count())->toBe($actividades);
+    } finally {
+        date_default_timezone_set($zonaAnterior);
+        $this->travelBack();
+    }
+})->with(['UTC', 'Asia/Tokyo', 'America/Mexico_City'])->with([
+    'vigente todo el día' => ['2027-02-28', false],
+    'vencido' => ['2027-02-27', true],
+    'sin vencimiento' => [null, false],
+]);

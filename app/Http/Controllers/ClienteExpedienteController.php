@@ -83,6 +83,10 @@ class ClienteExpedienteController extends Controller
             if ($sinArchivo) {
                 $destino['carga'] = 'pendiente';
             }
+            $pagina = filter_var(request()->query('documentos_page'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($pagina !== false) {
+                $destino['documentos_page'] = $pagina;
+            }
             request()->session()->keep('errors');
 
             return redirect()->route('clientes.expediente.show', $destino);
@@ -101,7 +105,10 @@ class ClienteExpedienteController extends Controller
         return $this->expediente($cliente, [
             'tipo' => $tipo->value,
             'folio' => $solicitud->folio,
-            'documento' => $documento?->only(['id', 'tipo', 'nombre', 'nombre_original', 'estado', 'version', 'motivo_rechazo', 'vence_en']),
+            'documento' => $documento ? [
+                ...$documento->only(['id', 'tipo', 'nombre', 'nombre_original', 'estado', 'version', 'motivo_rechazo']),
+                'vence_en' => $documento->vence_en?->toDateString(),
+            ] : null,
             'historico' => $historico,
             'revision_vigente' => $revisionVigente,
             'archivo_disponible' => $disponible,

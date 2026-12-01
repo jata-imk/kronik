@@ -234,6 +234,13 @@ Se conservan los emisores de documentos, dictámenes y políticas de esta matriz
 El diagnóstico de fecha documental fue una lectura de estado, sin corrección de
 datos ni cambios de regla. [Evidencia y alcance](../agent-notes/qa-recorrido-usabilidad.md).
 
+El cierre de revisión de la PR #113 refresca permisos y evidencia al paginar,
+conserva la página en redirecciones y serializa la vigencia como fecha civil.
+Son consultas sin nuevas acciones auditables: `SolicitudChecklistDocumentalTest`
+comprueba ausencia de actividad y de escrituras documentales en las recargas,
+incluidas sustitución, devolución y retirada del permiso. Las operaciones que
+originan esos cambios conservan sus emisores existentes.
+
 Punto 4 autorizado el mismo día: el checklist abre el expediente completo con el
 documento destacado; vigencias, alineación y orientación de revisión son de
 presentación. Abrir el expediente no abre el archivo ni genera actividad de

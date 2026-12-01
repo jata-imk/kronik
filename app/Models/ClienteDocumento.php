@@ -38,7 +38,7 @@ class ClienteDocumento extends Model
         'es_actual' => 'boolean',
         'recibido_en' => 'datetime',
         'revisado_en' => 'datetime',
-        'vence_en' => 'date',
+        'vence_en' => 'date:Y-m-d',
     ];
 
     protected $hidden = ['disk', 'path'];

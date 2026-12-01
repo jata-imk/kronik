@@ -66,6 +66,13 @@ para gestionarlos libremente se usa Gestionar otros documentos del cliente,
 que conserva el regreso al folio sin fijar una revisión documental.
 El modo lector no ofrece ni ejecuta cargas o revisiones.
 
+La paginación y la actualización automática de documentos finales refrescan
+también el requisito, los documentos del cliente y sus permisos. Si otra persona
+sustituye la evidencia o devuelve la solicitud, desaparecen las acciones anteriores;
+la versión enlazada conserva su ID. Al perder autorización se cierran y limpian
+los formularios documentales abiertos. La redirección que fija el documento de
+un enlace al faltante conserva `documentos_page` cuando es un entero positivo.
+
 Una versión sustituida se muestra junto a las actuales y no se reemplaza por la
 última. Una revisión archivada conserva su versión o su faltante original, sin
 acciones de gestión. Los enlaces antiguos de `solicitudes/.../documentos/...`
@@ -95,6 +102,11 @@ La interfaz oculta todas las acciones de escritura a quienes solo tienen `read c
 ## Fechas y validacion
 
 Los campos de fecha muestran `DD-MM-YYYY` y se envian al backend como `YYYY-MM-DD`, sin conversion UTC que cambie el dia. Los errores visibles deben cumplir [Validacion de formularios](validacion-formularios.md).
+
+El vencimiento documental `vence_en` también se devuelve como `YYYY-MM-DD` o
+`null`, tanto en el requisito seleccionado como en los documentos del cliente.
+Es una fecha civil: no se convierte a un instante UTC al serializarla. El día de
+vencimiento conserva su vigencia completa según la fecha empresarial.
 
 ## Consentimiento SIC
 

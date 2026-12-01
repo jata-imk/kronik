@@ -81,7 +81,34 @@ test("resuelve dos requisitos documentales desde el mismo folio con permisos, te
     await expect(requisito).toBeHidden();
     await expect(page.getByRole("link", { name: "Volver a la solicitud" })).toBeVisible();
     await secciones.getByRole("button", { name: "Documentos", exact: true }).click();
-    await validarConTeclado(page, /identificacion-sintetica/);
+
+    // Another session replaces the selected evidence while this dossier stays open.
+    const concurrente = await browser.newPage({ baseURL: new URL(detalle).origin });
+    const assertConcurrente = await failOnConsoleErrors(concurrente);
+    await login(concurrente, perfilChecklist("operador"));
+    await concurrente.goto(seleccion.toString());
+    const otroRequisito = concurrente.locator(".document-row-highlighted");
+    await otroRequisito.getByRole("button", { name: "Revisar documento" }).click();
+    await concurrente.getByRole("button", { name: "Rechazar", exact: true }).click();
+    await concurrente.getByLabel("Motivo de rechazo").fill("Sustitución sintética para comprobar una consulta abierta.");
+    await concurrente.getByRole("button", { name: "Aplicar estado" }).click();
+    await otroRequisito.getByRole("button", { name: "Sustituir documento" }).click();
+    const nuevaIne = { ...comprobante, name: "identificacion-sustituta-sintetica.png" };
+    await concurrente.locator('input[type="file"]').setInputFiles(nuevaIne);
+    await concurrente.getByRole("button", { name: "Guardar archivo" }).click();
+    await expect(otroRequisito).toContainText(nuevaIne.name);
+    assertConcurrente();
+    await concurrente.close();
+
+    await expect(requisito.getByRole("button", { name: "Revisar documento" })).toBeVisible();
+    await finales.getByRole("button", { name: /previous page|página anterior/i }).click();
+    await expect(requisito).toHaveAttribute("data-documento-id", seleccion.searchParams.get("documento"));
+    await expect(requisito).toContainText("Anterior");
+    await expect(requisito.getByRole("button", { name: "Revisar documento" })).toHaveCount(0);
+    await expect(requisito.getByRole("button", { name: "Sustituir documento" })).toHaveCount(0);
+    await volverConTeclado(page, detalle);
+    await page.getByRole("link", { name: "Revisar identificación" }).first().press("Enter");
+    await validarConTeclado(page, nuevaIne.name);
     await volverConTeclado(page, detalle);
     await expect(page.getByRole("heading", { level: 1, name: folio })).toBeAttached();
     await expect(page.getByRole("link", { name: "Revisar identificación" })).toHaveCount(0);

@@ -1,5 +1,26 @@
 # QA del recorrido: claridad y orientación
 
+## Cierre de revisión de la PR #113 — 01/12/2026
+
+Retomada desde `2e98504`, conservando los seis hallazgos iniciales corregidos.
+Se atienden los tres pendientes finales: recargas parciales con evidencia y
+permisos actuales, página conservada al fijar el documento y vencimiento como
+fecha civil en las dos representaciones del expediente. Las regresiones cubren
+sustitución, devolución, pérdida de permiso, enlaces con/sin placeholder y fechas
+en UTC, Tokio y Ciudad de México; las consultas no escriben ni añaden actividad.
+
+Validación local inicial: Pest dirigido de checklist/expediente, 40 casos y
+657 aserciones; Vitest completo, 309 casos en 87 archivos; build, Pint de tres
+archivos y cuatro guardas E2E aprobados. Chromium y revisión acumulada pendientes.
+
+El CI de `2e98504` falló al cerrar el panel de apariencia: se espera ahora el fin
+de su apertura antes de cambiar la paleta. El E2E del catálogo usa el parámetro
+admitido `buscar`, corrigiendo el fallo anterior de menú. CI incorpora el ciclo
+documental con sustitución desde otra sesión y conserva sus artefactos.
+La integración sigue condicionada a CI completo verde y revisión sin pendientes.
+Sin migraciones, seeders operativos ni configuración nuevas; despliegue y
+aceptación funcional de estas correcciones en QA siguen pendientes.
+
 ## Referencias
 
 - [Roadmap y reporte QA en Notion](https://app.notion.com/p/42761db7db7f815e9f63ed56c8c4598b).

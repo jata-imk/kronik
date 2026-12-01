@@ -1,5 +1,6 @@
 import { flushPromises, shallowMount } from "@vue/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
+import { router } from "@inertiajs/vue3";
 import Expediente from "./Expediente.vue";
 import { forgetUnsavedChanges, hasUnsavedChanges } from "@/Utils/unsavedChanges";
 
@@ -95,6 +96,48 @@ it("muestra el día exacto de vigencia y distingue vencidos y ausencia de fecha"
     expect(vm.vigenciaDocumento({ nombre_original: "archivo.pdf", vence_en: "2026-02-28", fecha_vencida: true })).toBe("Venció el 28/02/2026");
     expect(vm.vigenciaDocumento({ nombre_original: "archivo.pdf" })).toBe("Sin fecha de vencimiento registrada");
     expect(vm.vigenciaDocumento({})).toBe("");
+});
+it("paginar y actualizar generaciones refresca también el documento y sus permisos", async () => {
+    const vm = render({ tipo: "ine", documento: { id: 4 } });
+    const get = vi.spyOn(router, "get").mockImplementation(() => {});
+    const reload = vi.spyOn(router, "reload").mockImplementation(options => options.onFinish());
+    vm.changeGeneratedPage({ page: 1 });
+    await vm.reloadGeneratedDocuments();
+    expect(get.mock.calls[0][1]).toEqual({ pestana: "documentos", documentos_page: 2 });
+    for (const options of [get.mock.calls[0][2], reload.mock.calls[0][0]]) {
+        expect(options.only).toEqual(expect.arrayContaining(["documentosGenerados", "cliente", "documentoSolicitud", "can", "resumen", "auth"]));
+        expect(options.preserveState).toBe(true);
+    }
+});
+it("retira una revisión abierta al archivar la solicitud durante una recarga parcial", async () => {
+    const documento = { id: 4, tipo: "ine", estado: "recibido", es_actual: true };
+    const contexto = { tipo: "ine", documento, accion: "revisar", revision_url: "/revision/4", revision_vigente: true };
+    const vm = render(contexto, { cliente: { id: 1, documentos: [documento] } });
+    await flushPromises();
+    vm.openReview(documento);
+    vm.reviewForm.motivo_rechazo = "Captura pendiente";
+    await wrapper.setProps({ documentoSolicitud: { ...contexto, accion: null, revision_url: null, revision_vigente: false } });
+    expect(vm.reviewDialog).toBe(false);
+    expect(vm.reviewForm.motivo_rechazo).toBe("");
+    expect(vm.puedeRevisarDocumento(documento)).toBe(false);
+    const patch = vi.spyOn(vm.reviewForm, "patch");
+    vm.updateDocumentStatus();
+    expect(patch).not.toHaveBeenCalled();
+});
+it("perder el permiso limpia carga y revisión aunque las URLs permanezcan iguales", async () => {
+    const documento = { id: 4, tipo: "ine", estado: "recibido", es_actual: true };
+    const vm = render({ tipo: "ine", documento, carga_url: "/carga", revision_url: "/revision/4" });
+    await flushPromises();
+    vm.openDocumentUpload(documento);
+    vm.documentForm.archivo = new File(["sintético"], "evidencia.pdf");
+    vm.openReview(documento);
+    await wrapper.setProps({ can: { update: false } });
+    expect(vm.documentDialog).toBe(false);
+    expect(vm.reviewDialog).toBe(false);
+    expect(vm.documentForm.archivo).toBe(null);
+    expect(vm.selectedDocument).toBe(null);
+    expect(vm.puedeCargarDocumento(documento)).toBe(false);
+    expect(vm.puedeRevisarDocumento(documento)).toBe(false);
 });
 it("no pide revisar o sustituir la evidencia histórica ni de una revisión archivada", () => {
     const historico = { id: 4, tipo: "ine", es_actual: false, fecha_vencida: true };

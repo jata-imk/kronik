@@ -284,10 +284,11 @@ const pendingGenerationKey = computed(() =>
     [...pendingGenerationIds.value].sort().join(","),
 );
 
+const documentRefreshProps = ["documentosGenerados", "cliente", "documentoSolicitud", "can", "resumen", "auth"];
 function reloadGeneratedDocuments() {
     return new Promise((resolve) => {
         router.reload({
-            only: ["documentosGenerados"],
+            only: documentRefreshProps,
             preserveScroll: true,
             preserveState: true,
             onFinish: resolve,
@@ -300,7 +301,7 @@ function changeGeneratedPage({ page: indice }) {
         page.url,
         { pestana: "documentos", documentos_page: indice + 1 },
         {
-            only: ["documentosGenerados"],
+            only: documentRefreshProps,
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -613,15 +614,15 @@ watch(
 );
 
 watch(
-    [() => props.documentoSolicitud?.carga_url, () => props.documentoSolicitud?.accion, () => props.documentoSolicitud?.revision_url],
-    ([cargaUrl, accion, revisionUrl], [cargaAnterior, accionAnterior, revisionAnterior]) => {
-        if (cargaAnterior && (cargaUrl !== cargaAnterior || accion !== accionAnterior)) {
+    [() => props.documentoSolicitud?.carga_url, () => props.documentoSolicitud?.accion, () => props.documentoSolicitud?.revision_url, () => props.can.update],
+    ([cargaUrl, accion, revisionUrl, puedeActualizar], [cargaAnterior, accionAnterior, revisionAnterior]) => {
+        if (!puedeActualizar || (cargaAnterior && (cargaUrl !== cargaAnterior || accion !== accionAnterior))) {
             cargaSolicitud = null;
             documentDialog.value = false;
             documentForm.reset();
             documentForm.clearErrors();
         }
-        if (revisionAnterior && revisionUrl !== revisionAnterior) {
+        if (!puedeActualizar || (revisionAnterior && revisionUrl !== revisionAnterior)) {
             reviewDialog.value = false;
             reviewForm.reset();
             reviewForm.clearErrors();
