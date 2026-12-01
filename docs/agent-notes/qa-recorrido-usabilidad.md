@@ -1,5 +1,40 @@
 # QA del recorrido: claridad y orientación
 
+## Sustitución con vencimiento ISO tras desplegar — 01/12/2026
+
+José confirma que actualizó la VPS QA y reporta un error 500 al sustituir un
+documento vencido por otro reciente. El log registra SQLSTATE 22007/1292 por
+`2027-03-01T06:00:00.000Z` en `cliente_documentos.vence_en`. El corte facilitado
+para desplegar fue `bd24dd3`; no compartió el SHA instalado. El despliegue
+reportado queda confirmado, con aceptación funcional bloqueada por este caso.
+
+Reproducido en MariaDB 11 local, BD temporal `kronik_test_pr113_fecha`, con el
+mismo ISO. El cambio `date:Y-m-d` de `a57fe01` conserva la salida civil, pero
+Laravel no aplica su conversión de entrada al cast con formato personalizado.
+El navegador enviaba un `Date` como ISO. SQLite permitía ese texto y las pruebas
+anteriores no comprobaban el valor bruto entregado a SQL. La regresión nueva
+falla antes del arreglo, tanto en el valor bruto como en el POST con MariaDB.
+
+Corrección en `fix/expediente-vencimiento-fecha-civil`, base `bd24dd3`: reutiliza
+`formatDateOnly` al preparar el multipart y añade un mutador de entrada al modelo.
+Normaliza fechas válidas a `YYYY-MM-DD`, sin convertir la zona expresada ni
+cambiar la salida. Mantiene `null`, el versionado, el archivo anterior y el único
+evento transaccional de recepción. Fechas inválidas devuelven validación en
+español sin efectos. No hay migraciones, seeders operativos, nuevas variables ni
+modificaciones de datos en la VPS. La compatibilidad ISO no recupera la zona
+original de un navegador que ya convirtió el día a UTC; la entrada civil evita
+esa ambigüedad. Ver [contrato del expediente](../reference/expediente-clientes.md).
+
+Evidencia inicial: MariaDB, 47 pruebas/894 aserciones aprobadas, incluidos ambos
+endpoints, historia y auditoría; Vitest completo, 311 pruebas/87 archivos;
+dirigido de expediente/fechas en Tokio, 18 pruebas/2 archivos; SQLite, 60 pruebas
+y 1,311 aserciones con auditoría/rollback; build y Pint de cuatro archivos
+aprobados. El primer SQLite obtuvo un 409 en recarga parcial mientras el build
+cambiaba el manifiesto de assets; la repetición con el build terminado pasó.
+Logs y artefactos en
+`storage/framework/testing/fecha-documento-*`. Revisión, publicación y nueva
+validación de QA se registran al completar la corrección.
+
 ## Integración de la PR #113 — 01/12/2026
 
 [PR #113](https://github.com/jata-imk/kronik/pull/113) integrada mediante merge
@@ -28,8 +63,9 @@ Logs: `storage/framework/testing/pr113-historico{,-periodicos-final}.log`.
 
 Este cierre solo actualiza evidencia documental; conserva producción y pruebas.
 No requiere nuevas pruebas funcionales: se revisan enlaces, formato y diff.
-El despliegue de esta PR y su aceptación funcional en QA siguen pendientes;
-la confirmación de despliegue del 30/11 corresponde al corte anterior.
+José confirmó después la actualización de la VPS el 01/12; la aceptación
+funcional queda bloqueada por la incidencia de vencimiento descrita arriba.
+La confirmación del 30/11 corresponde al corte anterior.
 
 ## Correcciones y validación previa a integrar — 01/12/2026
 
@@ -81,7 +117,7 @@ aceptación funcional de estas correcciones en QA siguen pendientes.
 - [Roadmap y reporte QA en Notion](https://app.notion.com/p/42761db7db7f815e9f63ed56c8c4598b).
 - Rama: `fix/qa-recorrido-usabilidad`, base `7fe2419` de comunicaciones.
 - Publicación solicitada para retomar desde casa: `origin/fix/qa-recorrido-usabilidad`.
-- [PR #113](https://github.com/jata-imk/kronik/pull/113) contra `feat/comunicaciones-notificaciones`. Integrada en Comunicaciones; despliegue de estas correcciones pendiente.
+- [PR #113](https://github.com/jata-imk/kronik/pull/113) contra `feat/comunicaciones-notificaciones`. Integrada; actualización QA confirmada por José el 01/12, con incidencia de vencimiento abierta.
 - Contratos: [consulta](../reference/consulta-edicion-historicos.md), [originación](../reference/originacion-solicitudes.md), [expediente](../reference/expediente-clientes.md).
 
 ## Estado — 30/11/2026
@@ -161,9 +197,10 @@ la aceptación funcional sigue abierta. SHA instalado no compartido.
 
 ## Siguiente paso
 
-Desplegar el corte integrado mediante los pasos ejecutados por el usuario y
-validar las correcciones en QA. Registrar SHA instalado, escenarios y resultados;
-la integración no cierra la aceptación del recorrido ni la iniciativa de canales.
+Completar la corrección de vencimiento con revisión y CI, actualizar la VPS
+mediante los pasos ejecutados por el usuario y repetir la sustitución en QA.
+Registrar SHA instalado, escenarios y resultados; la integración no cierra la
+aceptación del recorrido ni la iniciativa de canales.
 
 ## Seguimiento de la revisión de la PR #113 — 30/11/2026
 

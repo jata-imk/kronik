@@ -282,6 +282,38 @@ test('ofrece sustituir un documento validado cuya fecha de vigencia venció', fu
             ->where('documentoSolicitud.fecha_vencida', true)->where('documentoSolicitud.accion', 'sustituir'));
 });
 
+test('sustituye un vencido con fecha civil o ISO sin perder historia ni duplicar auditoría', function (string $entrada, string $ruta) {
+    $this->ine->update(['estado' => 'validado', 'vence_en' => '2000-01-01']);
+    $anterior = $this->ine->fresh()->getAttributes();
+    $archivos = Storage::disk('local')->allFiles();
+    $actividades = Activity::count();
+    $url = $ruta === 'expediente' ? route('clientes.documentos.store', $this->cliente)
+        : route('solicitudes.documentos.store', [$this->solicitud, $this->revision, $this->cliente, 'ine', $this->ine]);
+    $this->actingAs($this->operador)->post($url, [
+        'tipo' => 'ine', 'reemplaza_documento_id' => $this->ine->id,
+        'accion_documental' => 'sustituir', 'archivo' => pdfChecklist('ine-vigente.pdf'), 'vence_en' => $entrada,
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $nuevo = $this->cliente->documentos()->where('es_actual', true)->sole();
+    expect($nuevo->getRawOriginal('vence_en'))->toBe('2027-03-01')
+        ->and($nuevo->toArray()['vence_en'])->toBe('2027-03-01')
+        ->and($nuevo->version)->toBe($this->ine->version + 1)
+        ->and($nuevo->reemplaza_documento_id)->toBe($this->ine->id)
+        ->and($nuevo->estado->value)->toBe('recibido')
+        ->and($this->ine->fresh()->es_actual)->toBeFalse()
+        ->and($this->ine->fresh()->getAttributes())->toMatchArray(collect($anterior)->except(['es_actual', 'updated_at'])->all())
+        ->and(Storage::disk('local')->allFiles())->toHaveCount(count($archivos) + 1)
+        ->and(Activity::count())->toBe($actividades + 1);
+    Storage::disk('local')->assertExists($anterior['path']);
+    Storage::disk('local')->assertExists($nuevo->path);
+    $evento = Activity::latest('id')->first();
+    expect($evento->event)->toBe(ActivityEvent::ClientDocumentReceived->value)
+        ->and($evento->causer_id)->toBe($this->operador->id)
+        ->and($evento->subject_id)->toBe($this->cliente->id)
+        ->and($evento->properties->get('related')['id'])->toBe($nuevo->id)
+        ->and(json_encode($evento->properties))->not->toContain('2027-03-01', 'ine-vigente.pdf', 'vence_en');
+})->with(['2027-03-01', '2027-03-01T06:00:00.000Z'])->with(['expediente', 'solicitud']);
+
 test('una revisión archivada conserva la consulta y bloquea formularios abiertos de carga y validación', function () {
     $pendiente = $this->cliente->documentos()->create([
         'tipo' => 'comprobante_domicilio', 'estado' => 'pendiente', 'es_actual' => true, 'version' => 1,

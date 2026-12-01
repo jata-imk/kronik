@@ -241,6 +241,14 @@ comprueba ausencia de actividad y de escrituras documentales en las recargas,
 incluidas sustitución, devolución y retirada del permiso. Las operaciones que
 originan esos cambios conservan sus emisores existentes.
 
+La corrección del vencimiento al sustituir documentos (01/12/2026) normaliza la
+fecha de entrada, sin agregar una acción de negocio ni otro evento. La recepción
+conserva `cliente.documento.received` dentro de la misma transacción que la nueva
+versión y el retiro de la anterior. `SolicitudChecklistDocumentalTest` comprueba
+actor, cliente, un único evento y ausencia de fecha/nombre de archivo en sus
+metadatos desde ambas rutas; `Clientes/ClienteDocumentoTest` verifica que una
+fecha inválida no escribe datos, archivos ni actividad.
+
 Punto 4 autorizado el mismo día: el checklist abre el expediente completo con el
 documento destacado; vigencias, alineación y orientación de revisión son de
 presentación. Abrir el expediente no abre el archivo ni genera actividad de

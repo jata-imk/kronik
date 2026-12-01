@@ -159,3 +159,53 @@ test("resuelve dos requisitos documentales desde el mismo folio con permisos, te
     await expect(page.getByRole("link", { name: "Revisar comprobante de domicilio" })).toHaveCount(0);
     assertNoConsoleErrors();
 });
+
+test.describe("Fecha civil documental", () => {
+    test.use({ timezoneId: "Asia/Tokyo" });
+    test("sustituye un vencido con el día elegido en Tokio y conserva el archivo anterior", async ({ page }) => {
+        test.setTimeout(180_000);
+        page.setDefaultTimeout(15_000);
+        page.setDefaultNavigationTimeout(30_000);
+        const assertConsole = await failOnConsoleErrors(page);
+        await login(page, perfilChecklist("operador"));
+        await page.goto("/solicitudes");
+        await page.getByRole("row", { name: /Caso Checklist/ }).getByRole("link").click();
+        const detalle = page.url();
+        const ine = page.getByRole("listitem").filter({ hasText: "Documento: INE" });
+        await ine.getByRole("link").first().click();
+        await expect(page.locator(".document-row-highlighted")).toHaveAttribute("data-documento-id", /^\d+$/);
+        const idAnterior = await page.locator(".document-row-highlighted").getAttribute("data-documento-id");
+        await page.getByRole("link", { name: "Gestionar otros documentos del cliente" }).click();
+        await page.locator(`.document-row[data-documento-id="${idAnterior}"]`).getByRole("button", { name: "Sustituir documento" }).click();
+        await page.getByLabel("Fecha de vencimiento").fill("01-01-2000");
+        await page.getByLabel("Fecha de vencimiento").press("Tab");
+        await page.locator('input[type="file"]').setInputFiles({ ...comprobante, name: "identificacion-vencida-fecha.png" });
+        await page.getByRole("button", { name: "Guardar archivo" }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page.locator(".document-row").filter({ hasText: "identificacion-vencida-fecha.png" })).toContainText("Venció el 01/01/2000");
+
+        await page.goto(detalle);
+        await ine.getByRole("link", { name: "Sustituir identificación" }).click();
+        const destacado = page.locator(".document-row-highlighted");
+        await destacado.getByRole("button", { name: "Sustituir documento" }).click();
+        const fecha = new Date();
+        fecha.setDate(fecha.getDate() + 90);
+        const dia = String(fecha.getDate()).padStart(2, "0");
+        const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+        const civil = `${fecha.getFullYear()}-${mes}-${dia}`;
+        await page.getByLabel("Fecha de vencimiento").fill(`${dia}-${mes}-${fecha.getFullYear()}`);
+        await page.getByLabel("Fecha de vencimiento").press("Tab");
+        await page.locator('input[type="file"]').setInputFiles({ ...comprobante, name: "identificacion-vigente-fecha.png" });
+        const request = page.waitForRequest(req => req.method() === "POST" && req.url().includes("/documentos/"));
+        const response = page.waitForResponse(res => res.request().method() === "POST" && res.url().includes("/documentos/"));
+        await page.getByRole("button", { name: "Guardar archivo" }).click();
+        expect((await request).postData()).toContain(`name="vence_en"\r\n\r\n${civil}\r\n`);
+        expect([302, 303]).toContain((await response).status());
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(destacado).toContainText("identificacion-vigente-fecha.png");
+        await expect(destacado).toContainText(`Válido hasta el ${dia}/${mes}/${fecha.getFullYear()}`);
+        await destacado.locator("details").locator("summary").click();
+        await expect(destacado.locator(".history-row").filter({ hasText: "identificacion-vencida-fecha.png" })).toContainText("Venció el 01/01/2000");
+        assertConsole();
+    });
+});
