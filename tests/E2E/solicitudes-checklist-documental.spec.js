@@ -173,11 +173,9 @@ test.describe("Fecha civil documental", () => {
         await expect(page).toHaveURL(/\/solicitudes\/\d+$/);
         const detalle = page.url();
         const ine = page.getByRole("listitem").filter({ hasText: "Documento: INE" });
-        await ine.getByRole("link").first().click();
-        await expect(page.locator(".document-row-highlighted")).toHaveAttribute("data-documento-id", /^\d+$/);
-        const idAnterior = await page.locator(".document-row-highlighted").getAttribute("data-documento-id");
-        await page.getByRole("link", { name: "Gestionar otros documentos del cliente" }).click();
-        await page.locator(`.document-row[data-documento-id="${idAnterior}"]`).getByRole("button", { name: "Sustituir documento" }).click();
+        await page.getByRole("link", { name: "Expediente y documentos del cliente" }).click();
+        await page.getByRole("navigation", { name: "Secciones del expediente" }).getByRole("button", { name: "Documentos", exact: true }).click();
+        await page.getByRole("article", { name: "INE", exact: true }).getByRole("button", { name: "Sustituir documento" }).click();
         await page.getByLabel("Fecha de vencimiento").fill("01-01-2000");
         await page.getByLabel("Fecha de vencimiento").press("Tab");
         await page.locator('input[type="file"]').setInputFiles({ ...comprobante, name: "identificacion-vencida-fecha.png" });

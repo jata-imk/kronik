@@ -47,6 +47,21 @@ La espera adicional del harness y esta evidencia conservan el código correctivo
 Publicación, integración y nueva validación de QA mantienen su seguimiento en PR
 y Notion; el despliegue reportado corresponde a la versión anterior al arreglo.
 
+[PR #114](https://github.com/jata-imk/kronik/pull/114), HEAD inicial `0568003`.
+Hook real completo: 1,353 casos Laravel aprobados, dos omisiones optativas y
+52,555 aserciones (794.61 s), seguido de build aprobado (44.84 s). No se omitió.
+Revisión final medium de `bd24dd3..0568003` también cerrada sin hallazgos, con
+identidad de producción respecto de `c5e1752` verificada.
+El [CI #390](https://github.com/jata-imk/kronik/actions/runs/46745014215) aprobó
+backend, frontend, concurrencia, PDF e históricos y el checklist anterior, pero
+la prueba nueva asumió que la INE aún tendría una acción en el checklist tras
+validarla en el caso anterior. Se revisaron traza, captura, vídeo y consola;
+falló antes de subir el nuevo archivo. El harness entra ahora por el enlace
+permanente del expediente y selecciona INE, conservando las aserciones de fecha,
+respuesta e historia. La corrección de producción permanece idéntica. La
+publicación del ajuste exclusivo de harness/documentación usa `SKIP_PRE_PUSH=1`
+tras el hook completo anterior; el nuevo HEAD exige CI completo propio.
+
 ## Integración de la PR #113 — 01/12/2026
 
 [PR #113](https://github.com/jata-imk/kronik/pull/113) integrada mediante merge
