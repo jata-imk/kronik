@@ -1,5 +1,31 @@
 # QA del recorrido: claridad y orientación
 
+## Corrección del vencimiento integrada — 01/12/2026
+
+[PR #114](https://github.com/jata-imk/kronik/pull/114) integrada mediante merge
+[8d2049f](https://github.com/jata-imk/kronik/commit/8d2049f2696caed9adb2a1418a5b1697c518c384) en
+`feat/comunicaciones-notificaciones`, tras el
+[CI #391 completo aprobado](https://github.com/jata-imk/kronik/actions/runs/46748077101)
+del HEAD `48c558a` y la revisión medium final de `bd24dd3..48c558a` cerrada
+sin hallazgos accionables. No había solicitudes de cambios ni hilos abiertos.
+El árbol integrado coincide con el revisado y se conservan ambas ramas.
+
+El CI aprobó todos los pasos, incluidos backend MariaDB, 311 pruebas frontend,
+concurrencia, PDF, históricos, checklist anterior y sustitución nueva en Tokio.
+El hook local completo aprobó 1,353 pruebas Laravel, dos omisiones optativas y
+52,555 aserciones, seguido del build. Producción permanece idéntica a `c5e1752`;
+los dos commits posteriores ajustan el harness y su evidencia. Revisión final:
+`storage/framework/testing/fecha-documento-review-48c558a.log`.
+
+Los dos escenarios del checklist aprobaron juntos también en Chromium local, incluida la sustitución en Tokio. La primera corrida conjunta se detuvo en la navegación por teclado del lector del escenario anterior; se inspeccionaron sus diagnósticos y la repetición con otra SQLite pasó sin cambiar código.
+
+José confirmó desplegada la versión anterior al arreglo. Esta corrección está
+integrada y necesita su propio despliegue y repetición de la sustitución en QA;
+no se acredita todavía ese resultado. Sin migraciones, seeders operativos,
+configuración nueva ni acceso a la VPS. Notion conserva el seguimiento del caso.
+Este cierre solo actualiza documentación: se verifican enlaces, formato y diff;
+no requiere repetir suites funcionales sobre el mismo código.
+
 ## Sustitución con vencimiento ISO tras desplegar — 01/12/2026
 
 José confirma que actualizó la VPS QA y reporta un error 500 al sustituir un
@@ -224,8 +250,8 @@ la aceptación funcional sigue abierta. SHA instalado no compartido.
 
 ## Siguiente paso
 
-Completar la corrección de vencimiento con revisión y CI, actualizar la VPS
-mediante los pasos ejecutados por el usuario y repetir la sustitución en QA.
+Desplegar el corte correctivo de la PR #114 mediante los pasos ejecutados por
+el usuario y repetir la sustitución del documento vencido en QA.
 Registrar SHA instalado, escenarios y resultados; la integración no cierra la
 aceptación del recorrido ni la iniciativa de canales.
 
