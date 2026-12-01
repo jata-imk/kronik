@@ -1,5 +1,23 @@
 # Comunicaciones y notificaciones
 
+## Correcciones de QA integradas — 01/12/2026
+
+La [PR #113](https://github.com/jata-imk/kronik/pull/113) quedó integrada en
+`feat/comunicaciones-notificaciones`, merge
+[158b9df](https://github.com/jata-imk/kronik/commit/158b9dfe0b4e84db4eb24c6919c6e9c902e21c09), después del
+[CI #387 completo aprobado](https://github.com/jata-imk/kronik/actions/runs/46717014432)
+y de la revisión medium final de `7fe2419..1ef3683` sin pendientes. Incluye los
+seis hallazgos iniciales y los tres casos finales del expediente. El árbol del
+merge coincide con el HEAD revisado. Detalle de pruebas, límites y capturas en
+[la nota del recorrido](qa-recorrido-usabilidad.md).
+
+Las seis observaciones de José del 30/11 ya se recibieron y atendieron en esta
+PR; las referencias anteriores a anotaciones aún no recibidas quedan superadas.
+El despliegue QA anterior y el lote 19 están confirmados por el usuario; el SHA
+instalado no fue compartido. Despliegue y aceptación funcional de la PR #113
+siguen pendientes. No acredita envíos externos, recepción ni worker/programador
+operativos. Sin migraciones, seeders operativos o configuración nuevas.
+
 ## Sincronización local — 30/11/2026
 
 Se actualizó `main` mediante avance rápido desde `217aceff` hasta

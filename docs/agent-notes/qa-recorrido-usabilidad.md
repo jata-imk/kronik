@@ -1,6 +1,37 @@
 # QA del recorrido: claridad y orientación
 
-## Cierre de revisión de la PR #113 — 01/12/2026
+## Integración de la PR #113 — 01/12/2026
+
+[PR #113](https://github.com/jata-imk/kronik/pull/113) integrada mediante merge
+[158b9df](https://github.com/jata-imk/kronik/commit/158b9dfe0b4e84db4eb24c6919c6e9c902e21c09) en
+`feat/comunicaciones-notificaciones`, después del
+[CI #387 completo aprobado](https://github.com/jata-imk/kronik/actions/runs/46717014432)
+y de cerrar la revisión medium sobre `7fe2419..1ef3683` sin hallazgos accionables.
+No había hilos de revisión ni solicitudes de cambios abiertos. Se conservan las
+ramas. El árbol integrado coincide exactamente con el HEAD revisado `1ef3683`.
+
+Evidencia final por commit: el hook completo de `d16dfa5` aprobó 1,341 casos
+Laravel, con dos omisiones optativas y 52,300 aserciones, y el build. En `1ef3683`
+aprobaron ocho casos Node de guardas/oráculo y la revisión estática final
+(`storage/framework/testing/pr113-review-1ef3683.log`). Su CI completo aprobó
+Vitest (309 casos/87 archivos), build, cinco harness MariaDB, PDF real, ambos
+históricos y todos los pasos de navegador, incluido el checklist concurrente.
+El resumen Laravel de CI fue 1,230 warnings y 113 passed, 52,298 aserciones,
+sin fallos; se distingue del resultado local anterior.
+
+Los 13 E2E locales dirigidos de checklist/menú/recorrido aprobaron. El sondeo
+histórico adicional aprobó `al_vencimiento` y falló antes del oráculo al seleccionar
+el producto de `periodicos`; se inspeccionaron traza, captura, vídeo y consola,
+sin errores de consola. La repetición de `periodicos` con otra SQLite nueva y sin
+cambiar código aprobó completa (3.8 min). Ambos históricos también aprobaron en CI.
+Logs: `storage/framework/testing/pr113-historico{,-periodicos-final}.log`.
+
+Este cierre solo actualiza evidencia documental; conserva producción y pruebas.
+No requiere nuevas pruebas funcionales: se revisan enlaces, formato y diff.
+El despliegue de esta PR y su aceptación funcional en QA siguen pendientes;
+la confirmación de despliegue del 30/11 corresponde al corte anterior.
+
+## Correcciones y validación previa a integrar — 01/12/2026
 
 Retomada desde `2e98504`, conservando los seis hallazgos iniciales corregidos.
 Se atienden los tres pendientes finales: recargas parciales con evidencia y
@@ -32,7 +63,7 @@ El CI de `2e98504` falló al cerrar el panel de apariencia: se espera ahora el f
 de su apertura antes de cambiar la paleta. El E2E del catálogo usa el parámetro
 admitido `buscar`, corrigiendo el fallo anterior de menú. CI incorpora el ciclo
 documental con sustitución desde otra sesión y conserva sus artefactos.
-La integración sigue condicionada a CI completo verde y revisión sin pendientes.
+La condición de CI completo verde y revisión cerrada se cumplió antes de integrar.
 El [CI #386 de `d16dfa5`](https://github.com/jata-imk/kronik/actions/runs/46714257425)
 aprobó backend/frontend, cinco harness MariaDB y PDF real, pero se detuvo en el
 oráculo del E2E histórico al cambiar al primer día del mes: sumaba una cuota
@@ -50,7 +81,7 @@ aceptación funcional de estas correcciones en QA siguen pendientes.
 - [Roadmap y reporte QA en Notion](https://app.notion.com/p/42761db7db7f815e9f63ed56c8c4598b).
 - Rama: `fix/qa-recorrido-usabilidad`, base `7fe2419` de comunicaciones.
 - Publicación solicitada para retomar desde casa: `origin/fix/qa-recorrido-usabilidad`.
-- [PR #113](https://github.com/jata-imk/kronik/pull/113) contra `feat/comunicaciones-notificaciones`. Integración y despliegue pendientes.
+- [PR #113](https://github.com/jata-imk/kronik/pull/113) contra `feat/comunicaciones-notificaciones`. Integrada en Comunicaciones; despliegue de estas correcciones pendiente.
 - Contratos: [consulta](../reference/consulta-edicion-historicos.md), [originación](../reference/originacion-solicitudes.md), [expediente](../reference/expediente-clientes.md).
 
 ## Estado — 30/11/2026
@@ -130,8 +161,9 @@ la aceptación funcional sigue abierta. SHA instalado no compartido.
 
 ## Siguiente paso
 
-Completar la revisión de la PR #113 y validar estos cambios con el usuario tras
-su despliegue en QA.
+Desplegar el corte integrado mediante los pasos ejecutados por el usuario y
+validar las correcciones en QA. Registrar SHA instalado, escenarios y resultados;
+la integración no cierra la aceptación del recorrido ni la iniciativa de canales.
 
 ## Seguimiento de la revisión de la PR #113 — 30/11/2026
 
@@ -155,7 +187,8 @@ su despliegue en QA.
   las vistas de la tarjeta en escritorio y móvil.
 - [CI de `984dce8`](https://github.com/jata-imk/kronik/actions/runs/46570697974/job/142380825810)
   falló al buscar «Acción única E2E» en el catálogo de menús. Se reprodujo en
-  Chromium con SQLite aislada en `a0b04c8`. El paso de menú sigue pendiente.
+  Chromium con SQLite aislada en `a0b04c8`. Corregido y aprobado posteriormente
+  en el CI #387 y en las dos regresiones locales de menú.
 
 ## Evidencia adicional del punto 4 — 30/11/2026
 
