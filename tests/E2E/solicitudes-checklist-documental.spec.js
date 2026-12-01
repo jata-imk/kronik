@@ -170,6 +170,7 @@ test.describe("Fecha civil documental", () => {
         await login(page, perfilChecklist("operador"));
         await page.goto("/solicitudes");
         await page.getByRole("row", { name: /Caso Checklist/ }).getByRole("link").click();
+        await expect(page).toHaveURL(/\/solicitudes\/\d+$/);
         const detalle = page.url();
         const ine = page.getByRole("listitem").filter({ hasText: "Documento: INE" });
         await ine.getByRole("link").first().click();

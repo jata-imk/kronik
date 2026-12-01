@@ -32,8 +32,20 @@ y 1,311 aserciones con auditoría/rollback; build y Pint de cuatro archivos
 aprobados. El primer SQLite obtuvo un 409 en recarga parcial mientras el build
 cambiaba el manifiesto de assets; la repetición con el build terminado pasó.
 Logs y artefactos en
-`storage/framework/testing/fecha-documento-*`. Revisión, publicación y nueva
-validación de QA se registran al completar la corrección.
+`storage/framework/testing/fecha-documento-*`. Chromium aprobó la sustitución en
+Tokio (1 caso, 1.6 min), comprobando el multipart civil, respuesta de guardado,
+vigencia nueva e historial del archivo vencido. Los primeros intentos del harness
+leyeron el ID y después la URL antes de completar la navegación; se corrigieron
+las esperas, sin cambiar producción ni retirar aserciones. Se revisaron trazas,
+capturas y consola; el segundo intento conserva también vídeo revisado. El
+primero usó un contexto manual sin vídeo; la prueba final usa el fixture de
+Playwright con su captura de artefactos habitual.
+
+Revisión medium estática de `bd24dd3..c5e1752` cerrada sin hallazgos accionables,
+informe `storage/framework/testing/fecha-documento-review-c5e1752-final.log`.
+La espera adicional del harness y esta evidencia conservan el código correctivo.
+Publicación, integración y nueva validación de QA mantienen su seguimiento en PR
+y Notion; el despliegue reportado corresponde a la versión anterior al arreglo.
 
 ## Integración de la PR #113 — 01/12/2026
 
