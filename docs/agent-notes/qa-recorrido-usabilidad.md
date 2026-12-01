@@ -16,12 +16,17 @@ sustitución desde otra sesión, paginación, selección histórica, regreso al 
 lector, teclado y móvil. La primera corrida agotó los 180 segundos durante el
 último retorno, después de las acciones documentales; se revisaron traza, capturas,
 vídeo y consola y la repetición completa pasó con 240 segundos para el escenario
-ampliado. Menú y recorrido/tema siguen en validación.
+ampliado. Menú: dos casos aprobados, incluido catálogo y lector/403. Recorrido y
+tema: diez casos aprobados, incluidos 390/768/1024/1440 px en claro y oscuro.
+Total local: 13 E2E aprobadas; logs y artefactos en
+`storage/framework/testing/pr113-{checklist-final,menubar,recorrido}*`.
 
-Revisión acumulada medium de `7fe2419..a57fe01`: sin defectos accionables;
-estática, sin PHP ni navegadores concurrentes. Informe conservado en
-`storage/framework/testing/pr113-review-a57fe01.log`. El ajuste posterior del
-límite del E2E y el cierre documental requieren revalidación del HEAD final.
+Revisión acumulada medium de `7fe2419..a57fe01` y revisión final de
+`7fe2419..abcd94a`: cerradas sin defectos accionables pendientes. Codex CLI
+0.172.0, nivel medium, revisión exclusivamente estática sin ejecutar pruebas.
+Informes conservados en `storage/framework/testing/pr113-review-a57fe01.log` y
+`storage/framework/testing/pr113-review-abcd94a.log`. El cierre documental
+posterior conserva el código revisado y requiere CI propio del HEAD publicado.
 
 El CI de `2e98504` falló al cerrar el panel de apariencia: se espera ahora el fin
 de su apertura antes de cambiar la paleta. El E2E del catálogo usa el parámetro
