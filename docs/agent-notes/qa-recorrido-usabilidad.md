@@ -11,7 +11,17 @@ en UTC, Tokio y Ciudad de México; las consultas no escriben ni añaden activida
 
 Validación local inicial: Pest dirigido de checklist/expediente, 40 casos y
 657 aserciones; Vitest completo, 309 casos en 87 archivos; build, Pint de tres
-archivos y cuatro guardas E2E aprobados. Chromium y revisión acumulada pendientes.
+archivos y cuatro guardas E2E aprobados. Chromium aprobó el ciclo documental con
+sustitución desde otra sesión, paginación, selección histórica, regreso al folio,
+lector, teclado y móvil. La primera corrida agotó los 180 segundos durante el
+último retorno, después de las acciones documentales; se revisaron traza, capturas,
+vídeo y consola y la repetición completa pasó con 240 segundos para el escenario
+ampliado. Menú y recorrido/tema siguen en validación.
+
+Revisión acumulada medium de `7fe2419..a57fe01`: sin defectos accionables;
+estática, sin PHP ni navegadores concurrentes. Informe conservado en
+`storage/framework/testing/pr113-review-a57fe01.log`. El ajuste posterior del
+límite del E2E y el cierre documental requieren revalidación del HEAD final.
 
 El CI de `2e98504` falló al cerrar el panel de apariencia: se espera ahora el fin
 de su apertura antes de cambiar la paleta. El E2E del catálogo usa el parámetro

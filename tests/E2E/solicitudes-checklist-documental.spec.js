@@ -31,7 +31,7 @@ async function volverConTeclado(page, detalle) {
 }
 
 test("resuelve dos requisitos documentales desde el mismo folio con permisos, teclado y móvil", async ({ browser, page }, testInfo) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     const assertNoConsoleErrors = await failOnConsoleErrors(page);
     await login(page, perfilChecklist("operador"));
     await page.goto("/solicitudes");
