@@ -1,5 +1,13 @@
 # Expediente de Clientes
 
+## Superficies del tema
+
+La cabecera y el lateral usan un tinte sutil del primario del tema (5 % y 3 %)
+sobre la superficie de tarjeta, separado del contenido por el borde semántico.
+El contenido conserva su padding y su superficie. Este ajuste funciona en claro
+y oscuro. La navegación documental desde solicitudes se describe abajo.
+[Evidencia y alcance](../agent-notes/qa-recorrido-usabilidad.md).
+
 ## Flujo
 
 1. Crear el cliente con identidad, datos fiscales y domicilio.
@@ -33,6 +41,44 @@ Estados: `pendiente`, `recibido`, `validado`, `rechazado` y `vencido`.
 - Reemplazar un documento crea una nueva version y conserva la anterior.
 - Rechazar requiere motivo y registra fecha y usuario revisor.
 
+### Entrada desde una solicitud
+
+El checklist abre la ruta habitual `clientes/{cliente}/expediente` en Documentos,
+con `pestana=documentos`, `solicitud`, `revision`, `tipo` y, cuando existe,
+`documento`. El servidor verifica permisos y pertenencia entre todos esos recursos.
+La navegación lateral y el resto de documentos siguen disponibles. El requisito
+de origen se destaca y recibe foco; el visor solo se abre al elegir Ver. La
+paginación de documentos finales conserva esta selección en la URL, incluso al
+recargar. «Volver a la solicitud» está disponible en todas las secciones.
+
+La fila muestra estado en una columna estable, versión y fecha de vencimiento
+completa, sin convertir la fecha de calendario a otra zona. Si no se registró
+fecha, lo indica explícitamente. Un recibido vigente indica que falta revisarlo
+y ofrece Revisar documento al gestor; un vencido explica que debe sustituirse.
+Estado y vigencia son independientes: Validado no vuelve vigente un vencido.
+Si el archivo registrado falta, la fila lo indica y orienta a sustituirlo cuando
+la acción está autorizada en el contexto actual.
+
+Desde ese contexto solo se ofrecen cargas/revisiones para el requisito exacto
+que el servidor habilite. Las mutaciones conservan los endpoints de solicitud y
+verifican la revisión y el documento bajo bloqueo. Otros documentos se consultan;
+para gestionarlos libremente se usa Gestionar otros documentos del cliente,
+que conserva el regreso al folio sin fijar una revisión documental.
+El modo lector no ofrece ni ejecuta cargas o revisiones.
+
+La paginación y la actualización automática de documentos finales refrescan
+también el requisito, los documentos del cliente y sus permisos. Si otra persona
+sustituye la evidencia o devuelve la solicitud, desaparecen las acciones anteriores;
+la versión enlazada conserva su ID. Al perder autorización se cierran y limpian
+los formularios documentales abiertos. La redirección que fija el documento de
+un enlace al faltante conserva `documentos_page` cuando es un entero positivo.
+
+Una versión sustituida se muestra junto a las actuales y no se reemplaza por la
+última. Una revisión archivada conserva su versión o su faltante original, sin
+acciones de gestión. Los enlaces antiguos de `solicitudes/.../documentos/...`
+siguen siendo compatibles y muestran este mismo expediente completo.
+Volver a la solicitud recalcula los requisitos y enfoca su encabezado.
+
 ## Permisos
 
 `ClientePolicy` reutiliza los permisos Spatie del modulo clientes:
@@ -56,6 +102,11 @@ La interfaz oculta todas las acciones de escritura a quienes solo tienen `read c
 ## Fechas y validacion
 
 Los campos de fecha muestran `DD-MM-YYYY` y se envian al backend como `YYYY-MM-DD`, sin conversion UTC que cambie el dia. Los errores visibles deben cumplir [Validacion de formularios](validacion-formularios.md).
+
+El vencimiento documental `vence_en` también se devuelve como `YYYY-MM-DD` o
+`null`, tanto en el requisito seleccionado como en los documentos del cliente.
+Es una fecha civil: no se convierte a un instante UTC al serializarla. El día de
+vencimiento conserva su vigencia completa según la fecha empresarial.
 
 ## Consentimiento SIC
 

@@ -1,5 +1,34 @@
 # Solicitudes, evaluación y aprobación — P2/P3
 
+## Orientación en el detalle y en el producto
+
+El detalle permite consultar los datos de una solicitud ya enviada. Con permiso
+de actualización, «Editar solicitud» permanece visible pero deshabilitado durante
+revisión, aprobación o formalización. Quien puede revisar recibe la indicación de
+devolverla; el resto recibe la indicación de pedir la devolución a un revisor.
+En borrador se edita y en devolución se corrige. En solicitudes cerradas se explica
+la consulta sin ofrecer devolución. No se amplían permisos ni estados editables.
+«Actualizar información» recarga los requisitos; no edita la solicitud ni renueva
+evaluaciones. Los endpoints conservan la autorización y el bloqueo de estado.
+
+Evaluación usa «Datos de la solicitud», un resultado y comentario, el resumen de
+la última evaluación y «Evaluaciones anteriores». Los textos de presentación no
+modifican el registro reservado, la inmutabilidad de antecedentes ni la necesidad
+de evaluar otra vez si cambia el expediente. La tabla de una revisión se presenta
+como «Datos enviados en la revisión N» y no muestra su huella técnica.
+
+La pestaña Originación del producto muestra una tarjeta con las reglas guardadas:
+modalidad, monto máximo de aprobación, consulta SIC, vigencia y documentos.
+El día de aprobación cuenta como el primero de la vigencia. El
+resumen de lectura `originacion.condiciones_resumen` solo incluye `modalidad`,
+`sic`, `monto_maximo`, `vigencia_dias` y `documentos`; no publica referencias
+históricas ni instrucciones. Los datos ausentes no se reconstruyen con defaults.
+Las condiciones completas de la relación `politica_actual` permanecen ocultas en
+el catálogo. La consulta del producto enlaza a consulta de la política, y los
+estados pendiente/retirada mantienen sus límites existentes.
+
+[Casos de QA](../how-to/qa-credito-simple.md) y [evidencia de la corrección](../agent-notes/qa-recorrido-usabilidad.md).
+
 ## Alcance disponible
 
 Crear borrador PF/MXN, reanudar captura, asignar responsable y enviar a revisión.
@@ -196,9 +225,15 @@ primera resoluble, como su acción principal. La consulta
 autorizada ofrece **Ver** cuando hay archivo, sin nombrar puestos. Las acciones de gestión usan el permiso existente de actualización
 del cliente en su sucursal.
 
-El enlace abre **Documentos** con la revisión de origen, el tipo y la versión
-exacta cuando existe.
-La carga usa ese tipo y abre la versión recibida. Si ya se recibió un archivo
+El enlace abre la sección **Documentos del expediente completo**, mediante
+`clientes.expediente.show` con `pestana=documentos`, `solicitud`, `revision`,
+`tipo` y el ID exacto de `documento` cuando existe. Destaca el requisito y le
+da foco, conservando los demás documentos y la navegación lateral. El visor
+se abre únicamente al elegir Ver. Los enlaces previos siguen siendo compatibles.
+La carga usa ese tipo y regresa al expediente con la versión recibida destacada.
+La fecha de vencimiento y el aviso de revisión pendiente ayudan a distinguir
+Cargar, Revisar y Sustituir; ver [el contrato documental](expediente-clientes.md#entrada-desde-una-solicitud).
+Si ya se recibió un archivo
 al abrir un enlace de carga de la revisión activa, el servidor fija su versión
 en la URL de consulta. Si alguien sustituyó el documento mientras estaba abierto, el enlace
 conserva la versión anterior en lectura. Una revisión archivada conserva la
@@ -216,7 +251,7 @@ un lector, una INE sintética recibida y un comprobante de domicilio faltante.
 
 ### Actualización de requisitos
 
-«Actualizar datos de la solicitud» recarga y comprueba requisitos, muestra carga
+«Actualizar información» recarga y comprueba requisitos, muestra carga
 y confirma el resultado; no edita captura ni renueva dictámenes. La habilitación
 operativa corresponde al administrador técnico: no se resuelve cambiando PLD.
 La VPS actual es exclusivamente QA con datos ficticios, según confirmación del

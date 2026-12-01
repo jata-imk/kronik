@@ -109,28 +109,28 @@ watch(
 
 <template>
     <section :aria-labelledby="`${tipo}-titulo`" class="space-y-3 rounded border border-surface-200 p-4 dark:border-surface-700">
-        <h2 :id="`${tipo}-titulo`" ref="tituloRef" tabindex="-1" class="text-lg font-semibold"><i :class="pld ? 'pi pi-shield mr-2 text-primary' : 'pi pi-chart-bar mr-2 text-primary'" aria-hidden="true" />{{ pld ? "Revisión PLD" : "Evaluación manual preliminar" }}</h2>
-        <p>{{ pld ? "Dictamen humano y reservado. No consulta listas automáticamente ni acredita cumplimiento legal." : "Dictamen humano y reservado sobre la capacidad de pago. No genera score, no sustituye una consulta SIC requerida y no aprueba el crédito." }}</p>
-        <Message v-if="!registros.length" severity="info" :closable="false">No hay dictámenes registrados en esta especialidad.</Message>
-        <p v-else-if="solicitud.estado === 'en_revision' && !registros.some(item => item.revision_actual)" role="status">Pendiente: los dictámenes anteriores no corresponden a una revisión actualmente evaluable.</p>
-        <Message v-if="['borrador', 'devuelta'].includes(solicitud.estado)" severity="info" :closable="false">Primero completa la captura y envía la solicitud a revisión. Después el equipo autorizado podrá registrar este dictamen.</Message>
-        <div v-if="actual" class="rounded-xl bg-surface-50 p-4 dark:bg-surface-900"><h3 class="font-semibold">{{ labels[actual.resultado] }} · Último de la revisión actual</h3><p class="text-sm">{{ actual.actor.name }} · {{ new Date(actual.created_at).toLocaleString('es-MX') }}</p><p class="mt-2 text-sm">Consulta los requisitos de aprobación para saber si sigue correspondiendo al expediente actual.</p><Button v-if="puedeRegistrar && solicitud.estado === 'en_revision'" class="mt-3" outlined icon="pi pi-pencil" :label="editando ? 'Cerrar formulario' : 'Registrar nuevo dictamen'" :aria-expanded="editando" @click="editando = !editando" /></div>
+        <h2 :id="`${tipo}-titulo`" ref="tituloRef" tabindex="-1" class="text-lg font-semibold"><i :class="pld ? 'pi pi-shield mr-2 text-primary' : 'pi pi-chart-bar mr-2 text-primary'" aria-hidden="true" />{{ pld ? "Revisión PLD" : "Evaluación" }}</h2>
+        <p>{{ pld ? "Dictamen humano y reservado. No consulta listas automáticamente ni acredita cumplimiento legal." : "Revisa si el cliente puede pagar el crédito y registra tu resultado." }}</p>
+        <p v-if="!registros.length" class="text-sm text-surface-600 dark:text-surface-300">{{ pld ? "No hay dictámenes registrados en esta especialidad." : "Aún no se ha registrado una evaluación." }}</p>
+        <p v-else-if="solicitud.estado === 'en_revision' && !registros.some(item => item.revision_actual)" role="status">{{ pld ? "Pendiente: los dictámenes anteriores no corresponden a una revisión actualmente evaluable." : "La solicitud cambió. Revisa los datos y registra una nueva evaluación." }}</p>
+        <Message v-if="['borrador', 'devuelta'].includes(solicitud.estado)" severity="info" :closable="false">{{ pld ? "Primero completa la captura y envía la solicitud a revisión. Después el equipo autorizado podrá registrar este dictamen." : "Completa los datos y envía la solicitud a revisión para poder evaluarla." }}</Message>
+        <div v-if="actual" class="rounded-xl bg-surface-50 p-4 dark:bg-surface-900"><h3 class="font-semibold">{{ labels[actual.resultado] }} · {{ pld ? 'Último de la revisión actual' : 'Última evaluación' }}</h3><p class="text-sm">{{ actual.actor.name }} · {{ new Date(actual.created_at).toLocaleString('es-MX') }}</p><p class="mt-2 text-sm">{{ pld ? 'Consulta los requisitos de aprobación para saber si sigue correspondiendo al expediente actual.' : 'Los requisitos de aprobación indican si necesitas evaluar de nuevo.' }}</p><Button v-if="puedeRegistrar && solicitud.estado === 'en_revision'" class="mt-3" outlined icon="pi pi-pencil" :label="editando ? 'Cerrar formulario' : pld ? 'Registrar nuevo dictamen' : 'Registrar nueva evaluación'" :aria-expanded="editando" @click="editando = !editando" /></div>
         <form v-if="puedeRegistrar && solicitud.estado === 'en_revision' && (!actual || editando)" class="space-y-4" novalidate @submit.prevent="guardar">
-            <Message severity="info" :closable="false">Revisa primero los documentos. Validarlos o sustituirlos después de dictaminar exige renovar ambos dictámenes. Un nuevo registro conserva el anterior como evidencia.</Message>
+            <Message severity="info" :closable="false">{{ pld ? "Revisa primero los documentos. Validarlos o sustituirlos después de dictaminar exige renovar ambos dictámenes. Un nuevo registro conserva el anterior como evidencia." : "Revisa y valida los documentos antes de evaluar. Si después cambian, habrá que repetir la evaluación y la revisión PLD." }}</Message>
             <div v-if="instrucciones" class="rounded-lg border border-surface-200 p-3 text-sm dark:border-surface-700">
                 <p class="font-semibold">Instrucciones de evaluación</p>
                 <p class="whitespace-pre-wrap">{{ instrucciones }}</p>
             </div>
             <aside v-if="antecedente" :aria-labelledby="id('antecedente')" class="rounded-lg bg-surface-50 p-3 dark:bg-surface-900">
-                <p :id="id('antecedente')" class="mb-1 text-sm font-semibold">Antecedente para consulta</p>
+                <p :id="id('antecedente')" class="mb-1 text-sm font-semibold">{{ pld ? 'Antecedente para consulta' : 'Evaluación anterior' }}</p>
                 <SolicitudDictamenRegistro :registro="antecedente" :pld="pld" encabezado="h4" :etiqueta="antecedente.revision_actual ? 'Revisión actual' : 'Revisión anterior'" />
-                <p class="mt-2 text-xs text-surface-500">Solo lectura. El nuevo dictamen no copia su resultado, riesgo ni comentario.</p>
+                <p class="mt-2 text-xs text-surface-500">{{ pld ? 'Solo lectura. El nuevo dictamen no copia su resultado, riesgo ni comentario.' : 'Úsala como referencia y elige el resultado de tu nueva evaluación.' }}</p>
             </aside>
             <div class="grid gap-4" :class="{ 'sm:grid-cols-2': pld }">
                 <div class="flex flex-col gap-1">
                     <div class="flex items-center gap-1">
                         <label :for="id('resultado')" class="font-medium">Resultado</label>
-                        <FieldHelp title="Resultado" :description="pld ? 'Sin observaciones concluye la revisión manual. Pendiente indica que falta información. Bloqueada detiene la solicitud hasta su seguimiento.' : 'Favorable permite continuar. Pendiente indica que falta información. Desfavorable registra que la capacidad de pago no se acredita.'" />
+                        <FieldHelp title="Resultado" :description="pld ? 'Sin observaciones concluye la revisión manual. Pendiente indica que falta información. Bloqueada detiene la solicitud hasta su seguimiento.' : 'Favorable: puedes continuar con la revisión. Pendiente: falta información. Desfavorable: explica por qué no puede continuar.'" />
                     </div>
                     <Select :input-id="id('resultado')" aria-label="Resultado" v-model="form.resultado" :options="opciones" option-label="label" option-value="value" placeholder="Selecciona un resultado" :invalid="!!error('resultado')" :aria-describedby="error('resultado') ? id('resultado-error') : undefined" fluid />
                     <small v-if="error('resultado')" :id="id('resultado-error')" class="text-red-600 dark:text-red-400">{{ error("resultado") }}</small>
@@ -147,21 +147,21 @@ watch(
             <div class="flex flex-col gap-1">
                 <div class="flex flex-wrap items-center gap-1">
                     <label :for="id('comentario')" class="font-medium">Comentario</label>
-                    <FieldHelp title="Comentario" description="Texto reservado para quienes consultan esta especialidad. No forma parte del motivo operativo de aprobación ni de la bitácora." note="No copies respuestas completas de SIC ni credenciales." />
+                    <FieldHelp title="Comentario" :description="pld ? 'Texto reservado para quienes consultan esta especialidad. No forma parte del motivo operativo de aprobación ni de la bitácora.' : 'Añade lo que ayude a entender tu resultado. Solo lo ven las personas con permiso para consultar evaluaciones.'" note="No copies respuestas completas de SIC ni credenciales." />
                     <span :id="id('comentario-requisito')" class="text-xs" :class="comentarioObligatorio ? 'font-semibold text-surface-900 dark:text-surface-0' : 'text-surface-500'">{{ comentarioObligatorio ? "Obligatorio" : "Opcional" }} · requerido si el resultado es {{ labels[adverso] }}</span>
                 </div>
                 <Textarea :id="id('comentario')" v-model="form.fundamento" rows="3" maxlength="4000" :required="comentarioObligatorio" :invalid="!!error('fundamento')" :aria-describedby="[id('comentario-requisito'), id('comentario-sugerencia'), error('fundamento') ? id('comentario-error') : null].filter(Boolean).join(' ')" fluid />
                 <small :id="id('comentario-sugerencia')" class="text-surface-600 dark:text-surface-300" aria-live="polite">{{ sugerencia }}</small>
                 <small v-if="error('fundamento')" :id="id('comentario-error')" class="text-red-600 dark:text-red-400">{{ error("fundamento") }}</small>
             </div>
-            <p class="text-sm">Cada registro conserva autor, fecha, revisión y la referencia del expediente evaluado. Para corregir un dictamen registra otro: no se elimina el anterior.</p>
+            <p v-if="pld" class="text-sm">Cada registro conserva autor, fecha, revisión y la referencia del expediente evaluado. Para corregir un dictamen registra otro: no se elimina el anterior.</p>
             <Message v-for="[clave, mensaje] in generales" :key="clave" severity="error" :closable="false">{{ mensaje }}</Message>
             <Button v-empresa-operacion="'originar'" type="submit" :label="pld ? 'Registrar revisión PLD' : 'Registrar evaluación'" :loading="form.processing" />
         </form>
         <details v-if="registros.length">
-            <summary class="cursor-pointer">Últimos 20 dictámenes, del más reciente al más antiguo</summary>
+            <summary class="cursor-pointer">{{ pld ? 'Últimos 20 dictámenes, del más reciente al más antiguo' : 'Evaluaciones anteriores' }}</summary>
             <article v-for="(item, index) in registros" :key="item.id" class="mt-3 border-l-2 pl-3">
-                <SolicitudDictamenRegistro :registro="item" :pld="pld" :etiqueta="item.revision_actual ? (index === 0 ? 'Registro vigente de esta revisión' : 'Antecedente de la revisión actual') : 'Histórico; no aplica a la revisión actual'" />
+                <SolicitudDictamenRegistro :registro="item" :pld="pld" :etiqueta="pld ? (item.revision_actual ? (index === 0 ? 'Registro vigente de esta revisión' : 'Antecedente de la revisión actual') : 'Histórico; no aplica a la revisión actual') : (item.revision_actual ? (index === 0 ? 'Último resultado de esta revisión' : 'Resultado anterior de esta revisión') : 'Revisión anterior')" />
             </article>
         </details>
     </section>

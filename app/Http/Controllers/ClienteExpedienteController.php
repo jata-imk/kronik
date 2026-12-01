@@ -20,6 +20,7 @@ use App\Models\Solicitud;
 use App\Models\SolicitudRevision;
 use App\Services\ClienteDocumentoService;
 use App\Services\ClienteExpedienteService;
+use App\Services\FechaEmpresa;
 use App\Services\SolicitudDocumentoService;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -28,9 +29,27 @@ class ClienteExpedienteController extends Controller
 {
     private const PESTANAS = ['perfil', 'documentos', 'referencias', 'vinculados', 'garantias', 'consentimientos'];
 
-    public function show(Cliente $cliente)
+    public function show(Cliente $cliente, SolicitudDocumentoService $contexto, ClienteDocumentoService $documentos)
     {
         Gate::authorize('view', $cliente);
+        if (request()->hasAny(['revision', 'tipo', 'documento'])) {
+            $ids = [];
+            foreach (['solicitud', 'revision', 'documento'] as $campo) {
+                $valor = request()->query($campo);
+                if ($campo === 'documento' && $valor === null) {
+                    continue;
+                }
+                $ids[$campo] = filter_var($valor, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                abort_unless($ids[$campo] !== false, 404);
+            }
+            $tipo = request()->query('tipo');
+            abort_unless(is_string($tipo) && ClienteDocumentoTipo::tryFrom($tipo), 404);
+
+            return $this->documentoSolicitud($contexto, $documentos,
+                Solicitud::findOrFail($ids['solicitud']), SolicitudRevision::findOrFail($ids['revision']),
+                $cliente, ClienteDocumentoTipo::from($tipo),
+                isset($ids['documento']) ? ClienteDocumento::findOrFail($ids['documento']) : null);
+        }
         $pestana = request()->query('pestana');
         $solicitud = request()->integer('solicitud') ? Solicitud::find(request()->integer('solicitud'), ['id', 'folio', 'cliente_id']) : null;
         // Return link only for an authorized request of this same client (link from the request stepper).
@@ -60,42 +79,51 @@ class ClienteExpedienteController extends Controller
         $seleccion = $documento ?? $actual;
         $sinArchivo = $seleccion?->estado === ClienteDocumentoEstado::Pendiente && ! $seleccion->path;
         if ($revisionVigente && $seleccion && (! $documento || ($cargaPendiente && ! $sinArchivo))) {
-            $destino = SolicitudDocumentoService::parametros($solicitud, $revision, $cliente, $tipo->value, $seleccion);
+            $destino = SolicitudDocumentoService::parametrosExpediente($solicitud, $revision, $cliente, $tipo->value, $seleccion);
             if ($sinArchivo) {
                 $destino['carga'] = 'pendiente';
             }
+            $pagina = filter_var(request()->query('documentos_page'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($pagina !== false) {
+                $destino['documentos_page'] = $pagina;
+            }
             request()->session()->keep('errors');
 
-            return redirect()->route('solicitudes.documentos.show', $destino);
+            return redirect()->route('clientes.expediente.show', $destino);
         }
         if (! $revisionVigente && $cargaPendiente) {
             $documento = null;
         }
         $historico = $documento !== null && $documento->id !== $actual?->id;
         $disponible = $documentos->archivoDisponible($documento);
+        $fechaCorte = app(FechaEmpresa::class)->hoy()->toDateString();
         $accion = ! $historico && $revisionVigente && $contexto->puedeGestionar($solicitud, $cliente, request()->user())
-            ? $documentos->accionPendiente($documento, $disponible)
+            ? $documentos->accionPendiente($documento, $disponible, $fechaCorte)
             : null;
         $parametros = SolicitudDocumentoService::parametros($solicitud, $revision, $cliente, $tipo->value, $documento);
 
         return $this->expediente($cliente, [
             'tipo' => $tipo->value,
             'folio' => $solicitud->folio,
-            'documento' => $documento?->only(['id', 'nombre', 'nombre_original', 'estado', 'version', 'motivo_rechazo']),
+            'documento' => $documento ? [
+                ...$documento->only(['id', 'tipo', 'nombre', 'nombre_original', 'estado', 'version', 'motivo_rechazo']),
+                'vence_en' => $documento->vence_en?->toDateString(),
+            ] : null,
             'historico' => $historico,
             'revision_vigente' => $revisionVigente,
             'archivo_disponible' => $disponible,
-            'fecha_vencida' => ! $documentos->vigente($documento),
+            'fecha_vencida' => ! $documentos->vigente($documento, $fechaCorte),
             'accion' => $accion,
             'carga_url' => in_array($accion, ['cargar', 'sustituir'], true)
                 ? route('solicitudes.documentos.store', $parametros)
                 : null,
             'revision_url' => $accion === 'revisar' ? route('solicitudes.documentos.estado.update', $parametros) : null,
             'volver_url' => route('solicitudes.show', ['solicitud' => $solicitud, 'enfocar' => 'requisitos']),
-        ]);
+            'expediente_url' => route('clientes.expediente.show', ['cliente' => $cliente, 'pestana' => 'documentos', 'solicitud' => $solicitud]),
+        ], ['pestanaInicial' => 'documentos'], $fechaCorte);
     }
 
-    private function expediente(Cliente $cliente, ?array $documentoSolicitud = null, array $contexto = [])
+    private function expediente(Cliente $cliente, ?array $documentoSolicitud = null, array $contexto = [], ?string $fechaCorte = null)
     {
         $cliente->load([
             'paisNacimiento',
@@ -109,6 +137,12 @@ class ClienteExpedienteController extends Controller
         ]);
 
         $actuales = $cliente->documentos->where('es_actual', true);
+        $documentos = app(ClienteDocumentoService::class);
+        $fechaCorte ??= app(FechaEmpresa::class)->hoy()->toDateString();
+        foreach ($cliente->documentos as $documento) {
+            $documento->setAttribute('archivo_disponible', $documentos->archivoDisponible($documento));
+            $documento->setAttribute('fecha_vencida', ! $documentos->vigente($documento, $fechaCorte));
+        }
         $perfil = collect([
             $cliente->ocupacion,
             $cliente->actividad_economica,

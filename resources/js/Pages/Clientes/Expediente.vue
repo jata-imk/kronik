@@ -55,7 +55,10 @@ const props = defineProps({
 const toast = useToast();
 const page = usePage();
 const confirm = useConfirm();
-const activeTab = ref(props.pestanaInicial ?? "perfil");
+const activeTab = ref(props.documentoSolicitud ? "documentos" : props.pestanaInicial ?? "perfil");
+const regresoSolicitud = computed(() => props.documentoSolicitud
+    ? { folio: props.documentoSolicitud.folio, url: props.documentoSolicitud.volver_url }
+    : props.volverSolicitud);
 const viewerVisible = ref(false);
 const viewer = ref({ url: "", downloadUrl: "", name: "" });
 const contextoTitulo = ref(null);
@@ -101,6 +104,47 @@ const documentProgress = computed(() =>
 const currentDocuments = computed(() =>
     props.cliente.documentos.filter((documento) => documento.es_actual),
 );
+
+const visibleDocuments = computed(() => {
+    const actuales = currentDocuments.value;
+    const contexto = props.documentoSolicitud;
+    if (!contexto || actuales.some(esDocumentoContexto)) return actuales;
+    const seleccionado = props.cliente.documentos.find(item => item.id === contexto.documento?.id);
+    return [seleccionado ?? { ...contexto.documento, tipo: contexto.tipo, estado: contexto.documento?.estado ?? "pendiente" }, ...actuales];
+});
+function esDocumentoContexto(documento) {
+    const contexto = props.documentoSolicitud;
+    return !!contexto && (contexto.documento
+        ? documento.id === contexto.documento.id
+        : !documento.id && documento.tipo === contexto.tipo);
+}
+function puedeCargarDocumento(documento) {
+    return !!props.can.update && (props.documentoSolicitud
+        ? esDocumentoContexto(documento) && !!props.documentoSolicitud.carga_url
+        : true);
+}
+function puedeRevisarDocumento(documento) {
+    return !!props.can.update && (props.documentoSolicitud
+        ? esDocumentoContexto(documento) && !!props.documentoSolicitud.revision_url
+        : ["recibido", "validado"].includes(documento.estado));
+}
+function vigenciaDocumento(documento) {
+    if (!documento.nombre_original) return "";
+    if (!documento.vence_en) return "Sin fecha de vencimiento registrada";
+    // A calendar date must not move to the previous day in a negative UTC offset.
+    const fecha = String(documento.vence_en).slice(0, 10).split("-").reverse().join("/");
+    return `${documento.fecha_vencida ? "Venció el" : "Válido hasta el"} ${fecha}`;
+}
+function siguientePasoDocumento(documento) {
+    if (documento.nombre_original && documento.archivo_disponible === false) {
+        const aviso = "El archivo registrado no está disponible.";
+        return puedeCargarDocumento(documento) ? `${aviso} Puedes sustituirlo.` : aviso;
+    }
+    if (documento.es_actual === false || (esDocumentoContexto(documento) && !props.documentoSolicitud.revision_vigente)) return "";
+    if (documento.fecha_vencida) return "Necesitas sustituirlo por un documento vigente.";
+    if (documento.estado === "recibido" && documento.archivo_disponible !== false) return "Falta revisar el archivo y aprobarlo o rechazarlo.";
+    return "";
+}
 
 const historyFor = (documento) =>
     documentVersionChain(props.cliente.documentos, documento);
@@ -216,16 +260,7 @@ function generateDocument() {
                 detail: "El PDF se está preparando de forma segura.",
                 life: 4000,
             });
-            router.get(
-                route("clientes.expediente.show", props.cliente.id),
-                { documentos_page: 1 },
-                {
-                    only: ["documentosGenerados"],
-                    preserveState: true,
-                    preserveScroll: true,
-                    replace: true,
-                },
-            );
+            changeGeneratedPage({ page: 0 });
         },
         onError: (errors) =>
             toast.add({
@@ -249,10 +284,11 @@ const pendingGenerationKey = computed(() =>
     [...pendingGenerationIds.value].sort().join(","),
 );
 
+const documentRefreshProps = ["documentosGenerados", "cliente", "documentoSolicitud", "can", "resumen", "auth"];
 function reloadGeneratedDocuments() {
     return new Promise((resolve) => {
         router.reload({
-            only: ["documentosGenerados"],
+            only: documentRefreshProps,
             preserveScroll: true,
             preserveState: true,
             onFinish: resolve,
@@ -260,12 +296,12 @@ function reloadGeneratedDocuments() {
     });
 }
 
-function changeGeneratedPage({ page }) {
+function changeGeneratedPage({ page: indice }) {
     router.get(
-        route("clientes.expediente.show", props.cliente.id),
-        { documentos_page: page + 1 },
+        page.url,
+        { pestana: "documentos", documentos_page: indice + 1 },
         {
-            only: ["documentosGenerados"],
+            only: documentRefreshProps,
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -489,6 +525,7 @@ const saveProfile = () => {
 };
 
 const openDocumentUpload = (documento = null) => {
+    if (!props.can.update || (props.documentoSolicitud && (!documento || !puedeCargarDocumento(documento)))) return;
     cargaSolicitud = props.documentoSolicitud;
     selectedDocument.value = documento;
     documentForm.defaults({ tipo: props.documentoSolicitud?.tipo ?? documento?.tipo ?? "adicional", nombre: documento?.nombre ?? "", archivo: null, reemplaza_documento_id: documento?.id ?? null, vence_en: null, notas: "" });
@@ -497,6 +534,7 @@ const openDocumentUpload = (documento = null) => {
     documentDialog.value = true;
 };
 const uploadDocument = () => {
+    if (!props.can.update) return;
     if (props.documentoSolicitud && (!cargaSolicitud?.carga_url || cargaSolicitud.carga_url !== props.documentoSolicitud.carga_url
         || cargaSolicitud.accion !== props.documentoSolicitud.accion)) return;
     const carga = cargaSolicitud;
@@ -517,6 +555,7 @@ const uploadDocument = () => {
 };
 
 const openReview = (documento) => {
+    if (!puedeRevisarDocumento(documento)) return;
     selectedDocument.value = documento;
     reviewForm.defaults({ estado: "validado", motivo_rechazo: "" });
     reviewForm.reset();
@@ -525,6 +564,7 @@ const openReview = (documento) => {
 };
 
 const updateDocumentStatus = () => {
+    if (!props.can.update || !selectedDocument.value || !puedeRevisarDocumento(selectedDocument.value)) return;
     const contexto = props.documentoSolicitud;
     if (contexto && (!contexto.revision_url || contexto.documento?.id !== selectedDocument.value?.id)) return;
     reviewForm.patch(
@@ -549,13 +589,6 @@ const updateDocumentStatus = () => {
     );
 };
 
-function verDocumentoSolicitud() {
-    const documento = props.documentoSolicitud?.documento;
-    if (!documento || !props.documentoSolicitud.archivo_disponible) return;
-    const parametros = [props.cliente.id, documento.id];
-    openViewer(route("clientes.documentos.view", parametros), route("clientes.documentos.download", parametros), documento.nombre_original);
-}
-
 watch(
     [() => props.cliente.id, () => props.documentoSolicitud?.volver_url,
         () => props.documentoSolicitud?.tipo, () => props.documentoSolicitud?.documento?.id,
@@ -564,24 +597,32 @@ watch(
         viewerVisible.value = false;
         viewer.value = { url: "", downloadUrl: "", name: "" };
         contextoError.value = "";
+        cargaSolicitud = null;
+        documentDialog.value = false;
+        reviewDialog.value = false;
+        documentForm.reset();
+        documentForm.clearErrors();
+        reviewForm.reset();
+        reviewForm.clearErrors();
+        selectedDocument.value = null;
+        activeTab.value = props.documentoSolicitud ? "documentos" : props.pestanaInicial ?? "perfil";
         if (!props.documentoSolicitud) return;
         await nextTick();
         contextoTitulo.value?.focus();
-        verDocumentoSolicitud();
     },
     { immediate: true, flush: "post" },
 );
 
 watch(
-    [() => props.documentoSolicitud?.carga_url, () => props.documentoSolicitud?.accion, () => props.documentoSolicitud?.revision_url],
-    ([cargaUrl, accion, revisionUrl], [cargaAnterior, accionAnterior, revisionAnterior]) => {
-        if (cargaAnterior && (cargaUrl !== cargaAnterior || accion !== accionAnterior)) {
+    [() => props.documentoSolicitud?.carga_url, () => props.documentoSolicitud?.accion, () => props.documentoSolicitud?.revision_url, () => props.can.update],
+    ([cargaUrl, accion, revisionUrl, puedeActualizar], [cargaAnterior, accionAnterior, revisionAnterior]) => {
+        if (!puedeActualizar || (cargaAnterior && (cargaUrl !== cargaAnterior || accion !== accionAnterior))) {
             cargaSolicitud = null;
             documentDialog.value = false;
             documentForm.reset();
             documentForm.clearErrors();
         }
-        if (revisionAnterior && revisionUrl !== revisionAnterior) {
+        if (!puedeActualizar || (revisionAnterior && revisionUrl !== revisionAnterior)) {
             reviewDialog.value = false;
             reviewForm.reset();
             reviewForm.clearErrors();
@@ -873,7 +914,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                         <div><span>Vinculados</span><strong>{{ cliente.vinculos.length }}</strong></div>
                         <div><span>Garantías</span><strong>{{ cliente.garantias.length }}</strong></div>
                     </div>
-                    <nav v-if="!documentoSolicitud" class="rail-nav" aria-label="Secciones del expediente">
+                    <nav class="rail-nav" aria-label="Secciones del expediente">
                         <button :aria-current="activeTab === 'perfil' ? 'true' : undefined" @click="activeTab = 'perfil'">
                             <WalletCards :size="18" /> Perfil económico
                         </button>
@@ -896,36 +937,10 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                 </aside>
 
                 <main class="dossier-content">
-                    <section v-if="volverSolicitud && !documentoSolicitud" class="workspace-section flex flex-wrap items-center justify-between gap-3" aria-label="Contexto de la solicitud">
-                        <p class="min-w-0">Llegaste desde la solicitud {{ volverSolicitud.folio }}. Al volver se recalculan sus requisitos.</p>
-                        <Link :href="volverSolicitud.url" class="return-link">Volver a la solicitud</Link>
+                    <section v-if="regresoSolicitud" class="workspace-section request-return-context flex flex-wrap items-center justify-between gap-3" aria-label="Contexto de la solicitud">
+                        <p class="min-w-0">Llegaste desde la solicitud {{ regresoSolicitud.folio }}. Al volver se recalculan sus requisitos.</p>
+                        <Link :href="regresoSolicitud.url" class="return-link">Volver a la solicitud</Link>
                     </section>
-                    <section v-if="documentoSolicitud" class="workspace-section space-y-4" aria-labelledby="documento-solicitud-titulo">
-                        <div class="section-heading items-start">
-                            <div class="min-w-0">
-                                <p class="section-kicker">Documentos del cliente</p>
-                                <h2 id="documento-solicitud-titulo" ref="contextoTitulo" tabindex="-1">{{ optionLabel(opciones.documentos, documentoSolicitud.tipo) }}</h2>
-                                <p v-if="documentoSolicitud.folio" class="mt-1 text-sm">Solicitud {{ documentoSolicitud.folio }}</p>
-                            </div>
-                            <Link :href="documentoSolicitud.volver_url" class="return-link">Volver a la solicitud</Link>
-                        </div>
-                        <div v-if="documentoSolicitud.documento" class="space-y-2">
-                            <p><Tag class="document-status" :value="optionLabel(opciones.estados_documento, documentoSolicitud.documento.estado)" :severity="statusSeverity(documentoSolicitud.documento.estado)" :icon="statusIcon(documentoSolicitud.documento.estado)" /> · Versión {{ documentoSolicitud.documento.version }}</p>
-                            <p v-if="documentoSolicitud.documento.nombre_original" class="document-copy">{{ documentoSolicitud.documento.nombre_original }}</p>
-                            <p v-if="documentoSolicitud.documento.motivo_rechazo" class="rejection-copy">{{ documentoSolicitud.documento.motivo_rechazo }}</p>
-                        </div>
-                        <Message v-if="documentoSolicitud.historico" severity="warn" :closable="false">La versión enlazada dejó de ser la actual. Está disponible para consulta.</Message>
-                        <Message v-else-if="!documentoSolicitud.revision_vigente" severity="warn" :closable="false">La revisión de origen ya no está activa. Vuelve a la solicitud para consultar sus requisitos actuales.</Message>
-                        <Message v-else-if="contextoError" severity="error" :closable="false">{{ contextoError }}</Message>
-                        <p v-if="!documentoSolicitud.archivo_disponible">El archivo de este requisito no está disponible.</p>
-                        <p v-if="documentoSolicitud.fecha_vencida">La vigencia de este documento terminó.</p>
-                        <div class="flex flex-wrap gap-2">
-                            <Button v-if="documentoSolicitud.archivo_disponible" type="button" outlined label="Ver archivo" @click="verDocumentoSolicitud" />
-                            <Button v-if="documentoSolicitud.accion === 'revisar'" type="button" label="Revisar documento" @click="openReview(documentoSolicitud.documento)" />
-                            <Button v-if="documentoSolicitud.carga_url" type="button" :label="documentoSolicitud.accion === 'cargar' ? 'Cargar documento' : 'Sustituir documento'" @click="openDocumentUpload(documentoSolicitud.documento)" />
-                        </div>
-                    </section>
-                    <template v-else>
                     <section v-show="activeTab === 'perfil'" class="workspace-section">
                         <div class="section-heading">
                             <div><p class="section-kicker">Capacidad declarada</p><h2>Perfil económico</h2></div>
@@ -965,37 +980,45 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                     </section>
 
                     <section v-show="activeTab === 'documentos'" class="workspace-section">
+                        <aside v-if="documentoSolicitud" class="document-request-context" aria-label="Requisito documental de la solicitud">
+                            <p>El requisito está destacado en la lista.</p>
+                            <p v-if="documentoSolicitud.historico" role="status">La versión enlazada fue sustituida. Puedes consultarla; los documentos actuales también aparecen abajo.</p>
+                            <p v-else-if="!documentoSolicitud.revision_vigente" role="status">La revisión de origen ya no está activa. Vuelve a la solicitud para consultar sus requisitos actuales.</p>
+                            <Link v-if="can.update" :href="documentoSolicitud.expediente_url" class="return-link">Gestionar otros documentos del cliente</Link>
+                            <Message v-if="contextoError" severity="error" :closable="false">{{ contextoError }}</Message>
+                        </aside>
                         <div class="section-heading">
                             <div><p class="section-kicker">Control documental</p><h2>Documentos del cliente</h2></div>
                             <div class="flex flex-wrap gap-2">
-                                <Button v-if="can.generate_document" label="Generar documento" @click="openGeneration"><template #icon><FileText :size="18" /></template></Button>
-                                <Button label="Documento adicional" outlined @click="openDocumentUpload()" :disabled="!can.update"><template #icon><Plus :size="18" /></template></Button>
+                                <Button v-if="can.generate_document && !documentoSolicitud" label="Generar documento" @click="openGeneration"><template #icon><FileText :size="18" /></template></Button>
+                                <Button v-if="!documentoSolicitud && can.update" label="Documento adicional" outlined @click="openDocumentUpload()"><template #icon><Plus :size="18" /></template></Button>
                             </div>
                         </div>
                         <div class="document-list">
-                            <article v-for="documento in currentDocuments" :key="documento.id" class="document-row">
+                            <article v-for="documento in visibleDocuments" :key="documento.id ?? 'requisito-sin-archivo'" class="document-row" :class="{ 'document-row-highlighted': esDocumentoContexto(documento) }" :data-documento-id="documento.id" :aria-label="documento.nombre || optionLabel(opciones.documentos, documento.tipo)">
                                 <div class="document-icon" aria-hidden="true"><FileText :size="22" /></div>
                                 <div class="document-main">
                                     <div class="document-title-line">
-                                        <strong>{{ documento.nombre || optionLabel(opciones.documentos, documento.tipo) }}</strong>
-                                        <Tag class="document-status" :value="optionLabel(opciones.estados_documento, documento.estado)" :severity="statusSeverity(documento.estado)" :icon="statusIcon(documento.estado)" />
-                                        <span v-if="documento.version > 1" class="version-label">v{{ documento.version }}</span>
+                                        <strong :id="esDocumentoContexto(documento) ? 'documento-solicitud-titulo' : undefined" :ref="el => { if (esDocumentoContexto(documento)) contextoTitulo = el; }" :tabindex="esDocumentoContexto(documento) ? -1 : undefined">{{ documento.nombre || optionLabel(opciones.documentos, documento.tipo) }}</strong>
                                     </div>
                                     <p v-if="documento.nombre_original">{{ documento.nombre_original }} · {{ formatDate(documento.recibido_en) }}</p>
                                     <p v-else>Sin archivo recibido</p>
+                                    <p v-if="vigenciaDocumento(documento)" class="document-validity" :class="{ 'document-expired': documento.fecha_vencida }">{{ vigenciaDocumento(documento) }}</p>
+                                    <p v-if="siguientePasoDocumento(documento)">{{ siguientePasoDocumento(documento) }}</p>
                                     <p v-if="documento.motivo_rechazo" class="rejection-copy">{{ documento.motivo_rechazo }}</p>
                                 </div>
+                                <div class="document-status-column"><Tag class="document-status" :value="optionLabel(opciones.estados_documento, documento.estado)" :severity="statusSeverity(documento.estado)" :icon="statusIcon(documento.estado)" /><span v-if="documento.version" class="version-label">Versión {{ documento.version }}{{ documento.es_actual === false ? ' · Anterior' : '' }}</span></div>
                                 <div class="row-actions">
-                                    <Button v-if="documento.nombre_original" v-tooltip.top="'Ver de forma segura'" text rounded severity="secondary" :aria-label="`Ver ${documento.nombre_original}`" @click="openViewer(route('clientes.documentos.view', [cliente.id, documento.id]), route('clientes.documentos.download', [cliente.id, documento.id]), documento.nombre_original)">
+                                    <Button v-if="documento.archivo_disponible" v-tooltip.top="'Ver de forma segura'" text rounded severity="secondary" :aria-label="`Ver ${documento.nombre_original}`" @click="openViewer(route('clientes.documentos.view', [cliente.id, documento.id]), route('clientes.documentos.download', [cliente.id, documento.id]), documento.nombre_original)">
                                         <template #icon><Eye :size="18" /></template>
                                     </Button>
-                                    <Button v-if="documento.nombre_original" v-tooltip.top="'Descargar'" text rounded severity="secondary" aria-label="Descargar documento" @click="download(route('clientes.documentos.download', [cliente.id, documento.id]))">
+                                    <Button v-if="documento.archivo_disponible" v-tooltip.top="'Descargar'" text rounded severity="secondary" aria-label="Descargar documento" @click="download(route('clientes.documentos.download', [cliente.id, documento.id]))">
                                         <template #icon><Download :size="18" /></template>
                                     </Button>
-                                    <Button v-if="documento.estado === 'recibido' || documento.estado === 'validado'" v-tooltip.top="'Revisar'" aria-label="Revisar documento" text rounded severity="secondary" @click="openReview(documento)" :disabled="!can.update">
+                                    <Button v-if="puedeRevisarDocumento(documento)" label="Revisar documento" outlined @click="openReview(documento)">
                                         <template #icon><FileCheck2 :size="18" /></template>
                                     </Button>
-                                    <Button v-tooltip.top="documento.nombre_original ? 'Sustituir' : 'Cargar'" :aria-label="documento.nombre_original ? 'Sustituir documento' : 'Cargar documento'" rounded @click="openDocumentUpload(documento)" :disabled="!can.update">
+                                    <Button v-if="puedeCargarDocumento(documento)" :label="documento.nombre_original ? 'Sustituir documento' : 'Cargar documento'" outlined @click="openDocumentUpload(documento)">
                                         <template #icon><Upload :size="18" /></template>
                                     </Button>
                                 </div>
@@ -1009,6 +1032,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                                             </div>
                                             <p class="break-all">{{ historical.nombre_original }}</p>
                                             <p>{{ formatDate(historical.recibido_en) }}<span v-if="historical.revisor"> · Revisó {{ historical.revisor.name }}</span><span v-if="historical.revisado_en"> · {{ formatDate(historical.revisado_en) }}</span></p>
+                                            <p v-if="vigenciaDocumento(historical)">{{ vigenciaDocumento(historical) }}</p>
                                             <p v-if="historical.motivo_rechazo" class="rejection-copy"><i class="pi pi-exclamation-circle mr-1" />{{ historical.motivo_rechazo }}</p>
                                         </div>
                                         <div class="row-actions">
@@ -1116,7 +1140,6 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                         </div>
                         <div v-else class="empty-state"><ShieldCheck :size="30" /><strong>Sin consentimiento SIC</strong></div>
                     </section>
-                    </template>
                 </main>
             </div>
         </div>
@@ -1240,7 +1263,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
 
 <style scoped>
 .dossier-shell { width: 100%; max-width: 100%; background: var(--k-canvas); min-height: calc(100vh - 9rem); color: var(--text-color); }
-.dossier-header { background: var(--surface-card); color: var(--text-color); padding: 1.75rem clamp(1rem, 3vw, 2.75rem); display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; border-bottom: 4px solid var(--p-primary-color); }
+.dossier-header { background: color-mix(in srgb, var(--p-primary-color) 5%, var(--surface-card)); color: var(--text-color); padding: 1.75rem clamp(1rem, 3vw, 2.75rem); display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; border-bottom: 1px solid var(--surface-border); }
 .identity-lockup { display: flex; align-items: center; gap: 1rem; min-width: 0; }
 .identity-mark { width: 3.75rem; height: 3.75rem; flex: 0 0 3.75rem; display: grid; place-items: center; background: var(--p-highlight-background); color: var(--p-highlight-color); font-size: 1.15rem; font-weight: 800; border-radius: 6px; }
 .eyebrow, .section-kicker { text-transform: uppercase; font-size: .72rem; font-weight: 800; letter-spacing: .08em; color: var(--k-brand); margin: 0 0 .3rem; }
@@ -1248,7 +1271,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
 .identity-meta { display: flex; flex-wrap: wrap; gap: .35rem 1rem; color: var(--text-color); font-size: .82rem; margin-top: .55rem; }
 .header-actions { display: flex; gap: .65rem; flex-wrap: wrap; justify-content: flex-end; }
 .dossier-grid { display: grid; grid-template-columns: minmax(235px, 285px) minmax(0, 1fr); width: 100%; max-width: 1500px; margin: 0 auto; }
-.dossier-rail { min-width: 0; padding: 1.5rem 1.25rem; border-right: 1px solid var(--surface-border); background: var(--surface-card); min-height: calc(100vh - 14rem); }
+.dossier-rail { min-width: 0; padding: 1.5rem 1.25rem; border-right: 1px solid var(--surface-border); background: color-mix(in srgb, var(--p-primary-color) 3%, var(--surface-card)); min-height: calc(100vh - 14rem); }
 .rail-metric { padding: .9rem 0; border-bottom: 1px solid var(--surface-border); }
 .metric-heading { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; margin-bottom: .55rem; font-size: .78rem; }
 .metric-heading strong { font-size: 1rem; }
@@ -1262,6 +1285,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
 .rail-nav button[aria-current="true"] { background: var(--surface-hover); font-weight: 800; border-left-color: var(--p-primary-color); }
 .dossier-content { min-width: 0; background: var(--surface-card); }
 .workspace-section { padding: clamp(1.25rem, 3vw, 2.75rem); min-height: 650px; }
+.request-return-context { min-height: 0; }
 .section-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; padding-bottom: 1.25rem; border-bottom: 2px solid var(--surface-border); margin-bottom: 1.6rem; }
 .section-heading h2 { font-size: clamp(1.35rem, 2vw, 1.85rem); margin: 0; letter-spacing: 0; }
 .flow-balance { text-align: right; padding-left: 1.25rem; border-left: 3px solid var(--primary-color); }
@@ -1274,7 +1298,13 @@ function formatCurrency(value, currency = props.opciones.moneda) {
 .form-actions, .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6rem; padding-top: .5rem; }
 .document-list, .records-table, .consent-timeline { border-top: 1px solid var(--surface-border); }
 .document-row, .record-row, .consent-row { display: grid; align-items: center; gap: 1rem; border-bottom: 1px solid var(--surface-border); padding: 1rem .25rem; }
-.document-row { grid-template-columns: 44px minmax(0, 1fr) auto; }
+.document-row { grid-template-columns: 44px minmax(0, 1fr) 9rem; align-items: start; padding: 1rem; }
+.document-row > .row-actions { grid-column: 2 / -1; }
+.document-status-column { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; }
+.document-row-highlighted { border: 1px solid var(--p-primary-color); border-radius: .6rem; padding: 1rem; margin: .75rem 0; background: color-mix(in srgb, var(--p-primary-color) 4%, var(--surface-card)); scroll-margin-top: 7rem; }
+.document-request-context { padding: 1rem; margin-bottom: 1.5rem; border: 1px solid var(--surface-border); border-radius: .6rem; background: var(--surface-hover); }
+.document-request-context p { margin: .25rem 0; }
+.document-main .document-expired { font-weight: 750; }
 .document-icon, .record-symbol, .timeline-dot { width: 42px; height: 42px; display: grid; place-items: center; background: var(--surface-hover); color: var(--text-color); border-radius: 5px; }
 .document-status, .timeline-dot, .record-symbol.coral {
     --expediente-status-accent: var(--p-surface-500);
@@ -1373,6 +1403,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
     .editor-grid, .dialog-form.two-columns { grid-template-columns: minmax(0, 1fr); }
     .field-span-2, .full-field { grid-column: auto; }
     .document-row { grid-template-columns: 40px minmax(0, 1fr); }
+    .document-status-column { grid-column: 2; }
     .document-row .row-actions { grid-column: 1 / -1; justify-content: flex-end; }
     .record-row { grid-template-columns: 40px minmax(0, 1fr) auto; }
     .record-contact { grid-column: 2; }

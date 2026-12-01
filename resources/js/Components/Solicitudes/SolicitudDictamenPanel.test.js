@@ -96,11 +96,11 @@ describe("Resumen del dictamen", () => {
         const wrapper = render();
         expect(wrapper.find("form").exists()).toBe(false);
         expect(wrapper.text()).toContain(
-            "Favorable · Último de la revisión actual",
+            "Favorable · Última evaluación",
         );
         await wrapper.get("button").trigger("click");
         expect(wrapper.find("form").exists()).toBe(true);
-        expect(wrapper.text()).toContain("conserva el anterior como evidencia");
+        expect(wrapper.text()).toContain("habrá que repetir la evaluación y la revisión PLD");
     });
     it("abre la captura cuando el dictamen pertenece a una revisión anterior", () => {
         expect(

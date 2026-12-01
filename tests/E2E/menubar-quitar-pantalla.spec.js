@@ -88,7 +88,7 @@ test("quitar de esta pantalla: compartido, última asociación, grupo, teclado y
     await dialog(page).getByRole("option", { name: "Acción única E2E", exact: true }).click();
     await dialog(page).getByRole("button", { name: "Quitar de esta pantalla", exact: true }).click();
     await expect(menubar(page).getByRole("menuitem", { name: "Acción única E2E", exact: true })).toHaveCount(0);
-    await page.goto("/admin/menubar-items?global=Acci%C3%B3n%20%C3%BAnica%20E2E");
+    await page.goto("/admin/menubar-items?buscar=Acci%C3%B3n%20%C3%BAnica%20E2E");
     await expect(page.getByText("Acción única E2E").first()).toBeVisible();
 
     // A group kept visible by an assigned descendant explains why.

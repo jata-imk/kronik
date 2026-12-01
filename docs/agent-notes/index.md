@@ -1,5 +1,7 @@
 # Agent Notes
 
+- [QA del recorrido: claridad, edición y revisión documental](qa-recorrido-usabilidad.md).
+
 - [Comunicaciones y notificaciones](comunicaciones-notificaciones.md)
 
 - [Sidebar: expansión manual, selección y validación](sidebar-desplegables.md).

@@ -21,7 +21,7 @@ final class CatalogoListadoService
         $filters = $this->filtros();
         $sorts = ['nombre' => 'nombre', 'clave' => 'clave'];
         $values = $this->params->resolver($request, $filters, $sorts);
-        $relations = ['periodicidades', 'reglas', 'comisiones.concepto', 'politicaActual:originacion_politicas.id,originacion_politicas.producto_version_id,originacion_politicas.numero,originacion_politicas.created_at'];
+        $relations = ['periodicidades', 'reglas', 'comisiones.concepto', 'politicaActual:originacion_politicas.id,originacion_politicas.producto_version_id,originacion_politicas.numero,originacion_politicas.created_at,originacion_politicas.condiciones'];
         $page = $this->params->aplicar(ProductoCrediticio::withCount('versiones')->with(['ultimaVersion' => fn ($q) => $q->with($relations)->withCount('usos')]), $values, $filters, $sorts, 'nombre')->paginate($values['por_pagina'])->withQueryString();
         $versions = fn ($query) => $query->with($relations)->withCount('usos');
         foreach ($page as $product) {
@@ -41,6 +41,8 @@ final class CatalogoListadoService
             $nombres->put($selected->id, $selected->nombre);
         }
         foreach ($page->getCollection()->pluck('versiones')->flatten()->concat($selected?->versiones ?? collect())->push($selected?->ultimaVersion)->push($selected?->versionSeleccionada)->filter() as $version) {
+            // Expose only the operational summary, not historical references or evaluation instructions here.
+            $version->politicaActual?->makeHidden('condiciones');
             $version->setAttribute('capacidades', \App\Services\Credito\CapacidadesProducto::paraVersion($version));
             $version->setAttribute('puede_editar', $request->user()->can('update productos-crediticios') && $version->estado === \App\Enums\ProductoVersionEstado::Borrador && $version->usos_count === 0);
             $version->setAttribute('originacion', app(OriginacionPoliticaService::class)->resumen($version, $request->user(), $nombres->get($version->producto_crediticio_id)));

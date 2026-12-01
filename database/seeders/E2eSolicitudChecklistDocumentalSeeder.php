@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Cliente;
+use App\Models\DocumentoPlantilla;
 use App\Models\ProductoVersion;
 use App\Models\RegimenFiscal;
 use App\Models\User;
@@ -37,7 +38,7 @@ class E2eSolicitudChecklistDocumentalSeeder extends Seeder
             $usuario->sucursales()->attach($admin->current_sucursal_id);
             $usuario->givePermissionTo(['read clientes', 'read solicitudes']);
             if ($perfil === 'operador') {
-                $usuario->givePermissionTo(['update clientes', 'read evaluacion-solicitudes', 'create evaluacion-solicitudes',
+                $usuario->givePermissionTo(['update clientes', 'read documentos', 'read evaluacion-solicitudes', 'create evaluacion-solicitudes',
                     'read cumplimiento', 'create cumplimiento']);
             }
         }
@@ -49,11 +50,17 @@ class E2eSolicitudChecklistDocumentalSeeder extends Seeder
         $cliente->datosFiscales()->create(['tipo_persona' => 'fisica',
             'regimen_fiscal_id' => RegimenFiscal::where('fisica', true)->firstOrFail()->id,
             'curp' => 'GODE561231HDFRRN09', 'rfc' => 'GODE561231GR8', 'razon_social' => 'Checklist sintético']);
+        $this->crearDocumentosFinales($cliente, $admin);
         $imagen = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
         Storage::disk('e2e_dual')->put('checklist/ine.png', $imagen);
         $cliente->documentos()->create(['tipo' => 'ine', 'version' => 1, 'estado' => 'recibido', 'es_actual' => true,
             'disk' => 'e2e_dual', 'path' => 'checklist/ine.png', 'mime_type' => 'image/png',
             'nombre_original' => 'identificacion-sintetica-con-nombre-largo-para-el-recorrido-documental.png',
+            'tamano_bytes' => strlen($imagen), 'recibido_en' => now()]);
+        // Another type, outside the request policy, proves that the full dossier is visible.
+        $cliente->documentos()->create(['tipo' => 'comprobante_ingresos', 'version' => 1, 'estado' => 'validado', 'es_actual' => true,
+            'disk' => 'e2e_dual', 'path' => 'checklist/ine.png', 'mime_type' => 'image/png',
+            'nombre_original' => 'ingresos-sinteticos.png', 'vence_en' => '2000-01-01',
             'tamano_bytes' => strlen($imagen), 'recibido_en' => now()]);
 
         $producto = ProductoVersion::whereHas('producto', fn ($q) => $q->where('clave', 'CS-ESENCIAL'))
@@ -71,5 +78,34 @@ class E2eSolicitudChecklistDocumentalSeeder extends Seeder
             'destino' => 'Recorrido documental sintético.', 'fecha_estimada' => app(FechaEmpresa::class)->hoy()->toDateString(),
         ], $admin);
         $solicitudes->enviar($solicitud, 0, $admin);
+    }
+
+    private function crearDocumentosFinales(Cliente $cliente, User $admin): void
+    {
+        $plantilla = DocumentoPlantilla::create([
+            'clave' => 'checklist-e2e-paginacion',
+            'nombre' => 'Documento de prueba para paginación',
+            'tipo' => 'consentimiento_sic',
+            'creada_por' => $admin->id,
+        ]);
+        $contenido = '<p>Documento sintético para verificar la paginación.</p>';
+        $version = $plantilla->versiones()->create([
+            'numero' => 1,
+            'estado' => 'activa',
+            'contenido_html' => $contenido,
+            'contenido_hash' => hash('sha256', $contenido),
+        ]);
+        foreach (range(1, 11) as $numero) {
+            $cliente->documentosGenerados()->create([
+                'documento_plantilla_version_id' => $version->id,
+                'documentable_type' => $cliente->getMorphClass(),
+                'documentable_id' => $cliente->id,
+                'estado' => 'generado',
+                'idempotency_key' => Str::uuid(),
+                'datos_utilizados' => [],
+                'nombre_archivo' => "final-sintetico-{$numero}.pdf",
+                'solicitado_en' => now()->subMinutes($numero),
+            ]);
+        }
     }
 }

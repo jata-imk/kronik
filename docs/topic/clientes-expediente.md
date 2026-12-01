@@ -26,6 +26,8 @@ consultas SIC se encuentran en el tema relacionado.
 
 ## Seguimiento y temas relacionados
 
+- [QA del recorrido: vigencia documental y presentación del expediente](../agent-notes/qa-recorrido-usabilidad.md).
+
 - [Entrega 7 del expediente y evidencia del tema oscuro](../agent-notes/expediente-tema-oscuro.md).
 
 - [ADR 0044: RFC genéricos en Clientes](../explanation/adr-0044-rfc-genericos-clientes.md).

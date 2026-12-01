@@ -15,6 +15,28 @@ beforeEach(function () {
     $this->withoutVite();
 });
 
+test('la pestaña de originación resume las reglas guardadas sin duplicar instrucciones ni referencias históricas', function () {
+    $admin = actingAsSuperAdmin();
+    $version = solicitudProducto($admin->id);
+    politicaHistorica($version, $admin);
+    $lector = User::factory()->withPersonalTeam()->create();
+    $equipo = $lector->ownedTeams()->firstOrFail();
+    $lector->forceFill(['current_team_id' => $equipo->id])->save();
+    grantTeamPermissions($lector, $equipo, ['read productos-crediticios']);
+    $antes = Activity::count();
+
+    $this->actingAs($lector)->get(route('productos-crediticios.index', [
+        'producto_id' => $version->producto_crediticio_id, 'version_id' => $version->id, 'modo' => 'consulta',
+    ]))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('productoSeleccionado.versionSeleccionada.originacion.condiciones_resumen', [
+            'modalidad' => 'individual', 'sic' => 'manual_permitido', 'monto_maximo' => '50000.00',
+            'vigencia_dias' => 15, 'documentos' => ['ine'],
+        ])
+        ->missing('productoSeleccionado.versionSeleccionada.politica_actual.condiciones')
+        ->where('productoSeleccionado.versionSeleccionada.originacion.accion.parametros.modo', 'consulta'));
+    expect(Activity::count())->toBe($antes);
+});
+
 /** New-policy payload without the retired internal reference and with empty evaluation instructions. */
 function politicaSinTextos(string $perfil = 'individual', array $extra = []): array
 {

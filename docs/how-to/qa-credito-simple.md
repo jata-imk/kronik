@@ -442,6 +442,12 @@ Para **reducir pago**, crea una versión/caso separado desde el principio.
 
 ### 1.3 Política de originación dentro del producto
 
+En Originación, comprobar la tarjeta de reglas: pendiente explica para qué sirve
+la configuración; configurada muestra quién aprueba, límite, consulta crediticia,
+vigencia y documentos. No repite número de política, versión ni breadcrumb. Con
+un lector, el enlace sigue abriendo la política en consulta, sin confirmar ni
+guardar desde la tarjeta. Repetir a 390, 768 y 1440 px en ambos temas.
+
 Casos de aceptación de la Entrega 4 ([referencia](../reference/originacion-solicitudes.md#política-de-originación-dentro-del-producto-entrega-4)).
 Registra fecha, entorno, usuario y resultado de cada caso.
 
@@ -546,6 +552,27 @@ autorizable. La evaluación debe documentar qué información revisó.
 
 ### Documentos y consentimiento
 
+Desde una solicitud en revisión:
+
+1. Usa el enlace documental del checklist. Debe abrir Documentos dentro del
+   expediente completo, con el requisito destacado y foco por teclado, sin abrir
+   el visor automáticamente. Comprueba que se ven los demás documentos y se puede
+   cambiar de sección.
+2. Carga un archivo sintético con vencimiento futuro. Debe mostrar el día, mes y
+   **año** guardados, «Falta revisar el archivo» y Revisar documento. Ver debe abrir
+   ese archivo; ciérralo y valida el documento.
+3. Vuelve a la solicitud. El requisito validado y vigente deja de estar pendiente.
+   En un caso separado, un documento con fecha pasada debe pedir sustitución y
+   mostrar «Venció el», incluso si su estado es Validado.
+4. Repite con lector: puede consultar archivos, pero no cargar ni revisar. Un
+   enlace a una versión sustituida conserva esa versión sin gestión; una revisión
+   archivada no adopta la evidencia nueva.
+5. Revisa claro/oscuro y móvil/escritorio: estado separado del título, fechas
+   legibles, acciones con texto y ausencia de desbordamiento horizontal.
+6. Usa Gestionar otros documentos del cliente: abre Documentos con sus acciones
+   habituales y conserva Volver a la solicitud. Una evidencia histórica conserva
+   su fecha y estado sin pedirte revisarla o sustituirla.
+
 Para el ejemplo, elige como requeridos INE, comprobante de domicilio, constancia
 fiscal y comprobante de ingresos; sube únicamente archivos sintéticos válidos para
 el formulario. La política puede exigir un subconjunto u otro tipo admitido;
@@ -557,6 +584,14 @@ y evidencia recibida. En una prueba separada revócalo y comprueba que la eviden
 ya no habilita consultas/aprobaciones que requieran ese consentimiento.
 
 ## 3. Crear y completar la solicitud
+
+**Cambiar monto o plazo después del envío:** el detalle sigue disponible para
+consulta. Con permiso de actualización, «Editar solicitud» aparece deshabilitado
+y explica que primero hay que devolverla. Comprueba la explicación con teclado,
+devuelve con el permiso de revisión y verifica que aparece «Corregir solicitud».
+Corrige y reenvía: debe crearse una nueva revisión, conservando la anterior. Un
+lector no recibe acción de edición. En rechazo, cancelación o desembolso no se
+sugiere devolver. «Actualizar información» solo recarga datos y requisitos.
 
 Como capturista, selecciona la sucursal QA y crea una solicitud para el cliente
 sintético. Puedes abrirla desde el detalle del cliente o buscarlo al crearla.

@@ -113,7 +113,7 @@ jobs:
         run: npm run test:unit
 
       - name: Verify isolated E2E database guards
-        run: node --test tests/E2E/prepare-guards.mjs
+        run: node --test tests/E2E/prepare-guards.mjs tests/E2E/historico-oracle-cases.mjs
 
       - name: Run backend tests
         run: php artisan test
@@ -172,6 +172,11 @@ jobs:
           E2E_POLITICA_ORIGINACION: "true"
         run: npm run test:e2e -- politica-originacion.spec.js --output=test-results-politica
 
+      - name: Verify document checklist and concurrent dossier refresh
+        env:
+          E2E_CHECKLIST_DOCUMENTAL: "true"
+        run: npm run test:e2e -- solicitudes-checklist-documental.spec.js --output=test-results-checklist
+
       - name: Verify the request stepper and dossier appearance
         env:
           E2E_RECORRIDO_SOLICITUD: "true"
@@ -227,6 +232,7 @@ jobs:
             test-results-navegacion/
             test-results-politica/
             test-results-recorrido/
+            test-results-checklist/
             test-results-sic-resumen/
             test-results-solicitudes-cliente/
             test-results-menubar-pantalla/

@@ -58,7 +58,7 @@ describe("Detalle de solicitud", () => {
         const wrapper = render({ estado: "en_revision" }, {}, { recorrido, resoluciones: [{ id: 1, accion: "devolver", actor: { name: "Revisor" }, created_at: "2026-11-01T12:00:00Z", motivo: "Corregir monto." }] });
         await wrapper.findAll("button").find(b => b.text().includes("Ir a resoluciones")).trigger("click");
         await flushPromises();
-        expect(document.activeElement.textContent).toContain("Resoluciones recientes");
+        expect(document.activeElement.textContent).toContain("Decisiones recientes");
         wrapper.unmount();
     });
     it("describe el desembolso en la bitácora sin claves internas", () => {
@@ -68,17 +68,17 @@ describe("Detalle de solicitud", () => {
     });
     it("recarga requisitos y confirma el resultado sin confundirlo con edición", async () => {
         const wrapper = render();
-        await wrapper.findAll("button").find(button => button.text() === "Actualizar datos de la solicitud").trigger("click");
+        await wrapper.findAll("button").find(button => button.text() === "Actualizar información").trigger("click");
         const options = router.reload.mock.lastCall[0];
         options.onSuccess();
         options.onFinish();
         await wrapper.vm.$nextTick();
         expect(wrapper.get('[role="status"]').text()).toContain("Información actualizada");
-        expect(wrapper.text()).toContain("recargar no modifica ni renueva dictámenes");
+        expect(wrapper.text()).toContain("No cambia los datos guardados ni los resultados de evaluación");
     });
     it("permite reintentar una recarga fallida", async () => {
         const wrapper = render();
-        await wrapper.findAll("button").find(button => button.text() === "Actualizar datos de la solicitud").trigger("click");
+        await wrapper.findAll("button").find(button => button.text() === "Actualizar información").trigger("click");
         const options = router.reload.mock.lastCall[0];
         options.onError();
         options.onFinish();
@@ -88,10 +88,36 @@ describe("Detalle de solicitud", () => {
     it("orienta la captura sin representar aprobación", () => {
         const wrapper = render();
         expect(wrapper.text()).toContain("Captura: 0/6 datos obligatorios");
-        expect(wrapper.text()).toContain("No representa avance de aprobación");
+        expect(wrapper.text()).not.toContain("No representa avance de aprobación");
+        expect(wrapper.text()).toContain("Datos de la solicitud");
         expect(wrapper.text()).toContain("Enviar a revisión");
         expect(wrapper.text()).toContain("Expediente y documentos del cliente");
         expect(wrapper.get('a[href="solicitudes.edit"]').text()).toBe("Editar solicitud");
+    });
+    it("explica cómo devolver y editar una solicitud en revisión según el permiso", async () => {
+        const wrapper = render({ estado: "en_revision" }, { update: true, review: true });
+        expect(wrapper.find('a[href="solicitudes.edit"]').exists()).toBe(false);
+        const boton = wrapper.findAll("button").find(item => item.text() === "Editar solicitud");
+        expect(boton.attributes()).toHaveProperty("disabled");
+        expect(wrapper.get("#sol-edicion-motivo").text()).toContain("primero devuelve la solicitud");
+        const ayuda = wrapper.get('[aria-describedby="sol-edicion-motivo"]');
+        expect(ayuda.attributes("tabindex")).toBe("0");
+        expect(ayuda.attributes("title")).toContain("primero devuelve la solicitud");
+        await wrapper.setProps({ can: { update: true, review: false } });
+        expect(wrapper.get("#sol-edicion-motivo").text()).toContain("pide a una persona con permiso de revisión");
+        expect(ayuda.attributes("title")).toContain("pide a una persona con permiso de revisión");
+        await boton.trigger("click");
+        expect(wrapper.find("form").exists()).toBe(false);
+        await wrapper.setProps({ solicitud: { ...solicitud, estado: "devuelta" } });
+        expect(wrapper.get('a[href="solicitudes.edit"]').text()).toBe("Corregir solicitud");
+        expect(wrapper.find("#sol-edicion-motivo").exists()).toBe(false);
+    });
+    it("un lector no recibe una acción de edición y un cierre no sugiere devolver", () => {
+        const lector = render({ estado: "en_revision" }, { update: false });
+        expect(lector.text()).not.toContain("Editar solicitud");
+        const cerrada = render({ estado: "cancelada" }, { update: true });
+        expect(cerrada.get("#sol-edicion-motivo").text()).toContain("solo se pueden consultar");
+        expect(cerrada.get("#sol-edicion-motivo").text()).not.toContain("devuelve");
     });
     it("completa la captura sin destino y no lo lista como pendiente", () => {
         const completa = { producto_version_id: 3, monto: "10000.00", plazo: 12, periodicidad: "mensual", metodo: "cuota_nivelada", fecha_estimada: "2026-12-01" };
@@ -123,7 +149,8 @@ describe("Detalle de solicitud", () => {
         const wrapper = render({ estado: "en_revision" });
         expect(wrapper.text()).toContain("En revisión");
         expect(wrapper.text()).not.toContain("Enviar a revisión");
-        expect(wrapper.text()).not.toContain("Editar solicitud");
+        expect(wrapper.find('a[href="solicitudes.edit"]').exists()).toBe(false);
+        expect(wrapper.findAll("button").find(item => item.text() === "Editar solicitud").attributes()).toHaveProperty("disabled");
     });
     it("orienta la corrección de una devolución", () => {
         const wrapper = render({ estado: "devuelta" });
@@ -137,7 +164,8 @@ describe("Detalle de solicitud", () => {
         expect(wrapper.text()).not.toContain("Enviar a revisión");
         expect(wrapper.text()).not.toContain("Asignar responsable");
         expect(wrapper.text()).not.toContain("Devolución o cierre");
-        expect(wrapper.text()).not.toContain("Editar solicitud");
+        expect(wrapper.find('a[href="solicitudes.edit"]').exists()).toBe(false);
+        expect(wrapper.findAll("button").find(item => item.text() === "Editar solicitud").attributes()).toHaveProperty("disabled");
     });
 });
 
