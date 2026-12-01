@@ -108,6 +108,16 @@ El vencimiento documental `vence_en` también se devuelve como `YYYY-MM-DD` o
 Es una fecha civil: no se convierte a un instante UTC al serializarla. El día de
 vencimiento conserva su vigencia completa según la fecha empresarial.
 
+Al recibir o sustituir un documento, el formulario convierte el valor del
+calendario a `YYYY-MM-DD` con sus componentes locales antes de crear el multipart.
+El modelo normaliza la entrada antes de escribir la columna `date`, tanto al
+completar un faltante como al crear otra versión. También acepta entradas ISO
+válidas conservando el día expresado en ellas, sin convertirlas a la zona del
+servidor; un ISO heredado no permite reconstruir el día original del navegador
+si este ya lo convirtió a UTC. La entrada canónica evita esa pérdida. Ausencia
+de vencimiento sigue siendo `null`; las fechas inválidas producen un error de
+validación en español, sin modificar documentos ni archivos.
+
 ## Consentimiento SIC
 
 Registra fecha, usuario capturista, medio, evidencia, vencimiento opcional y revocacion.

@@ -34,4 +34,9 @@ class StoreClienteDocumentoRequest extends FormRequest
             'accion_documental.in' => 'La acción documental debe ser cargar o sustituir.',
         ];
     }
+
+    public function attributes(): array
+    {
+        return ['vence_en' => 'fecha de vencimiento'];
+    }
 }

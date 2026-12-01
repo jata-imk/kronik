@@ -79,6 +79,29 @@ it("el lector no abre editores ni envía cargas o revisiones desde métodos inte
     expect(post).not.toHaveBeenCalled();
     expect(patch).not.toHaveBeenCalled();
 });
+it.each([false, true])("envía la fecha elegida del calendario como fecha civil al recibir o sustituir (solicitud: %s)", (desdeSolicitud) => {
+    const documento = { id: 4, tipo: "ine", es_actual: true, fecha_vencida: true };
+    const contexto = desdeSolicitud ? { tipo: "ine", documento, accion: "sustituir", carga_url: "/carga/4" } : null;
+    const vm = render(contexto);
+    vm.openDocumentUpload(documento);
+    const elegida = new Date(2027, 2, 1);
+    vm.documentForm.vence_en = elegida;
+    const transform = vi.spyOn(vm.documentForm, "transform");
+    const post = vi.spyOn(vm.documentForm, "post").mockImplementation(() => {});
+
+    vm.uploadDocument();
+
+    const payload = transform.mock.calls[0][0](vm.documentForm.data());
+    expect(payload.vence_en).toBe("2027-03-01");
+    expect(payload.reemplaza_documento_id).toBe(4);
+    expect(vm.documentForm.vence_en).toEqual(elegida);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][1].forceFormData).toBe(true);
+    if (desdeSolicitud) expect(payload.accion_documental).toBe("sustituir");
+
+    vm.documentForm.vence_en = null;
+    expect(transform.mock.calls[0][0](vm.documentForm.data()).vence_en).toBeNull();
+});
 it("cambiar cliente limpia archivos, errores y diálogos incluso sin contexto de solicitud", async () => {
     const vm = render();
     vm.openDocumentUpload();

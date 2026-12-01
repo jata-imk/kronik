@@ -2,6 +2,7 @@
 import { Link, router, usePage } from "@inertiajs/vue3";
 import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 import { discardMessage } from "@/Utils/unsavedChanges";
+import { formatDateOnly } from "@/Utils/date";
 import axios from "axios";
 import {
     BadgeCheck,
@@ -538,7 +539,11 @@ const uploadDocument = () => {
     if (props.documentoSolicitud && (!cargaSolicitud?.carga_url || cargaSolicitud.carga_url !== props.documentoSolicitud.carga_url
         || cargaSolicitud.accion !== props.documentoSolicitud.accion)) return;
     const carga = cargaSolicitud;
-    documentForm.transform(data => carga ? { ...data, accion_documental: carga.accion } : data);
+    documentForm.transform(data => ({
+        ...data,
+        vence_en: formatDateOnly(data.vence_en),
+        ...(carga ? { accion_documental: carga.accion } : {}),
+    }));
     documentForm.post(carga?.carga_url ?? route("clientes.documentos.store", props.cliente.id), {
         ...formOptions("Documento recibido", () => {
             documentDialog.value = false;

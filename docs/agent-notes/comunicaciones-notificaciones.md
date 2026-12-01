@@ -1,5 +1,22 @@
 # Comunicaciones y notificaciones
 
+## Despliegue QA e incidencia documental — 01/12/2026
+
+José confirmó que actualizó la VPS y reportó un error 500 al sustituir un
+documento vencido. Se proporcionó el corte `bd24dd3`; el SHA instalado no fue
+compartido. El despliegue reportado de la PR #113 queda confirmado y su aceptación
+funcional permanece bloqueada por la incidencia, que supera los pendientes de
+despliegue de las secciones anteriores.
+
+El ISO `2027-03-01T06:00:00.000Z` llegó sin normalizar a la columna date del
+documento. Reproducido en MariaDB 11 local; corrección en
+`fix/expediente-vencimiento-fecha-civil`, base `bd24dd3`: envío civil desde el
+calendario y normalización de entrada en el modelo. Se conserva recepción,
+versionado y auditoría, sin migraciones, seeders operativos ni configuración.
+Pruebas y estado de revisión/integración en
+[la nota del recorrido](qa-recorrido-usabilidad.md). El arreglo necesita su propia
+validación posterior en QA. No se accedió al servidor ni se realizaron envíos.
+
 ## Correcciones de QA integradas — 01/12/2026
 
 La [PR #113](https://github.com/jata-imk/kronik/pull/113) quedó integrada en
