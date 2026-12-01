@@ -5,6 +5,7 @@ use App\Models\Cliente;
 use App\Models\RegimenFiscal;
 use App\Models\Solicitud;
 use App\Models\User;
+use App\Services\FechaEmpresa;
 use App\Services\OriginacionPoliticaService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -70,9 +71,10 @@ function expedienteChecklist($solicitud, $revision, $cliente, string $tipo, $doc
 }
 
 test('el expediente completo recibe el requisito exacto y muestra vigencias sin registrar una lectura de archivo', function () {
-    $this->ine->update(['vence_en' => '2027-02-28']);
+    $hoy = app(FechaEmpresa::class)->hoy();
+    $this->ine->update(['vence_en' => $hoy->addMonthsNoOverflow(3)->toDateString()]);
     $otro = app(\App\Services\ClienteDocumentoService::class)->upload($this->cliente,
-        ['tipo' => 'comprobante_domicilio', 'vence_en' => '2000-01-01'], pdfChecklist('domicilio.pdf'));
+        ['tipo' => 'comprobante_domicilio', 'vence_en' => $hoy->subDay()->toDateString()], pdfChecklist('domicilio.pdf'));
     $actividades = Activity::count();
     $url = expedienteChecklist($this->solicitud, $this->revision, $this->cliente, 'ine', $this->ine);
     $this->actingAs($this->operador)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page

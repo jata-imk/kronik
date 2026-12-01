@@ -61,6 +61,26 @@ test("resuelve dos requisitos documentales desde el mismo folio con permisos, te
     await revisarIne.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath("checklist-escritorio.png"), animations: "disabled" });
     await revisarIne.press("Enter");
+    const requisito = page.locator(".document-row-highlighted");
+    await expect(requisito).toContainText("identificacion-sintetica");
+    const seleccion = new URL(page.url());
+    for (const campo of ["solicitud", "revision", "tipo", "documento"]) {
+        expect(seleccion.searchParams.get(campo)).toBeTruthy();
+    }
+    const finales = page.locator(".document-final-section");
+    await finales.getByRole("button", { name: /next page|página siguiente/i }).click();
+    seleccion.searchParams.set("documentos_page", "2");
+    await expect(page).toHaveURL(url => url.pathname === seleccion.pathname
+        && [...seleccion.searchParams].every(([campo, valor]) => url.searchParams.get(campo) === valor));
+    await expect(finales.getByText("final-sintetico-11.pdf", { exact: false })).toBeVisible();
+    await page.reload();
+    await expect(requisito).toContainText("identificacion-sintetica");
+    await expect(finales.getByText("final-sintetico-11.pdf", { exact: false })).toBeVisible();
+    const secciones = page.getByRole("navigation", { name: "Secciones del expediente" });
+    await secciones.getByRole("button", { name: "Perfil económico" }).click();
+    await expect(requisito).toBeHidden();
+    await expect(page.getByRole("link", { name: "Volver a la solicitud" })).toBeVisible();
+    await secciones.getByRole("button", { name: "Documentos", exact: true }).click();
     await validarConTeclado(page, /identificacion-sintetica/);
     await volverConTeclado(page, detalle);
     await expect(page.getByRole("heading", { level: 1, name: folio })).toBeAttached();

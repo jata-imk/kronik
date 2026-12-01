@@ -94,8 +94,8 @@ describe("Detalle de solicitud", () => {
         expect(wrapper.text()).toContain("Expediente y documentos del cliente");
         expect(wrapper.get('a[href="solicitudes.edit"]').text()).toBe("Editar solicitud");
     });
-    it("explica cómo editar una solicitud en revisión sin ofrecer escritura directa", async () => {
-        const wrapper = render({ estado: "en_revision" }, { update: true });
+    it("explica cómo devolver y editar una solicitud en revisión según el permiso", async () => {
+        const wrapper = render({ estado: "en_revision" }, { update: true, review: true });
         expect(wrapper.find('a[href="solicitudes.edit"]').exists()).toBe(false);
         const boton = wrapper.findAll("button").find(item => item.text() === "Editar solicitud");
         expect(boton.attributes()).toHaveProperty("disabled");
@@ -103,6 +103,9 @@ describe("Detalle de solicitud", () => {
         const ayuda = wrapper.get('[aria-describedby="sol-edicion-motivo"]');
         expect(ayuda.attributes("tabindex")).toBe("0");
         expect(ayuda.attributes("title")).toContain("primero devuelve la solicitud");
+        await wrapper.setProps({ can: { update: true, review: false } });
+        expect(wrapper.get("#sol-edicion-motivo").text()).toContain("pide a una persona con permiso de revisión");
+        expect(ayuda.attributes("title")).toContain("pide a una persona con permiso de revisión");
         await boton.trigger("click");
         expect(wrapper.find("form").exists()).toBe(false);
         await wrapper.setProps({ solicitud: { ...solicitud, estado: "devuelta" } });

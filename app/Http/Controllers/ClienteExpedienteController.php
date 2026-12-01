@@ -20,6 +20,7 @@ use App\Models\Solicitud;
 use App\Models\SolicitudRevision;
 use App\Services\ClienteDocumentoService;
 use App\Services\ClienteExpedienteService;
+use App\Services\FechaEmpresa;
 use App\Services\SolicitudDocumentoService;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -91,8 +92,9 @@ class ClienteExpedienteController extends Controller
         }
         $historico = $documento !== null && $documento->id !== $actual?->id;
         $disponible = $documentos->archivoDisponible($documento);
+        $fechaCorte = app(FechaEmpresa::class)->hoy()->toDateString();
         $accion = ! $historico && $revisionVigente && $contexto->puedeGestionar($solicitud, $cliente, request()->user())
-            ? $documentos->accionPendiente($documento, $disponible)
+            ? $documentos->accionPendiente($documento, $disponible, $fechaCorte)
             : null;
         $parametros = SolicitudDocumentoService::parametros($solicitud, $revision, $cliente, $tipo->value, $documento);
 
@@ -103,7 +105,7 @@ class ClienteExpedienteController extends Controller
             'historico' => $historico,
             'revision_vigente' => $revisionVigente,
             'archivo_disponible' => $disponible,
-            'fecha_vencida' => $documento?->vence_en !== null && ! $documentos->vigente($documento),
+            'fecha_vencida' => ! $documentos->vigente($documento, $fechaCorte),
             'accion' => $accion,
             'carga_url' => in_array($accion, ['cargar', 'sustituir'], true)
                 ? route('solicitudes.documentos.store', $parametros)
@@ -111,10 +113,10 @@ class ClienteExpedienteController extends Controller
             'revision_url' => $accion === 'revisar' ? route('solicitudes.documentos.estado.update', $parametros) : null,
             'volver_url' => route('solicitudes.show', ['solicitud' => $solicitud, 'enfocar' => 'requisitos']),
             'expediente_url' => route('clientes.expediente.show', ['cliente' => $cliente, 'pestana' => 'documentos', 'solicitud' => $solicitud]),
-        ], ['pestanaInicial' => 'documentos']);
+        ], ['pestanaInicial' => 'documentos'], $fechaCorte);
     }
 
-    private function expediente(Cliente $cliente, ?array $documentoSolicitud = null, array $contexto = [])
+    private function expediente(Cliente $cliente, ?array $documentoSolicitud = null, array $contexto = [], ?string $fechaCorte = null)
     {
         $cliente->load([
             'paisNacimiento',
@@ -129,11 +131,10 @@ class ClienteExpedienteController extends Controller
 
         $actuales = $cliente->documentos->where('es_actual', true);
         $documentos = app(ClienteDocumentoService::class);
+        $fechaCorte ??= app(FechaEmpresa::class)->hoy()->toDateString();
         foreach ($cliente->documentos as $documento) {
-            $disponible = $documentos->archivoDisponible($documento);
-            $documento->setAttribute('archivo_disponible', $disponible);
-            $documento->setAttribute('fecha_vencida', $documento->vence_en !== null && ! $documentos->vigente($documento));
-            $documento->setAttribute('accion_pendiente', $documentos->accionPendiente($documento, $disponible));
+            $documento->setAttribute('archivo_disponible', $documentos->archivoDisponible($documento));
+            $documento->setAttribute('fecha_vencida', ! $documentos->vigente($documento, $fechaCorte));
         }
         $perfil = collect([
             $cliente->ocupacion,

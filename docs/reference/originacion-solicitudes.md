@@ -4,7 +4,8 @@
 
 El detalle permite consultar los datos de una solicitud ya enviada. Con permiso
 de actualización, «Editar solicitud» permanece visible pero deshabilitado durante
-revisión, aprobación o formalización; explica que primero hay que devolverla.
+revisión, aprobación o formalización. Quien puede revisar recibe la indicación de
+devolverla; el resto recibe la indicación de pedir la devolución a un revisor.
 En borrador se edita y en devolución se corrige. En solicitudes cerradas se explica
 la consulta sin ofrecer devolución. No se amplían permisos ni estados editables.
 «Actualizar información» recarga los requisitos; no edita la solicitud ni renueva

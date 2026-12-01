@@ -5,7 +5,7 @@
 - [Roadmap y reporte QA en Notion](https://app.notion.com/p/42761db7db7f815e9f63ed56c8c4598b).
 - Rama: `fix/qa-recorrido-usabilidad`, base `7fe2419` de comunicaciones.
 - Publicación solicitada para retomar desde casa: `origin/fix/qa-recorrido-usabilidad`.
-- Sin PR por instrucción de José. No integrado ni desplegado.
+- [PR #113](https://github.com/jata-imk/kronik/pull/113) contra `feat/comunicaciones-notificaciones`. Integración y despliegue pendientes.
 - Contratos: [consulta](../reference/consulta-edicion-historicos.md), [originación](../reference/originacion-solicitudes.md), [expediente](../reference/expediente-clientes.md).
 
 ## Estado — 30/11/2026
@@ -85,12 +85,23 @@ la aceptación funcional sigue abierta. SHA instalado no compartido.
 
 ## Siguiente paso
 
-Retomar desde la rama remota `fix/qa-recorrido-usabilidad`, revisar los ajustes y
-preparar una nueva validación del usuario en QA. La publicación de la rama y las
-pruebas locales no sustituyen esa aceptación ni acreditan integración o despliegue.
-El servidor exploratorio aislado y su navegador quedaron cerrados.
-El punto 4 ya no es una propuesta pendiente; su validación manual en QA sigue
-pendiente del despliegue de esta rama.
+Completar la revisión de la PR #113 y validar estos cambios con el usuario tras
+su despliegue en QA.
+
+## Seguimiento de la revisión de la PR #113 — 30/11/2026
+
+- El requisito y la página de documentos finales se conservan al recargar la
+  URL. El regreso al folio está disponible desde cualquier sección del expediente.
+- Una sola fecha empresarial por carga determina el vencimiento del requisito
+  y el de las demás versiones. El fixture cubre una fecha futura relativa.
+- El aviso de edición indica quién puede devolver la solicitud. La prueba de
+  reenvío verifica por separado los historiales de Evaluación y PLD.
+- Se conservan los emisores de auditoría y los permisos de las operaciones
+  existentes. Los nuevos datos de paginación pertenecen al fixture E2E aislado.
+- Build de producción, Vitest (304 pruebas), Pest dirigido con SQLite (144
+  pruebas, 2 491 aserciones) y Pint (4 archivos) aprobados. Chromium con SQLite
+  aislada aprobó reenvío, checklist con paginación y recarga, tema del expediente
+  y acceso desde el recorrido. Se actualizaron las capturas del requisito.
 
 ## Evidencia adicional del punto 4 — 30/11/2026
 

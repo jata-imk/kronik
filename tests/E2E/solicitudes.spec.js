@@ -173,10 +173,13 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await expect(page.getByText("Destino: Compra de herramienta y equipo de taller E2E.", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Enviar a revisión", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Datos enviados en la revisión 2", exact: true })).toBeVisible();
-    for (const summary of await page.getByText("Últimos 20 dictámenes, del más reciente al más antiguo", { exact: true }).all()) await summary.click();
-    await expect(page.getByRole("heading", { name: "Favorable · Histórico; no aplica a la revisión actual", exact: true })).toBeVisible();
+    const historial = evaluacion.locator("details");
+    await historial.getByText("Evaluaciones anteriores", { exact: true }).click();
+    await expect(historial.getByRole("heading", { name: "Favorable · Revisión anterior", exact: true })).toBeVisible();
+    await pld.getByText("Últimos 20 dictámenes, del más reciente al más antiguo", { exact: true }).click();
+    await expect(pld.locator("details").getByRole("heading", { name: "Bloqueada · Histórico; no aplica a la revisión actual", exact: true })).toBeVisible();
     // A later review shows the previous assessment as read-only background without selecting it.
-    const antecedente = evaluacion.getByRole("complementary", { name: "Antecedente para consulta" });
+    const antecedente = evaluacion.getByRole("complementary", { name: "Evaluación anterior", exact: true });
     await expect(antecedente.getByRole("heading", { name: "Favorable · Revisión anterior", exact: true })).toBeVisible();
     await expect(evaluacion.getByRole("combobox", { name: "Resultado", exact: true })).toHaveText("Selecciona un resultado");
     await expect(pld.getByLabel("Comentario", { exact: true })).toHaveValue("");

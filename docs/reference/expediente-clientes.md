@@ -47,7 +47,9 @@ El checklist abre la ruta habitual `clientes/{cliente}/expediente` en Documentos
 con `pestana=documentos`, `solicitud`, `revision`, `tipo` y, cuando existe,
 `documento`. El servidor verifica permisos y pertenencia entre todos esos recursos.
 La navegación lateral y el resto de documentos siguen disponibles. El requisito
-de origen se destaca y recibe foco; el visor solo se abre al elegir Ver.
+de origen se destaca y recibe foco; el visor solo se abre al elegir Ver. La
+paginación de documentos finales conserva esta selección en la URL, incluso al
+recargar. «Volver a la solicitud» está disponible en todas las secciones.
 
 La fila muestra estado en una columna estable, versión y fecha de vencimiento
 completa, sin convertir la fecha de calendario a otra zona. Si no se registró

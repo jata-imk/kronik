@@ -56,6 +56,9 @@ const toast = useToast();
 const page = usePage();
 const confirm = useConfirm();
 const activeTab = ref(props.documentoSolicitud ? "documentos" : props.pestanaInicial ?? "perfil");
+const regresoSolicitud = computed(() => props.documentoSolicitud
+    ? { folio: props.documentoSolicitud.folio, url: props.documentoSolicitud.volver_url }
+    : props.volverSolicitud);
 const viewerVisible = ref(false);
 const viewer = ref({ url: "", downloadUrl: "", name: "" });
 const contextoTitulo = ref(null);
@@ -253,16 +256,7 @@ function generateDocument() {
                 detail: "El PDF se está preparando de forma segura.",
                 life: 4000,
             });
-            router.get(
-                route("clientes.expediente.show", props.cliente.id),
-                { documentos_page: 1 },
-                {
-                    only: ["documentosGenerados"],
-                    preserveState: true,
-                    preserveScroll: true,
-                    replace: true,
-                },
-            );
+            changeGeneratedPage({ page: 0 });
         },
         onError: (errors) =>
             toast.add({
@@ -297,10 +291,10 @@ function reloadGeneratedDocuments() {
     });
 }
 
-function changeGeneratedPage({ page }) {
+function changeGeneratedPage({ page: indice }) {
     router.get(
-        route("clientes.expediente.show", props.cliente.id),
-        { documentos_page: page + 1 },
+        page.url,
+        { pestana: "documentos", documentos_page: indice + 1 },
         {
             only: ["documentosGenerados"],
             preserveState: true,
@@ -938,9 +932,9 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                 </aside>
 
                 <main class="dossier-content">
-                    <section v-if="volverSolicitud && !documentoSolicitud" class="workspace-section request-return-context flex flex-wrap items-center justify-between gap-3" aria-label="Contexto de la solicitud">
-                        <p class="min-w-0">Llegaste desde la solicitud {{ volverSolicitud.folio }}. Al volver se recalculan sus requisitos.</p>
-                        <Link :href="volverSolicitud.url" class="return-link">Volver a la solicitud</Link>
+                    <section v-if="regresoSolicitud" class="workspace-section request-return-context flex flex-wrap items-center justify-between gap-3" aria-label="Contexto de la solicitud">
+                        <p class="min-w-0">Llegaste desde la solicitud {{ regresoSolicitud.folio }}. Al volver se recalculan sus requisitos.</p>
+                        <Link :href="regresoSolicitud.url" class="return-link">Volver a la solicitud</Link>
                     </section>
                     <section v-show="activeTab === 'perfil'" class="workspace-section">
                         <div class="section-heading">
@@ -981,8 +975,8 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                     </section>
 
                     <section v-show="activeTab === 'documentos'" class="workspace-section">
-                        <aside v-if="documentoSolicitud" class="document-request-context" aria-label="Contexto de la solicitud">
-                            <div class="flex flex-wrap items-center justify-between gap-3"><p>Solicitud {{ documentoSolicitud.folio }} · El requisito está destacado en la lista.</p><Link :href="documentoSolicitud.volver_url" class="return-link">Volver a la solicitud</Link></div>
+                        <aside v-if="documentoSolicitud" class="document-request-context" aria-label="Requisito documental de la solicitud">
+                            <p>El requisito está destacado en la lista.</p>
                             <p v-if="documentoSolicitud.historico" role="status">La versión enlazada fue sustituida. Puedes consultarla; los documentos actuales también aparecen abajo.</p>
                             <p v-else-if="!documentoSolicitud.revision_vigente" role="status">La revisión de origen ya no está activa. Vuelve a la solicitud para consultar sus requisitos actuales.</p>
                             <Link v-if="can.update" :href="documentoSolicitud.expediente_url" class="return-link">Gestionar otros documentos del cliente</Link>

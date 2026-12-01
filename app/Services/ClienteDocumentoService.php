@@ -102,18 +102,18 @@ class ClienteDocumentoService
         }
     }
 
-    public function vigente(?ClienteDocumento $documento): bool
+    public function vigente(?ClienteDocumento $documento, ?string $fechaCorte = null): bool
     {
-        return ! $documento?->vence_en || $documento->vence_en->toDateString() >= $this->fecha->hoy()->toDateString();
+        return ! $documento?->vence_en || $documento->vence_en->toDateString() >= ($fechaCorte ?? $this->fecha->hoy()->toDateString());
     }
 
-    public function accionPendiente(?ClienteDocumento $documento, ?bool $disponible = null): ?string
+    public function accionPendiente(?ClienteDocumento $documento, ?bool $disponible = null, ?string $fechaCorte = null): ?string
     {
         if (! $documento || ($documento->estado === ClienteDocumentoEstado::Pendiente && ! $documento->path)) {
             return 'cargar';
         }
 
-        if (! ($disponible ?? $this->archivoDisponible($documento)) || ! $this->vigente($documento)) {
+        if (! ($disponible ?? $this->archivoDisponible($documento)) || ! $this->vigente($documento, $fechaCorte)) {
             return 'sustituir';
         }
 

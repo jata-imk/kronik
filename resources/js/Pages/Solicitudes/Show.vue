@@ -49,9 +49,14 @@ const totalCampos = Object.keys(campos).length;
 // Mirrors SolicitudService::REQUERIDOS_ENVIO and Laravel's blank(); the server remains authoritative on submit.
 const capturado = (valor) => valor !== null && valor !== undefined && String(valor).trim() !== "";
 const completos = computed(() => Object.keys(campos).filter((k) => capturado(props.solicitud[k])).length);
-const motivoEdicion = computed(() => ['en_revision', 'aprobada', 'formalizada'].includes(props.solicitud.estado)
-    ? 'Para cambiar el monto, el plazo u otros datos, primero devuelve la solicitud para corrección.'
-    : 'Esta solicitud está cerrada y sus datos solo se pueden consultar.');
+const motivoEdicion = computed(() => {
+    if (!["en_revision", "aprobada", "formalizada"].includes(props.solicitud.estado)) {
+        return "Esta solicitud está cerrada y sus datos solo se pueden consultar.";
+    }
+    return props.can.review
+        ? "Para cambiar el monto, el plazo u otros datos, primero devuelve la solicitud para corrección."
+        : "Para cambiar el monto, el plazo u otros datos, pide a una persona con permiso de revisión que devuelva la solicitud para corrección.";
+});
 const actualizando = ref(false);
 const actualizacion = ref("");
 function actualizar() {
