@@ -1,5 +1,21 @@
 # Entrega 7 · Tema oscuro del expediente
 
+## Aceptación QA — 01/12/2026
+
+José confirma validadas todas las tareas del recorrido en la VPS QA, incluida
+esta entrega y los ajustes posteriores del expediente. La aceptación manual deja
+de estar pendiente; las entradas siguientes conservan su carácter histórico.
+Confirmación general del usuario, sin SHA instalado ni matriz nueva por caso.
+[Cierre y ajuste posterior de tooltip](qa-recorrido-usabilidad.md).
+
+## Despliegue QA — 30/11/2026
+
+Despliegue confirmado por el usuario en la VPS QA; [evidencia y límites](comunicaciones-notificaciones.md#despliegue-qa-confirmado-por-el-usuario--30112026).
+SHA instalado aún no compartido. La matriz visual y el retorno al folio no están
+validados por este reporte. El usuario ya tiene anotaciones de sus primeras
+pruebas; falta recibirlas y registrar sus casos. Los pendientes de despliegue
+del estado fechado a continuación quedan superados por esta confirmación.
+
 ## Referencias
 
 - [Especificación y seguimiento en Notion](https://app.notion.com/p/42761db7db7f81c1b765f3088a1bd990).

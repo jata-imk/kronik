@@ -1,5 +1,36 @@
 # QA del recorrido: claridad y orientación
 
+## Publicación del tooltip autorizada — 02/12/2026
+
+José solicita una PR de `fix/solicitud-tooltip-primevue` contra
+`feat/comunicaciones-notificaciones` y autoriza integrarla en cuanto apruebe CI.
+Base `6c95ab2`. Se conserva la revisión medium requerida por el repositorio antes
+de integrar. La aceptación de QA del 01/12 corresponde a las entregas anteriores;
+el tooltip posterior sigue pendiente de su propio despliegue.
+
+## Aceptación funcional de QA confirmada — 01/12/2026
+
+José confirma que terminó de validar en la VPS QA todas las tareas del recorrido
+y autoriza darlas por confirmadas. Quedan aceptadas las entregas 1–9, los ajustes
+de la PR #113 y la corrección de sustitución/vencimiento de la PR #114. Esta
+confirmación supera los pendientes de despliegue y el bloqueo documental de las
+entradas anteriores, que se conservan como historial. No compartió el SHA
+instalado ni una matriz individual de casos; se registra aceptación general
+reportada por el usuario, sin atribuirle pruebas o escenarios adicionales.
+
+Único ajuste posterior solicitado: cambiar el `title` HTML de Editar solicitud
+por Tooltip de PrimeVue. Rama local `fix/solicitud-tooltip-primevue`, base
+`6c95ab2` de Comunicaciones. Se conserva el botón deshabilitado, la explicación
+visible y los permisos. Cambio de presentación, sin eventos auditables nuevos.
+Este ajuste posterior todavía no está desplegado ni validado por José en QA.
+
+Validación local del tooltip: 19 pruebas de `Solicitudes/Show.test.js` aprobadas,
+incluidos tooltip real, actualización por permisos y ausencia de `title`; build
+aprobado. Exploración Playwright MCP en SQLite/archivos aislados del recorrido:
+botón deshabilitado y Tooltip PrimeVue visible al pasar el cursor.
+[Captura sintética](../assets/qa-recorrido-usabilidad/solicitud-tooltip-primevue.png).
+Sin migraciones ni cambios de lógica, permisos o configuración.
+
 ## Corrección del vencimiento integrada — 01/12/2026
 
 [PR #114](https://github.com/jata-imk/kronik/pull/114) integrada mediante merge
@@ -19,9 +50,9 @@ los dos commits posteriores ajustan el harness y su evidencia. Revisión final:
 
 Los dos escenarios del checklist aprobaron juntos también en Chromium local, incluida la sustitución en Tokio. La primera corrida conjunta se detuvo en la navegación por teclado del lector del escenario anterior; se inspeccionaron sus diagnósticos y la repetición con otra SQLite pasó sin cambiar código.
 
-José confirmó desplegada la versión anterior al arreglo. Esta corrección está
-integrada y necesita su propio despliegue y repetición de la sustitución en QA;
-no se acredita todavía ese resultado. Sin migraciones, seeders operativos,
+José confirmó posteriormente la validación completa en la VPS QA, incluida esta
+corrección; el despliegue y la aceptación manual quedan confirmados por su reporte
+del 01/12. Sin migraciones, seeders operativos,
 configuración nueva ni acceso a la VPS. Notion conserva el seguimiento del caso.
 Este cierre solo actualiza documentación: se verifican enlaces, formato y diff;
 no requiere repetir suites funcionales sobre el mismo código.
@@ -170,7 +201,7 @@ aceptación funcional de estas correcciones en QA siguen pendientes.
 - [Roadmap y reporte QA en Notion](https://app.notion.com/p/42761db7db7f815e9f63ed56c8c4598b).
 - Rama: `fix/qa-recorrido-usabilidad`, base `7fe2419` de comunicaciones.
 - Publicación solicitada para retomar desde casa: `origin/fix/qa-recorrido-usabilidad`.
-- [PR #113](https://github.com/jata-imk/kronik/pull/113) contra `feat/comunicaciones-notificaciones`. Integrada; actualización QA confirmada por José el 01/12, con incidencia de vencimiento abierta.
+- [PR #113](https://github.com/jata-imk/kronik/pull/113) y [corrección #114](https://github.com/jata-imk/kronik/pull/114) integradas en `feat/comunicaciones-notificaciones`; despliegue y aceptación QA confirmados por José el 01/12.
 - Contratos: [consulta](../reference/consulta-edicion-historicos.md), [originación](../reference/originacion-solicitudes.md), [expediente](../reference/expediente-clientes.md).
 
 ## Estado — 30/11/2026

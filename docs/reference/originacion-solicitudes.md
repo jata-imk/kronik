@@ -8,6 +8,8 @@ revisión, aprobación o formalización. Quien puede revisar recibe la indicaci�
 devolverla; el resto recibe la indicación de pedir la devolución a un revisor.
 En borrador se edita y en devolución se corrige. En solicitudes cerradas se explica
 la consulta sin ofrecer devolución. No se amplían permisos ni estados editables.
+El motivo aparece como texto visible y Tooltip de PrimeVue sobre el contenedor
+enfocable del botón deshabilitado; no usa el `title` nativo del navegador.
 «Actualizar información» recarga los requisitos; no edita la solicitud ni renueva
 evaluaciones. Los endpoints conservan la autorización y el bloqueo de estado.
 

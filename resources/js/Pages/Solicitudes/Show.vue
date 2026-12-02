@@ -103,7 +103,7 @@ function asignar() {
                     <Link v-if="can.sic" :href="route('clientes.historial-crediticio.show', { cliente: solicitud.cliente_id, solicitud: solicitud.id })" class="text-primary underline">Historial SIC</Link>
                     <Link v-if="can.politica && solicitud.producto_version_id" :href="route('originacion-politicas.show', solicitud.producto_version_id)" class="text-primary underline">Configurar política de originación</Link>
                     <Link v-if="can.update && solicitudEditable(solicitud.estado)" :href="route('solicitudes.edit', solicitud.id)" class="text-primary underline">{{ solicitud.estado === 'devuelta' ? 'Corregir solicitud' : 'Editar solicitud' }}</Link>
-                    <span v-else-if="can.update" :title="motivoEdicion" class="inline-flex" tabindex="0" aria-describedby="sol-edicion-motivo"><Button label="Editar solicitud" icon="pi pi-pencil" outlined disabled /></span>
+                    <span v-else-if="can.update" v-tooltip.top="motivoEdicion" class="inline-flex" tabindex="0" aria-describedby="sol-edicion-motivo"><Button label="Editar solicitud" icon="pi pi-pencil" outlined disabled class="pointer-events-none" /></span>
                 </div>
                 <p v-if="can.update && !solicitudEditable(solicitud.estado)" id="sol-edicion-motivo" class="flex items-start gap-2 text-sm text-surface-600 dark:text-surface-300"><i class="pi pi-info-circle mt-0.5" aria-hidden="true" />{{ motivoEdicion }}</p>
                 <section>

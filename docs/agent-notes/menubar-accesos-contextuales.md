@@ -1,26 +1,40 @@
 # Entrega 9 · Accesos contextuales del menú
 
+## Aceptación QA — 01/12/2026
+
+José confirma validadas en la VPS QA todas las tareas del recorrido, incluidos
+9A y 9B. La tarea 9 queda aceptada; esta confirmación general supera los pendientes
+de validación de las entradas históricas. Sin SHA instalado ni matriz individual
+nueva. [Seguimiento conjunto](qa-recorrido-usabilidad.md).
+
+## Despliegue QA — 30/11/2026
+
+El usuario confirmó el despliegue en la VPS QA. `migrate:status` acredita el
+acceso «Solicitudes del cliente» aplicado en lote 19. [Evidencia y límites](comunicaciones-notificaciones.md#despliegue-qa-confirmado-por-el-usuario--30112026).
+SHA instalado aún no compartido; las anotaciones de las primeras pruebas todavía
+no se han recibido. La aceptación de 9A y 9B sigue abierta.
+
 ## Referencias
 
 - Notion: [Menú contextual — solicitudes del cliente y quitar un acceso de la pantalla](https://app.notion.com/p/42761db7db7f8187b211ec6d908652b8)
 - Rama 9A: `feat/menubar-solicitudes-cliente` (worktree aislado desde `origin/main` `f762df0`).
 - PR 9A: [#108](https://github.com/jata-imk/kronik/pull/108), integrada en `main` por squash como `6bc861e` (2026-11-30). Commits de la rama: `73a0279` (implementación) y `ad00158` (correcciones de `/review medium`).
 - Rama 9B: `feat/menubar-quitar-pantalla` (worktree aislado `crysis-entrega-9b` desde `origin/main` `0daa961`, `.env` sintético con SQLite).
-- PR 9B: [#109](https://github.com/jata-imk/kronik/pull/109), abierta 2026-11-30. Commits: `86a54ff` (implementación) y correcciones de `/review medium` y CI.
+- PR 9B: [#109](https://github.com/jata-imk/kronik/pull/109), integrada en `main` como `c3cb958` el 2026-11-30. Commits: `86a54ff` (implementación) y correcciones de `/review medium` y CI.
 - ADR relacionados: [ADR 0047](../explanation/adr-0047-menubar-contextual-compartido.md). Sin ADR nuevo: 9A y 9B reutilizan catálogo compartido, resolvedor y autorización existentes.
 
 ## Objetivo
 
 9A: destino «Solicitudes del cliente» que reutiliza la bandeja de solicitudes con
 filtro en servidor por ID exacto. 9B: «Quitar de esta pantalla» en su propia PR.
-La tarea 9 queda abierta hasta completar ambos incrementos.
+Ambos incrementos están integrados y aceptados en QA por el usuario.
 
 ## Estado actual
 
-- Estado: en progreso. 9A integrada en `main` (`6bc861e`), pendiente de despliegue y QA. 9B implementada y revisada en PR #109 (CI aprobado), pendiente de integración, despliegue y QA.
-- Ultima actualizacion: 2026-11-30
-- Ultimo punto estable: `origin/main` `0daa961` (9A integrada).
-- Integración y despliegue: 9A integrada en `main` (`6bc861e`); requiere `php artisan migrate`. 9B sin integrar; no requiere migraciones, seeders ni configuración. Despliegue en QA y validación del usuario pendientes para ambas.
+- Estado: 9A y 9B integradas en `main` (`6bc861e` y `c3cb958`) e incluidas en la consolidación de comunicaciones; despliegue y aceptación QA confirmados por el usuario.
+- Ultima actualizacion: 2026-12-01
+- Ultimo punto estable preparado para QA: consolidación `7fe2419`; el SHA instalado aún no fue compartido.
+- Integración y despliegue: 9A y 9B integradas; despliegue QA confirmado y migración 9A aplicada en lote 19 según `migrate:status`. 9B no requiere migraciones, seeders ni configuración. Aceptación de ambas confirmada el 01/12.
 
 ## Decisiones
 

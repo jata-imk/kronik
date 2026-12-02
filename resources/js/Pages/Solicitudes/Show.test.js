@@ -2,6 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import Show from "./Show.vue";
 import { router } from "@inertiajs/vue3";
+import Tooltip from "primevue/tooltip";
 
 vi.mock("@inertiajs/vue3", () => ({
     Link: { template: "<a><slot /></a>" },
@@ -23,7 +24,7 @@ function render(overrides = {}, can = { update: true, assign: true, sic: true },
     return mount(Show, {
         attachTo: extra.enfocar || extra.recorrido ? document.body : undefined,
         props: { solicitud: { ...solicitud, ...overrides }, can, responsables: [], ...extra },
-        global: { mocks: { route: (name) => name }, stubs: { AppLayout: layout, Button: button, Message: passthrough, Select: true, DataTable: true, Column: true } },
+        global: { mocks: { route: (name) => name }, directives: { tooltip: Tooltip }, stubs: { AppLayout: layout, Button: button, Message: passthrough, Select: true, DataTable: true, Column: true } },
     });
 }
 
@@ -102,15 +103,21 @@ describe("Detalle de solicitud", () => {
         expect(wrapper.get("#sol-edicion-motivo").text()).toContain("primero devuelve la solicitud");
         const ayuda = wrapper.get('[aria-describedby="sol-edicion-motivo"]');
         expect(ayuda.attributes("tabindex")).toBe("0");
-        expect(ayuda.attributes("title")).toContain("primero devuelve la solicitud");
+        expect(ayuda.attributes("title")).toBeUndefined();
+        await ayuda.trigger("mouseenter");
+        await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')?.textContent).toContain("primero devuelve la solicitud"));
+        await ayuda.trigger("mouseleave");
         await wrapper.setProps({ can: { update: true, review: false } });
         expect(wrapper.get("#sol-edicion-motivo").text()).toContain("pide a una persona con permiso de revisión");
-        expect(ayuda.attributes("title")).toContain("pide a una persona con permiso de revisión");
+        await ayuda.trigger("mouseenter");
+        await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')?.textContent).toContain("pide a una persona con permiso de revisión"));
+        await ayuda.trigger("keydown", { code: "Escape" });
         await boton.trigger("click");
         expect(wrapper.find("form").exists()).toBe(false);
         await wrapper.setProps({ solicitud: { ...solicitud, estado: "devuelta" } });
         expect(wrapper.get('a[href="solicitudes.edit"]').text()).toBe("Corregir solicitud");
         expect(wrapper.find("#sol-edicion-motivo").exists()).toBe(false);
+        wrapper.unmount();
     });
     it("un lector no recibe una acción de edición y un cierre no sugiere devolver", () => {
         const lector = render({ estado: "en_revision" }, { update: false });
