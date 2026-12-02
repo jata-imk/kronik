@@ -10,7 +10,7 @@ Confirmación general del usuario, sin SHA instalado ni matriz nueva por caso.
 
 ## Despliegue QA — 30/11/2026
 
-Despliegue confirmado por el usuario en la VPS QA; [evidencia y límites](comunicaciones-notificaciones.md#despliegue-qa-confirmado-por-el-usuario--30112026).
+Despliegue confirmado por el usuario en la VPS QA; [evidencia y límites](qa-recorrido-usabilidad.md#estado--30112026).
 SHA instalado aún no compartido. La matriz visual y el retorno al folio no están
 validados por este reporte. El usuario ya tiene anotaciones de sus primeras
 pruebas; falta recibirlas y registrar sus casos. Los pendientes de despliegue

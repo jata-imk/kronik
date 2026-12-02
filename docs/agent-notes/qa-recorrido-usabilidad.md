@@ -1,12 +1,30 @@
 # QA del recorrido: claridad y orientación
 
-## Publicación del tooltip autorizada — 02/12/2026
+## Tooltip integrado en Comunicaciones — 02/12/2026
 
 José solicita una PR de `fix/solicitud-tooltip-primevue` contra
 `feat/comunicaciones-notificaciones` y autoriza integrarla en cuanto apruebe CI.
-Base `6c95ab2`. Se conserva la revisión medium requerida por el repositorio antes
-de integrar. La aceptación de QA del 01/12 corresponde a las entregas anteriores;
-el tooltip posterior sigue pendiente de su propio despliegue.
+Base `6c95ab2`; [PR #115](https://github.com/jata-imk/kronik/pull/115), HEAD
+`eaaada0`. Revisión medium estática de `6c95ab2..eaaada0` terminada sin hallazgos
+accionables (`storage/framework/testing/tooltip-review-medium.log`).
+Integrada mediante merge
+[`b1b3910`](https://github.com/jata-imk/kronik/commit/b1b3910b5300707b3fe15d9753b83e4f801d972c)
+inmediatamente después del
+[CI #393 completo aprobado, intento 2](https://github.com/jata-imk/kronik/actions/runs/46908027025/attempts/2).
+Sin hilos de revisión ni solicitudes de cambios pendientes; ambas ramas se
+conservan. El árbol integrado coincide con el HEAD revisado.
+
+El primer intento del CI #393 falló
+en el histórico `al_vencimiento`: la selección del producto quedó vacía tras un
+clic durante el desplazamiento del menú; no llegó a la captura de periodicidad.
+Se revisaron log, error-context, traza, captura y vídeo, sin errores de consola.
+Se reintentó el mismo commit, sin cambios de código; el histórico y todos los
+pasos restantes aprobaron. El cierre solo actualiza evidencia y enlaces locales:
+113 destinos revisados, sin archivos faltantes. No requiere repetir suites
+funcionales. La aceptación de QA del 01/12 corresponde a las entregas anteriores;
+el tooltip posterior sigue pendiente de su propio despliegue y aceptación en la
+VPS. Siguiente: actualizar y compilar el frontend en QA, sin migraciones,
+seeders ni configuración nueva. No se accedió a la VPS.
 
 ## Aceptación funcional de QA confirmada — 01/12/2026
 

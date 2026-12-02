@@ -1,5 +1,15 @@
 # Comunicaciones y notificaciones
 
+## Aceptación QA del roadmap del recorrido — 01/12/2026
+
+José confirma validadas en la VPS QA todas las entregas 1–9 del recorrido y las
+correcciones de las PR #113 y #114. Se supera el bloqueo por sustitución del
+documento vencido y quedan confirmados su despliegue y aceptación manual por
+reporte del usuario. SHA instalado no compartido. Las entradas anteriores
+conservan su carácter histórico. Único ajuste posterior: tooltip PrimeVue de
+Editar solicitud, [PR #115](https://github.com/jata-imk/kronik/pull/115).
+[Integración, pruebas y siguiente paso](qa-recorrido-usabilidad.md).
+
 ## Despliegue QA e incidencia documental — 01/12/2026
 
 José confirmó que actualizó la VPS y reportó un error 500 al sustituir un

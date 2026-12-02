@@ -10,7 +10,7 @@ Esta confirmación supera los pendientes de aceptación de las entradas históri
 
 ## Despliegue QA — 30/11/2026
 
-Despliegue confirmado por el usuario en la VPS QA; [evidencia y límites](comunicaciones-notificaciones.md#despliegue-qa-confirmado-por-el-usuario--30112026).
+Despliegue confirmado por el usuario en la VPS QA; [evidencia y límites](qa-recorrido-usabilidad.md#estado--30112026).
 SHA instalado aún no compartido. Falta recibir las anotaciones del usuario y
 validar los escenarios SIC concretos; no se acreditan consultas al proveedor por
 la confirmación de despliegue. Esta actualización supera los pendientes de

@@ -10,7 +10,7 @@ nueva. [Seguimiento conjunto](qa-recorrido-usabilidad.md).
 ## Despliegue QA — 30/11/2026
 
 El usuario confirmó el despliegue en la VPS QA. `migrate:status` acredita el
-acceso «Solicitudes del cliente» aplicado en lote 19. [Evidencia y límites](comunicaciones-notificaciones.md#despliegue-qa-confirmado-por-el-usuario--30112026).
+acceso «Solicitudes del cliente» aplicado en lote 19. [Evidencia y límites](qa-recorrido-usabilidad.md#estado--30112026).
 SHA instalado aún no compartido; las anotaciones de las primeras pruebas todavía
 no se han recibido. La aceptación de 9A y 9B sigue abierta.
 
