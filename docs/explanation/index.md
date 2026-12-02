@@ -1,5 +1,7 @@
 # Explicación
 
+- [ADR 0054: CI por cambios y particiones aisladas](adr-0054-ci-por-cambios-y-aislamiento.md).
+
 - [Plan por incrementos de SMS: decisiones, compatibilidad y traspasos](plan-incrementos-sms.md).
 
 - [Evaluación del editor para plantillas de notificaciones](editor-plantillas-notificaciones.md).

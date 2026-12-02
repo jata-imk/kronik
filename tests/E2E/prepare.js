@@ -20,7 +20,7 @@ export function e2eEnvironment() {
     if (historical && process.env.E2E_BULLET_FIXTURES === "true") {
         throw new Error("El recorrido histórico usa reloj real: desactiva E2E_BULLET_FIXTURES antes de iniciarlo.");
     }
-    const fresh = historical || checklistDocumental || recorrido || sicResumen || solicitudesCliente || menubarPantalla || process.env.E2E_POLITICA_ORIGINACION === "true" || process.env.E2E_FRESH_DATABASE === "true";
+    const fresh = process.env.E2E_DB_CONNECTION !== "mysql" || historical || checklistDocumental || recorrido || sicResumen || solicitudesCliente || menubarPantalla || process.env.E2E_POLITICA_ORIGINACION === "true" || process.env.E2E_FRESH_DATABASE === "true";
     const cycle = historical || recorrido || sicResumen || process.env.E2E_ORIGINACION_DUAL === "true" || process.env.E2E_BULLET_FIXTURES === "true";
     const localDatabase = fileURLToPath(
         new URL(fresh ? `../../storage/framework/testing/kronik-e2e-${randomUUID()}.sqlite` : "../../storage/framework/testing/kronik-e2e.sqlite", import.meta.url),
@@ -111,6 +111,7 @@ export function prepareE2eDatabase(environment = e2eEnvironment()) {
         if (fresh ? !safeFresh : resolve(database) !== resolve(safeLocalDatabase)) {
             throw new Error(`Ruta SQLite E2E insegura: ${database}`);
         }
+        mkdirSync(dirname(safeLocalDatabase), { recursive: true });
         if (fresh) {
             // Exclusive creation: never truncate or reuse an existing database.
             closeSync(openSync(database, "wx"));
@@ -126,15 +127,15 @@ export function prepareE2eDatabase(environment = e2eEnvironment()) {
     }
 
     const prepend = [];
-    if (environment.E2E_CHECKLIST_DOCUMENTAL === "true" || environment.E2E_RECORRIDO_SOLICITUD === "true") {
+    if (environment.E2E_FRESH_DATABASE === "true") {
         const storage = environment.DB_DATABASE + ".files";
-        for (const directory of ["app/private", "framework/views", "framework/cache/data", "framework/sessions", "logs"]) {
+        for (const directory of ["app/private", "app/public", "framework/testing", "framework/views", "framework/cache/data", "framework/sessions", "logs"]) {
             mkdirSync(join(storage, directory), { recursive: true });
         }
         environment.LARAVEL_STORAGE_PATH = storage;
     }
     if (environment.E2E_BULLET_FIXTURES === "true") {
-        writeFileSync(resolve(root, "storage/framework/testing/bullet-e2e-clock.txt"), "2027-01-01T12:00:00-06:00\n");
+        writeFileSync(resolve(environment.LARAVEL_STORAGE_PATH ?? join(root, "storage"), "framework/testing/bullet-e2e-clock.txt"), "2027-01-01T12:00:00-06:00\n");
         prepend.push("-d", `auto_prepend_file=${resolve(root, "tests/E2E/support/clock.php")}`);
     }
     execFileSync(

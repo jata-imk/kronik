@@ -34,41 +34,157 @@ El proyecto debe tener CI real en GitHub Actions ademas de hooks locales.
 
 `.githooks` corre en la maquina local antes de commit o push. CI corre en GitHub al hacer push o actualizar una PR, en un entorno limpio y reproducible.
 
-## Workflow Actual
+## Workflow y comprobaciones por tipo de cambio
 
-En la rama de Comunicaciones, el workflow corre para PR y para pushes a `main`,
-`devjatejero` y `feat/comunicaciones-notificaciones`. Este último disparador permite
-comprobar el SHA consolidado de I4; un resultado de otra revisión o commit no se
-atribuye a ese HEAD. La integración en esta rama no acredita integración en `main`.
+`CI` se ejecuta en PR y pushes a `main`, `devjatejero` y
+`feat/comunicaciones-notificaciones`. No hay `paths-ignore`: el check final `test`
+siempre evalúa los resultados previstos. Los cambios de etiquetas también
+actualizan la selección; `ci:completo` fuerza la suite ampliada y todas las
+comprobaciones. El resto conserva la selección por rutas.
 
-La regresión de días de gracia corre en CI con
-`npm run test:e2e -- dias-gracia.spec.js --output=test-results-gracia`.
-Su evidencia se conserva aparte de los siguientes escenarios Bullet y dual.
+| Cambio | Comprobaciones |
+| --- | --- |
+| Documentación y Markdown | Contratos del selector/hook/check/manifiesto, cobertura documental y enlaces locales afectados |
+| Vue, JS, CSS y recursos estáticos | Documentación, build, Vitest, PDF real, guardas y 22 specs E2E |
+| PHP, rutas, configuración y datos | Documentación, build, Pest completo, cinco concurrencias MariaDB, PDF real, guardas y 22 specs E2E |
+| Mixto, Blade, dependencias, harness, workflow, hooks o ruta desconocida | Todas las anteriores |
 
-`.github/workflows/ci.yml` ejecuta:
+El clasificador de `.github/scripts/changes.mjs` compara la PR acumulada contra su
+base y los pushes contra el SHA anterior. Incluye eliminaciones y ambos lados de
+renombres, sin separar nombres por espacios. Un diff irresoluble ejecuta todas
+las comprobaciones habituales; no interpreta un error como ausencia de cambios.
+`.env.example` es configuración. La presencia de documentación no exime de pruebas.
 
-- Checkout del repositorio.
-- PHP 8.3 con extensiones requeridas.
-- Node 22 con cache de npm.
-- MariaDB 11 como base de datos de testing.
-- `composer install`.
-- `npm ci`.
-- Verificacion de documentacion para cambios de codigo/config/base de datos/frontend/tests.
-- `npm run build`.
-- `npm run test:unit` con Vitest, Vue Test Utils y jsdom.
-- `php artisan test`.
-- Concurrencia de folios, auditoría, Bullet, Comunicaciones y publicaciones de calendario con procesos independientes en MariaDB aislada.
+El job `test` exige éxito de clasificación, documentación y cada dependencia
+seleccionada; solo permite `skipped` para jobs excluidos por rutas. Fallos,
+cancelaciones, outputs ausentes y omisiones causadas por una dependencia fallida
+impiden aprobar. Si GitHub cancela toda la ejecución antes de lanzar el job final,
+conserva su estado cancelado: no se publica un éxito sustituto. Se conserva el
+nombre anterior `test`; no se modifica la protección de ramas desde el código.
 
-El workflow instala Chromium y ejecuta preflight PDF real y recorridos Playwright
-aislados de gracia, tablero, históricos, Bullet, originación dual, RFC genéricos,
-Comunicaciones, Notificaciones, documentos/consulta de versiones, calendario y
-navegación protegida (Menubar y sidebar). Conserva las
-trazas/capturas de navegador como artifacts. Los escenarios y comandos vigentes
-son los declarados en el YAML, además de build, Vitest y Pest.
+### Jobs, dependencias y cachés
 
-El build frontend corre antes de los tests porque las pruebas HTTP que renderizan Inertia necesitan `public/build/manifest.json` en el runner limpio de GitHub Actions.
+- Build único con Node 22. `public/build` se comparte dentro del mismo run y se
+  comprueba su SHA antes de Pest/E2E; no se usa un build de otra ejecución.
+- Vitest independiente. El modo `test` de Vite omite `laravel-vite-plugin` para no
+  iniciar HMR. Frontend no inicia MariaDB ni ejecuta Pest.
+- Pest se divide por archivos ordenados en dos particiones disjuntas. Cada una
+  corre secuencialmente con PHP 8.3 y MariaDB 11 en un runner propio. No se activa
+  `--parallel` dentro del runner ni se comparte `kronik_test` entre jobs.
+- Las cinco concurrencias corren en orden en otro job MariaDB: folios, auditoría,
+  Bullet, Comunicaciones y calendario. Conservan procesos/barreras reales.
+- El preflight PDF usa Chrome real con encabezado/pie y sandbox. E2E depende de
+  su resultado y del build, y usa seis particiones con un worker por servidor.
+- Cachés de descargas npm y Composer por lockfile/plataforma. `npm ci` sigue
+  verificando el lockfile. Puppeteer no descarga otro navegador: PDF resuelve el
+  Chrome instalado. Playwright instala su Chromium headless con dependencias.
+  No se introduce caché de navegadores: restaurarla puede costar tanto como la
+  descarga y las dependencias del sistema no quedan cacheadas.
+- Una ejecución nueva cancela la superada de la misma PR/ref, sin afectar otras
+  ramas. Las matrices usan `fail-fast: false` para conservar diagnósticos de
+  particiones independientes cuando una falla.
 
-Vitest carga `vite.config.js` en modo `test`. En ese modo se omite `laravel-vite-plugin` para que las pruebas unitarias no intenten iniciar ni validar el servidor HMR dentro de CI.
+### Cobertura habitual y ampliada
+
+`tests/E2E/suites.mjs` es el manifiesto ejecutable. Conserva los 22 specs del CI
+anterior y sus quince grupos de fixtures. La distribución inicial por tiempos es:
+
+| Partición | Escenarios habituales |
+| --- | --- |
+| 1 | Recorrido/apariencia y calendario |
+| 2 | Menubar/sidebar y días de gracia |
+| 3 | Bullet/productos Bullet y política de originación |
+| 4 | Histórico y tablero |
+| 5 | Originación dual y RFC genéricos |
+| 6 | Notificaciones/comunicaciones/editor/versiones, checklist, resumen SIC, solicitudes del cliente y quitar pantalla |
+
+Una partición reutiliza dependencias y build, pero cada escenario prepara una
+base/servidor propios. Se mantienen únicamente los grupos de specs ya utilizados;
+no se combinan relojes o fixtures adicionales ni se clonan bases sembradas.
+
+```bash
+npm run test:ci
+npm run test:e2e:ci
+npm run test:e2e:all
+node tests/E2E/suite.mjs --suite=ci --shard=1/6
+node tests/E2E/suite.mjs --suite=full --list
+```
+
+La suite `full` incluye los 44 archivos existentes: los 22 habituales más
+administración, auditoría, autenticación, clientes, consulta administrativa,
+contexto de sucursal, documentos QA y plantillas, estatus de empresa, bitácora,
+folios, invitaciones, portada, permisos, productos, responsive, roles, SIC QA y
+seguridad, captura de solicitudes, equipos e integrantes. Cada archivo adicional
+recibe base propia. SIC QA habilita exclusivamente su gateway sintético;
+`sic-safety.spec.js` conserva SIC deshabilitado. No se mezclan esos perfiles.
+Los contratos verifican cobertura única y unión de las seis particiones.
+
+Para solicitar `full` en GitHub, añadir `ci:completo` a la PR; retirarla vuelve a
+los 22 habituales. No se necesita una acción programada ni habilitar un workflow
+nuevo en `main` para comprobar esta rama. Las duraciones de `full` se informan
+separadas del objetivo de seis minutos del CI habitual.
+
+### Evidencia y reintentos
+
+Cada escenario conserva un directorio propio bajo `test-results-e2e/`: reporte
+JSON/HTML, traza, captura/vídeo de fallos, consola, log PHP y tiempos de preparación,
+arranque y ejecución. Los artefactos distinguen partición e intento y se conservan
+siete días. No se sobrescriben los resultados de otro escenario. El reporte debe
+contener casos ejecutados y no puede aprobar con omisiones inesperadas.
+
+La mayoría de E2E conserva un reintento automático en CI. Los ciclos histórico,
+Bullet y dual consumen sus fixtures y tienen `retries: 0`; repetirlos requiere
+preparar nuevamente la base. Se permite repetir manualmente el pipeline sin un
+commit nuevo. Un segundo intento aprobado no borra el defecto observado: registrar
+el primer resultado y su diagnóstico. Los casos que pasan tras reintento se
+muestran explícitamente; no se endurece el check con `failOnFlakyTests`.
+
+Antecedentes: #393 perdió la selección de producto histórico durante un clic y
+pasó al repetir el mismo SHA. El test ahora confirma el producto seleccionado y
+Periodicidad habilitada antes de continuar. En #394 el navegador se detuvo al
+hacer scroll nativo hasta el segundo reverso móvil y el cierre ocultó ese error;
+se conserva el primer reverso por clic y el segundo por teclado, con cierre
+acotado que no sustituye el error original. Ver SHA, artefactos y resultados en
+la [Agent Note de optimización](../agent-notes/optimizacion-ci.md).
+
+### Pre-push
+
+El hook comparte clasificación y enlaces con CI, usando todas las refs recibidas
+por stdin. Para refs existentes compara SHA remoto y local; para primeras
+publicaciones inspecciona todos los commits aún no presentes en las refs de ese
+remoto. Un rango no disponible exige la ruta completa. El checkout sin confirmar
+no determina qué pruebas omitir.
+
+| Diff publicado | Comprobaciones locales |
+| --- | --- |
+| Documental | Documentación y enlaces; sin build ni Pest |
+| Frontend | Build y Vitest |
+| Backend | Pest; construir antes si falta el manifest |
+| Transversal o desconocido | Build, Vitest y Pest |
+
+`SKIP_PRE_PUSH=1` conserva su función de escape explícito; no equivale a un CI
+aprobado. El orden build → Pest permite renderizar Inertia en un worktree limpio.
+No usar `[skip ci]` para acreditar la nueva ruta documental: esa ruta debe publicar
+su propio check `test`.
+
+### Qué conviene mantener en navegador
+
+Las pruebas unitarias PHP comprueban reglas/cálculos; las de componente Vue,
+interacciones y estados aislados; las Feature, rutas/permisos/transacciones; E2E,
+la integración visible en navegador. No toda repetición entre capas añade valor.
+Esta entrega no retira los 22 specs aprobados ni declara migraciones no realizadas.
+
+| Candidato a consolidar | Sustitución a evaluar y límite |
+| --- | --- |
+| Explicación RFC en `clients.spec.js` | El recorrido específico RFC ya cubre captura/repetición/corrección; llevar el texto a componente y conservar el recorrido de negocio |
+| Combinaciones de producto/periodicidad | Ampliar `Solicitudes/Form.test.js` para reglas; conservar selección real, guardado y una regresión de clic/teclado |
+| Visitas generales de `administration.spec.js` | Feature para respuestas/autorización; mantener E2E de navegación y acciones que no cubran otros recorridos |
+| Validaciones y numeración de folios | PHP/Feature para reglas; conservar configuración/persistencia visible y concurrencia MariaDB |
+| Matrices repetidas de apariencia | Componente para estados; mantener muestras reales de móvil, tema, foco y desbordamiento |
+
+Una reducción futura debe identificar las aserciones sustitutas y la cobertura
+visual/integrada que permanece; no convertir 44 archivos en obligación por PR ni
+eliminar recorridos solo para conseguir una cifra de tiempo.
 
 ## Playwright local
 
@@ -108,16 +224,29 @@ permiten completar redirecciones y recargas Inertia en desarrollo sin pausas
 fijas. Una condición incorrecta sigue haciendo fallar la prueba. Revisar traza,
 captura, vídeo y consola ante fallos.
 
-### Proteccion de datos E2E
+### Protección de datos E2E
 
-Por defecto solo puede recrearse el archivo
-`storage/framework/testing/kronik-e2e.sqlite`. Para usar MySQL deben definirse
-las variables `E2E_DB_*` y la base debe llamarse exactamente `kronik_e2e`. El
-seeder exige simultaneamente `APP_ENV=e2e` y `E2E_DATABASE=true`; cualquier otra
-combinacion se rechaza antes de borrar o sembrar datos.
+SQLite usa por defecto una base nueva `storage/framework/testing/kronik-e2e-<UUID>.sqlite`,
+creada exclusivamente sin truncar un archivo existente. Su almacenamiento es el
+hermano `<base>.files`: documentos, sesiones, caché, logs, reloj y fixtures se
+resuelven desde ese almacenamiento. No se borran bases ni evidencias anteriores.
+`public/hot` existente provoca un rechazo antes de preparar la base, sin eliminarlo.
 
-Nunca se deben apuntar las variables E2E a la base de desarrollo, VPS o
-produccion. `migrate:fresh` forma parte deliberada de este entorno descartable.
+El modo MySQL explícito conserva `E2E_DB_*`, exige base exacta `kronik_e2e` y no
+admite perfiles que requieren SQLite nueva. La suite habitual/ampliada no hereda
+una conexión del proceso llamador: prepara siempre su SQLite propia. El seeder
+exige simultáneamente `APP_ENV=e2e` y `E2E_DATABASE=true`.
+
+El puerto predeterminado es 8015, configurable con `E2E_PORT`. `E2E_BASE_URL` debe
+coincidir con `http://127.0.0.1:<puerto>`. Un puerto ocupado se rechaza antes de
+migraciones y no se reutiliza ni se detiene el servidor ajeno. Los procesos propios
+se detienen al terminar o recibir SIGINT/SIGTERM; sus logs conservan fallos de inicio.
+Los jobs independientes pueden usar el mismo número de puerto porque no comparten
+runner. No lanzar dos escenarios simultáneos en el mismo puerto local.
+
+Nunca apuntar E2E a desarrollo, VPS o producción. Las migraciones y seeders de
+este harness actúan exclusivamente sobre datos descartables autorizados por sus
+guardas; no son instrucciones de preparación de un entorno operativo.
 
 ## Politica
 
@@ -125,7 +254,7 @@ Una PR no debe considerarse lista si CI falla. Si un cambio de codigo no requier
 
 ## Concurrencia de folios
 
-Después de Pest, `php tests/Concurrency/folios.php` ejecuta ocho procesos independientes sobre la MariaDB aislada `kronik_test`; exige `APP_ENV=testing`. Comprueba 40 creaciones paralelas y otras dos con barreras que fuerzan un cruce de bloqueos de actor y numeración, con 42 folios consecutivos únicos y reservas persistidas. Después comprueba una creación directa con fechas explícitas y el folio 43, fuera de una transacción de Pest. No utilizar la base de `.env` para esta prueba.
+En su job aislado, `php tests/Concurrency/folios.php` ejecuta ocho procesos independientes sobre la MariaDB aislada `kronik_test`; exige `APP_ENV=testing`. Comprueba 40 creaciones paralelas y otras dos con barreras que fuerzan un cruce de bloqueos de actor y numeración, con 42 folios consecutivos únicos y reservas persistidas. Después comprueba una creación directa con fechas explícitas y el folio 43, fuera de una transacción de Pest. No utilizar la base de `.env` para esta prueba.
 
 ## Concurrencia de auditoría
 

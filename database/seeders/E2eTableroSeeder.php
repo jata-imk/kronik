@@ -20,9 +20,14 @@ class E2eTableroSeeder extends Seeder
 {
     public function run(): void
     {
+        $database = realpath(DB::connection()->getDatabaseName());
+        $testing = realpath(base_path('storage/framework/testing'));
+        $fresh = filter_var(env('E2E_FRESH_DATABASE'), FILTER_VALIDATE_BOOL)
+            && $database !== false && dirname($database) === $testing
+            && preg_match('/^kronik-e2e-[0-9a-f-]{36}\\.sqlite$/D', basename($database));
         if (! app()->environment('e2e') || ! filter_var(env('E2E_DATABASE'), FILTER_VALIDATE_BOOL)
             || DB::connection()->getDriverName() !== 'sqlite'
-            || realpath(DB::connection()->getDatabaseName()) !== realpath(storage_path('framework/testing/kronik-e2e.sqlite'))) {
+            || ! ($fresh || ($database !== false && $database === realpath(base_path('storage/framework/testing/kronik-e2e.sqlite'))))) {
             throw new \RuntimeException('El fixture del tablero solo admite la SQLite E2E aislada.');
         }
         BulletScenario::habilitar();

@@ -16,6 +16,8 @@ después de integrar, desplegar o recibir resultados de QA.
 
 ## Decisiones y seguimiento
 
+- [ADR 0054: selección de CI y aislamiento de pruebas](../explanation/adr-0054-ci-por-cambios-y-aislamiento.md).
+
 - [Optimización de CI: mediciones y entrega](../agent-notes/optimizacion-ci.md).
 
 - [ADR 0002: CI con GitHub Actions](../explanation/adr-0002-ci-github-actions.md).

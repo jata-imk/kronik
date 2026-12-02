@@ -1,9 +1,10 @@
+import { fixturePath } from "./support/paths.js";
 import { expect, test } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { login, failOnConsoleErrors } from "./support/auth.js";
 
-const clockFile = new URL("../../storage/framework/testing/bullet-e2e-clock.txt", import.meta.url);
-const fixturesFile = new URL("../../storage/framework/testing/bullet-e2e-fixtures.json", import.meta.url);
+const clockFile = fixturePath("bullet-e2e-clock.txt");
+const fixturesFile = fixturePath("bullet-e2e-fixtures.json");
 
 // Each run consumes draft versions; a retry requires a fresh isolated database.
 test.describe.configure({ retries: 0 });

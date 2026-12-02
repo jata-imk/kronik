@@ -1,10 +1,11 @@
+import { fixturePath } from "./support/paths.js";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { failOnConsoleErrors, login } from "./support/auth.js";
 
 test.skip(process.env.E2E_POLITICA_ORIGINACION !== "true", "Requiere el fixture aislado de la política de originación.");
 
-const fixture = () => JSON.parse(readFileSync(new URL("../../storage/framework/testing/politica-originacion-e2e.json", import.meta.url), "utf8"));
+const fixture = () => JSON.parse(readFileSync(fixturePath("politica-originacion-e2e.json"), "utf8"));
 const politica = (version, query = "") => `/producto-versiones/${version}/politica-originacion${query}`;
 const lector = { email: "lector.politica@example.test", password: "password" };
 

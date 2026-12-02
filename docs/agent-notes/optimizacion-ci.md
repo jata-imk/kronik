@@ -4,7 +4,7 @@
 
 - Notion: [Optimizar el CI](https://app.notion.com/p/42861db7db7f81ddb367e4fe24c7f98b).
 - Rama: `perf/ci-calidad-mantenimiento` desde `origin/feat/comunicaciones-notificaciones`, base `b4de52ab6206858c203a6b58ec0bacecd4164bd9`.
-- PR: pendiente de apertura para medir el workflow original.
+- PR: [#116](https://github.com/jata-imk/kronik/pull/116), borrador contra Comunicaciones.
 - Contrato: [CI](../reference/ci.md).
 
 ## Estado — 02/12/2026
@@ -21,9 +21,11 @@ completo ≤6 minutos; medir la suite ampliada por separado.
 
 ## Medición inicial
 
-Este primer commit cambia solo documentación y ejecuta el workflow secuencial
-original, antes de optimizarlo. Registrar su SHA, ejecución, intento, runner y
-duraciones reales cuando termine; no atribuirle tiempos de otra revisión.
+Medición previa: commit documental `7ec35f800adfaf7e8a19be62f2770b4870b213b6`,
+[CI #395](https://github.com/jata-imk/kronik/actions/runs/46977319034), intento 1,
+aprobado. Job `test`: 934 s (15:34), desde 21:43:04Z hasta 21:58:38Z el 02/12.
+Pest 226 s, build 16 s, Vitest 34 s. El workflow aún era el secuencial original.
+Las duraciones finales y del runner se añadirán con sus SHA/artefactos propios.
 
 Antecedentes comprobados en la API de GitHub:
 
@@ -47,7 +49,12 @@ aprobó el histórico y el pipeline completo, sin resolver por sí solo la causa
 
 #394: dual alcanzó el límite de 300 s y mostró el cierre del contexto; su
 reintento automático partió de datos modificados y falló antes de la aprobación.
-Preservar el primer error e investigar sus artefactos antes de cambiar esperas.
+La traza del primer intento muestra el timeout de 15 s al hacer scroll nativo
+hasta el segundo reverso móvil (el navegador deja de producir fotogramas); el
+cierre lo oculta hasta agotar 300 s. Captura/contexto/traza revisados y último
+fotograma del vídeo inspeccionado, sin errores de consola. Se conserva el primer
+reverso por clic, se comprueba el segundo por teclado y se acota el cierre para
+conservar cualquier error original.
 Revisar también los antecedentes de apariencia y menú ya corregidos.
 
 ## Siguiente paso
