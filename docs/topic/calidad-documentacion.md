@@ -16,6 +16,8 @@ después de integrar, desplegar o recibir resultados de QA.
 
 ## Decisiones y seguimiento
 
+- [Optimización de CI: mediciones y entrega](../agent-notes/optimizacion-ci.md).
+
 - [ADR 0002: CI con GitHub Actions](../explanation/adr-0002-ci-github-actions.md).
 - [Agent Notes y sus convenciones](../agent-notes/index.md).
 - [Plantilla de Agent Notes](../agent-notes/template.md).

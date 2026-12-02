@@ -1,5 +1,7 @@
 # Agent Notes
 
+- [Optimización de CI: mediciones, cobertura y aislamiento](optimizacion-ci.md).
+
 - [QA del recorrido: claridad, edición y revisión documental](qa-recorrido-usabilidad.md).
 
 - [Comunicaciones y notificaciones](comunicaciones-notificaciones.md)
