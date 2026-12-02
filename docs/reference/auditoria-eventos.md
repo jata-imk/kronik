@@ -228,6 +228,9 @@ un solo código por acción, sin crear catálogos paralelos.
 Claridad del recorrido tras QA (30/11/2026): explicar la devolución antes de editar,
 simplificar Evaluación, consultar el resumen autorizado de reglas del producto y
 ajustar superficies del expediente no agregan operaciones de negocio ni eventos.
+El ajuste posterior del 01/12 cambia el `title` nativo de Editar solicitud por
+Tooltip de PrimeVue; conserva botón deshabilitado, permisos y explicación visible,
+sin añadir acciones auditables.
 Se conservan los emisores de documentos, dictámenes y políticas de esta matriz.
 `OriginacionPoliticaProductoTest` comprueba consulta por lector sin actividad nueva;
 `SolicitudChecklistDocumentalTest` cubre recepción, validación y actor originales.

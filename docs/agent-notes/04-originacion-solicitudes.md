@@ -23,6 +23,25 @@ El alcance completo y las decisiones de producto permanecen en Notion.
 
 ## Estado actual
 
+### Aceptación QA del roadmap — 01/12/2026
+
+José confirma validadas en la VPS QA todas las entregas del recorrido, incluidas
+las entregas 1–6, los ajustes de la PR #113 y la corrección documental de la PR
+#114. Esta aceptación general reportada supera los pendientes de validación de
+esas entregas en las entradas históricas. No se conoce el SHA instalado ni una
+matriz individual nueva. Único ajuste posterior solicitado: tooltip PrimeVue del
+botón Editar solicitud, todavía local. [Cierre y seguimiento](qa-recorrido-usabilidad.md).
+
+### Despliegue QA de las entregas 1–6 — 30/11/2026
+
+El usuario confirmó el despliegue a la VPS QA y compartió todas las migraciones
+listadas como `Ran`, incluidas las dos de 2026-11-29 en el lote 19. La herencia
+de políticas ya no tiene pendiente su migración. [Evidencia del despliegue y
+límites](comunicaciones-notificaciones.md#despliegue-qa-confirmado-por-el-usuario--30112026).
+El SHA instalado aún no fue compartido. Las referencias posteriores a despliegue
+pendiente son históricas; queda revisar las anotaciones del usuario y validar
+los escenarios concretos de las entregas, sin cerrar su aceptación por este reporte.
+
 ### Entrega 5 · Recorrido de solicitud a desembolso (stepper)
 
 - Corte del 29/11/2026. Rama `feat/solicitudes-recorrido`, base `origin/main` `f6e3ed5`

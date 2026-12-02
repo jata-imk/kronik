@@ -1,5 +1,21 @@
 # Entrega 8 · Resumen y detalle del reporte SIC almacenado
 
+## Aceptación QA — 01/12/2026
+
+José confirma validadas en la VPS QA todas las tareas del recorrido, incluida
+la lectura del reporte SIC almacenado de esta entrega. Se registra aceptación
+general reportada, sin inferir consultas nuevas al proveedor ni un SHA instalado.
+Esta confirmación supera los pendientes de aceptación de las entradas históricas.
+[Seguimiento conjunto](qa-recorrido-usabilidad.md).
+
+## Despliegue QA — 30/11/2026
+
+Despliegue confirmado por el usuario en la VPS QA; [evidencia y límites](comunicaciones-notificaciones.md#despliegue-qa-confirmado-por-el-usuario--30112026).
+SHA instalado aún no compartido. Falta recibir las anotaciones del usuario y
+validar los escenarios SIC concretos; no se acreditan consultas al proveedor por
+la confirmación de despliegue. Esta actualización supera los pendientes de
+despliegue de las entradas históricas.
+
 ## Referencias
 
 - Notion: [Kronik · Resumen SIC — medidor semicircular y detalle del reporte](https://app.notion.com/p/42761db7db7f81849c5dfb0ba3755dfe)
@@ -16,8 +32,8 @@ Rediseñar la lectura del reporte SIC almacenado con Vue, PrimeVue y el tema Kro
 
 ## Estado actual
 
-- Estado: integrado en `main` mediante PR #107 (`96b0c4d`) con CI completo aprobado; pendiente de despliegue en QA (`npm run build`, sin migraciones) y validación manual del usuario.
-- Última actualización: 2026-11-29.
+- Estado: integrado en `main` mediante PR #107 (`96b0c4d`) con CI completo aprobado; despliegue y aceptación QA confirmados por el usuario.
+- Última actualización: 2026-12-01.
 - Base comprobada: `origin/main` en `4799650` (integrado sobre `0299a01` sin conflictos).
 - Escalas verificadas contra fichas oficiales de Círculo de Crédito antes de añadir el medidor:
   - **FICO Score** (`FICO`, `FICO Score`, `FICO Score v2`, `FICO Score 4`, `FICOSCORE`): escala documentada **300–850** (`SicEscalaScore`), sin bandas automáticas de riesgo inventadas; la aprobación sigue el flujo de originación.
@@ -51,14 +67,14 @@ Rediseñar la lectura del reporte SIC almacenado con Vue, PrimeVue y el tema Kro
   - [resumen 390 claro](../assets/sic-resumen-detalle/sic-resumen-390-claro.png) · [resumen 390 oscuro](../assets/sic-resumen-detalle/sic-resumen-390-oscuro.png) · [cuentas 390 oscuro](../assets/sic-resumen-detalle/sic-cuentas-390-oscuro.png)
   - [bloqueado E2](../assets/sic-resumen-detalle/sic-bloqueado-1440-claro.png) · [incierto](../assets/sic-resumen-detalle/sic-incierta-1440-claro.png) · [histórico escala desconocida](../assets/sic-resumen-detalle/sic-historico-desconocido-1440-claro.png) · [sin score 390](../assets/sic-resumen-detalle/sic-sin-score-390-claro.png)
 - Revisión visual de capturas: corregido icono `pi-cog` en etiqueta de simulación interna QA y `scroll-margin-top: 5.5rem` en la cabecera de detalle para despejar la barra superior fija al enfocar en móvil.
-- Confirmación de QA/usuario: pendiente (despliegue y validación manual en VPS QA).
+- Confirmación del usuario: despliegue QA terminado el 30/11/2026; validación de escenarios pendiente de sus anotaciones.
 - Migraciones o seeders: sin migraciones ni variables de entorno nuevas. Se añadió el seeder aislado `E2eSicResumenSeeder` (solo bajo `APP_ENV=e2e` y `E2E_SIC_RESUMEN=true`) y su paso en `.github/workflows/ci.yml`.
 
 ## Siguiente paso
 
-Desplegar `main` en QA (`git pull` y `npm run build`, sin migraciones), validar en el entorno QA los escenarios de la sección «Consultar y revisar» de `docs/how-to/qa-sic.md` y registrar fecha, caso y resultado en esta nota y en Notion.
+Revisar las anotaciones del usuario y validar en el entorno QA ya desplegado los escenarios de la sección «Consultar y revisar» de `docs/how-to/qa-sic.md`; registrar fecha, caso y resultado en esta nota y en Notion.
 
 ## Cierre
 
 - Integrado en `main`: [PR #107](https://github.com/jata-imk/kronik/pull/107), squash `96b0c4d` (CI aprobado en `58ede3c`).
-- Pendientes diferidos: despliegue (`npm run build`, sin migraciones) y validación manual en entorno QA; contratación y habilitación de SIC productivo siguen fuera de alcance.
+- Pendientes diferidos: validación manual de escenarios en el entorno QA desplegado; contratación y habilitación de SIC productivo siguen fuera de alcance.
