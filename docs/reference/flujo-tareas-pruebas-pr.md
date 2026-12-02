@@ -24,6 +24,10 @@ sin atribuir herramientas ni escenarios no ejecutados. Las acciones que mutan
 negocio se prueban con datos y BD aislados. Incluir escritorio/móvil,
 claro/oscuro, teclado, foco, errores y permisos según la superficie afectada.
 
+La [referencia de CI](ci.md) define rutas documental/frontend/backend/transversal,
+los 22 specs E2E habituales y la suite ampliada de 44 bajo demanda. Conservar
+primeros intentos y resultados tras reintento, identificados por SHA/run/intento.
+
 ## ADR
 
 Crear ADR en `docs/explanation/` cuando la tarea define modelo de dominio, cambia limites entre modulos, introduce integraciones, cambia permisos/seguridad/despliegue o decide entre alternativas tecnicas con impacto futuro.

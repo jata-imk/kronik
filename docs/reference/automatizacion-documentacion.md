@@ -30,8 +30,9 @@ Remove-Item Env:\DOCS_NOT_NEEDED
 
 El workflow de GitHub Actions repite la misma regla para evitar depender de hooks locales.
 
-Este control solo comprueba que exista algún cambio documental. No evalúa
-vigencia, exactitud, cobertura temática ni enlaces. La revisión de contenido e
+El control comprueba presencia documental y CI verifica los enlaces locales
+afectados, incluidos enlaces entrantes a destinos eliminados o renombrados. No
+evalúa vigencia, exactitud ni cobertura temática. La revisión de contenido e
 índices se realiza según la [regla de documentación viva](documentacion-viva.md);
 modificar un documento ajeno al cambio no satisface esa obligación.
 

@@ -1,5 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { login, failOnConsoleErrors } from "./support/auth.js";
+import { closeContext } from "./support/context.js";
+
+// The cycle consumes its fixture; another attempt needs a new database.
+test.describe.configure({ retries: 0 });
 
 test("dual bloquea capturista y permite aprobar a otra persona sin superadmin", async ({ page, browser }, testInfo) => {
     test.setTimeout(300_000);
@@ -14,6 +18,7 @@ test("dual bloquea capturista y permite aprobar a otra persona sin superadmin", 
     await expect(page.getByRole("button", { name: "Confirmar aprobación" })).toBeDisabled();
     await page.screenshot({ path: testInfo.outputPath("dual-capturista.png"), fullPage: true });
     const context = await browser.newContext({ baseURL: new URL(detalle).origin, locale: "es-MX" });
+    let originalError;
     try {
         const aprobador = await context.newPage();
         aprobador.setDefaultTimeout(15000);
@@ -155,15 +160,21 @@ test("dual bloquea capturista y permite aprobar a otra persona sin superadmin", 
         await expect(aprobador.getByText("Liquidado · QA", { exact: true })).toBeVisible();
         await expect(aprobador.getByRole("link", { name: "Registrar pago QA", exact: true })).toHaveCount(0);
         await aprobador.getByRole("link", { name: /^Liquidación .*-REC-\d+$/ }).click();
-        await aprobador.getByRole("button", { name: "Revertir último pago" }).click();
+        // The first reversal exercises pointer activation; this one exercises keyboard access.
+        // CI #394 stalled in Chromium's native scrollIntoView during the second pointer click.
+        await aprobador.getByRole("heading", { name: /^Recibo interno .*-REC-\d+$/ }).waitFor();
+        await aprobador.getByRole("button", { name: "Revertir último pago" }).press("Enter");
         await aprobador.getByLabel("Motivo del reverso", { exact: false }).fill("Reverso sintético de la liquidación E2E.");
         await aprobador.getByRole("checkbox").check();
         await aprobador.getByRole("button", { name: "Confirmar reverso QA" }).click();
         await aprobador.getByRole("link", { name: /^Volver al crédito/ }).click();
         await expect(aprobador.getByText("Activo · QA", { exact: true })).toBeVisible();
         assertApproverConsole();
+    } catch (error) {
+        originalError = error;
+        throw error;
     } finally {
-        await context.close();
+        await closeContext(context, originalError);
     }
     await page.getByRole("button", { name: "Actualizar información" }).click();
     await expect(page.getByRole("heading", { name: "Desembolsada · QA", exact: true })).toBeVisible();

@@ -17,7 +17,7 @@ use RuntimeException;
 /** Isolated browser fixture for the product origination policy (Entrega 4). */
 class E2ePoliticaOriginacionSeeder extends Seeder
 {
-    public const FIXTURE = 'storage/framework/testing/politica-originacion-e2e.json';
+    public const FIXTURE = 'framework/testing/politica-originacion-e2e.json';
 
     public function run(): void
     {
@@ -60,7 +60,7 @@ class E2ePoliticaOriginacionSeeder extends Seeder
             'fecha_estimada' => $hoy,
         ], $admin);
 
-        file_put_contents(base_path(self::FIXTURE), json_encode([
+        file_put_contents(storage_path(self::FIXTURE), json_encode([
             'heredado_v1' => $heredado->id, 'heredado_v2' => $v2->id, 'nuevo_v1' => $nuevo->id,
             'heredado_producto' => $heredado->producto_crediticio_id, 'nuevo_producto' => $nuevo->producto_crediticio_id,
             'solicitud' => $solicitud->id,

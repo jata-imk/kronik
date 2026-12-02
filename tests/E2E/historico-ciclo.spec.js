@@ -1,9 +1,10 @@
+import { fixturePath } from "./support/paths.js";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { login, failOnConsoleErrors } from "./support/auth.js";
 import { days, addDays, month, cash, oracle } from "./support/historico-oracle.js";
 
-const fixturesFile = new URL("../../storage/framework/testing/historico-e2e-fixtures.json", import.meta.url);
+const fixturesFile = fixturePath("historico-e2e-fixtures.json");
 
 test.describe.configure({ retries: 0 });
 
@@ -56,7 +57,12 @@ for (const policy of ["periodicos", "al_vencimiento"]) {
         await page.goto(`/solicitudes/create?cliente_id=${fixture.cliente}`, { waitUntil: "domcontentloaded" });
         await expect(page.getByLabel("Fecha estimada de desembolso", { exact: true })).toHaveValue(fixture.hoy);
         await page.getByLabel("Producto y versión", { exact: true }).click();
-        await page.getByRole("option", { name: new RegExp(`Bullet QA ${policy}`) }).click();
+        const productOption = page.getByRole("option", { name: new RegExp(`Bullet QA ${policy}`) });
+        await productOption.scrollIntoViewIfNeeded();
+        await expect(productOption).toBeInViewport();
+        await productOption.click();
+        await expect(page.getByRole("combobox", { name: "Producto y versión", exact: true })).toContainText(`Bullet QA ${policy}`);
+        await expect(page.getByRole("combobox", { name: "Periodicidad", exact: true })).toBeEnabled();
         await page.getByLabel("Monto solicitado (MXN)").pressSequentially("12000");
         await page.getByRole("combobox", { name: "Periodicidad", exact: true }).click();
         await page.getByRole("option", { name: "Mensual", exact: true }).click();

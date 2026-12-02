@@ -63,7 +63,7 @@ export default defineConfig({
     timeout: 90_000,
     expect: { timeout: 15_000 },
     retries: process.env.CI ? 1 : 0,
-    reporter: [["list"], ["html", { open: "never" }]],
+    reporter: [["list"], ...(process.env.PLAYWRIGHT_JSON_OUTPUT_NAME ? [["json"]] : []), ["html", { open: "never" }]],
     use: {
         baseURL,
         trace: "retain-on-failure",

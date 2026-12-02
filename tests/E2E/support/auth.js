@@ -1,4 +1,6 @@
 import { expect } from "@playwright/test";
+import { appendFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 export const users = {
     superAdmin: { email: "test@example.com", password: "password" },
@@ -52,7 +54,12 @@ export async function failOnConsoleErrors(page, { sandboxedHtml = false } = {}) 
     );
 
     const errors = [];
+    const record = entry => {
+        if (process.env.E2E_DIAGNOSTICS_DIR) appendFileSync(resolve(process.env.E2E_DIAGNOSTICS_DIR, "console.jsonl"),
+            JSON.stringify({ time: new Date().toISOString(), ...entry }) + "\n");
+    };
     page.on("console", (message) => {
+        record({ type: message.type(), text: message.text() });
         const externalResource = message.location().url;
         const isKnownExternalResource =
             externalResource.startsWith("https://fonts.bunny.net/") ||
@@ -63,7 +70,10 @@ export async function failOnConsoleErrors(page, { sandboxedHtml = false } = {}) 
             errors.push(message.text());
         }
     });
-    page.on("pageerror", (error) => errors.push(error.stack ?? error.message));
+    page.on("pageerror", (error) => {
+        record({ type: "pageerror", text: error.stack ?? error.message });
+        errors.push(error.stack ?? error.message);
+    });
 
     return () => expect(errors, "La consola del navegador contiene errores").toEqual([]);
 }

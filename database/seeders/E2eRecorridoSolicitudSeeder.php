@@ -21,7 +21,7 @@ use Tests\Support\BulletScenario;
 /** Isolated browser fixture with one synthetic request per stepper state (Entrega 5). */
 final class E2eRecorridoSolicitudSeeder extends Seeder
 {
-    public const FIXTURE = 'storage/framework/testing/recorrido-solicitud-e2e.json';
+    public const FIXTURE = 'framework/testing/recorrido-solicitud-e2e.json';
 
     public function run(): void
     {
@@ -97,7 +97,7 @@ final class E2eRecorridoSolicitudSeeder extends Seeder
         $fixtures['cancelada'] = $service->resolver($cancelada, ['accion' => 'cancelar', 'lock_version' => $cancelada->lock_version,
             'motivo' => 'El cliente desistió antes de firmar el contrato sintético.'], $operador)->id;
 
-        file_put_contents(base_path(self::FIXTURE), json_encode($fixtures, JSON_THROW_ON_ERROR));
+        file_put_contents(storage_path(self::FIXTURE), json_encode($fixtures, JSON_THROW_ON_ERROR));
     }
 
     private function usuario(User $admin, string $email, string $nombre, array $permisos): User

@@ -1,10 +1,11 @@
+import { fixturePath } from "./support/paths.js";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { failOnConsoleErrors, login } from "./support/auth.js";
 
 test.skip(process.env.E2E_RECORRIDO_SOLICITUD !== "true", "Requiere el fixture aislado del recorrido de solicitud.");
 
-const fixture = () => JSON.parse(readFileSync(new URL("../../storage/framework/testing/recorrido-solicitud-e2e.json", import.meta.url), "utf8"));
+const fixture = () => JSON.parse(readFileSync(fixturePath("recorrido-solicitud-e2e.json"), "utf8"));
 const operador = { email: "operador.recorrido@example.test", password: "password" };
 const lector = { email: "lector.recorrido@example.test", password: "password" };
 const recorrido = (page) => page.locator("nav.k-recorrido");
