@@ -96,7 +96,7 @@ En cualquier operación que cambie crédito, pagos, saldos, obligaciones o calen
 **Dependencias** · 07, 08. [Ítem de Notion](https://app.notion.com/p/42c61db7db7f81b59108fa63c0c5e449).
 
 - **Resultado, datos y alcance.** Añadir días de reserva a nuevas políticas inmutables. Preparar propuesta desde versión exacta con destinatario, plazo personalizable, comparación base/particulares y vista previa de oferta. No se asume compromiso durante la preparación.
-- **Compatibilidad, pruebas y aceptación.** Conservar hash y contenido de políticas antiguas. Probar política reemplazada, falta de plazo y personalización de ambas duraciones. Sin configuración suficiente se conserva la simulación informativa.
+- **Compatibilidad, pruebas y aceptación.** Conservar hash y contenido de políticas antiguas. Probar política reemplazada, falta de plazo y personalización de ambas duraciones. Probar una versión con política de reserva pero fiscalidad insuficiente para la tabla contractual: el mismo escenario admite PDF informativo y bloquea la emisión de una oferta. La vista previa indica qué fechas dependen del día de emisión o envío.
 - **Auditoría, documentación e integración.** Auditar política y propuesta persistida. Documentar administración y textos. Integrar cuando se muestren destinatario, diferencias y límites de fecha concretos.
 
 ### 11. Oferta PF, ejercicio y crédito
@@ -104,7 +104,7 @@ En cualquier operación que cambie crédito, pagos, saldos, obligaciones o calen
 **Dependencias** · 05, 08, 09, 10. [Ítem de Notion](https://app.notion.com/p/42c61db7db7f813ab024da6b5baf40e6).
 
 - **Resultado, datos y alcance.** Autorizar y emitir toda oferta explícitamente, incluso valores estándar y autorización propia facultada. Crear borrador desde la emisión y ejercer al enviar a revisión. Cubrir renovación, retiro ordinario, devolución, rechazo, cancelación y cambio de fecha.
-- **Compatibilidad, pruebas y aceptación.** Probar último día y día siguiente, dos envíos, reserva agotada, reenvío sin extensión y versión retirada. Probar cambio de fecha después de firma con nueva tabla y paquete. Mantener validaciones de riesgo actuales y notificaciones del recorrido. Completar PF desde PDF hasta desembolso y operación.
+- **Compatibilidad, pruebas y aceptación.** Probar último día y día siguiente, dos envíos, reserva agotada, reenvío sin extensión y versión retirada. Autorizar antes de medianoche y emitir al día siguiente en la zona de Empresa: comparar fecha de emisión y vencimiento persistidos con el PDF y el control al enviar. En una previa de envío que cruza medianoche, la reserva empieza en la fecha del primer envío válido. Probar cambio de fecha después de firma con nueva tabla y paquete. Mantener validaciones de riesgo actuales y notificaciones del recorrido. Completar PF desde PDF hasta desembolso y operación.
 - **Auditoría, documentación e integración.** Auditar autorización, emisión, ejercicio, sustitución y cierre con antecedente. Documentar el compromiso y las causas de interrupción. Antes de activar, distinguir con negocio retiro ordinario y suspensión expresa.
 
 ### 12. Oferta y crédito PM por política manual
