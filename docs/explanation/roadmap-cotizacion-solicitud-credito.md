@@ -59,7 +59,7 @@ En cualquier operación que cambie crédito, pagos, saldos, obligaciones o calen
 - **Compatibilidad, pruebas y aceptación.** Probar doble clic, concurrencia, fallo entre conversión y alta, acceso por ID y solicitud anterior. Validar datos en servidor y mostrar faltantes. Rechazo y cancelación preservan categoría e historial. Las etapas PM dependen de su matriz.
 - **Auditoría, documentación e integración.** Emitir una conversión y reutilizar el evento de solicitud creada. Actualizar contratos de clientes y originación. Integrar cuando todos los consumidores del borrador toleren el expediente pendiente.
 - **Caso entre sucursales.** Crear el borrador mínimo en una sucursal activa autorizada reutilizando una identidad vinculada desde otra. Completar expediente, cambiar de sucursal y verificar propiedad original, contexto de auditoría y permisos de la solicitud.
-- **Pertenencia del expediente.** Intentar vincular un expediente de otra persona y repetir el cruce al enviar una solicitud. Verificar rechazo en servidor y ausencia de revisión nueva o ejercicio de oferta.
+- **Pertenencia del expediente.** Intentar vincular un expediente de otra persona y repetir el cruce al enviar una solicitud. Verificar rechazo en servidor, borrador intacto y ausencia de revisión nueva.
 
 ### 06. Participantes por operación
 
@@ -110,6 +110,7 @@ En cualquier operación que cambie crédito, pagos, saldos, obligaciones o calen
 - **Auditoría, documentación e integración.** Auditar autorización, emisión, ejercicio, sustitución y cierre con antecedente. Documentar el compromiso y las causas de interrupción. Antes de activar, distinguir con negocio retiro ordinario y suspensión expresa.
 - **Integridad de la autorización.** Intentar emitir tras cambiar destinatario u opcionales aun conservando las mismas tasas e importes. Exigir que la nueva revisión tenga su propia autorización y verificar que la emisión referencia la revisión exacta autorizada.
 - **Reintentos y formalización.** Dos emisiones concurrentes de la misma revisión y un reintento al día siguiente recuperan un único folio y vencimiento. Cambiar fecha con paquete generado pendiente de firma, conservarlo como histórico y probar que solo el paquete de la nueva resolución admite firma y desembolso.
+- **Ejercicio con expediente ajeno.** Repetir la prueba de pertenencia del incremento 05 con una oferta válida vinculada al borrador. Verificar rechazo sin ejercicio, sin reserva y sin crear revisión de solicitud.
 
 ### 12. Oferta y crédito PM por política manual
 
