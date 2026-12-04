@@ -15,7 +15,9 @@
 | Decisiones | Aprobados el recorrido PF/PM, identidad reutilizable, conversión al borrador, plazos separados, negociación sin bandas y autorización explícita. El ADR contiene la matriz y responsables por incremento de las decisiones aún abiertas. |
 | Implementación | Documentación de arquitectura y seguimiento. Los incrementos funcionales 02–13 siguen por iniciar. |
 | Evidencia | Contraste de las fuentes de la rama funcional, cuatro casos de diseño del ADR y trece ítems vinculados con el proyecto Kronik. Los resultados funcionales se probarán en sus propias PR. |
-| PR, revisión e integración | Se registran al publicar y revisar esta entrega. |
+| PR y commits | [PR #117](https://github.com/jata-imk/kronik/pull/117), diseño en `b338750`. El registro de la PR conserva el head revisado y el SHA de integración. |
+| Comprobaciones documentales | Se verificaron los 159 destinos locales de los seis documentos, los 13 ítems de Notion, UTF-8/LF de los documentos nuevos y cobertura temática. `git diff --cached --check` limpio. |
+| Revisión e integración | En revisión antes del merge. Consultar la [evidencia de la PR #117](https://github.com/jata-imk/kronik/pull/117) y el ítem 01 para el resultado. |
 | Datos y auditoría | Entrega documental. Sin migraciones, seeders, variables, cambios de aplicación ni eventos nuevos. |
 | Despliegue y QA | No aplica despliegue funcional a 01. Sin ejecución de migración, consulta al sandbox o desembolso atribuible a la iniciativa. |
 
