@@ -26,7 +26,10 @@ explícito y los transportes. La consulta interna de clientes devuelve solo nomb
 e identificador de clientes gestionables en la sucursal; no registra actividad.
 La matriz justifica la ausencia de eventos nuevos y conserva los existentes.
 
-Punto de continuación solicitado por José para retomar desde casa. Código
+PR en borrador: [#118](https://github.com/jata-imk/kronik/pull/118), base
+`feat/comunicaciones-notificaciones`. Código funcional en `46205f5`; commits
+posteriores de traspaso solo documentales. Punto de continuación solicitado
+por José para retomar desde casa. Código
 implementado; entrega técnica y aceptación todavía abiertas. Suite frontend
 completa: **319 pruebas / 90 archivos aprobados**, antes del último ajuste de
 filtros. Regresión posterior de Index: **16 pruebas aprobadas**, incluye cuatro
@@ -54,6 +57,21 @@ antes de integrar. Siguiente: verificar build y suite backend, repetir frontend/
 del contenido final, revisar visualmente móvil tras estos ajustes, repetir
 `/review medium` contra la base `b4de52a` y comprobar CI del HEAD publicado.
 La PR debe permanecer en borrador hasta cerrar esa evidencia. No integrar.
+
+La revisión estática medium posterior contra `b4de52a`, contenido funcional
+`46205f5`, terminó con **P2 pendiente**: en `ConsentPanel.vue`, si el selector
+parte de cliente A, se elige B y guardar devuelve validación, el nuevo objeto
+`client` puede volver a mostrar A mientras `form.cliente_id` conserva B.
+**Primer paso al retomar:** mantener sincronizados selección visible e ID en
+respuestas de validación, añadir regresión A→B→error y repetir revisión. No
+registrar consentimientos operativos hasta resolverlo. No se ha corregido este
+hallazgo en el punto de continuación.
+
+Para retomar en otro equipo: `git fetch origin` y
+`git switch --track origin/feat/comunicaciones-experiencia-primevue` en un
+checkout limpio, o crear un worktree separado desde esa referencia si existen
+cambios locales. Leer esta nota y la PR antes de continuar. Instalar dependencias
+en ese checkout; no copiar `.env` ni usar BD operativas para las pruebas.
 
 José realizará la prueba de uso **después de la entrega**, conforme a lo acordado.
 El [guion](../how-to/validar-comunicaciones-unificadas.md) permite registrar ayuda
