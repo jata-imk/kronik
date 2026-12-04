@@ -16,6 +16,8 @@ sus documentos específicos.
 
 ## Decisiones
 
+- [Roadmap de cotización a crédito PF y PM](../explanation/roadmap-cotizacion-solicitud-credito.md), [ADR 0054 de identidad y condiciones](../explanation/adr-0054-identidad-ofertas-condiciones.md) y [siguiente sesión](../agent-notes/cotizacion-solicitud-credito.md).
+
 - [ADR 0010: originación por revisiones](../explanation/adr-0010-originacion-integrada.md).
 - [ADR 0014: políticas y aprobación](../explanation/adr-0014-politicas-y-aprobacion-originacion.md).
 - [ADR 0049: política dentro del producto, perfiles y herencia](../explanation/adr-0049-politica-originacion-en-producto.md).

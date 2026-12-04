@@ -1,0 +1,26 @@
+# Cotización a crédito · Agent Note transversal
+
+## Referencias
+
+- [Roadmap de 13 incrementos](../explanation/roadmap-cotizacion-solicitud-credito.md) y [ADR 0054 de identidad y condiciones particulares](../explanation/adr-0054-identidad-ofertas-condiciones.md).
+- [Checklist de Notion](https://app.notion.com/p/3fe61db7db7f8103a39dc48d310b981f) · [Entrega documental 01](https://app.notion.com/p/42c61db7db7f81c3a49deba4c185c614) · [Identidad y migración 02](https://app.notion.com/p/42c61db7db7f8175a326ff5ccab3523e).
+- Rama funcional y destino de integración: `feat/comunicaciones-notificaciones`. Rama del incremento 01: `docs/roadmap-cotizacion-credito`.
+- Base funcional para el barrido acumulado y base de 01: `b4de52ab6206858c203a6b58ec0bacecd4164bd9`. Usar el remoto actualizado al iniciar cada incremento.
+
+## Traspaso del incremento 01 · 03/12/2026
+
+| Campo | Registro |
+| --- | --- |
+| Objetivo | Dejar diseño verificable, decisiones y puntos de entrada compartidos para las siguientes sesiones. |
+| Decisiones | Aprobados el recorrido PF/PM, identidad reutilizable, conversión al borrador, plazos separados, negociación sin bandas y autorización explícita. El ADR contiene la matriz y responsables por incremento de las decisiones aún abiertas. |
+| Implementación | Documentación de arquitectura y seguimiento. Los incrementos funcionales 02–13 siguen por iniciar. |
+| Evidencia | Contraste de las fuentes de la rama funcional, cuatro casos de diseño del ADR y trece ítems vinculados con el proyecto Kronik. Los resultados funcionales se probarán en sus propias PR. |
+| PR, revisión e integración | Se registran al publicar y revisar esta entrega. |
+| Datos y auditoría | Entrega documental. Sin migraciones, seeders, variables, cambios de aplicación ni eventos nuevos. |
+| Despliegue y QA | No aplica despliegue funcional a 01. Sin ejecución de migración, consulta al sandbox o desembolso atribuible a la iniciativa. |
+
+## Siguiente sesión
+
+Después del merge de 01, abrir el ítem 02, comprobar el SHA remoto de la base funcional y crear la rama de identidad desde él. Inventariar por clave las referencias de cliente, propietario, vínculos y evidencias que se van a conciliar antes del relleno. La primera sesión de implementación se limita al incremento 02.
+
+Al terminar cada incremento registrar aquí fecha, decisiones, rama, SHA base, commits, PR y merge, migraciones/configuración, pruebas y entorno, revisión medium y resolución de hallazgos, estado de despliegue y QA, pendientes y una sola acción siguiente. Actualizar también el ítem de Notion y la casilla de integración. Al finalizar el 13 ejecutar y registrar el barrido acumulado descrito en el roadmap.
