@@ -1,55 +1,255 @@
 import { test, expect } from "@playwright/test";
 import { createNotification } from "./support/notifications.js";
 import { failOnConsoleErrors, login } from "./support/auth.js";
+import { selectPrime } from "./support/prime-select.js";
 
-test("el operador configura reglas de comunicaciones sin activar tráfico externo", async ({ page }) => {
+test("el historial usa calendario en español y conserva la fecha civil al filtrar", async ({
+    page,
+}) => {
+    const assertConsole = await failOnConsoleErrors(page);
+    await login(page);
+    await page.goto("/comunicaciones?tab=history");
+    const client = page.getByLabel("Número de cliente", { exact: true });
+    const credit = page.getByLabel("Número de crédito", { exact: true });
+    await expect(client).toHaveValue("");
+    await expect(credit).toHaveValue("");
+    await client.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(client).toHaveValue("");
+    await expect(credit).toHaveValue("");
+    await page.getByLabel("Desde", { exact: true }).click();
+    await expect(
+        page.getByRole("button", { name: "Hoy", exact: true }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Hoy", exact: true }).click();
+    const expected = await page.evaluate(() => {
+        const day = new Date();
+        return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+    });
+    await page
+        .getByRole("button", { name: "Filtrar historial", exact: true })
+        .click();
+    await expect(page).toHaveURL(new RegExp(`from=${expected}`));
+    await expect(page).not.toHaveURL(/T\d{2}%3A/);
+    expect(new URL(page.url()).searchParams.get("cliente_id")).toBeNull();
+    expect(new URL(page.url()).searchParams.get("credito_id")).toBeNull();
+    assertConsole();
+});
+
+test("el operador prepara canales y reglas sin activar tráfico externo", async ({
+    page,
+}) => {
     const assertConsole = await failOnConsoleErrors(page);
     await login(page);
     const key = "regla-correo-" + Date.now();
     await createNotification(page, { key, channel: "email" });
-    await page.goto("/comunicaciones");
-    await expect(page.getByRole("heading", { name: "Comunicaciones", exact: true })).toBeVisible();
-    await expect(page.getByRole("status")).toContainText("Los envíos externos están desactivados");
-    await expect(page.getByRole("heading", { name: "Correo" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "SMS" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "WhatsApp" })).toBeVisible();
-    await page.getByRole("combobox", { name: "Canal", exact: true }).selectOption("sms");
-    await expect(page.getByTestId("sms-environment")).toContainText("se configuran en el entorno");
+    await page.getByRole("tab", { name: "Canales", exact: true }).click();
+    await expect(
+        page.getByRole("heading", { name: "Comunicaciones", exact: true }),
+    ).toBeVisible();
+    await expect(
+        page.getByText(/Los envíos externos están desactivados/),
+    ).toBeVisible();
+    await page
+        .getByRole("button", { name: /SMS Preparación pendiente/ })
+        .click();
+    await expect(
+        page.getByRole("heading", { name: "SMS", exact: true }),
+    ).toBeVisible();
+    await expect(
+        page.getByText("El canal está desactivado para este equipo."),
+    ).toBeVisible();
+    await page
+        .getByRole("button", { name: "Configurar canal", exact: true })
+        .click();
+    await expect(page.getByTestId("sms-environment")).toContainText(
+        "responsable técnico",
+    );
     await expect(page.locator("textarea")).toHaveCount(0);
-    await expect(page.getByText("Los envíos SMS están desactivados en este entorno.", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Comprobar conexión técnica" })).toBeDisabled();
-    await page.getByRole("combobox", { name: "Elegibilidad", exact: true }).selectOption("testing");
-    await page.getByRole("button", { name: "Guardar canal" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Canal actualizado." })).toBeVisible();
-    await expect(page.getByTestId("sms-environment")).toBeVisible();
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: "test-results/communications-desktop.png", fullPage: true });
-
-    await page.getByRole("button", { name: "Reglas y plantillas" }).click();
-    await expect(page.getByText("Eventos iniciales: pago recibido")).toBeVisible();
-    await page.getByRole("combobox", { name: "Plantilla global" }).selectOption({ label: "QA " + key + " · V1" });
-    await page.getByRole("button", { name: "Guardar regla" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Regla y plantilla actualizadas" })).toBeVisible();
-    await page.getByRole("button", { name: "Historial" }).click();
-    await expect(page.getByText("Aún no hay envíos en este contexto.")).toBeVisible();
+    await selectPrime(page, "Aprobación de uso", "En preparación para pruebas");
+    await page
+        .getByRole("button", { name: "Guardar canal", exact: true })
+        .click();
+    await expect(
+        page.getByText("Canal actualizado.", { exact: true }),
+    ).toBeVisible();
+    await expect(
+        page.getByRole("button", { name: "Guardar canal", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+        page.getByText("El canal está desactivado para este equipo."),
+    ).toBeVisible();
+    await page.getByRole("tab", { name: "Reglas", exact: true }).click();
+    await expect(
+        page.getByRole("heading", {
+            name: "Cuándo enviar un aviso",
+            exact: true,
+        }),
+    ).toBeVisible();
+    await page
+        .getByRole("button", {
+            name: /Preparar regla|Configurar regla/,
+            exact: true,
+        })
+        .click();
+    await selectPrime(page, "Plantilla compartida", "QA " + key + " · V1");
+    await page
+        .getByRole("button", { name: "Guardar regla", exact: true })
+        .click();
+    await expect(
+        page.getByText("Regla y plantilla actualizadas.", { exact: true }),
+    ).toBeVisible();
+    await expect(
+        page.getByText("Esta regla está guardada y desactivada.", {
+            exact: true,
+        }),
+    ).toBeVisible();
+    await page.getByRole("tab", { name: "Historial", exact: true }).click();
+    await expect(
+        page
+            .getByText("Aún no hay envíos en este contexto.")
+            .filter({ visible: true }),
+    ).toBeVisible();
     assertConsole();
 });
 
-test("la pantalla de comunicaciones cabe en un móvil y conserva sus cuatro secciones", async ({ page }) => {
+test("las seis pestañas caben en móvil claro y oscuro y Pruebas no ofrece enviar SMS", async ({
+    page,
+}, testInfo) => {
     const assertConsole = await failOnConsoleErrors(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await login(page);
     await page.goto("/comunicaciones");
-    for (const name of ["Canales", "Reglas y plantillas", "Consentimientos", "Historial"]) {
-        await page.getByRole("button", { name }).click();
-        await expect(page.getByRole("heading", { name: "Comunicaciones", exact: true })).toBeVisible();
-        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    for (const dark of [false, true]) {
+        await page.evaluate(
+            (value) =>
+                document.documentElement.classList.toggle("app-dark", value),
+            dark,
+        );
+        for (const name of [
+            "Canales",
+            "Plantillas",
+            "Reglas",
+            "Consentimientos",
+            "Historial",
+            "Pruebas",
+        ]) {
+            await page.getByRole("tab", { name, exact: true }).click();
+            await expect(
+                page.getByRole("heading", {
+                    name: "Comunicaciones",
+                    exact: true,
+                }),
+            ).toBeVisible();
+            await expect
+                .poll(() =>
+                    page.evaluate(
+                        () =>
+                            document.documentElement.scrollWidth <= innerWidth,
+                    ),
+                )
+                .toBe(true);
+            await expect(
+                page.getByRole("tab", { name, exact: true }),
+            ).toHaveAttribute("aria-selected", "true");
+        }
+        await selectPrime(page, "Canal de prueba", "SMS");
+        await expect(
+            page.getByText("Todavía no disponible", { exact: true }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole("button", { name: /Enviar prueba/ }),
+        ).toHaveCount(0);
+        await expect(
+            page.getByRole("button", { name: "Comprobar conexión técnica" }),
+        ).toBeDisabled();
+        const path = testInfo.outputPath(
+            `pruebas-mobile-${dark ? "dark" : "light"}.png`,
+        );
+        await page.screenshot({ path, fullPage: true });
+        await testInfo.attach(`Pruebas móvil ${dark ? "oscuro" : "claro"}`, {
+            path,
+            contentType: "image/png",
+        });
     }
-    await page.getByRole("button", { name: "Canales", exact: true }).click();
-    await page.getByRole("combobox", { name: "Canal", exact: true }).selectOption("sms");
-    await expect(page.getByTestId("sms-environment")).toBeVisible();
-    await expect(page.locator("textarea")).toHaveCount(0);
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({ path: "test-results/communications-mobile.png", fullPage: true });
+    assertConsole();
+});
+
+test("cancelar un cambio de pestaña conserva selección y captura, también con teclado", async ({
+    page,
+}) => {
+    const assertConsole = await failOnConsoleErrors(page);
+    await login(page);
+    await page.goto("/comunicaciones");
+    await page
+        .getByRole("button", { name: "Configurar canal", exact: true })
+        .click();
+    await page
+        .getByLabel("Referencia de aprobación", { exact: true })
+        .fill("Captura pendiente de revisión");
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await page.getByRole("tab", { name: "Reglas", exact: true }).click();
+    await expect(
+        page.getByRole("tab", { name: "Canales", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(
+        page.getByLabel("Referencia de aprobación", { exact: true }),
+    ).toHaveValue("Captura pendiente de revisión");
+    await page.getByRole("tab", { name: "Canales", exact: true }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(
+        page.getByRole("tab", { name: "Plantillas", exact: true }),
+    ).toBeFocused();
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/comunicaciones\/notificaciones$/);
+    await expect(
+        page.getByRole("tab", { name: "Plantillas", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
+    assertConsole();
+});
+
+test("cada lector descubre solo sus secciones sin controles de escritura", async ({
+    page,
+}) => {
+    const assertConsole = await failOnConsoleErrors(page);
+    await login(page, {
+        email: "plantillas.lectura@example.test",
+        password: "password",
+    });
+    await expect(
+        page
+            .locator(".layout-sidebar")
+            .getByRole("link", { name: "Comunicaciones", exact: true }),
+    ).toHaveCount(1);
+    await page
+        .locator(".layout-sidebar")
+        .getByRole("link", { name: "Comunicaciones", exact: true })
+        .click();
+    await expect(page).toHaveURL(/\/comunicaciones\/notificaciones$/);
+    await expect(page.getByRole("tab")).toHaveCount(1);
+    await expect(
+        page.getByRole("tab", { name: "Plantillas", exact: true }),
+    ).toBeVisible();
+    await expect(
+        page.getByRole("button", { name: "Nueva plantilla", exact: true }),
+    ).toHaveCount(0);
+    await page.context().clearCookies();
+    await login(page, {
+        email: "comunicaciones.lectura@example.test",
+        password: "password",
+    });
+    await page.goto("/comunicaciones");
+    await expect(
+        page.getByRole("tab", { name: "Plantillas", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+        page.getByRole("button", { name: "Configurar canal", exact: true }),
+    ).toHaveCount(0);
+    await page.getByRole("tab", { name: "Pruebas", exact: true }).click();
+    await expect(
+        page.getByRole("button", { name: /Enviar prueba/ }),
+    ).toHaveCount(0);
     assertConsole();
 });

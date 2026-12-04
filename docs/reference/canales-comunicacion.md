@@ -12,6 +12,47 @@ La [nota original de producto](comunicaciones-por-canales-envios-y-seguimiento.m
 
 ## Propiedad, consentimiento y permisos
 
+La navegación principal ofrece una sola entrada **Comunicaciones** con pestañas
+Canales, Plantillas, Reglas, Consentimientos, Historial y Pruebas. Plantillas
+conserva su ruta y lectura independientes: quien solo puede consultar ese
+catálogo abre su pestaña, sin recibir operación del equipo. La campana y la
+bandeja interna mantienen su función.
+
+`channelStates` es una explicación de lectura calculada por
+`CommunicationChannelStatusService`, sin persistencia ni HTTP. Expone presencia
+de configuración, aprobación, habilitación del equipo, permiso del entorno,
+última comprobación exitosa y todas las causas pendientes. Una comprobación
+ausente no se añade como nueva barrera de negocio; una fecha anterior tampoco
+acredita conexión permanente. El servicio no sustituye al orquestador.
+Configurar, habilitar un canal, guardar/activar una regla y probar son acciones
+distintas; no se añaden activaciones implícitas.
+
+La consulta reutiliza campos protegidos contra escritura. Una recarga parcial
+actualiza capacidades. `dataContext` identifica el conjunto leído: si equipo o
+sucursal no coincide con el contexto compartido, se ocultan los datos anteriores
+mientras se actualiza la página. Se cancelan peticiones y descartan respuestas o
+confirmaciones anteriores, incluso al volver al contexto inicial.
+
+Pruebas conserva el envío técnico de correo y las consultas de conexión SMS/Meta.
+El envío de prueba SMS desde la interfaz sigue **no disponible**, pendiente de
+su tarea propia. El rediseño no abre barreras ni modifica transportes. Meta
+conserva su formulario técnico existente en una sección avanzada y sus secretos
+cifrados por equipo; no se añaden formularios de secretos ni Integraciones.
+
+### Búsqueda de clientes para consentimiento
+
+`GET /comunicaciones/clientes-autorizados?buscar=...` es una consulta interna,
+fuera del catálogo de destinos navegables. Exige lectura y gestión de
+Comunicaciones; devuelve hasta veinte opciones `{id, label}` de la sucursal
+actual que pasan la política de actualización del cliente. No devuelve contactos,
+documentos ni evidencias; usa `private, no-store` y no crea actividad.
+`consentClient` resuelve la selección directa con igual autorización.
+Registrar exige la capacidad derivada `canGrantConsent`; cada fila expone
+`can_revoke` según autorización actual del cliente. El backend vuelve a
+comprobarla al conceder o revocar.
+
+### Contexto y consentimiento
+
 Los créditos nuevos conservan `team_id` del desembolso. La migración recupera créditos históricos solo cuando la auditoría `credito.disbursed` identifica un único equipo. Los créditos ambiguos mantienen `team_id=null` y no pueden generar envíos externos. `communication_events` copia ese contexto estable. El operador debe tener permisos `read comunicaciones`, `manage comunicaciones` o `send test comunicaciones` en el equipo activo según la acción. Las vistas filtran además por la sucursal activa. El equipo del crédito fija el contexto original del aviso. Una instalación representa una financiera; sus equipos son departamentos o contextos de autorización.
 
 `communication_consents` guarda cliente, equipo, canal, finalidad (`operational` o `preventive`), fecha, origen, referencia a evidencia protegida y hash del contacto autorizado. Registrar consentimiento exige permiso de gestión y edición del cliente en su sucursal. La evidencia permanece en su repositorio protegido y no se copia a esta tabla; el operador registra una referencia verificable. La baja revoca autorizaciones y cancela salidas preparadas. Cambiar correo o teléfono invalida el hash. Nunca se utilizan referencias ni terceros.

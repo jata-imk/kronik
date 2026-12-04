@@ -24,7 +24,7 @@ return [
         'creditos.pagos.create' => 'Registrar pago QA', 'creditos.anticipos.create' => 'Anticipo o liquidación QA',
         'creditos.pagos.show' => 'Recibo de pago',
     ]],
-    'plantillas-notificaciones' => ['Notificaciones', ['notificaciones.index' => 'Plantillas globales de SMS y correo']],
+    'plantillas-notificaciones' => ['Plantillas de comunicaciones', ['notificaciones.index' => 'Plantillas globales de SMS y correo']],
     'comunicaciones' => ['Comunicaciones', ['comunicaciones.index' => 'Canales, reglas y envíos']],
     'productos-crediticios' => ['Productos crediticios', [
         'productos-crediticios.index' => 'Productos y simulador', 'originacion-politicas.show' => 'Política de originación',

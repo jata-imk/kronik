@@ -32,6 +32,25 @@ class E2eSeeder extends Seeder
         // Explicit activation belongs to the isolated navigation fixture, not the base catalogue.
         $this->call(ClienteAccesosMenubarSeeder::class);
 
+        $admin = User::where('email', 'test@example.com')->firstOrFail();
+        $previousTeam = getPermissionsTeamId();
+        try {
+            setPermissionsTeamId($admin->current_team_id);
+            foreach ([
+                'comunicaciones.lectura@example.test' => ['read comunicaciones'],
+                'plantillas.lectura@example.test' => ['read plantillas-notificaciones'],
+            ] as $email => $permissions) {
+                $reader = User::factory()->create(['email' => $email, 'name' => 'Consulta Comunicaciones E2E',
+                    'password' => 'password', 'current_team_id' => $admin->current_team_id,
+                    'current_sucursal_id' => $admin->current_sucursal_id, 'sucursal_principal_id' => $admin->current_sucursal_id]);
+                $reader->teams()->attach($admin->current_team_id);
+                $reader->sucursales()->attach($admin->current_sucursal_id);
+                $reader->givePermissionTo($permissions);
+            }
+        } finally {
+            setPermissionsTeamId($previousTeam);
+        }
+
         DB::transaction(function (): void {
             $admin = User::where('email', 'test@example.com')->firstOrFail();
             foreach ([

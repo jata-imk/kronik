@@ -2,6 +2,17 @@
 
 ## Estado y contrato
 
+Rediseño de Comunicaciones (04/12/2026): las pestañas, estados explicativos y
+la búsqueda autorizada de clientes son consultas sin escritura, sin HTTP a
+proveedores ni eventos auditables adicionales. Configurar/habilitar canales,
+guardar/activar reglas, consentimientos, pruebas y versiones conservan sus
+eventos y emisores existentes, con actor y contexto original. No se registran
+doblemente acciones por mostrarlas en una pestaña nueva. La búsqueda devuelve
+solo nombre e identificador, sin registrar términos, contactos ni evidencias.
+`CommunicationExperienceTest` cubre consulta sin actividad, privacidad y permisos;
+las suites de gestión, plantillas, transportes y concurrencia conservan sus
+regresiones de emisión y rollback. La Agent Note identifica la evidencia por commit.
+
 Incremento de días de gracia de Empresa (10/11/2026): conserva `empresa.updated`
 y `producto_crediticio.*`; prellenar no es una acción auditable nueva.
 `ProductoDiasGraciaTest` verifica persistencia única, actor/contexto y preservación

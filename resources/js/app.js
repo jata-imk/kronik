@@ -6,6 +6,7 @@ import { ZiggyVue } from "../../vendor/tightenco/ziggy";
 
 import { KronikPreset } from "./theme/kronik";
 import PrimeVue from "primevue/config";
+import { primeVueLocale } from "./Utils/primeVueLocale";
 import Select from "primevue/select";
 import { guardPrimeVueSelectOverlay } from "./Utils/primeVueSelectOverlay";
 import AnimateOnScroll from "primevue/animateonscroll";
@@ -39,6 +40,7 @@ createInertiaApp({
             .use(plugin)
             .use(ZiggyVue)
             .use(PrimeVue, {
+                locale: primeVueLocale,
                 theme: {
                     preset: KronikPreset,
                     options: {

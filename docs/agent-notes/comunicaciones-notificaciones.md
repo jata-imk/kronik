@@ -1,5 +1,117 @@
 # Comunicaciones y notificaciones
 
+## Rediseño unificado — implementación, 04/12/2026
+
+Tarea: [experiencia unificada con PrimeVue](https://app.notion.com/p/42c61db7db7f815c8184cdbad0c3bba6).
+Rama `feat/comunicaciones-experiencia-primevue`, worktree nuevo
+`storage/framework/testing/comunicaciones-ux-worktree`, base local/remota
+verificada `b4de52ab6206858c203a6b58ec0bacecd4164bd9`. El worktree antiguo sigue
+en `c79e2ff`; no se reutiliza. No se incorpora main ni la rama WhatsApp separada.
+Los ocho documentos modificados y todos los archivos sin seguimiento del
+checkout original se conservan. Se copiaron al worktree solo los cuatro
+documentos de Comunicaciones pertinentes, preservando su evidencia previa.
+
+`frontend-design` instalada desde `anthropics/skills` y aplicada con prioridad
+del tema Kronik, Inter y PrimeVue. Investigación y capturas públicas de
+respond.io, Front, Notion y Geist mediante Playwright MCP. La
+[propuesta inicial](../explanation/comunicaciones-experiencia-unificada.md)
+incluye escritorio/móvil y claro/oscuro, antes de extender los demás paneles.
+Su revisión llevó a plegar la configuración consultable.
+
+Implementadas las seis pestañas, entrada única según lectura, consulta y edición
+explícitas, causas de bloqueo, acciones separadas, capacidades por cliente,
+búsqueda de consentimientos por nombre y detalle progresivo. Se conservan rutas,
+permisos, alcance global de versiones y operación contextual, campana, HTML/PDF
+explícito y los transportes. La consulta interna de clientes devuelve solo nombre
+e identificador de clientes gestionables en la sucursal; no registra actividad.
+La matriz justifica la ausencia de eventos nuevos y conserva los existentes.
+
+Punto de continuación solicitado por José para retomar desde casa. Código
+implementado; entrega técnica y aceptación todavía abiertas. Suite frontend
+completa: **319 pruebas / 90 archivos aprobados**, antes del último ajuste de
+filtros. Regresión posterior de Index: **16 pruebas aprobadas**, incluye cuatro
+casos nuevos de filtros numéricos. Backend focal inicial: 62 casos / 839
+aserciones, sin fallos de aserción; avisos por ausencia de `.env` en el worktree,
+sin crear ni modificar ese archivo. Build completo aprobado antes del ajuste final.
+
+E2E aislados: una pasada completa anterior aprobó 10 escenarios. La última,
+con calendario español, terminó en **10 aprobados / 1 fallido**: el PDF del
+editor documental no abrió la previsualización en 40 s. Log de Laravel mostró
+el límite de ejecución PHP de 30 s durante Symfony Process; diagnóstico final
+pendiente, sin debilitar la prueba. Las trazas/capturas/vídeos y logs siguen
+locales en `test-results-comunicaciones-release/` y `storage/framework/testing/`;
+no viajan con Git. Los E2E son reproducibles con BD SQLite nueva y barreras
+cerradas. No ejecutar dos procesos de pruebas PHP en este checkout.
+
+`/review medium` detectó P2: los InputNumber vacíos podían convertirse en 1 al
+recorrerlos con Tab. Corregido inicializando número/null; regresión unitaria
+aprobada y E2E de teclado añadido, pendiente repetir con el nuevo build.
+También se ajustó el ancho del AutoComplete para el formulario de 320 px.
+Siguiente: verificar build y suite backend del pre-push, repetir frontend/E2E
+del contenido final, revisar visualmente móvil tras estos ajustes, repetir
+`/review medium` contra la base `b4de52a` y comprobar CI del HEAD publicado.
+La PR debe permanecer en borrador hasta cerrar esa evidencia. No integrar.
+
+José realizará la prueba de uso **después de la entrega**, conforme a lo acordado.
+El [guion](../how-to/validar-comunicaciones-unificadas.md) permite registrar ayuda
+necesitada y escenarios. No atribuir validación humana a automatización.
+El envío de prueba SMS sigue pendiente de la segunda tarea. Sin envíos reales,
+compras, `.env`, limpieza operativa, despliegue ni acceso a VPS. Barreras cerradas.
+
+## Tareas autorizadas y creadas — 04/12/2026
+
+José autoriza las dos tareas y ampliar la unificación con una mejora de diseño.
+Público sin conocimientos técnicos: sencillez y consistencia de uso como iOS,
+dirección visual sobria inspirada en Notion/Vercel y componentes PrimeVue del
+proyecto. Es un principio transversal para Kronik; el trabajo creado se acota
+a Comunicaciones, sin rediseñar todos los módulos en esta entrega.
+
+- [Experiencia unificada y rediseño con PrimeVue](https://app.notion.com/p/42c61db7db7f815c8184cdbad0c3bba6):
+  una entrada con pestañas, propuesta móvil/escritorio revisable, configuración
+  guiada, causas de bloqueo y siguiente acción, alcance global/equipo y permisos
+  conservados. Referencias consultadas: respond.io (conexión por canal), Front
+  (configuración/reglas/plantillas), Notion (preparación frente a permiso) y
+  Vercel Geist (consistencia visual). Criterios para validar con persona nueva.
+- [Pruebas SMS simuladas y reales desde la interfaz](https://app.notion.com/p/42c61db7db7f81939c5cf58279e2c435):
+  destino autorizado, límites, confirmación explícita, auditoría y resultados
+  comprensibles. Definir modo de prueba sin abrir automatizaciones ni saltar
+  barreras silenciosamente; recepción manual separada de aceptación del proveedor.
+  Los acuses externos autenticados de I2 siguen pendientes como entrega separada.
+
+Ambas en To Do, relacionadas con proyecto e iniciativa, con enlaces de
+coordinación y criterios de aceptación; sin inventar fechas ni responsables.
+Definir el recorrido visual de Pruebas antes de integrar su UI; backend puede
+avanzar por separado. El catálogo técnico transversal de Integraciones conserva
+su tarea propia. Crear tareas no acredita implementación, despliegue o recepción
+ni autoriza envíos del agente, compras, cambios reales de configuración o acceso
+a la VPS. No se alteran las prioridades de otras iniciativas.
+
+## Observaciones de interfaz y prueba SMS — 04/12/2026
+
+José solicita aclarar el uso escaso de PrimeVue, la separación entre
+Comunicaciones y Notificaciones, el alcance de la bandera global frente a los
+canales deshabilitados y la posibilidad de enviar un SMS real desde la interfaz.
+Prefiere usar los componentes PrimeVue del proyecto. La captura aportada muestra
+LabsMobile en estado DEMO, contador «Mensajes 10», generación de token disponible
+y URL de confirmaciones/clics/recepción vacías; no acredita token generado,
+conexión API ni recepción real. No registrar aquí usuario, token o números.
+
+Diagnóstico de las pantallas: controles HTML propios; Notificaciones mantiene
+plantillas/versiones globales y Comunicaciones configura operación por equipo.
+Pueden agruparse en navegación sin mezclar permisos ni propiedad. La bandera
+global permite tráfico pero no activa canales/reglas; SMS exige además su
+bandera propia. La prueba técnica actual solo admite correo; SMS comprueba
+conexión/saldo, sin botón de envío de prueba ni recepción externa autenticada.
+Estos archivos coinciden entre `c79e2ff` y la rama original local `b4de52a`.
+
+Propuesta inicial, autorizada después en las tareas anteriores: unificar
+experiencia con PrimeVue y mostrar causas de
+bloqueo; añadir prueba SMS autorizada y auditada con destinatarios restringidos,
+límites y confirmación manual de recepción, conservando cerrado el tráfico
+automático hasta su habilitación expresa. Seguimiento externo autenticado como
+entrega independiente. En la aclaración inicial no se crearon tareas nuevas,
+cambiaron barreras, enviaron mensajes ni administró la VPS.
+
 ## Aceptación QA del roadmap del recorrido — 01/12/2026
 
 José confirma validadas en la VPS QA todas las entregas 1–9 del recorrido y las
@@ -44,6 +156,23 @@ El despliegue QA anterior y el lote 19 están confirmados por el usuario; el SHA
 instalado no fue compartido. Despliegue y aceptación funcional de la PR #113
 siguen pendientes. No acredita envíos externos, recepción ni worker/programador
 operativos. Sin migraciones, seeders operativos o configuración nuevas.
+
+## Despliegue QA confirmado por el usuario — 30/11/2026
+
+José confirmó que el despliegue a QA quedó terminado en
+`kronik@srv:~/htdocs/kronik.josetejero.com`. Compartió `php artisan migrate:status`:
+todas las migraciones listadas figuran como `Ran`; las dos de 2026-11-29,
+`add_cliente_solicitudes_menubar_shortcut` y
+`add_origen_politica_id_to_originacion_politicas`, están aplicadas en el lote 19.
+No volver a tratar este despliegue ni estas migraciones como pendientes.
+
+Evidencia reportada por el usuario, sin acceso directo a la VPS. El corte preparado
+en esta sesión fue `7fe2419`; el SHA instalado no se ha compartido y no se infiere
+de `migrate:status`. El usuario empezó a probar cambios y tiene anotaciones, aún
+no recibidas. La aceptación funcional de las nueve entregas permanece abierta:
+registrar cada observación, escenario y resultado cuando los comparta. No se
+acreditan casos concretos, recepción de comunicaciones ni worker/scheduler activos
+solo por esta confirmación de despliegue.
 
 ## Sincronización local — 30/11/2026
 
@@ -98,6 +227,43 @@ desarrollo. La evidencia de CI y QA anterior corresponde a sus propios SHA.
 - [Guía de VPS y variables](../how-to/preparar-comunicaciones-vps.md), [QA](../how-to/probar-comunicaciones.md), [seguimiento SMS](../reference/seguimiento-sms.md), [auditoría](../reference/auditoria-eventos.md).
 
 ## Estado — 27/11/2026
+
+### Preparación de pruebas reales en VPS — 27/11/2026
+
+José confirmó que dispone de las credenciales del correo existente y de
+LabsMobile, y solicitó el procedimiento para probar con cuentas y teléfonos
+reales. Esto actualiza el pendiente histórico de disponer de cuenta/credenciales;
+no acredita saldo, ruta, remitente, conexión, recepción ni despliegue. José
+compartió las salidas de la VPS: checkout limpio en `main`, sincronizado con
+`origin/main`, SHA `217aceff88e938b9037b8a11990916beb9fe4f19`, directorio
+`~/htdocs/kronik.josetejero.com`. Era el checkout inicial, anterior a la
+actualización descrita a continuación. Evidencia reportada por el
+usuario, sin acceso directo al servidor. No se compartieron ni modificaron secretos.
+Se conserva el SMTP existente y ambas barreras cerradas en el repositorio.
+La prueba técnica de correo permite un destinatario autorizado; el botón SMS
+solo comprueba conexión/saldo. El piloto SMS de la guía sigue condicionado a
+resolver autenticidad/recepción externa; disponer de credenciales no completa I2.
+No se ejecutaron envíos, compras ni acceso directo a la VPS con esta consulta.
+Seguir la [guía VPS](../how-to/preparar-comunicaciones-vps.md).
+
+Después, José reportó `composer install --no-dev --optimize-autoloader`, `npm ci`
+y `npm run build` sin errores en la VPS. `migrate:status` muestra nueve pendientes
+de Comunicaciones/Notificaciones y calendario ya aplicado. `migrate --pretend`
+se detuvo en `register_communications_module` con «Falta el módulo dashboard».
+Diagnóstico contra el código instalado del framework: `Connection::select()`
+devuelve `[]` en modo pretend; el seeder de módulos no persiste y el del menú
+no puede leerlos. No acredita un módulo ausente en la BD real ni un fallo de
+ejecución real; SQL mostrado parcial. Guía corregida para esta limitación, sin
+recomendar seeders manuales.
+
+José confirmó después que las migraciones reales se ejecutaron correctamente
+en la VPS. Resultado reportado por el usuario, sin transcripción de la ejecución
+ni `migrate:status` posterior; no volver a tratar su ejecución como pendiente.
+Instalación de dependencias, build y migraciones confirmados. Rama/SHA posterior
+a la actualización no compartidos todavía. Siguiente: configuración efectiva,
+permisos y prueba técnica controlada de correo; conexión LabsMobile sin SMS.
+Recepción real, worker/programador y piloto SMS siguen sin validar. El usuario
+continúa los pasos; no se atribuye esa validación a los resultados de CI.
 
 ### Integración de main consolidada en la original — 27/11/2026
 

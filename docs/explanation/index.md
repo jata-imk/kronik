@@ -1,5 +1,7 @@
 # Explicación
 
+- [Experiencia unificada de Comunicaciones: referencias y propuesta visual](comunicaciones-experiencia-unificada.md).
+
 - [Plan por incrementos de SMS: decisiones, compatibilidad y traspasos](plan-incrementos-sms.md).
 
 - [Evaluación del editor para plantillas de notificaciones](editor-plantillas-notificaciones.md).
