@@ -47,7 +47,10 @@ cerradas. No ejecutar dos procesos de pruebas PHP en este checkout.
 recorrerlos con Tab. Corregido inicializando número/null; regresión unitaria
 aprobada y E2E de teclado añadido, pendiente repetir con el nuevo build.
 También se ajustó el ancho del AutoComplete para el formulario de 320 px.
-Siguiente: verificar build y suite backend del pre-push, repetir frontend/E2E
+El pre-push completo se inició y se interrumpió para priorizar el punto de
+continuación solicitado por José; no se acredita como aprobado. Este push de
+borrador usa `SKIP_PRE_PUSH=1`; las comprobaciones siguen siendo obligatorias
+antes de integrar. Siguiente: verificar build y suite backend, repetir frontend/E2E
 del contenido final, revisar visualmente móvil tras estos ajustes, repetir
 `/review medium` contra la base `b4de52a` y comprobar CI del HEAD publicado.
 La PR debe permanecer en borrador hasta cerrar esa evidencia. No integrar.
