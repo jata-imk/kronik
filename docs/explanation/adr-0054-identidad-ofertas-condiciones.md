@@ -51,6 +51,12 @@ Para un borrador creado desde persona sin expediente, fijar la sucursal operativ
 - **Condiciones y calendario.** Versionar las condiciones efectivas sin alterar la versión base. Monto, plazo, periodicidad, método o valores negociados diferentes requieren nueva propuesta. Una nueva fecha estimada permite recalcular y mostrar cuotas y calendario conservando la autorización. Si existe firma, conservar el paquete previo y obtener firma sobre la nueva tabla. Al trasladar a solicitud y revisión, tomar los datos desde la emisión y mostrar diferencias. Honrar retiros ordinarios solo por la vía vinculada a la oferta. El camino ordinario sigue requiriendo versión disponible.
 - **Evidencia financiera.** Conservar referencias y huellas hasta desembolso. Pagos, anticipos, liquidación, mora y comisiones contingentes usan el formato efectivo de ese crédito. Leer formatos anteriores por su evidencia original. Una simulación o una reserva comercial no crea obligaciones financieras. Aplicar el [contrato del tablero](../reference/tablero-financiero.md) y la [matriz de auditoría](../reference/auditoria-eventos.md).
 
+### Comprobaciones transaccionales del recorrido
+
+1. Al vincular el expediente y de nuevo al enviar, comprobar en servidor que su persona coincide con la del borrador y, cuando exista, con la destinataria de la emisión. Ante un cruce de identidades rechazar y conservar intactos solicitud, revisión y oferta. La autorización de sucursal se comprueba por separado.
+2. Hacer única la emisión de una revisión autorizada. Bajo transacción, si ya existe, devolver su folio, fechas y referencia al original, incluido un reintento en otro día. Renovar requiere otra revisión autorizada. Un ejercicio pertenece a una única solicitud y el reintento no crea una segunda reserva ni extiende su vencimiento.
+3. Si cambia la fecha con contrato ya generado, incluso pendiente de firma, conservar el paquete anterior como antecedente y retirarlo de las acciones de firma y desembolso. Devolver, recalcular, revisar y aprobar la nueva tabla con las condiciones autorizadas aplicables. Solo el paquete de la nueva resolución puede formalizarse. Una firma anterior sigue disponible para consulta histórica.
+
 ## Casos de contraste de arquitectura
 
 | Entrada | Resultado esperado en las entregas futuras |
