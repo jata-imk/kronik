@@ -58,6 +58,7 @@ En cualquier operación que cambie crédito, pagos, saldos, obligaciones o calen
 - **Resultado, datos y alcance.** Enlazar solicitud con persona y admitir expediente pendiente en el nuevo borrador. Registrar solicitud y conversión inicial en la misma transacción. Adaptar rutas, listados, permisos y conteos. Completar identidad, fiscalidad y domicilio aplicables antes de enviar. Conservar entrada por cliente legado.
 - **Compatibilidad, pruebas y aceptación.** Probar doble clic, concurrencia, fallo entre conversión y alta, acceso por ID y solicitud anterior. Validar datos en servidor y mostrar faltantes. Rechazo y cancelación preservan categoría e historial. Las etapas PM dependen de su matriz.
 - **Auditoría, documentación e integración.** Emitir una conversión y reutilizar el evento de solicitud creada. Actualizar contratos de clientes y originación. Integrar cuando todos los consumidores del borrador toleren el expediente pendiente.
+- **Caso entre sucursales.** Crear el borrador mínimo en una sucursal activa autorizada reutilizando una identidad vinculada desde otra. Completar expediente, cambiar de sucursal y verificar propiedad original, contexto de auditoría y permisos de la solicitud.
 
 ### 06. Participantes por operación
 
@@ -106,6 +107,7 @@ En cualquier operación que cambie crédito, pagos, saldos, obligaciones o calen
 - **Resultado, datos y alcance.** Autorizar y emitir toda oferta explícitamente, incluso valores estándar y autorización propia facultada. Crear borrador desde la emisión y ejercer al enviar a revisión. Cubrir renovación, retiro ordinario, devolución, rechazo, cancelación y cambio de fecha.
 - **Compatibilidad, pruebas y aceptación.** Probar último día y día siguiente, dos envíos, reserva agotada, reenvío sin extensión y versión retirada. Autorizar antes de medianoche y emitir al día siguiente en la zona de Empresa: comparar fecha de emisión y vencimiento persistidos con el PDF y el control al enviar. En una previa de envío que cruza medianoche, la reserva empieza en la fecha del primer envío válido. Probar cambio de fecha después de firma con nueva tabla y paquete. Mantener validaciones de riesgo actuales y notificaciones del recorrido. Completar PF desde PDF hasta desembolso y operación.
 - **Auditoría, documentación e integración.** Auditar autorización, emisión, ejercicio, sustitución y cierre con antecedente. Documentar el compromiso y las causas de interrupción. Antes de activar, distinguir con negocio retiro ordinario y suspensión expresa.
+- **Integridad de la autorización.** Intentar emitir tras cambiar destinatario u opcionales aun conservando las mismas tasas e importes. Exigir que la nueva revisión tenga su propia autorización y verificar que la emisión referencia la revisión exacta autorizada.
 
 ### 12. Oferta y crédito PM por política manual
 

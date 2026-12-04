@@ -18,6 +18,7 @@
 | PR y commits | [PR #117](https://github.com/jata-imk/kronik/pull/117), diseño en `b338750`. El registro de la PR conserva el head revisado y el SHA de integración. |
 | Comprobaciones documentales | Se verificaron los 159 destinos locales de los seis documentos, los 13 ítems de Notion, UTF-8/LF de los documentos nuevos y cobertura temática. `git diff --cached --check` limpio. |
 | Revisión e integración | El 04/12/2026 la revisión medium de `3dfecb5` señaló la tabla fiscal necesaria para comprometer condiciones y la diferencia entre una fecha estimada y la que se fija al emitir o enviar. Corregidos en el ADR y en las aceptaciones 10–11. El resultado final y el SHA de integración se registran en la [PR #117](https://github.com/jata-imk/kronik/pull/117) y el ítem 01. |
+| Segunda revisión | La revisión medium de `fdc30a2` identificó la sucursal de un borrador sin expediente y la vinculación de la autorización con la revisión exacta de propuesta. Se precisaron ambos en el ADR y en las aceptaciones 05 y 11. |
 | Datos y auditoría | Entrega documental. Sin migraciones, seeders, variables, cambios de aplicación ni eventos nuevos. |
 | Despliegue y QA | No aplica despliegue funcional a 01. Sin ejecución de migración, consulta al sandbox o desembolso atribuible a la iniciativa. |
 
