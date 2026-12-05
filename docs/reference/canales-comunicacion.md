@@ -33,9 +33,12 @@ acredita conexión permanente. El servicio no sustituye al orquestador.
 Una configuración SMS anterior en la base bloquea la preparación. Canales
 muestra que hace falta la limpieza de datos de prueba, incluso si el entorno
 de LabsMobile ya está configurado.
-Correo requiere un transporte definido para el mailer del entorno. El
-remitente de WhatsApp debe coincidir con el teléfono de sus credenciales
-guardadas. Canales muestra si falta alguno de esos requisitos.
+Correo requiere un transporte definido para el mailer del entorno. La
+prueba técnica exige que todos los transportes de un mailer compuesto
+puedan enviar, incluidos los de respaldo. El remitente de WhatsApp debe
+coincidir con el teléfono de sus credenciales guardadas. Una discrepancia
+anula el aviso antes de registrar el intento. Canales muestra los requisitos
+que faltan.
 Configurar, habilitar un canal, guardar/activar una regla y probar son acciones
 distintas. El cambio de estado usa `PATCH /comunicaciones/canales` con el
 canal y `enabled`, o `PATCH /comunicaciones/reglas` con el evento, canal y
@@ -77,6 +80,9 @@ Registrar o revocar exige la capacidad vigente de modificar consentimientos
 (`canGrantConsent`). La revocación exige además `can_revoke` en la fila
 correspondiente. El backend vuelve a comprobar los permisos al recibir la
 acción.
+
+Si Consentimientos se abre desde una ficha de cliente, se indica el filtro
+vigente y se puede volver al listado de la sucursal desde el mismo panel.
 
 ### Contexto y consentimiento
 

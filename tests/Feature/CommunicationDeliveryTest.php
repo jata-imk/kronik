@@ -193,11 +193,11 @@ test('la ventana horaria y el límite diario compartido impiden salidas adiciona
     Mail::assertSentCount(1);
 });
 
-test('una plantilla de Meta distinta a la aprobada localmente se rechaza sin publicar mensaje', function () {
+test('WhatsApp distingue una configuración que impide intentar y una plantilla rechazada', function (bool $senderMatches) {
     [$actor, $credit] = communicationReadyPayment($this);
     CommunicationChannel::where('team_id', $credit->team_id)->where('channel', 'email')->update(['enabled' => false]);
     CommunicationChannel::create(['team_id' => $credit->team_id, 'channel' => 'whatsapp', 'provider' => 'meta_cloud',
-        'sender' => '123456', 'eligibility' => 'approved', 'enabled' => true,
+        'sender' => $senderMatches ? '123456' : '987654', 'eligibility' => 'approved', 'enabled' => true,
         'secret' => json_encode(['token' => 'token-qa', 'api_version' => 'v27.0', 'waba_id' => '654321',
             'phone_number_id' => '123456', 'app_secret' => 'app-qa', 'verify_token' => 'verify-qa'])]);
     communicationRuleQa(['team_id' => $credit->team_id, 'event_type' => 'payment_received', 'channel' => 'whatsapp',
@@ -213,7 +213,16 @@ test('una plantilla de Meta distinta a la aprobada localmente se rechaza sin pub
     Http::fake(['*/message_templates*' => Http::response(['data' => [['name' => 'pago_qa', 'language' => 'es_MX',
         'status' => 'APPROVED', 'components' => [['type' => 'BODY', 'text' => 'Texto diferente']]]]], 200)]);
     (new SendCommunicationDelivery(CommunicationDelivery::sole()->id))->handle($service);
-    expect(CommunicationDelivery::sole()->status)->toBe('failed')
-        ->and(Activity::where('event', 'communication.delivery_failed')->count())->toBe(1);
-    Http::assertSentCount(1);
-});
+    $delivery = CommunicationDelivery::sole();
+    if ($senderMatches) {
+        expect($delivery->status)->toBe('failed')
+            ->and(Activity::where('event', 'communication.delivery_failed')->count())->toBe(1);
+        Http::assertSentCount(1);
+    } else {
+        expect($delivery->status)->toBe('cancelled')->and($delivery->reason)->toBe('provider_not_ready')
+            ->and($delivery->attempted_at)->toBeNull()
+            ->and(Activity::where('event', 'communication.delivery_sending')->count())->toBe(0)
+            ->and(Activity::where('event', 'communication.delivery_cancelled')->where('subject_id', $delivery->id)->count())->toBe(1);
+        Http::assertNothingSent();
+    }
+})->with([true, false]);

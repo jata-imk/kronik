@@ -50,6 +50,7 @@ const reasons = {
     sms_provider_replaced:
         "Salida de prueba invalidada al sustituir el proveedor.",
     eligibility_changed: "El aviso dejó de cumplir los requisitos para enviarse.",
+    provider_not_ready: "La preparación del proveedor está incompleta.",
     channel_disabled: "El canal fue desactivado.",
     consent_revoked: "La autorización del cliente fue revocada.",
     payment_reversed: "El pago de origen fue reversado.",

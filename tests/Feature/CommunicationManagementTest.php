@@ -172,10 +172,10 @@ test('la prueba de correo distingue aceptación por transporte de un fallo incie
         ->toBe($accepted ? 'accepted' : 'uncertain');
 })->with([true, false]);
 
-test('un mailer sin transporte configurado bloquea la prueba de correo', function () {
+test('un mailer indefinido o con fallback local bloquea la prueba de correo', function (string $mailer) {
     $actor = actingAsSuperAdmin();
     $recipient = 'destinatario@example.test';
-    config(['comunicaciones.send_enabled' => true, 'comunicaciones.test_recipient' => $recipient, 'mail.default' => 'correo-no-configurado']);
+    config(['comunicaciones.send_enabled' => true, 'comunicaciones.test_recipient' => $recipient, 'mail.default' => $mailer]);
     CommunicationChannel::create([
         'team_id' => $actor->current_team_id, 'channel' => 'email', 'provider' => 'smtp',
         'sender' => 'remitente@example.test', 'eligibility' => 'approved', 'enabled' => true,
@@ -186,7 +186,7 @@ test('un mailer sin transporte configurado bloquea la prueba de correo', functio
     $this->post(route('comunicaciones.test'), ['channel' => 'email', 'recipient' => $recipient])
         ->assertSessionHasErrors('recipient');
     Mail::assertNothingSent();
-});
+})->with(['correo-no-configurado', 'failover']);
 
 test('un remitente Meta debe coincidir con el teléfono de las credenciales guardadas', function () {
     $actor = actingAsSuperAdmin();

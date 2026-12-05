@@ -21,6 +21,7 @@ test("una validación conserva el cliente B en pantalla y en el POST de reintent
     const second = await lookup("Carlos");
     expect(first.id).not.toBe(second.id);
     await page.goto(`/comunicaciones?tab=consents&cliente_id=${first.id}`);
+    await expect(page.getByText(`Cliente filtrado: ${first.label}`)).toBeVisible();
     await page.getByRole("button", { name: "Registrar consentimiento" }).click();
     const input = page.getByRole("combobox", { name: "Cliente", exact: true });
     await expect(input).toHaveValue(first.label);
@@ -51,6 +52,9 @@ test("una validación conserva el cliente B en pantalla y en el POST de reintent
     await expect(
         page.getByText("Consentimiento registrado.", { exact: true }),
     ).toBeVisible();
+    await page.getByRole("button", { name: "Ver todos los clientes de la sucursal" }).click();
+    await expect(page).toHaveURL(/\/comunicaciones\?tab=consents$/);
+    await expect(page.getByRole("cell", { name: String(second.id), exact: true })).toBeVisible();
     assertConsole();
 });
 
@@ -145,6 +149,10 @@ test("el operador prepara canales y reglas sin activar tráfico externo", async 
         })
         .click();
     await selectPrime(page, "Plantilla compartida", "QA " + key + " · V1");
+    const timezone = page.locator("input#rule-zone");
+    await timezone.fill("");
+    await timezone.pressSequentially("America/Matamoros");
+    await expect(timezone).toHaveValue("America/Matamoros");
     await page
         .getByRole("button", { name: "Guardar regla", exact: true })
         .click();
@@ -156,6 +164,7 @@ test("el operador prepara canales y reglas sin activar tráfico externo", async 
             exact: true,
         }),
     ).toBeVisible();
+    await expect(page.getByText("America/Matamoros", { exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "Historial", exact: true }).click();
     await expect(
         page

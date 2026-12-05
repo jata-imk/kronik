@@ -7,8 +7,10 @@ const props = defineProps({
     canManage: Boolean,
     canGrant: Boolean,
     creating: Boolean,
+    filterClientId: [Number, String],
+    filterClient: Object,
 });
-defineEmits(["create", "cancel", "save", "revoke"]);
+defineEmits(["create", "cancel", "save", "revoke", "clear-filter"]);
 const suggestions = ref([]);
 const searching = ref(false);
 const lookupError = ref("");
@@ -86,9 +88,20 @@ const date = (value) =>
                     class="mt-1 max-w-2xl text-sm text-surface-500 dark:text-surface-400"
                 >
                     Tener un correo o un teléfono no significa que el cliente
-                    haya autorizado los avisos. Aquí se muestra la sucursal
-                    actual.
+                    haya autorizado los avisos.
                 </p>
+                <div v-if="filterClientId" class="mt-2 flex flex-wrap items-center gap-2">
+                    <p class="text-sm">
+                        Cliente filtrado: {{ filterClient?.label || `#${filterClientId}` }}
+                    </p>
+                    <Button
+                        label="Ver todos los clientes de la sucursal"
+                        size="small"
+                        text
+                        @click="$emit('clear-filter')"
+                    />
+                </div>
+                <p v-else class="mt-2 text-sm">Mostrando la sucursal actual.</p>
             </div>
             <Button
                 v-if="canGrant && !creating"

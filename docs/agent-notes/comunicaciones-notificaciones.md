@@ -66,6 +66,14 @@ revisión medium se corrigieron otros dos indicadores de preparación: Correo
 requiere un transporte definido y WhatsApp compara el remitente con el
 teléfono de las credenciales antes de guardar un cambio o habilitar.
 
+La revisión de `ba0a38f` llevó a validar cada transporte de respaldo
+antes de ofrecer la prueba de correo, registrar como cancelado un aviso Meta
+bloqueado antes de intentar el envío y mostrar el filtro activo en
+Consentimientos con un botón para retirarlo. El hallazgo sobre una lista
+cerrada de zonas no se reproduce con el selector editable. El E2E
+comprueba la escritura y persistencia de `America/Matamoros` fuera de las
+sugerencias.
+
 La entrega técnica corresponde a la PR #118. La validación de uso por José
 queda pendiente después de la entrega, con el
 [guion de QA](../how-to/validar-comunicaciones-unificadas.md).

@@ -628,6 +628,14 @@ function filterHistory() {
         { preserveScroll: true },
     );
 }
+
+function clearConsentFilter() {
+    router.get(
+        route("comunicaciones.index"),
+        { tab: "consents" },
+        { preserveScroll: true },
+    );
+}
 </script>
 
 <template>
@@ -691,10 +699,13 @@ function filterHistory() {
                 :canManage="canManage"
                 :canGrant="canGrantConsent"
                 :creating="consentCreating"
+                :filterClientId="filters.cliente_id"
+                :filterClient="consentClient"
                 @create="createConsent"
                 @cancel="cancelConsent"
                 @save="saveConsent"
                 @revoke="revokeConsent"
+                @clear-filter="clearConsentFilter"
             />
             <HistoryPanel
                 v-if="tab === 'history'"
