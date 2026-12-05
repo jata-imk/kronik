@@ -241,15 +241,17 @@ function save() {
             options,
         );
 }
-function changeChannel() {
-    if (!editable.value || !creating.value) return;
+function changeChannel(channel) {
+    if (!editable.value || !creating.value || channel === form.channel) return;
+    form.channel = channel;
     form.format = "text";
     form.subject = "";
     form.body = "";
     activeField.value = "body";
 }
-function changeFormat() {
-    if (!editable.value) return;
+function changeFormat(format) {
+    if (!editable.value || format === form.format) return;
+    form.format = format;
     // Formats are separate authoring modes; never silently reinterpret markup as plain text.
     form.body = "";
 }
@@ -624,12 +626,12 @@ const stateLabel = (state) =>
                                     ><Select
                                         inputId="template-channel"
                                         aria-label="Canal de la plantilla"
-                                        v-model="form.channel"
+                                        :modelValue="form.channel"
                                         :disabled="!editable || !creating"
                                         :options="channelOptions"
                                         optionLabel="label"
                                         optionValue="value"
-                                        @change="changeChannel"
+                                        @update:modelValue="changeChannel"
                                     />
                                 </div>
                                 <div class="grid gap-2">
@@ -663,7 +665,7 @@ const stateLabel = (state) =>
                                 ><Select
                                     inputId="template-format"
                                     aria-label="Formato"
-                                    v-model="form.format"
+                                    :modelValue="form.format"
                                     :disabled="!editable"
                                     :options="[
                                         { label: 'Texto plano', value: 'text' },
@@ -671,7 +673,7 @@ const stateLabel = (state) =>
                                     ]"
                                     optionLabel="label"
                                     optionValue="value"
-                                    @change="changeFormat"
+                                    @update:modelValue="changeFormat"
                                 /><small
                                     >Cambiar el formato limpia el cuerpo para
                                     redactarlo explícitamente.</small

@@ -90,6 +90,12 @@ transporte efectivo y que una recarga parcial podía desalinear el botón
 del canal y su confirmación. Ambos usan ahora el estado vigente que
 corresponde, con pruebas de la URL local y del cambio de estado parcial.
 
+La revisión del cambio de pestañas identificó otra pérdida de captura:
+volver a elegir el mismo canal o formato reiniciaba el borrador. Se
+conservan asunto y cuerpo cuando el valor sigue igual. La detección de
+transporte local admite nombres en mayúsculas y mantiene la auditoría sin
+registrar pruebas que el servidor bloqueó.
+
 La entrega técnica corresponde a la PR #118. La validación de uso por José
 queda pendiente después de la entrega, con el
 [guion de QA](../how-to/validar-comunicaciones-unificadas.md).

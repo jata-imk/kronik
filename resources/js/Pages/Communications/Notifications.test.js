@@ -140,8 +140,14 @@ it("consulta no guarda por teclado y descarta captura cuando cambia capacidad o 
     await w.setProps({ permissions });
     w.vm.create();
     await nextTick();
+    w.vm.changeChannel("email");
+    w.vm.form.subject = "Asunto sin guardar";
     w.vm.form.name = "Nueva sin guardar";
     w.vm.form.body = "Texto {desconocida}";
+    w.vm.changeChannel("email");
+    w.vm.changeFormat("text");
+    expect(w.vm.form.subject).toBe("Asunto sin guardar");
+    expect(w.vm.form.body).toBe("Texto {desconocida}");
     w.vm.form.errors = { body: "Variable no permitida" };
     await w.setProps({
         selected: { ...w.props("selected") },

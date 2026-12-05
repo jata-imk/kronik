@@ -187,10 +187,12 @@ test('un transporte efectivo local o indefinido bloquea la prueba de correo', fu
     $this->post(route('comunicaciones.test'), ['channel' => 'email', 'recipient' => $recipient])
         ->assertSessionHasErrors('recipient');
     Mail::assertNothingSent();
+    expect(Activity::where('event', 'communication.test_sent')->count())->toBe(0);
 })->with([
     'mailer indefinido' => ['correo-no-configurado', null],
     'respaldo local' => ['failover', null],
     'URL de transporte local' => ['smtp', 'log://localhost'],
+    'URL local en mayúsculas' => ['smtp', 'LOG://localhost'],
 ]);
 
 test('un remitente Meta debe coincidir con el teléfono de las credenciales guardadas', function () {

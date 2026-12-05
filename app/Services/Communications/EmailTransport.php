@@ -37,7 +37,8 @@ final class EmailTransport implements ChannelTransport
             }
             $transport = $options['driver'] ?? null;
         }
-        if (! is_string($transport) || $transport === '' || in_array($transport, ['log', 'array'], true)) {
+        $transport = is_string($transport) ? strtolower($transport) : '';
+        if ($transport === '' || in_array($transport, ['log', 'array'], true)) {
             return false;
         }
         if (in_array($transport, ['failover', 'roundrobin'], true)) {
