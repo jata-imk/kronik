@@ -605,3 +605,35 @@ it("usa el destinatario autorizado al actualizar permisos y descarta una confirm
         expect.any(Object),
     );
 });
+
+it("muestra lista móvil de reglas configuradas y oculta limpiar plantilla en solo consulta", async () => {
+    const wrapper = render({
+        activeTab: "rules",
+        notificationTemplates: [
+            { id: 5, name: "Aviso pago", channel: "email", event_type: "payment_received", active_version: { number: 1 } },
+        ],
+        rules: [
+            {
+                event_type: "payment_received",
+                channel: "email",
+                enabled: false,
+                notification_template_id: 5,
+                notification_template: { id: 5, name: "Aviso pago" },
+                window_start: "09:00:00",
+                window_end: "20:00:00",
+                daily_limit: 1,
+                timezone: "America/Mexico_City",
+            },
+        ],
+    });
+    const mobileList = wrapper.get('ul[aria-label="Reglas configuradas"]');
+    expect(mobileList.text()).toContain("Pago recibido");
+    expect(mobileList.text()).toContain("Aviso pago");
+    expect(mobileList.text()).toContain("Horario 09:00–20:00");
+    expect(wrapper.find('[aria-label="Plantilla compartida"] ~ [data-pc-section="clearicon"]').exists()).toBe(false);
+    const select = wrapper.findAllComponents({ name: "Select" }).find((c) => c.props("inputId") === "rule-template");
+    expect(select?.props("showClear")).toBe(false);
+    wrapper.vm.editRule();
+    await wrapper.vm.$nextTick();
+    expect(select?.props("showClear")).toBe(true);
+});

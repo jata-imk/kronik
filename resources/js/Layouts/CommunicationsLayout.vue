@@ -6,10 +6,38 @@ import { computed, nextTick, ref, watch } from "vue";
 
 const CommunicationsTabList = {
     extends: TabList,
+    mounted() {
+        document.fonts?.ready?.then(() => {
+            if (this.$refs.inkbar) this.updateInkBar();
+        });
+    },
     methods: {
         updateInkBar() {
             // PrimeVue schedules this after mount, even if Inertia already replaced the page.
-            if (this.$refs.inkbar) TabList.methods.updateInkBar.call(this);
+            if (!this.$refs.inkbar) return;
+            TabList.methods.updateInkBar.call(this);
+            const content = this.$refs.content;
+            const activeTab = content?.querySelector(
+                '[data-pc-name="tab"][data-p-active="true"]',
+            );
+            if (!content || !activeTab) return;
+            const contentRect = content.getBoundingClientRect();
+            const tabRect = activeTab.getBoundingClientRect();
+            if (
+                contentRect.width > 0 &&
+                (tabRect.left < contentRect.left ||
+                    tabRect.right > contentRect.right)
+            ) {
+                const target =
+                    content.scrollLeft +
+                    (tabRect.left - contentRect.left) -
+                    (contentRect.width - tabRect.width) / 2;
+                const previousBehavior = content.style.scrollBehavior;
+                content.style.scrollBehavior = "auto";
+                content.scrollLeft = Math.max(0, target);
+                content.style.scrollBehavior = previousBehavior;
+                this.updateButtonState?.();
+            }
         },
     },
 };

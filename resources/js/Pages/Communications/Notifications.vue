@@ -381,9 +381,12 @@ const stateLabel = (state) =>
                     reglas de cada equipo.
                 </p>
             </div>
-            <p v-if="page.props.flash?.success" role="status">
-                {{ page.props.flash.success }}
-            </p>
+            <Message
+                v-if="page.props.flash?.success"
+                severity="success"
+                :closable="false"
+                >{{ page.props.flash.success }}</Message
+            >
             <form
                 class="flex flex-wrap gap-3"
                 @submit.prevent="
@@ -720,13 +723,12 @@ const stateLabel = (state) =>
                                     class="w-full"
                                     maxlength="500"
                             /></label>
-                            <p
+                            <Message
                                 v-if="Object.keys(form.errors).length"
-                                role="alert"
-                                class="text-red-600"
+                                severity="error"
+                                :closable="false"
+                                >{{ Object.values(form.errors).join(" ") }}</Message
                             >
-                                {{ Object.values(form.errors).join(" ") }}
-                            </p>
                             <Button
                                 v-if="editable"
                                 type="submit"

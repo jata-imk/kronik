@@ -219,7 +219,7 @@ const date = (value) =>
                                     :invalid="!!form.errors.sender"
                                     autocomplete="off"
                                 /><small
-                                    class="text-red-600"
+                                    class="text-red-600 dark:text-red-400"
                                     v-if="form.errors.sender"
                                     >{{ form.errors.sender }}</small
                                 >
@@ -293,7 +293,7 @@ const date = (value) =>
                             />
                             <small
                                 v-if="form.errors.secret"
-                                class="text-red-600"
+                                class="text-red-600 dark:text-red-400"
                                 >{{ form.errors.secret }}</small
                             >
                         </Fieldset>

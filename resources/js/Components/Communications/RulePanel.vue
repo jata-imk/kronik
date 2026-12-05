@@ -106,62 +106,113 @@ const preview = computed(() => {
                 Elige el evento y el canal. Guardar una regla no la activa.
             </p>
         </div>
-        <DataTable
-            v-if="rules.length"
-            :value="rules"
-            size="small"
-            class="hidden md:block"
-            tableStyle="min-width: 40rem"
-            scrollable
-        >
-            <Column header="Evento"
-                ><template #body="{ data }">{{
-                    label(events, data.event_type)
-                }}</template></Column
+        <template v-if="rules.length">
+            <DataTable
+                :value="rules"
+                size="small"
+                class="hidden md:block"
+                tableStyle="min-width: 40rem"
+                scrollable
             >
-            <Column header="Canal"
-                ><template #body="{ data }">{{
-                    label(channels, data.channel)
-                }}</template></Column
+                <Column header="Evento"
+                    ><template #body="{ data }">{{
+                        label(events, data.event_type)
+                    }}</template></Column
+                >
+                <Column header="Canal"
+                    ><template #body="{ data }">{{
+                        label(channels, data.channel)
+                    }}</template></Column
+                >
+                <Column header="Plantilla"
+                    ><template #body="{ data }">{{
+                        data.channel === "whatsapp"
+                            ? "Plantilla Meta"
+                            : data.notification_template?.name ||
+                              "Sin plantilla seleccionada"
+                    }}</template></Column
+                >
+                <Column header="Estado"
+                    ><template #body="{ data }"
+                        ><Tag
+                            :value="data.enabled ? 'Activa' : 'Desactivada'"
+                            :severity="
+                                data.enabled ? 'success' : 'secondary'
+                            " /></template
+                ></Column>
+                <Column header="Horario"
+                    ><template #body="{ data }">
+                        <div class="min-w-28">
+                            <p v-if="data.window_start && data.window_end">
+                                {{ data.window_start.slice(0, 5) }}–{{ data.window_end.slice(0, 5) }}
+                            </p>
+                            <p v-else>Sin horario registrado</p>
+                            <p v-if="data.event_type === 'upcoming_due'">
+                                {{ data.lead_days == null ? "Anticipación sin registro" : `${data.lead_days} días de anticipación` }}
+                            </p>
+                        </div>
+                    </template></Column
+                >
+                <Column header="Consulta"
+                    ><template #body="{ data }"
+                        ><Button
+                            label="Ver regla"
+                            text
+                            size="small"
+                            @click="$emit('select', 'pair', data)" /></template
+                ></Column>
+            </DataTable>
+            <ul
+                class="divide-y divide-surface-200 dark:divide-surface-700 md:hidden"
+                aria-label="Reglas configuradas"
             >
-            <Column header="Plantilla"
-                ><template #body="{ data }">{{
-                    data.channel === "whatsapp"
-                        ? "Plantilla Meta"
-                        : data.notification_template?.name ||
-                          "Sin plantilla seleccionada"
-                }}</template></Column
-            >
-            <Column header="Estado"
-                ><template #body="{ data }"
-                    ><Tag
-                        :value="data.enabled ? 'Activa' : 'Desactivada'"
-                        :severity="
-                            data.enabled ? 'success' : 'secondary'
-                        " /></template
-            ></Column>
-            <Column header="Horario"
-                ><template #body="{ data }">
-                    <div class="min-w-28">
-                        <p v-if="data.window_start && data.window_end">
-                            {{ data.window_start.slice(0, 5) }}–{{ data.window_end.slice(0, 5) }}
-                        </p>
-                        <p v-else>Sin horario registrado</p>
-                        <p v-if="data.event_type === 'upcoming_due'">
-                            {{ data.lead_days == null ? "Anticipación sin registro" : `${data.lead_days} días de anticipación` }}
-                        </p>
+                <li
+                    v-for="item in rules"
+                    :key="`${item.event_type}-${item.channel}`"
+                    class="space-y-2 py-4"
+                >
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <strong class="text-sm"
+                            >{{ label(events, item.event_type) }} ·
+                            {{ label(channels, item.channel) }}</strong
+                        ><Tag
+                            :value="item.enabled ? 'Activa' : 'Desactivada'"
+                            :severity="item.enabled ? 'success' : 'secondary'"
+                        />
                     </div>
-                </template></Column
-            >
-            <Column header="Consulta"
-                ><template #body="{ data }"
-                    ><Button
+                    <p class="text-sm text-surface-600 dark:text-surface-300">
+                        {{
+                            item.channel === "whatsapp"
+                                ? "Plantilla Meta"
+                                : item.notification_template?.name ||
+                                  "Sin plantilla seleccionada"
+                        }}
+                    </p>
+                    <p class="text-xs text-surface-500 dark:text-surface-400">
+                        <template v-if="item.window_start && item.window_end">
+                            Horario {{ item.window_start.slice(0, 5) }}–{{
+                                item.window_end.slice(0, 5)
+                            }}
+                        </template>
+                        <template v-else>Sin horario registrado</template>
+                        <template v-if="item.event_type === 'upcoming_due'">
+                            ·
+                            {{
+                                item.lead_days == null
+                                    ? "Anticipación sin registro"
+                                    : `${item.lead_days} días de anticipación`
+                            }}
+                        </template>
+                    </p>
+                    <Button
                         label="Ver regla"
                         text
                         size="small"
-                        @click="$emit('select', 'pair', data)" /></template
-            ></Column>
-        </DataTable>
+                        @click="$emit('select', 'pair', item)"
+                    />
+                </li>
+            </ul>
+        </template>
         <Message v-else severity="info" :closable="false"
             >No hay reglas configuradas para este equipo. Elige un evento y un
             canal para preparar la primera.</Message
@@ -261,7 +312,7 @@ const preview = computed(() => {
                     placeholder="Selecciona una plantilla activa"
                     :disabled="!editing"
                     :invalid="!!form.errors.notification_template_id"
-                    showClear
+                    :showClear="editing"
                 />
                 <small
                     >Se utilizará su versión activa. La redacción se administra

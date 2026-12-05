@@ -172,3 +172,40 @@ it("consulta no guarda por teclado y descarta captura cuando cambia capacidad o 
     expect(hasUnsavedChanges()).toBe(false);
     w.unmount();
 });
+
+it("muestra avisos y errores del formulario con Message de PrimeVue", async () => {
+    globalThis.route = () => "/";
+    state.page = reactive({
+        props: {
+            flash: { success: "Borrador guardado." },
+            contextoOperativo: { team_id: 1, sucursal_id: 1 },
+        },
+    });
+    const version = {
+        id: 1, number: 1, state: "draft", format: "text", body: "Hola", can_edit: true,
+    };
+    const w = shallowMount(Notifications, {
+        props: {
+            templates: { data: [], total: 0, per_page: 20, current_page: 1 },
+            selected: { id: 2, key: "qa", name: "QA", channel: "sms", event_type: "payment_received" },
+            version,
+            versions: { data: [version] },
+            filters: {},
+            mode: "edicion",
+            permissions: { read: true, update: true, create: true },
+        },
+        global: {
+            mocks: { route: globalThis.route },
+            stubs: {
+                Link: false,
+                CommunicationsLayout: { template: "<main><slot /><slot name='actions' /></main>" },
+                Message: { name: "Message", props: ["severity"], template: "<div data-test-message :data-severity='severity'><slot /></div>" },
+            },
+        },
+    });
+    w.vm.form.errors = { body: "Variable no permitida" };
+    await nextTick();
+    expect(w.get('[data-test-message][data-severity="success"]').text()).toBe("Borrador guardado.");
+    expect(w.get('[data-test-message][data-severity="error"]').text()).toBe("Variable no permitida");
+    w.unmount();
+});

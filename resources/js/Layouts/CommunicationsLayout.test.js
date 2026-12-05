@@ -86,3 +86,18 @@ it("usa visitas protegidas y conserva la pestaña activa mientras una navegació
     );
     wrapper.unmount();
 });
+
+it("desplaza horizontalmente la barra para dejar visible una pestaña activa fuera de pantalla", async () => {
+    const wrapper = render({
+        active: "tests",
+        canReadCommunications: true,
+        canReadTemplates: true,
+    });
+    const content = wrapper.get('[data-pc-section="content"]').element;
+    const activeTab = wrapper.get('[data-pc-name="tab"][data-p-active="true"]').element;
+    content.getBoundingClientRect = () => ({ left: 0, right: 320, width: 320 });
+    activeTab.getBoundingClientRect = () => ({ left: 480, right: 560, width: 80 });
+    await vi.advanceTimersByTimeAsync(160);
+    expect(content.scrollLeft).toBe(360);
+    wrapper.unmount();
+});

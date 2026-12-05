@@ -319,6 +319,7 @@ test("cancelar un cambio de pestaña conserva selección y captura, también con
 
 test("cada lector descubre solo sus secciones sin controles de escritura", async ({
     page,
+    browser,
 }) => {
     const assertConsole = await failOnConsoleErrors(page);
     await login(page, {
@@ -342,21 +343,29 @@ test("cada lector descubre solo sus secciones sin controles de escritura", async
     await expect(
         page.getByRole("button", { name: "Nueva plantilla", exact: true }),
     ).toHaveCount(0);
-    await page.context().clearCookies();
-    await login(page, {
-        email: "comunicaciones.lectura@example.test",
-        password: "password",
-    });
-    await page.goto("/comunicaciones");
-    await expect(
-        page.getByRole("tab", { name: "Plantillas", exact: true }),
-    ).toHaveCount(0);
-    await expect(
-        page.getByRole("button", { name: "Configurar canal", exact: true }),
-    ).toHaveCount(0);
-    await page.getByRole("tab", { name: "Pruebas", exact: true }).click();
-    await expect(
-        page.getByRole("button", { name: /Enviar prueba/ }),
-    ).toHaveCount(0);
     assertConsole();
+
+    const baseURL = new URL(page.url()).origin;
+    const readerPage = await browser.newPage({ baseURL });
+    try {
+        const assertReaderConsole = await failOnConsoleErrors(readerPage);
+        await login(readerPage, {
+            email: "comunicaciones.lectura@example.test",
+            password: "password",
+        });
+        await readerPage.goto("/comunicaciones");
+        await expect(
+            readerPage.getByRole("tab", { name: "Plantillas", exact: true }),
+        ).toHaveCount(0);
+        await expect(
+            readerPage.getByRole("button", { name: "Configurar canal", exact: true }),
+        ).toHaveCount(0);
+        await readerPage.getByRole("tab", { name: "Pruebas", exact: true }).click();
+        await expect(
+            readerPage.getByRole("button", { name: /Enviar prueba/ }),
+        ).toHaveCount(0);
+        assertReaderConsole();
+    } finally {
+        await readerPage.close();
+    }
 });

@@ -113,6 +113,19 @@ elegido. Los filtros se conservan al navegar con las pestañas operativas.
 La revisión incremental comprobó el rechazo por equipo y llevó el aviso a
 la página para que siga visible cuando el nuevo equipo no tenga esa regla.
 
+El [CI #47576125620](https://github.com/jata-imk/kronik/actions/runs/47576125620)
+aprobó `3cb4119` completo (19 min 5 s). La inspección visual posterior sobre
+escritorio y móvil (claro/oscuro, 15 vistas sintéticas con 0 errores de consola
+y 0 desbordamiento) identificó cuatro ajustes cosméticos/UX, agrupados en un
+único commit antes de integrar: centrar horizontalmente la pestaña activa en el
+`Tabs scrollable` móvil, añadir lista móvil `md:hidden` de reglas configuradas,
+ocultar `showClear` en el selector de plantilla en solo consulta y unificar
+avisos/errores con `Message` de PrimeVue y contraste `dark:text-red-400`.
+Además, la verificación E2E local detectó en `communications.spec.js` el mismo
+cruce de sesión tras `clearCookies()` que ya se corrigió en `sic-resumen-detalle`;
+se aisló el segundo lector en un contexto limpio `browser.newPage`. No se
+modifican contratos backend, rutas, permisos ni eventos auditables.
+
 La entrega técnica corresponde a la PR #118. La validación de uso por José
 queda pendiente después de la entrega, con el
 [guion de QA](../how-to/validar-comunicaciones-unificadas.md).
