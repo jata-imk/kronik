@@ -18,6 +18,9 @@ conserva su ruta y lectura independientes: quien solo puede consultar ese
 catálogo abre su pestaña, sin recibir operación del equipo. La campana y la
 bandeja interna mantienen su función.
 
+Historial incluye en la URL solo los filtros completados. Las fechas se
+envían como fechas civiles y los identificadores vacíos se omiten.
+
 `channelStates` es una explicación de lectura calculada por
 `CommunicationChannelStatusService`, sin persistencia ni HTTP. Expone presencia
 de configuración, aprobación, habilitación del equipo, permiso del entorno,

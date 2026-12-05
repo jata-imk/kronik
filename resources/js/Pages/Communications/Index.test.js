@@ -1,4 +1,5 @@
 import { mount } from "@vue/test-utils";
+import { router } from "@inertiajs/vue3";
 import { reactive } from "vue";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import PrimeVue from "primevue/config";
@@ -431,6 +432,14 @@ it("conserva filtros numéricos explícitos como números", () => {
     });
     expect(wrapper.vm.historyFilters.cliente_id).toBe(7);
     expect(wrapper.vm.historyFilters.credito_id).toBe(12);
+    wrapper.vm.historyFilters.credito_id = null;
+    wrapper.vm.historyFilters.from = "2026-12-04";
+    wrapper.vm.filterHistory();
+    expect(router.get).toHaveBeenCalledWith(
+        "comunicaciones.index",
+        { tab: "history", cliente_id: 7, from: "2026-12-04" },
+        { preserveScroll: true },
+    );
 });
 
 it("Pruebas no ofrece envío SMS y mantiene separada la comprobación sin mensajes", async () => {

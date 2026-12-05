@@ -652,9 +652,14 @@ function sendTest() {
     });
 }
 function filterHistory() {
+    const filters = Object.fromEntries(
+        Object.entries(historyFilters.value).filter(
+            ([, value]) => value != null && value !== "",
+        ),
+    );
     router.get(
         route("comunicaciones.index"),
-        { ...historyFilters.value, tab: "history" },
+        { ...filters, tab: "history" },
         { preserveScroll: true },
     );
 }

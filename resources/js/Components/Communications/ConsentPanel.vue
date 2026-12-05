@@ -108,7 +108,7 @@ const date = (value) =>
                         :loading="searching"
                         :invalid="!!form.errors.cliente_id"
                         @complete="searchClients"
-                        placeholder="Busca por nombre o apellido"
+                        placeholder="Nombre o apellido"
                     /><small
                         >Solo aparecen clientes de esta sucursal que puedes
                         gestionar.</small
