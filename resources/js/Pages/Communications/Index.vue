@@ -129,7 +129,7 @@ const ruleForm = useGuardedForm({
     external_template_status: "draft",
 });
 const consentForm = useGuardedForm({
-    cliente_id: props.filters.cliente_id || "",
+    client: null,
     channel: "email",
     purpose: "operational",
     source: "documento firmado",
@@ -270,7 +270,7 @@ watch(
         loadChannel();
         consentCreating.value = false;
         consentForm.defaults({
-            cliente_id: null,
+            client: null,
             channel: "email",
             purpose: "operational",
             source: "documento firmado",
@@ -298,7 +298,7 @@ watch(
         if (!allowed) {
             consentForm.cancel();
             consentForm.defaults({
-                cliente_id: null,
+                client: null,
                 channel: "email",
                 purpose: "operational",
                 source: "",
@@ -318,7 +318,7 @@ watch(
         if (!allowed) {
             consentForm.cancel();
             consentForm.defaults({
-                cliente_id: null,
+                client: null,
                 channel: "email",
                 purpose: "operational",
                 source: "",
@@ -527,6 +527,8 @@ function createConsent() {
     )
         return;
     consentForm.reset();
+    consentForm.client = props.consentClient;
+    consentForm.defaults();
     consentForm.clearErrors();
     consentCreating.value = true;
 }
@@ -546,24 +548,26 @@ function saveConsent() {
         consentForm.processing
     )
         return;
-    if (
-        !Number.isInteger(Number(consentForm.cliente_id)) ||
-        Number(consentForm.cliente_id) < 1
-    ) {
+    const clientId = consentForm.client?.id;
+    if (!Number.isInteger(clientId) || clientId < 1) {
         consentForm.errors.cliente_id =
             "Selecciona un cliente autorizado de la sucursal actual.";
         focusErrors();
         return;
     }
     const originalScope = scope();
+    consentForm.transform(({ client, ...data }) => ({
+        ...data,
+        cliente_id: client.id,
+    }));
     consentForm.post(
-        route("comunicaciones.consents.store", consentForm.cliente_id),
+        route("comunicaciones.consents.store", clientId),
         {
             preserveScroll: true,
             onSuccess: () => {
                 if (originalScope !== scope() || !props.canManage) return;
                 consentForm.defaults({
-                    cliente_id: props.consentClient?.id ?? null,
+                    client: null,
                     channel: "email",
                     purpose: "operational",
                     source: "documento firmado",
@@ -717,7 +721,6 @@ function filterHistory() {
                 :canManage="canManage"
                 :canGrant="canGrantConsent"
                 :creating="consentCreating"
-                :client="consentClient"
                 @create="createConsent"
                 @cancel="cancelConsent"
                 @save="saveConsent"

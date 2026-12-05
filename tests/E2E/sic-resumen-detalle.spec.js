@@ -103,7 +103,7 @@ test("recorrido desde solicitud integrada al reporte voluminoso, selector multi-
     await expect(page.getByRole("heading", { name: "Financiera Sintética 01", exact: true })).toBeVisible();
 
     // Paginate to page 2 without network request.
-    await page.getByRole("button", { name: "Page 2" }).click();
+    await page.getByRole("button", { name: "Página 2", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Financiera Sintética 06", exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("sic-cuentas-detalle-1440-claro.png"), fullPage: true, animations: "disabled" });
 
@@ -128,7 +128,7 @@ test("recorrido desde solicitud integrada al reporte voluminoso, selector multi-
     await page.locator('button[data-section="domicilios"]').click();
     await expect(page.getByRole("heading", { name: "Domicilios reportados" })).toBeVisible();
     await expect(page.getByTestId("sic-detail-item")).toHaveCount(5);
-    await page.getByRole("button", { name: "Page 2" }).click();
+    await page.getByRole("button", { name: "Página 2", exact: true }).click();
     await expect(page.getByTestId("sic-detail-item")).toHaveCount(3);
     await page.getByTestId("sic-volver-resumen").click();
     await expect(page.locator(":focus")).toHaveAttribute("data-section", "domicilios");
@@ -137,7 +137,7 @@ test("recorrido desde solicitud integrada al reporte voluminoso, selector multi-
     await page.locator('button[data-section="consultas"]').click();
     await expect(page.getByRole("heading", { name: "Consultas reportadas" })).toBeVisible();
     await expect(page.getByTestId("sic-detail-item")).toHaveCount(5);
-    await page.getByRole("button", { name: "Page 2" }).click();
+    await page.getByRole("button", { name: "Página 2", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Otorgante Consulta 06", exact: true })).toBeVisible();
     await page.getByTestId("sic-volver-resumen").click();
     await expect(page.locator(":focus")).toHaveAttribute("data-section", "consultas");

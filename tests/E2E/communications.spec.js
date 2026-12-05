@@ -172,6 +172,41 @@ test("las seis pestañas caben en móvil claro y oscuro y Pruebas no ofrece envi
             path,
             contentType: "image/png",
         });
+
+        await page.setViewportSize({ width: 320, height: 800 });
+        await page
+            .getByRole("tab", { name: "Consentimientos", exact: true })
+            .click();
+        await page
+            .getByRole("button", { name: "Registrar consentimiento" })
+            .click();
+        const client = page.getByRole("combobox", {
+            name: "Cliente",
+            exact: true,
+        });
+        await expect(client).toBeVisible();
+        await client.focus();
+        await expect(client).toBeFocused();
+        await expect
+            .poll(() =>
+                client.evaluate((input) => {
+                    const { left, right } = input.getBoundingClientRect();
+                    return (
+                        left >= 0 &&
+                        right <= innerWidth &&
+                        document.documentElement.scrollWidth <= innerWidth
+                    );
+                }),
+            )
+            .toBe(true);
+        await page.screenshot({
+            path: testInfo.outputPath(
+                `consentimientos-320-${dark ? "dark" : "light"}.png`,
+            ),
+            fullPage: true,
+        });
+        await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+        await page.setViewportSize({ width: 390, height: 844 });
     }
     assertConsole();
 });

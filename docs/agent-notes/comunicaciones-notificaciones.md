@@ -1,5 +1,29 @@
 # Comunicaciones y notificaciones
 
+## Continuación de la PR #118 — 04/12/2026
+
+Se incorporó la base funcional `de0d822` al head `b5e88b2` mediante el merge
+`19cecdd`. El índice de explicaciones conserva Comunicaciones, el roadmap de
+cotización a crédito y el ADR 0054. El trabajo se hizo en `output/pr-118`,
+conservando el checkout original y los worktrees anteriores.
+
+La regresión del consentimiento reprodujo A → B → validación y mostró A al
+volver del servidor, aunque el primer POST llevaba B. El formulario corregido
+usa la selección visible para construir la ruta y el identificador enviado.
+El reintento comprueba ambos valores. Se conservan los eventos existentes de
+otorgamiento y revocación.
+
+El [CI histórico de SIC](https://github.com/jata-imk/kronik/actions/runs/47435063811/job/145398003115)
+esperaba «Page 2» en dos intentos. Las trazas muestran «Página 2» con la
+configuración regional de PrimeVue. Se ajustaron los tres selectores, con los
+mismos recorridos y aserciones. El incidente PDF anterior quedó en la espera
+de la previsualización segura del editor, con el límite PHP de 30 s registrado
+en Symfony Process. Las trazas locales de la otra PC no están en el repositorio.
+
+La entrega técnica corresponde a la PR #118. La validación de uso por José
+queda pendiente después de la entrega, con el
+[guion de QA](../how-to/validar-comunicaciones-unificadas.md).
+
 ## Rediseño unificado — implementación, 04/12/2026
 
 Tarea: [experiencia unificada con PrimeVue](https://app.notion.com/p/42c61db7db7f815c8184cdbad0c3bba6).

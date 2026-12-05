@@ -19,7 +19,7 @@ function render() {
             canGrant: true,
             creating: true,
             form: reactive({
-                cliente_id: null,
+                client: null,
                 channel: "email",
                 purpose: "operational",
                 source: "",
@@ -56,10 +56,6 @@ it("descarta búsquedas anteriores y cancela al retirar capacidad o desmontar", 
     first({ data: [{ id: 1, label: "María" }] });
     await flushPromises();
     expect(wrapper.vm.suggestions).toEqual([{ id: 2, label: "Ana" }]);
-    wrapper.vm.selectClient({ id: 2, label: "Ana" });
-    expect(wrapper.props("form").cliente_id).toBe(2);
-    wrapper.vm.selectClient("Otro nombre");
-    expect(wrapper.props("form").cliente_id).toBeNull();
     await wrapper.setProps({ canManage: false });
     expect(wrapper.vm.suggestions).toEqual([]);
     const calls = axios.get.mock.calls.length;

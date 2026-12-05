@@ -46,7 +46,10 @@ fuera del catálogo de destinos navegables. Exige lectura y gestión de
 Comunicaciones; devuelve hasta veinte opciones `{id, label}` de la sucursal
 actual que pasan la política de actualización del cliente. No devuelve contactos,
 documentos ni evidencias; usa `private, no-store` y no crea actividad.
-`consentClient` resuelve la selección directa con igual autorización.
+`consentClient` resuelve la preselección al abrir el formulario con igual
+autorización. Si guardar devuelve errores de validación, el formulario
+conserva la selección del operador y toma el identificador del cliente
+visible para reintentar.
 Registrar exige la capacidad derivada `canGrantConsent`; cada fila expone
 `can_revoke` según autorización actual del cliente. El backend vuelve a
 comprobarla al conceder o revocar.

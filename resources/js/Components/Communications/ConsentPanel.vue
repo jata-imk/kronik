@@ -7,10 +7,8 @@ const props = defineProps({
     canManage: Boolean,
     canGrant: Boolean,
     creating: Boolean,
-    client: Object,
 });
 defineEmits(["create", "cancel", "save", "revoke"]);
-const selectedClient = ref(props.client);
 const suggestions = ref([]);
 const searching = ref(false);
 const lookupError = ref("");
@@ -44,18 +42,9 @@ async function searchClients(event) {
         if (current === revision) searching.value = false;
     }
 }
-function selectClient(value) {
-    selectedClient.value = value;
-    props.form.cliente_id =
-        typeof value === "object" ? (value?.id ?? null) : null;
-}
 watch(
-    () => [props.creating, props.canManage, props.canGrant, props.client],
-    () => {
-        cancelLookup();
-        selectedClient.value =
-            props.canManage && props.canGrant ? props.client : null;
-    },
+    () => [props.creating, props.canManage, props.canGrant],
+    cancelLookup,
 );
 onBeforeUnmount(cancelLookup);
 const channels = [
@@ -111,8 +100,7 @@ const date = (value) =>
                     <label for="consent-client">Cliente</label
                     ><AutoComplete
                         inputId="consent-client"
-                        :modelValue="selectedClient"
-                        @update:modelValue="selectClient"
+                        v-model="form.client"
                         :suggestions="suggestions"
                         optionLabel="label"
                         forceSelection

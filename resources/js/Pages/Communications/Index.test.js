@@ -8,6 +8,7 @@ window.matchMedia = () => ({
     removeEventListener() {},
 });
 import Index from "./Index.vue";
+import AutoComplete from "primevue/autocomplete";
 import {
     forgetUnsavedChanges,
     hasUnsavedChanges,
@@ -56,7 +57,8 @@ vi.mock("@inertiajs/vue3", () => ({
             },
             put: (url, options) =>
                 state.sent(url, transform(payload()), options),
-            post: (url, options) => state.sent(url, payload(), options),
+            post: (url, options) =>
+                state.sent(url, transform(payload()), options),
             patch: (url, options) => state.sent(url, payload(), options),
         });
         Object.defineProperty(form, "isDirty", {
@@ -174,14 +176,52 @@ it("consulta primero y conserva captura y errores cuando se cancela cambiar cana
     expect(hasUnsavedChanges()).toBe(false);
 });
 
-it("registrar consentimiento exige elegir un cliente y conserva un error legible sin construir una ruta inválida", () => {
+it("registrar consentimiento exige elegir un cliente y conserva un error legible sin construir una ruta inválida", async () => {
     const wrapper = render({ activeTab: "consents", canGrantConsent: true });
     wrapper.vm.createConsent();
+    await wrapper.vm.$nextTick();
+    await wrapper.get("#consent-client").setValue("Nombre sin seleccionar");
     wrapper.vm.saveConsent();
     expect(state.sent).not.toHaveBeenCalled();
     expect(wrapper.vm.consentForm.errors.cliente_id).toBe(
         "Selecciona un cliente autorizado de la sucursal actual.",
     );
+});
+
+it("conserva el cliente visible y el destino del reintento después de una validación", async () => {
+    const clientA = { id: 41, label: "Cliente A" };
+    const clientB = { id: 42, label: "Cliente B" };
+    vi.stubGlobal("route", (name, clientId) =>
+        name === "comunicaciones.consents.store"
+            ? `/consentimientos/${clientId}`
+            : name,
+    );
+    const wrapper = render({
+        activeTab: "consents",
+        canGrantConsent: true,
+        filters: { cliente_id: clientA.id },
+        consentClient: clientA,
+    });
+    wrapper.vm.createConsent();
+    await wrapper.vm.$nextTick();
+    const input = wrapper.get("#consent-client").element;
+    expect(input.value).toBe(clientA.label);
+    wrapper.getComponent(AutoComplete).vm.$emit("update:modelValue", clientB);
+    await wrapper.get("form").trigger("submit");
+    const [url, body, { onError }] = state.sent.mock.lastCall;
+    expect(url).toBe("/consentimientos/42");
+    expect(body).toHaveProperty("cliente_id", clientB.id);
+    expect(body).not.toHaveProperty("client");
+
+    wrapper.vm.consentForm.errors.source =
+        "Indica dónde se obtuvo la autorización.";
+    onError();
+    await wrapper.setProps({ consentClient: { ...clientA } });
+    expect(wrapper.text()).toContain("Indica dónde se obtuvo la autorización.");
+    expect(input.value).toBe(clientB.label);
+    await wrapper.get("form").trigger("submit");
+    expect(state.sent).toHaveBeenCalledTimes(2);
+    expect(state.sent.mock.lastCall.slice(0, 2)).toEqual([url, body]);
 });
 
 it("consultar una regla antigua no completa horario ni límites ausentes con valores actuales", () => {
