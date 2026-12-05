@@ -112,15 +112,13 @@ const date = (value) =>
                         @update:modelValue="updateClient"
                         :suggestions="suggestions"
                         optionLabel="label"
-                        forceSelection
                         :minLength="1"
                         :loading="searching"
                         :invalid="!!form.errors.cliente_id"
                         @complete="searchClients"
                         placeholder="Nombre o número"
                     /><small
-                        >Solo aparecen clientes de esta sucursal que puedes
-                        gestionar.</small
+                        >Selecciona un resultado de la sucursal actual.</small
                     ><Message
                         v-if="lookupError"
                         severity="error"

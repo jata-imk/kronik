@@ -179,7 +179,8 @@ class CommunicationController extends Controller
             ['state' => 'test', 'result' => $result], causer: $request->user(), teamId: $channel->team_id,
             sucursalId: $request->user()->current_sucursal_id, inheritActorContext: false);
 
-        return back()->with('success', $result === 'accepted' ? 'El servidor aceptó la prueba; verifica el buzón.' : 'El resultado es incierto; revisa el proveedor antes de repetir.');
+        return back()->with('communication_notice_severity', $result === 'accepted' ? 'success' : 'warn')
+            ->with('success', $result === 'accepted' ? 'El servidor aceptó la prueba; verifica el buzón.' : 'El resultado es incierto; revisa el proveedor antes de repetir.');
     }
 
     public function checkConnection(Request $request, ActivityLogService $activity)

@@ -153,6 +153,25 @@ test('la gestión valida elegibilidad y plantillas; la prueba real queda bloquea
     expect(Activity::where('event', 'communication.test_sent')->count())->toBe(1);
 });
 
+test('la prueba de correo distingue aceptación por transporte de un fallo incierto', function (bool $accepted) {
+    $admin = actingAsSuperAdmin();
+    $recipient = 'destinatario@example.test';
+    config(['comunicaciones.send_enabled' => true, 'comunicaciones.test_recipient' => $recipient, 'mail.default' => 'smtp']);
+    CommunicationChannel::create([
+        'team_id' => $admin->current_team_id, 'channel' => 'email', 'provider' => 'smtp',
+        'sender' => 'remitente@example.test', 'eligibility' => 'approved', 'enabled' => true,
+    ]);
+    if ($accepted) {
+        Mail::fake();
+    } else {
+        Mail::shouldReceive('to')->once()->with($recipient)->andThrow(new RuntimeException('fallo sintético'));
+    }
+    $this->actingAs($admin)->post(route('comunicaciones.test'), ['channel' => 'email', 'recipient' => $recipient])
+        ->assertSessionHas('communication_notice_severity', $accepted ? 'success' : 'warn');
+    expect(Activity::where('event', 'communication.test_sent')->sole()->properties->get('result'))
+        ->toBe($accepted ? 'accepted' : 'uncertain');
+})->with([true, false]);
+
 test('consentimiento registra origen y evidencia sin mostrarlos en el historial y permite baja', function () {
     $admin = actingAsSuperAdmin();
     $client = Cliente::factory()->create(['sucursal_id' => $admin->current_sucursal_id, 'email' => 'cliente@example.test']);

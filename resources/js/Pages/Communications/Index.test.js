@@ -268,7 +268,11 @@ it("guardar una regla acepta una zona IANA escrita y deja su estado al servidor"
     const wrapper = render({ activeTab: "rules" });
     wrapper.vm.editRule();
     await wrapper.vm.$nextTick();
-    await wrapper.get("input#rule-zone").setValue("America/Ojinaga");
+    const input = wrapper.get("input#rule-zone");
+    await input.setValue("");
+    for (const char of "America/Ojinaga") {
+        await input.setValue(input.element.value + char);
+    }
     wrapper.vm.saveRule();
     expect(state.sent.mock.lastCall[0]).toBe("comunicaciones.rules.update");
     expect(state.sent.mock.lastCall[1]).toHaveProperty("timezone", "America/Ojinaga");

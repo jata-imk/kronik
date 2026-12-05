@@ -13,9 +13,12 @@ final class CommunicationChannelStatusService
 
         return collect(['email' => 'Correo', 'sms' => 'SMS', 'whatsapp' => 'WhatsApp'])->map(function ($label, $key) use ($channels) {
             $channel = $channels->get($key);
+            $smsConfigured = $key === 'sms' && app(LabsMobileConfiguration::class)->configured();
+            $legacySms = $key === 'sms' && $channel
+                && ($channel->provider !== 'labsmobile' || $channel->getRawOriginal('secret') !== null);
             $technical = match ($key) {
                 'email' => ! in_array(config('mail.default'), ['log', 'array', null, ''], true) && filled($channel?->sender),
-                'sms' => app(LabsMobileConfiguration::class)->configured() && (! $channel || $channel->provider === 'labsmobile'),
+                'sms' => $smsConfigured && ! $legacySms,
                 'whatsapp' => filled($channel?->secret) && filled($channel?->sender),
             };
             $environment = config('comunicaciones.send_enabled') === true
@@ -23,7 +26,10 @@ final class CommunicationChannelStatusService
             $approved = $channel?->eligibility === 'approved';
             $enabled = (bool) $channel?->enabled;
             $blockers = [];
-            if (! $technical) {
+            if ($legacySms) {
+                $blockers[] = 'Retira la configuración SMS anterior con la limpieza de datos de prueba.';
+            }
+            if (! $technical && (! $legacySms || ! $smsConfigured)) {
                 $blockers[] = $key === 'email' ? 'Falta preparar el servicio de correo o su remitente.' : 'Falta completar la preparación técnica del canal.';
             }
             if (! $approved) {

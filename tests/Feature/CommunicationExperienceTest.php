@@ -77,6 +77,23 @@ test('los estados del canal no recuperan configuración de otro equipo', functio
         ->assertInertia(fn (Assert $page) => $page->where('activeTab', 'tests')->has('channels', 0));
 });
 
+test('un secreto SMS anterior bloquea la preparación aunque el entorno sea válido', function () {
+    $actor = actingAsSuperAdmin();
+    config([
+        'comunicaciones.sms.username' => 'qa@example.test',
+        'comunicaciones.sms.token' => 'sintetico',
+        'comunicaciones.sms.sender' => 'Kronik',
+    ]);
+    CommunicationChannel::create([
+        'team_id' => $actor->current_team_id, 'channel' => 'sms', 'provider' => 'labsmobile',
+        'eligibility' => 'approved', 'eligibility_reference' => 'qa',
+        'secret' => 'credencial-anterior', 'enabled' => false,
+    ]);
+    $this->actingAs($actor)->get(route('comunicaciones.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('channelStates.1.configured', false)
+            ->where('channelStates.1.blockers.0', 'Retira la configuración SMS anterior con la limpieza de datos de prueba.'));
+});
+
 test('la búsqueda de consentimientos devuelve solo nombre e identificador de clientes gestionables en la sucursal', function () {
     $actor = actingAsSuperAdmin();
     $local = Cliente::factory()->create(['sucursal_id' => $actor->current_sucursal_id, 'primer_nombre' => 'María', 'apellido_paterno' => 'Prueba']);

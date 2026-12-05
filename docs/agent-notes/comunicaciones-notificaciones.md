@@ -53,6 +53,14 @@ una navegación de página interrumpida capaz de quitar la protección al
 borrador. La revocación usa el permiso vigente, la consulta conserva el
 histórico y la paginación mantiene la protección hasta abandonar la página.
 
+En `50d09f5`, la revisión detectó que el selector de zonas añadía su propia
+etiqueta durante la escritura, un bloqueo de configuración SMS anterior sin
+explicar y un resultado de correo incierto presentado como éxito. También
+se reprodujo con Playwright que el autocompletado borraba la opción al hacer
+clic. El E2E abre el consentimiento con A, elige B con el puntero, provoca una
+validación y verifica qué cliente queda visible y qué ID viaja en el POST
+del reintento.
+
 La entrega técnica corresponde a la PR #118. La validación de uso por José
 queda pendiente después de la entrega, con el
 [guion de QA](../how-to/validar-comunicaciones-unificadas.md).

@@ -30,6 +30,9 @@ de configuración, aprobación, habilitación del equipo, permiso del entorno,
 última comprobación exitosa y todas las causas pendientes. Una comprobación
 ausente no se añade como nueva barrera de negocio; una fecha anterior tampoco
 acredita conexión permanente. El servicio no sustituye al orquestador.
+Una configuración SMS anterior en la base bloquea la preparación. Canales
+muestra que hace falta la limpieza de datos de prueba, incluso si el entorno
+de LabsMobile ya está configurado.
 Configurar, habilitar un canal, guardar/activar una regla y probar son acciones
 distintas. El cambio de estado usa `PATCH /comunicaciones/canales` con el
 canal y `enabled`, o `PATCH /comunicaciones/reglas` con el evento, canal y
@@ -46,6 +49,8 @@ mientras se actualiza la página. Se cancelan peticiones y descartan respuestas 
 confirmaciones anteriores, incluso al volver al contexto inicial.
 
 Pruebas conserva el envío técnico de correo y las consultas de conexión SMS/Meta.
+Un resultado de correo incierto aparece como advertencia. La confirmación
+positiva corresponde a la aceptación por el transporte.
 El envío de prueba SMS desde la interfaz sigue **no disponible**, pendiente de
 su tarea propia. El rediseño no abre barreras ni modifica transportes. Meta
 conserva su formulario técnico existente en una sección avanzada y sus secretos

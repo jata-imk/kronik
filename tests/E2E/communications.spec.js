@@ -3,6 +3,57 @@ import { createNotification } from "./support/notifications.js";
 import { failOnConsoleErrors, login } from "./support/auth.js";
 import { selectPrime } from "./support/prime-select.js";
 
+test("una validación conserva el cliente B en pantalla y en el POST de reintento", async ({
+    page,
+}) => {
+    const assertConsole = await failOnConsoleErrors(page);
+    await login(page);
+    const lookup = async (buscar) => {
+        const response = await page.request.get(
+            "/comunicaciones/clientes-autorizados",
+            { params: { buscar } },
+        );
+        expect(response.ok()).toBe(true);
+        const [client] = await response.json();
+        return client;
+    };
+    const first = await lookup("Ana");
+    const second = await lookup("Carlos");
+    expect(first.id).not.toBe(second.id);
+    await page.goto(`/comunicaciones?tab=consents&cliente_id=${first.id}`);
+    await page.getByRole("button", { name: "Registrar consentimiento" }).click();
+    const input = page.getByRole("combobox", { name: "Cliente", exact: true });
+    await expect(input).toHaveValue(first.label);
+    await input.fill("Carlos");
+    await page.getByRole("option", { name: second.label, exact: true }).click();
+    await expect(input).toHaveValue(second.label);
+
+    const save = () => Promise.all([
+        page.waitForRequest(
+            (request) =>
+                request.method() === "POST" &&
+                request.url().endsWith("/comunicaciones/consentimientos"),
+        ),
+        page.getByRole("button", { name: "Guardar consentimiento" }).click(),
+    ]);
+    const [invalid] = await save();
+    const path = `/clientes/${second.id}/comunicaciones/consentimientos`;
+    expect(new URL(invalid.url()).pathname).toBe(path);
+    expect(Number(invalid.postDataJSON().cliente_id)).toBe(second.id);
+    await expect(
+        page.getByText(/El campo referencia de evidencia es obligatorio/),
+    ).toBeVisible();
+    await expect(input).toHaveValue(second.label);
+    await page.getByLabel("Referencia del comprobante").fill("Evidencia sintética");
+    const [retry] = await save();
+    expect(new URL(retry.url()).pathname).toBe(path);
+    expect(Number(retry.postDataJSON().cliente_id)).toBe(second.id);
+    await expect(
+        page.getByText("Consentimiento registrado.", { exact: true }),
+    ).toBeVisible();
+    assertConsole();
+});
+
 test("el historial usa calendario en español y conserva la fecha civil al filtrar", async ({
     page,
 }) => {

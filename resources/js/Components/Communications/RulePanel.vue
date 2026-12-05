@@ -79,13 +79,11 @@ const timezones = computed(() => {
         },
         { label: "Tiempo universal (UTC)", value: "UTC" },
     ];
-    if (
-        props.form.timezone &&
-        !zones.some((zone) => zone.value === props.form.timezone)
-    )
+    const savedZone = current.value?.timezone ?? props.defaults.timezone;
+    if (savedZone && !zones.some((zone) => zone.value === savedZone))
         zones.push({
-            label: `Zona registrada: ${props.form.timezone}`,
-            value: props.form.timezone,
+            label: savedZone,
+            value: savedZone,
         });
     return zones;
 });
