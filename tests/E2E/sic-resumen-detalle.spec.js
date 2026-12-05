@@ -151,7 +151,7 @@ test("recorrido desde solicitud integrada al reporte voluminoso, selector multi-
     assertConsole();
 });
 
-test("estados especiales, cero registros, histórico de escala desconocida y permisos vigentes", async ({ page }, testInfo) => {
+test("estados especiales, cero registros, histórico de escala desconocida y permisos vigentes", async ({ page, browser }, testInfo) => {
     const ids = fixture();
     const assertConsole = await failOnConsoleErrors(page);
 
@@ -210,20 +210,32 @@ test("estados especiales, cero registros, histórico de escala desconocida y per
     assertConsole();
 
     // Read-only SIC user can read uncertain report without seeing reconciliation form.
-    await page.context().clearCookies();
-    await login(page, lector);
-    await page.goto(`/consultas-sic/${ids.incierta}`);
-    await expect(page.getByText("Resultado incierto").first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Conciliar intento incierto" })).toHaveCount(0);
+    const baseURL = new URL(page.url()).origin;
+    const readerPage = await browser.newPage({ baseURL });
+    try {
+        const assertReaderConsole = await failOnConsoleErrors(readerPage);
+        await login(readerPage, lector);
+        await readerPage.goto(`/consultas-sic/${ids.incierta}`);
+        await expect(readerPage.getByText("Resultado incierto").first()).toBeVisible();
+        await expect(readerPage.getByRole("heading", { name: "Conciliar intento incierto" })).toHaveCount(0);
+        assertReaderConsole();
+    } finally {
+        await readerPage.close();
+    }
 
     // User without read historial-crediticio does not see SIC link in solicitud and gets 403 directly.
-    await page.context().clearCookies();
-    await login(page, sinSic);
-    await page.goto(`/solicitudes/${ids.solicitud}`);
-    await expect(page.getByRole("link", { name: "Ver resultado SIC" })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Historial SIC" })).toHaveCount(0);
-    const respuesta = await page.goto(`/consultas-sic/${ids.voluminoso}`);
-    expect(respuesta?.status()).toBe(403);
+    const unauthorizedPage = await browser.newPage({ baseURL });
+    try {
+        await failOnConsoleErrors(unauthorizedPage);
+        await login(unauthorizedPage, sinSic);
+        await unauthorizedPage.goto(`/solicitudes/${ids.solicitud}`);
+        await expect(unauthorizedPage.getByRole("link", { name: "Ver resultado SIC" })).toHaveCount(0);
+        await expect(unauthorizedPage.getByRole("link", { name: "Historial SIC" })).toHaveCount(0);
+        const respuesta = await unauthorizedPage.goto(`/consultas-sic/${ids.voluminoso}`);
+        expect(respuesta?.status()).toBe(403);
+    } finally {
+        await unauthorizedPage.close();
+    }
 });
 
 test("teclado, móvil 390 px, ambos temas y movimiento reducido sin desborde horizontal", async ({ page }, testInfo) => {

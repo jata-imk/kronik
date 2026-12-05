@@ -1,7 +1,18 @@
 <script setup>
 import AppLayout from "@sakai-vue/layout/AppLayout.vue";
 import { router } from "@inertiajs/vue3";
+import TabList from "primevue/tablist";
 import { computed, nextTick, ref, watch } from "vue";
+
+const CommunicationsTabList = {
+    extends: TabList,
+    methods: {
+        updateInkBar() {
+            // PrimeVue schedules this after mount, even if Inertia already replaced the page.
+            if (this.$refs.inkbar) TabList.methods.updateInkBar.call(this);
+        },
+    },
+};
 
 const props = defineProps({
     active: { type: String, required: true },
@@ -83,7 +94,7 @@ async function navigate(value) {
                     scrollable
                     @update:value="navigate"
                 >
-                    <TabList
+                    <CommunicationsTabList
                         :pt="{
                             tabList: {
                                 'aria-label': 'Secciones de comunicaciones',
@@ -96,7 +107,7 @@ async function navigate(value) {
                             :value="item.id"
                             >{{ item.label }}</Tab
                         >
-                    </TabList>
+                    </CommunicationsTabList>
                     <TabPanels class="!px-0 !pb-0 !pt-6">
                         <TabPanel
                             v-for="item in sections"

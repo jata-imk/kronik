@@ -26,6 +26,15 @@ const render = (props) =>
 beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
 afterEach(() => vi.useRealTimers());
 
+it("la actualización diferida de pestañas tolera un cambio de página inmediato", async () => {
+    const wrapper = render({
+        canReadCommunications: true,
+        canReadTemplates: true,
+    });
+    wrapper.unmount();
+    await vi.advanceTimersByTimeAsync(160);
+});
+
 it("ofrece seis pestañas con los dos permisos de lectura y solo Plantillas con lectura exclusiva del catálogo", async () => {
     const wrapper = render({
         canReadCommunications: true,

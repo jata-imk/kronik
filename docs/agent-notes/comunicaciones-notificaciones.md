@@ -77,6 +77,14 @@ La comprobación vuelve a abrir la configuración después de recargar la
 página para verificar el valor guardado del campo de zona horaria. La
 tarjeta de consulta mantiene ese campo dentro de su sección plegable.
 
+Las trazas de CI mostraron dos fallos intermitentes adicionales. Al cambiar
+de pestaña con rapidez, PrimeVue podía actualizar la línea activa después
+de que Inertia desmontara la lista. Se verifica que el elemento siga
+montado antes de actualizarlo. En SIC, los cambios de usuario reutilizaban
+el contexto del operador y el formulario de acceso podía quedar detrás de
+una sesión previa. El caso de permisos abre un contexto limpio para cada
+lector y conserva las aserciones de lectura y respuesta 403.
+
 La entrega técnica corresponde a la PR #118. La validación de uso por José
 queda pendiente después de la entrega, con el
 [guion de QA](../how-to/validar-comunicaciones-unificadas.md).
