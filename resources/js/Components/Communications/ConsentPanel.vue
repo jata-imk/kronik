@@ -25,13 +25,15 @@ function cancelLookup() {
 async function searchClients(event) {
     cancelLookup();
     if (!props.canManage || !props.canGrant || !props.creating) return;
+    const query = event.query.trim();
+    if (query.length < 2 && !/^\d$/.test(query)) return;
     const current = revision;
     request = new AbortController();
     searching.value = true;
     try {
         const { data } = await axios.get(
             route("comunicaciones.consents.clients"),
-            { params: { buscar: event.query }, signal: request.signal },
+            { params: { buscar: query }, signal: request.signal },
         );
         if (current === revision) suggestions.value = data;
     } catch (error) {
@@ -104,11 +106,11 @@ const date = (value) =>
                         :suggestions="suggestions"
                         optionLabel="label"
                         forceSelection
-                        :minLength="2"
+                        :minLength="1"
                         :loading="searching"
                         :invalid="!!form.errors.cliente_id"
                         @complete="searchClients"
-                        placeholder="Nombre o apellido"
+                        placeholder="Nombre o número"
                     /><small
                         >Solo aparecen clientes de esta sucursal que puedes
                         gestionar.</small

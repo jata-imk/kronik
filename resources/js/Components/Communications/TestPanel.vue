@@ -79,7 +79,7 @@ const emailReady = computed(
                     <label for="test-recipient">Destinatario autorizado</label
                     ><InputText
                         id="test-recipient"
-                        v-model="form.recipient"
+                        :modelValue="testRecipient"
                         type="email"
                         :invalid="!!form.errors.recipient"
                         readonly

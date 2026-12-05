@@ -105,6 +105,29 @@ test('leer comunicaciones no concede búsqueda de clientes ni gestión de sus co
         ->assertInertia(fn (Assert $page) => $page->where('canGrantConsent', false));
 });
 
+test('distingue nombres idénticos por número y la búsqueda exacta respeta la sucursal', function () {
+    $actor = actingAsSuperAdmin();
+    $identity = [
+        'primer_nombre' => 'Elisa',
+        'segundo_nombre' => null,
+        'apellido_paterno' => 'Prueba',
+        'apellido_materno' => null,
+    ];
+    [$first, $second] = Cliente::factory()->count(2)
+        ->create($identity + ['sucursal_id' => $actor->current_sucursal_id]);
+    $otherBranch = Sucursal::create(['nombre' => 'Otra sucursal', 'clave' => 'OTRA-ID', 'activa' => true]);
+    $outside = Cliente::factory()->create($identity + ['sucursal_id' => $otherBranch->id]);
+    $option = fn (Cliente $client) => ['id' => $client->id, 'label' => "#{$client->id} · Elisa Prueba"];
+
+    $this->actingAs($actor);
+    $this->getJson(route('comunicaciones.consents.clients', ['buscar' => 'Elisa Prueba']))
+        ->assertOk()->assertExactJson([$option($first), $option($second)]);
+    $this->getJson(route('comunicaciones.consents.clients', ['buscar' => "#{$second->id}"]))
+        ->assertOk()->assertExactJson([$option($second)]);
+    $this->getJson(route('comunicaciones.consents.clients', ['buscar' => $outside->id]))
+        ->assertOk()->assertExactJson([]);
+});
+
 test('la búsqueda de clientes valida en español sin mostrar claves internas', function () {
     $this->actingAs(actingAsSuperAdmin())->getJson(route('comunicaciones.consents.clients', ['buscar' => str_repeat('a', 101)]))
         ->assertUnprocessable()->assertJsonValidationErrors('buscar')->assertDontSee('validation.')
@@ -113,11 +136,18 @@ test('la búsqueda de clientes valida en español sin mostrar claves internas', 
 
 test('una recarga parcial conserva capacidades actuales y el contexto del conjunto leído', function () {
     $actor = actingAsSuperAdmin();
+    config(['comunicaciones.test_recipient' => 'permitido@example.test']);
     $initial = $this->actingAs($actor)->get(route('comunicaciones.index'));
     $headers = ['X-Inertia' => 'true', 'X-Inertia-Partial-Component' => 'Communications/Index', 'X-Inertia-Partial-Data' => 'channelStates'];
     if ($version = $initial->viewData('page')['version']) {
         $headers['X-Inertia-Version'] = $version;
     }
     $this->get(route('comunicaciones.index'), $headers)
-        ->assertOk()->assertJsonPath('props.canManage', true)->assertJsonPath('props.canTest', true)->assertJsonPath('props.canReadNotifications', true)->assertJsonCount(3, 'props.channelStates');
+        ->assertOk()->assertJsonPath('props.canManage', true)->assertJsonPath('props.canTest', true)
+        ->assertJsonPath('props.testRecipient', 'permitido@example.test')
+        ->assertJsonPath('props.canReadNotifications', true)->assertJsonCount(3, 'props.channelStates');
+    $actor->forceFill(['is_super_admin' => false])->save();
+    grantTeamPermissions($actor, $actor->currentTeam, ['read comunicaciones']);
+    $this->get(route('comunicaciones.index'), $headers)
+        ->assertOk()->assertJsonPath('props.canTest', false)->assertJsonPath('props.testRecipient', null);
 });

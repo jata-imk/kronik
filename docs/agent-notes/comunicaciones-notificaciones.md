@@ -20,6 +20,17 @@ mismos recorridos y aserciones. El incidente PDF anterior quedó en la espera
 de la previsualización segura del editor, con el límite PHP de 30 s registrado
 en Symfony Process. Las trazas locales de la otra PC no están en el repositorio.
 
+El recorrido documental con Chrome local abrió la previa de dos páginas,
+verificó nombres, recursos y marca de agua, y mantuvo los límites originales.
+La primera repetición detectó además parámetros de historial vacíos enviados
+como cadenas vacías. El filtro omite esos campos y conserva fechas civiles.
+
+La revisión medium contra `de0d822` detectó homónimos sin distinguir,
+paginación con filtros pendientes, destinatario de prueba desactualizado
+en recargas parciales, el botón de Folios localizado y un motivo de
+cancelación demasiado específico. Se corrigieron y se repitieron las
+regresiones focales.
+
 La entrega técnica corresponde a la PR #118. La validación de uso por José
 queda pendiente después de la entrega, con el
 [guion de QA](../how-to/validar-comunicaciones-unificadas.md).

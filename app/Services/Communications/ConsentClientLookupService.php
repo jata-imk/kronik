@@ -12,8 +12,16 @@ final class ConsentClientLookupService
 
     public function search(User $actor, string $search): array
     {
+        $search = trim($search);
+        if (preg_match('/^#?([0-9]+)$/D', $search, $matches)) {
+            $id = filter_var(ltrim($matches[1], '0'), FILTER_VALIDATE_INT);
+            $selected = $id ? $this->selected($actor, $id) : null;
+
+            return $selected ? [$selected] : [];
+        }
+
         $query = Cliente::query()->where('sucursal_id', $actor->current_sucursal_id);
-        foreach (preg_split('/\s+/u', trim($search), -1, PREG_SPLIT_NO_EMPTY) as $word) {
+        foreach (preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) as $word) {
             $query->where(function ($query) use ($word) {
                 foreach (array_slice(self::FIELDS, 2) as $field) {
                     $query->orWhere($field, 'like', '%'.$word.'%');
@@ -38,6 +46,8 @@ final class ConsentClientLookupService
 
     private function option(Cliente $client): array
     {
-        return ['id' => $client->id, 'label' => implode(' ', array_filter($client->only(array_slice(self::FIELDS, 2))))];
+        $name = implode(' ', array_filter($client->only(array_slice(self::FIELDS, 2))));
+
+        return ['id' => $client->id, 'label' => "#{$client->id} · {$name}"];
     }
 }

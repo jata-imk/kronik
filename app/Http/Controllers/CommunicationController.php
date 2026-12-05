@@ -103,7 +103,7 @@ class CommunicationController extends Controller
             'canGrantConsent' => Inertia::always(fn () => $request->user()->can('manage comunicaciones') && $request->user()->can('update clientes')),
             'canTest' => Inertia::always(fn () => $request->user()->can('send test comunicaciones')),
             'sendingEnabled' => config('comunicaciones.send_enabled') === true,
-            'testRecipient' => $request->user()->can('send test comunicaciones') ? config('comunicaciones.test_recipient') : null,
+            'testRecipient' => Inertia::always(fn () => $request->user()->can('send test comunicaciones') ? config('comunicaciones.test_recipient') : null),
         ]);
     }
 

@@ -461,3 +461,30 @@ it("Pruebas no ofrece envío SMS y mantiene separada la comprobación sin mensaj
         expect.any(Object),
     );
 });
+
+it("usa el destinatario autorizado al actualizar permisos y descarta una confirmación anterior", async () => {
+    const wrapper = render({
+        activeTab: "tests",
+        canTest: false,
+        sendingEnabled: true,
+        channels: [{ channel: "email", enabled: true, eligibility: "approved" }],
+        channelStates: [{ channel: "email", configured: true, blockers: [] }],
+    });
+    expect(wrapper.find("#test-recipient").exists()).toBe(false);
+    await wrapper.setProps({ canTest: true, testRecipient: "primero@example.test" });
+    expect(wrapper.get("#test-recipient").element.value).toBe("primero@example.test");
+    wrapper.vm.sendTest();
+    const oldConfirmation = state.require.mock.lastCall[0];
+
+    await wrapper.setProps({ testRecipient: "vigente@example.test" });
+    oldConfirmation.accept();
+    expect(state.sent).not.toHaveBeenCalled();
+    expect(wrapper.get("#test-recipient").element.value).toBe("vigente@example.test");
+    wrapper.vm.sendTest();
+    state.require.mock.lastCall[0].accept();
+    expect(state.sent).toHaveBeenCalledWith(
+        "comunicaciones.test",
+        { channel: "email", recipient: "vigente@example.test" },
+        expect.any(Object),
+    );
+});

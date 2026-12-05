@@ -135,10 +135,7 @@ const consentForm = useGuardedForm({
     source: "documento firmado",
     evidence_reference: "",
 });
-const testForm = useGuardedForm({
-    channel: "email",
-    recipient: props.testRecipient || "",
-});
+const testForm = useForm({ channel: "email" });
 const checkForm = useForm({ channel: "sms" });
 const revokeForm = useForm({});
 
@@ -276,13 +273,6 @@ watch(
             source: "documento firmado",
             evidence_reference: "",
         });
-        testForm.defaults({
-            channel: "email",
-            recipient:
-                contextReady.value && props.canTest
-                    ? props.testRecipient || ""
-                    : "",
-        });
         for (const form of [consentForm, testForm, checkForm, revokeForm]) {
             form.cancel();
             form.reset();
@@ -332,17 +322,15 @@ watch(
     },
 );
 watch(
-    () => props.canTest,
-    (allowed) => {
+    () => [props.canTest, props.testRecipient],
+    ([allowed]) => {
         revision++;
+        testForm.cancel();
+        testForm.clearErrors();
+        confirm.close();
         if (!allowed) {
-            testForm.cancel();
-            testForm.defaults({ channel: "email", recipient: "" });
-            testForm.reset();
-            testForm.clearErrors();
             checkForm.cancel();
             checkForm.clearErrors();
-            confirm.close();
         }
     },
 );
@@ -624,6 +612,7 @@ function sendTest() {
     )
         return;
     const originalScope = scope();
+    const recipient = props.testRecipient;
     confirm.require({
         header: "Enviar prueba de correo",
         message:
@@ -635,18 +624,16 @@ function sendTest() {
                 !contextReady.value ||
                 !props.canTest ||
                 !emailTestReady.value ||
+                testForm.processing ||
                 originalScope !== scope() ||
+                recipient !== props.testRecipient ||
                 selectedChannel.value !== "email"
             )
                 return;
-            testForm.channel = "email";
+            testForm.transform((data) => ({ ...data, recipient }));
             testForm.post(route("comunicaciones.test"), {
                 preserveScroll: true,
                 onError: focusErrors,
-                onSuccess: () => {
-                    if (originalScope === scope() && props.canTest)
-                        testForm.defaults();
-                },
             });
         },
     });
@@ -735,6 +722,7 @@ function filterHistory() {
                 v-if="tab === 'history'"
                 :deliveries="deliveries"
                 :filters="historyFilters"
+                :appliedFilters="filters"
                 :canReadTemplates="canReadNotifications"
                 @filter="filterHistory"
             />

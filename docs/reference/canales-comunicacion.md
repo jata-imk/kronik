@@ -19,7 +19,10 @@ catálogo abre su pestaña, sin recibir operación del equipo. La campana y la
 bandeja interna mantienen su función.
 
 Historial incluye en la URL solo los filtros completados. Las fechas se
-envían como fechas civiles y los identificadores vacíos se omiten.
+envían como fechas civiles y los identificadores vacíos se omiten. La
+paginación usa los filtros que produjeron la lista. Cuando un aviso deja de
+cumplir un requisito de envío y el historial no identifica cuál, se muestra
+el motivo general.
 
 `channelStates` es una explicación de lectura calculada por
 `CommunicationChannelStatusService`, sin persistencia ni HTTP. Expone presencia
@@ -52,7 +55,9 @@ documentos ni evidencias; usa `private, no-store` y no crea actividad.
 `consentClient` resuelve la preselección al abrir el formulario con igual
 autorización. Si guardar devuelve errores de validación, el formulario
 conserva la selección del operador y toma el identificador del cliente
-visible para reintentar.
+visible para reintentar. Se muestra el número junto al nombre para distinguir
+clientes homónimos. Buscar por número encuentra el cliente exacto si se puede
+gestionar en la sucursal actual.
 Registrar exige la capacidad derivada `canGrantConsent`; cada fila expone
 `can_revoke` según autorización actual del cliente. El backend vuelve a
 comprobarla al conceder o revocar.

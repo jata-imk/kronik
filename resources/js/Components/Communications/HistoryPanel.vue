@@ -4,6 +4,7 @@ import { Link, router } from "@inertiajs/vue3";
 const props = defineProps({
     deliveries: Object,
     filters: Object,
+    appliedFilters: Object,
     canReadTemplates: Boolean,
 });
 defineEmits(["filter"]);
@@ -48,7 +49,7 @@ const reasons = {
     sms_rate_limited: "Esperando disponibilidad del proveedor SMS.",
     sms_provider_replaced:
         "Salida de prueba invalidada al sustituir el proveedor.",
-    eligibility_changed: "Cambió la autorización de uso del canal.",
+    eligibility_changed: "El aviso dejó de cumplir los requisitos para enviarse.",
     channel_disabled: "El canal fue desactivado.",
     consent_revoked: "La autorización del cliente fue revocada.",
     payment_reversed: "El pago de origen fue reversado.",
@@ -77,7 +78,7 @@ function setDay(key, value) {
 function paginate(event) {
     router.get(
         route("comunicaciones.index"),
-        { ...props.filters, tab: "history", page: event.page + 1 },
+        { ...props.appliedFilters, tab: "history", page: event.page + 1 },
         { preserveScroll: true },
     );
 }
@@ -337,7 +338,7 @@ function paginate(event) {
                         {{
                             reasons[item.reason] ||
                             (item.reason
-                                ? "Motivo histórico: " + item.reason
+                                    ? "El aviso tiene un motivo histórico registrado."
                                 : "Sin motivo adicional")
                         }}
                     </p>

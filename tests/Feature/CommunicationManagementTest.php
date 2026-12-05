@@ -101,14 +101,21 @@ test('consentimiento registra origen y evidencia sin mostrarlos en el historial 
     $this->post(route('comunicaciones.consents.store', $client), ['channel' => 'email', 'purpose' => 'operational',
         'source' => 'contrato', 'evidence_reference' => 'archivo-privado-123'])->assertSessionHasNoErrors();
     $consent = CommunicationConsent::sole();
-    expect(Activity::where('event', 'communication.consent_granted')->count())->toBe(1);
     expect($consent->team_id)->toBe($admin->current_team_id)
         ->and($consent->contact_hash)->not->toBe('cliente@example.test');
     $response = $this->get(route('comunicaciones.index'))->assertOk();
     expect($response->getContent())->not->toContain('archivo-privado-123')->not->toContain('cliente@example.test');
     $this->patch(route('comunicaciones.consents.revoke', [$client, $consent]))->assertSessionHasNoErrors();
     expect($consent->fresh()->revoked_at)->not->toBeNull();
-    expect(Activity::where('event', 'communication.consent_revoked')->count())->toBe(1);
+    foreach (['granted', 'revoked'] as $state) {
+        $activity = Activity::where('event', "communication.consent_{$state}")->sole();
+        expect($activity->causer->is($admin))->toBeTrue()
+            ->and($activity->subject->is($consent))->toBeTrue()
+            ->and($activity->team_id)->toBe($admin->current_team_id)
+            ->and($activity->sucursal_id)->toBe($client->sucursal_id)
+            ->and($activity->properties->get('state'))->toBe($state)
+            ->and($activity->properties->toJson())->not->toContain('archivo-privado-123', 'cliente@example.test', $consent->contact_hash);
+    }
 });
 
 test('la ficha del cliente muestra solo autorizaciones de su equipo y enlaza su gestión', function () {
