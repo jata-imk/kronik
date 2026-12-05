@@ -140,6 +140,19 @@ const preview = computed(() => {
                             data.enabled ? 'success' : 'secondary'
                         " /></template
             ></Column>
+            <Column header="Horario"
+                ><template #body="{ data }">
+                    <div class="min-w-28">
+                        <p v-if="data.window_start && data.window_end">
+                            {{ data.window_start.slice(0, 5) }}–{{ data.window_end.slice(0, 5) }}
+                        </p>
+                        <p v-else>Sin horario registrado</p>
+                        <p v-if="data.event_type === 'upcoming_due'">
+                            {{ data.lead_days == null ? "Anticipación sin registro" : `${data.lead_days} días de anticipación` }}
+                        </p>
+                    </div>
+                </template></Column
+            >
             <Column header="Consulta"
                 ><template #body="{ data }"
                     ><Button

@@ -96,6 +96,12 @@ conservan asunto y cuerpo cuando el valor sigue igual. La detección de
 transporte local admite nombres en mayúsculas y mantiene la auditoría sin
 registrar pruebas que el servidor bloqueó.
 
+La revisión de `60f15ed` comprobó los bloqueos de preparación, los filtros
+y la consulta de reglas. Se rechazan transportes que Laravel no puede
+resolver, se distinguen conexión y remitente SMS, se conservan los filtros
+entre pestañas operativas y la lista de reglas muestra el horario y la
+anticipación registrados.
+
 La entrega técnica corresponde a la PR #118. La validación de uso por José
 queda pendiente después de la entrega, con el
 [guion de QA](../how-to/validar-comunicaciones-unificadas.md).

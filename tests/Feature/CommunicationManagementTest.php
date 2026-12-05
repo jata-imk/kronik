@@ -193,6 +193,7 @@ test('un transporte efectivo local o indefinido bloquea la prueba de correo', fu
     'respaldo local' => ['failover', null],
     'URL de transporte local' => ['smtp', 'log://localhost'],
     'URL local en mayúsculas' => ['smtp', 'LOG://localhost'],
+    'URL con transporte desconocido' => ['smtp', 'desconocido://localhost'],
 ]);
 
 test('un remitente Meta debe coincidir con el teléfono de las credenciales guardadas', function () {

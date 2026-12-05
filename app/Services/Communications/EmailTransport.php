@@ -5,6 +5,7 @@ namespace App\Services\Communications;
 use App\Mail\CommunicationMail;
 use App\Models\CommunicationChannel;
 use App\Models\CommunicationRule;
+use Illuminate\Mail\MailManager;
 use Illuminate\Support\ConfigurationUrlParser;
 use Illuminate\Support\Facades\Mail;
 
@@ -47,6 +48,12 @@ final class EmailTransport implements ChannelTransport
             return is_array($mailers) && $mailers !== []
                 && collect($mailers)->every(fn ($child) => is_string($child)
                     && $this->usesSendingTransport($child, [...$parents, $mailer]));
+        }
+
+        try {
+            (new MailManager(app()))->createSymfonyTransport([...$options, 'transport' => $transport]);
+        } catch (\Exception) {
+            return false;
         }
 
         return true;

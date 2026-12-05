@@ -89,6 +89,11 @@ test("el historial usa calendario en español y conserva la fecha civil al filtr
     await expect(page).not.toHaveURL(/T\d{2}%3A/);
     expect(new URL(page.url()).searchParams.get("cliente_id")).toBeNull();
     expect(new URL(page.url()).searchParams.get("credito_id")).toBeNull();
+    await page.getByRole("tab", { name: "Reglas", exact: true }).click();
+    await expect(page).toHaveURL(/tab=rules/);
+    await page.getByRole("tab", { name: "Historial", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`from=${expected}`));
+    expect(new URL(page.url()).searchParams.get("tab")).toBe("history");
     assertConsole();
 });
 
@@ -168,6 +173,7 @@ test("el operador prepara canales y reglas sin activar tráfico externo", async 
     await page.getByRole("button", { name: "Configurar regla", exact: true }).click();
     await expect(timezone).toHaveValue("America/Matamoros");
     await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await expect(page.getByRole("cell", { name: "09:00–20:00", exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "Historial", exact: true }).click();
     await expect(
         page

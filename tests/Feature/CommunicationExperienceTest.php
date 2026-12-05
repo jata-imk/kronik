@@ -27,7 +27,9 @@ test('la lectura explica todos los requisitos pendientes sin crear canales ni co
         ->where('channelStates.1.environment_enabled', false)
         ->where('channelStates.1.team_enabled', false)
         ->where('channelStates.1.approved', false)
-        ->has('channelStates.1.blockers', 4));
+        ->has('channelStates.1.blockers', 5)
+        ->where('channelStates.1.blockers.0', 'Falta configurar la conexión de LabsMobile en el entorno.')
+        ->where('channelStates.1.blockers.1', 'Falta un remitente SMS válido en el entorno.'));
     expect(CommunicationChannel::count())->toBe(0)->and(Activity::count())->toBe($before);
     Http::assertNothingSent();
     Mail::assertNothingSent();
@@ -92,6 +94,23 @@ test('un secreto SMS anterior bloquea la preparación aunque el entorno sea vál
     $this->actingAs($actor)->get(route('comunicaciones.index'))
         ->assertInertia(fn (Assert $page) => $page->where('channelStates.1.configured', false)
             ->where('channelStates.1.blockers.0', 'Retira la configuración SMS anterior con la limpieza de datos de prueba.'));
+});
+
+test('el estado SMS distingue conexión y remitente inválido', function () {
+    $actor = actingAsSuperAdmin();
+    config([
+        'comunicaciones.sms.username' => 'qa@example.test',
+        'comunicaciones.sms.token' => 'sintetico',
+        'comunicaciones.sms.sender' => 'remitente-invalido',
+    ]);
+    $this->actingAs($actor)->get(route('comunicaciones.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('channelStates.1.configured', false)
+            ->where('channelStates.1.blockers.0', 'Falta un remitente SMS válido en el entorno.'));
+
+    config(['comunicaciones.sms.token' => null, 'comunicaciones.sms.sender' => 'Kronik']);
+    $this->get(route('comunicaciones.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('channelStates.1.configured', false)
+            ->where('channelStates.1.blockers.0', 'Falta configurar la conexión de LabsMobile en el entorno.'));
 });
 
 test('la búsqueda de consentimientos devuelve solo nombre e identificador de clientes gestionables en la sucursal', function () {

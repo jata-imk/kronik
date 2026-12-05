@@ -13,14 +13,14 @@ final class CommunicationChannelStatusService
 
         return collect(['email' => 'Correo', 'sms' => 'SMS', 'whatsapp' => 'WhatsApp'])->map(function ($label, $key) use ($channels) {
             $channel = $channels->get($key);
-            $smsConfigured = $key === 'sms' && app(LabsMobileConfiguration::class)->configured();
+            $sms = $key === 'sms' ? app(LabsMobileConfiguration::class)->presence() : null;
             $legacySms = $key === 'sms' && $channel
                 && ($channel->provider !== 'labsmobile' || $channel->getRawOriginal('secret') !== null);
             $metaCredentials = $key === 'whatsapp' && filled($channel?->secret);
             $metaMismatch = $metaCredentials && ! $channel->metaSenderMatchesCredentials();
             $technical = match ($key) {
                 'email' => app(EmailTransport::class)->configured() && filled($channel?->sender),
-                'sms' => $smsConfigured && ! $legacySms,
+                'sms' => $sms['configured'] && ! $legacySms,
                 'whatsapp' => $metaCredentials && ! $metaMismatch,
             };
             $environment = config('comunicaciones.send_enabled') === true
@@ -34,7 +34,13 @@ final class CommunicationChannelStatusService
             if ($metaMismatch) {
                 $blockers[] = 'El remitente de WhatsApp debe coincidir con el teléfono de las credenciales guardadas.';
             }
-            if (! $technical && ! $metaMismatch && (! $legacySms || ! $smsConfigured)) {
+            if ($sms && ! $sms['credentials']) {
+                $blockers[] = 'Falta configurar la conexión de LabsMobile en el entorno.';
+            }
+            if ($sms && ! $sms['sender']) {
+                $blockers[] = 'Falta un remitente SMS válido en el entorno.';
+            }
+            if (! $sms && ! $technical && ! $metaMismatch) {
                 $blockers[] = $key === 'email' ? 'Falta preparar el servicio de correo o su remitente.' : 'Falta completar la preparación técnica del canal.';
             }
             if (! $approved) {

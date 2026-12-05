@@ -20,7 +20,9 @@ bandeja interna mantienen su función.
 
 Historial incluye en la URL solo los filtros completados. Las fechas se
 envían como fechas civiles y los identificadores vacíos se omiten. La
-paginación usa los filtros que produjeron la lista. Cuando un aviso deja de
+paginación usa los filtros que produjeron la lista. Las pestañas operativas
+conservan filtros y página al navegar dentro de Comunicaciones. Plantillas
+mantiene su catálogo y filtros propios. Cuando un aviso deja de
 cumplir un requisito de envío y el historial no identifica cuál, se muestra
 el motivo general.
 
@@ -32,12 +34,14 @@ ausente no se añade como nueva barrera de negocio; una fecha anterior tampoco
 acredita conexión permanente. El servicio no sustituye al orquestador.
 Una configuración SMS anterior en la base bloquea la preparación. Canales
 muestra que hace falta la limpieza de datos de prueba, incluso si el entorno
-de LabsMobile ya está configurado.
+de LabsMobile ya está configurado. La conexión y la validez del remitente
+se indican por separado.
 Correo requiere un transporte definido para el mailer del entorno. La
 prueba técnica exige que todos los transportes de un mailer compuesto
 puedan enviar, incluidos los de respaldo. Las URL de configuración se
-resuelven antes de determinar cuál es el transporte efectivo. El remitente de WhatsApp debe
-coincidir con el teléfono de sus credenciales guardadas. Una discrepancia
+resuelven antes de determinar cuál es el transporte efectivo. La prueba
+queda bloqueada si Laravel no puede preparar ese transporte. El remitente
+de WhatsApp debe coincidir con el teléfono de sus credenciales guardadas. Una discrepancia
 anula el aviso antes de registrar el intento. Canales muestra los requisitos
 que faltan.
 Configurar, habilitar un canal, guardar/activar una regla y probar son acciones

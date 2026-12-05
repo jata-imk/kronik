@@ -40,6 +40,9 @@ const sections = computed(() =>
             : props.canReadCommunications,
     ),
 );
+const operationalFilters = [
+    "channel", "event_type", "status", "cliente_id", "credito_id", "from", "to", "page",
+];
 
 async function navigate(value) {
     // PrimeVue changes its internal selection before emitting update:value.
@@ -52,7 +55,15 @@ async function navigate(value) {
         value === "templates"
             ? route("notificaciones.index")
             : route("comunicaciones.index", { tab: value });
-    router.get(url, {}, { preserveScroll: false, preserveState: false });
+    const query =
+        props.active === "templates" || value === "templates"
+            ? {}
+            : Object.fromEntries(
+                  [...new URLSearchParams(window.location.search)].filter(
+                      ([key, value]) => operationalFilters.includes(key) && value !== "",
+                  ),
+              );
+    router.get(url, query, { preserveScroll: false, preserveState: false });
 }
 </script>
 
