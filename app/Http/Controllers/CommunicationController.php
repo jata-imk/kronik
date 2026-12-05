@@ -114,6 +114,13 @@ class CommunicationController extends Controller
         return back()->with('success', 'Canal actualizado.');
     }
 
+    public function setChannelEnabled(ConfigureChannelRequest $request, CommunicationChannelService $service)
+    {
+        $service->setEnabled($request->validated('channel'), $request->boolean('enabled'), $request->user());
+
+        return back()->with('success', 'Canal actualizado.');
+    }
+
     public function consentClients(\App\Http\Requests\Communications\SearchConsentClientRequest $request, \App\Services\Communications\ConsentClientLookupService $service)
     {
         return response()->json($service->search($request->user(), $request->validated('buscar') ?? ''), 200, ['Cache-Control' => 'private, no-store']);
@@ -124,6 +131,13 @@ class CommunicationController extends Controller
         $service->save($request->validated(), $request->user());
 
         return back()->with('success', 'Regla y plantilla actualizadas.');
+    }
+
+    public function setRuleEnabled(ConfigureRuleRequest $request, \App\Services\Communications\CommunicationRuleService $service)
+    {
+        $service->setEnabled($request->validated('event_type'), $request->validated('channel'), $request->boolean('enabled'), $request->user());
+
+        return back()->with('success', 'Estado de la regla actualizado.');
     }
 
     public function grantConsent(GrantConsentRequest $request, Cliente $cliente, CommunicationOrchestrator $service)

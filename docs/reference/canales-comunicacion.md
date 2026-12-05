@@ -31,7 +31,13 @@ de configuración, aprobación, habilitación del equipo, permiso del entorno,
 ausente no se añade como nueva barrera de negocio; una fecha anterior tampoco
 acredita conexión permanente. El servicio no sustituye al orquestador.
 Configurar, habilitar un canal, guardar/activar una regla y probar son acciones
-distintas; no se añaden activaciones implícitas.
+distintas. El cambio de estado usa `PATCH /comunicaciones/canales` con el
+canal y `enabled`, o `PATCH /comunicaciones/reglas` con el evento, canal y
+`enabled`. El servidor aplica el estado al registro vigente del equipo,
+conserva las demás configuraciones y registra el evento de auditoría
+correspondiente cuando cambia el estado. Los formularios de configuración
+omiten `enabled` al guardar con `PUT`. Si ese campo se omite, el servidor
+conserva el estado vigente y crea registros nuevos deshabilitados.
 
 La consulta reutiliza campos protegidos contra escritura. Una recarga parcial
 actualiza capacidades. `dataContext` identifica el conjunto leído: si equipo o
@@ -57,7 +63,8 @@ autorización. Si guardar devuelve errores de validación, el formulario
 conserva la selección del operador y toma el identificador del cliente
 visible para reintentar. Se muestra el número junto al nombre para distinguir
 clientes homónimos. Buscar por número encuentra el cliente exacto si se puede
-gestionar en la sucursal actual.
+gestionar en la sucursal actual. Cambiar o borrar el texto cancela la búsqueda
+anterior y retira sus sugerencias.
 Registrar exige la capacidad derivada `canGrantConsent`; cada fila expone
 `can_revoke` según autorización actual del cliente. El backend vuelve a
 comprobarla al conceder o revocar.
@@ -88,6 +95,8 @@ No existen reglas activas por defecto. El comando `comunicaciones:preparar-venci
 Cada regla incluye anticipación en días para vencimientos, zona horaria, ventana diaria, límite por cliente compartido entre canales, selección de plantilla global y versión. El valor inicial de anticipación es tres días y el operador autorizado puede elegir de 1 a 30 días por canal; el máximo es configurable. El candidato se crea en cada día correspondiente y el job confirma de nuevo la regla vigente. Variables locales permitidas: `{nombre}` y `{fecha_vencimiento}`. Se usa texto sin enlaces a un portal de cliente. En SMS/correo, el texto se administra en el catálogo global y cada salida referencia su versión exacta. Sustituir o retirar redacción cancela pendientes sin recrearlos. WhatsApp conserva su texto local y contador de versión. Cambiar la anticipación también impide el envío fuera del nuevo día elegido. No hay reintento automático de una salida incierta. `communication_deliveries` conserva preparado, en proceso, aceptado por proveedor, entregado, leído, fallido, cancelado o incierto. Solo un recibo autenticado del proveedor eleva el estado a entregado o leído. Los webhooks Meta duplicados se deduplican y los adelantados se concilian al conocer el identificador del mensaje. SMS conserva aceptación o resultado fallido/incierto en su flujo externo; no recibe callbacks. I2 añade conciliación interna de evidencia sintética, con niveles separados y sin lectura SMS. Correo admite texto o HTML saneado según la versión seleccionada. Correo SMTP solo acredita aceptación del servidor; no incorpora rebotes ni lectura sin un proveedor de eventos de correo adicional.
 
 La lista de reglas muestra anticipación y horario a quienes pueden consultar comunicaciones. Cambiar la anticipación deja una salida aún no intentada en estado preparado hasta el nuevo día configurado; una salida que ya llegó al proveedor no se duplica. El historial de auditoría conserva cada transición.
+El selector de zona horaria admite tanto las opciones sugeridas como otras
+zonas IANA válidas, por ejemplo `America/Ojinaga`.
 
 I4 coordina el inicio del intento con pagos/reversos mediante el bloqueo del
 crédito antes de plantilla, regla, cliente y salida. Las lecturas financieras se

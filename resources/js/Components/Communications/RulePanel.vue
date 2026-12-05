@@ -301,9 +301,11 @@ const preview = computed(() => {
                             :options="timezones"
                             optionLabel="label"
                             optionValue="value"
+                            editable
                             :disabled="!editing"
                             :invalid="!!form.errors.timezone"
                         />
+                        <small v-if="editing">Puedes escribir otra zona horaria IANA, por ejemplo America/Ojinaga.</small>
                     </div>
                     <div class="grid gap-2">
                         <label for="rule-limit">Máximo diario por cliente</label
@@ -430,6 +432,11 @@ const preview = computed(() => {
             v-if="current && canManage && !editing"
             class="flex flex-wrap items-center gap-3 border-t border-surface-200 pt-4 dark:border-surface-700"
         >
+            <Message
+                v-if="Object.keys(form.errors).length"
+                severity="error"
+                :closable="false"
+            >{{ Object.values(form.errors).join(" ") }}</Message>
             <Button
                 :label="current.enabled ? 'Desactivar regla' : 'Activar regla'"
                 outlined

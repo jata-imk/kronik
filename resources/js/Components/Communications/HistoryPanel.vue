@@ -396,6 +396,10 @@ function paginate(event) {
                                 }}
                             </dd>
                         </div>
+                        <div>
+                            <dt class="font-medium">Motivo original</dt>
+                            <dd class="break-all">{{ item.reason || "Sin registro" }}</dd>
+                        </div>
                     </dl></Fieldset
                 >
             </article>

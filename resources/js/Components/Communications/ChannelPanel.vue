@@ -323,6 +323,11 @@ const date = (value) =>
                     v-if="canManage && !editing"
                     class="flex flex-wrap items-center gap-3 border-t border-surface-200 pt-4 dark:border-surface-700"
                 >
+                    <Message
+                        v-if="Object.keys(form.errors).length"
+                        severity="error"
+                        :closable="false"
+                    >{{ Object.values(form.errors).join(" ") }}</Message>
                     <Button
                         :label="
                             current.team_enabled

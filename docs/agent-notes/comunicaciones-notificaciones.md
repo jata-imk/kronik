@@ -31,6 +31,16 @@ en recargas parciales, el botón de Folios localizado y un motivo de
 cancelación demasiado específico. Se corrigieron y se repitieron las
 regresiones focales.
 
+Una segunda revisión encontró datos descartados reutilizables al crear otro
+consentimiento, cambios de estado que reenviaban la configuración completa,
+una paginación desincronizada al conservar un borrador y el motivo original
+ausente en el detalle móvil. El formulario parte de una captura nueva, los
+cambios de estado se aplican sobre los registros vigentes, el paginador
+vuelve a la página consultada y el detalle móvil conserva el motivo técnico.
+Guardar configuración conserva la habilitación vigente. Se descartan las
+sugerencias en cuanto cambia el texto de búsqueda y se aceptan zonas IANA
+escritas además de las opciones sugeridas.
+
 La entrega técnica corresponde a la PR #118. La validación de uso por José
 queda pendiente después de la entrega, con el
 [guion de QA](../how-to/validar-comunicaciones-unificadas.md).

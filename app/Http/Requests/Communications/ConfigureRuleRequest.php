@@ -19,10 +19,18 @@ class ConfigureRuleRequest extends FormRequest
 
     public function rules(): array
     {
+        if ($this->isMethod('PATCH')) {
+            return [
+                'event_type' => ['required', Rule::in(['payment_received', 'upcoming_due'])],
+                'channel' => ['required', Rule::in(['email', 'sms', 'whatsapp'])],
+                'enabled' => ['required', 'boolean'],
+            ];
+        }
+
         return [
             'event_type' => ['required', Rule::in(['payment_received', 'upcoming_due'])],
             'channel' => ['required', Rule::in(['email', 'sms', 'whatsapp'])],
-            'enabled' => ['required', 'boolean'],
+            'enabled' => ['sometimes', 'required', 'boolean'],
             'lead_days' => ['required_if:event_type,upcoming_due', 'nullable', 'integer', 'between:1,'.config('comunicaciones.max_lead_days')],
             'timezone' => ['required', 'timezone'],
             'window_start' => ['required', 'date_format:H:i'],

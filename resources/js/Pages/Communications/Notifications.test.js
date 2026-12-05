@@ -65,7 +65,7 @@ it("consulta no guarda por teclado y descarta captura cuando cambia capacidad o 
     const permissions = { read: true, update: true, create: true };
     const w = shallowMount(Notifications, {
         props: {
-            templates: { data: [] },
+            templates: { data: [], total: 21, per_page: 20, current_page: 1 },
             selected: {
                 id: 2,
                 key: "qa",
@@ -101,6 +101,15 @@ it("consulta no guarda por teclado y descarta captura cuando cambia capacidad o 
     });
     expect(w.vm.form.body).toBe("Sin guardar");
     expect(w.vm.form.errors.body).toBe("Variable no permitida");
+    const paginator = w.get('[aria-label="Páginas de plantillas"]');
+    window.confirm.mockReturnValueOnce(false);
+    w.vm.paginate("page", { page: 1 });
+    await nextTick();
+    expect(router.get).not.toHaveBeenCalled();
+    expect(w.vm.form.body).toBe("Sin guardar");
+    const currentPaginator = w.get('[aria-label="Páginas de plantillas"]');
+    expect(currentPaginator.element).not.toBe(paginator.element);
+    expect(currentPaginator.attributes("first")).toBe("0");
     await w.setProps({
         permissions: { read: true, update: false, create: false },
     });

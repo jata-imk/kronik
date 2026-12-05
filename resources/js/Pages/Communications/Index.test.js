@@ -60,7 +60,8 @@ vi.mock("@inertiajs/vue3", () => ({
                 state.sent(url, transform(payload()), options),
             post: (url, options) =>
                 state.sent(url, transform(payload()), options),
-            patch: (url, options) => state.sent(url, payload(), options),
+            patch: (url, options) =>
+                state.sent(url, transform(payload()), options),
         });
         Object.defineProperty(form, "isDirty", {
             get: () =>
@@ -225,6 +226,26 @@ it("conserva el cliente visible y el destino del reintento después de una valid
     expect(state.sent.mock.lastCall.slice(0, 2)).toEqual([url, body]);
 });
 
+it("descartar un consentimiento borra evidencia y errores al registrar otro cliente", async () => {
+    const wrapper = render({
+        activeTab: "consents",
+        canGrantConsent: true,
+        consentClient: { id: 41, label: "Cliente A" },
+    });
+    wrapper.vm.createConsent();
+    wrapper.vm.consentForm.evidence_reference = "evidencia de A";
+    wrapper.vm.consentForm.source = "origen de A";
+    wrapper.vm.consentForm.errors.source = "Revisa el origen";
+    wrapper.vm.cancelConsent();
+    await wrapper.setProps({ consentClient: { id: 42, label: "Cliente B" } });
+    wrapper.vm.createConsent();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get("#consent-client").element.value).toBe("Cliente B");
+    expect(wrapper.get("#consent-evidence").element.value).toBe("");
+    expect(wrapper.get("#consent-source").element.value).toBe("documento firmado");
+    expect(wrapper.vm.consentForm.errors).toEqual({});
+});
+
 it("consultar una regla antigua no completa horario ni límites ausentes con valores actuales", () => {
     const wrapper = render({
         activeTab: "rules",
@@ -243,6 +264,17 @@ it("consultar una regla antigua no completa horario ni límites ausentes con val
     expect(wrapper.text()).toContain("sin registro");
 });
 
+it("guardar una regla acepta una zona IANA escrita y deja su estado al servidor", async () => {
+    const wrapper = render({ activeTab: "rules" });
+    wrapper.vm.editRule();
+    await wrapper.vm.$nextTick();
+    await wrapper.get("input#rule-zone").setValue("America/Ojinaga");
+    wrapper.vm.saveRule();
+    expect(state.sent.mock.lastCall[0]).toBe("comunicaciones.rules.update");
+    expect(state.sent.mock.lastCall[1]).toHaveProperty("timezone", "America/Ojinaga");
+    expect(state.sent.mock.lastCall[1]).not.toHaveProperty("enabled");
+});
+
 it("SMS guarda solo decisiones operativas y no se habilita al guardar", async () => {
     const wrapper = render();
     wrapper.vm.selectChannel("sms");
@@ -252,7 +284,6 @@ it("SMS guarda solo decisiones operativas y no se habilita al guardar", async ()
         "comunicaciones.channels.update",
         {
             channel: "sms",
-            enabled: false,
             eligibility: "testing",
             eligibility_reference: "",
         },
@@ -367,11 +398,12 @@ it("desactivar una regla sin versión activa es una acción confirmada independi
     expect(state.sent).not.toHaveBeenCalled();
     state.require.mock.calls.at(-1)[0].accept();
     expect(state.sent).toHaveBeenCalledWith(
-        "comunicaciones.rules.update",
-        expect.objectContaining({
+        "comunicaciones.rules.enabled",
+        {
+            channel: "email",
+            event_type: "payment_received",
             enabled: false,
-            notification_template_id: 8,
-        }),
+        },
         expect.any(Object),
     );
 });

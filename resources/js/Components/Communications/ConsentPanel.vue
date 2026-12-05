@@ -26,6 +26,8 @@ async function searchClients(event) {
     cancelLookup();
     if (!props.canManage || !props.canGrant || !props.creating) return;
     const query = event.query.trim();
+    if (typeof props.form.client !== "string" || props.form.client.trim() !== query)
+        return;
     if (query.length < 2 && !/^\d$/.test(query)) return;
     const current = revision;
     request = new AbortController();
@@ -43,6 +45,10 @@ async function searchClients(event) {
     } finally {
         if (current === revision) searching.value = false;
     }
+}
+function updateClient(value) {
+    cancelLookup();
+    props.form.client = value;
 }
 watch(
     () => [props.creating, props.canManage, props.canGrant],
@@ -102,7 +108,8 @@ const date = (value) =>
                     <label for="consent-client">Cliente</label
                     ><AutoComplete
                         inputId="consent-client"
-                        v-model="form.client"
+                        :modelValue="form.client"
+                        @update:modelValue="updateClient"
                         :suggestions="suggestions"
                         optionLabel="label"
                         forceSelection

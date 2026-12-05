@@ -108,7 +108,6 @@ const channelForm = useGuardedForm({
     channel: "email",
     sender: "",
     secret: "",
-    enabled: false,
     eligibility: "unverified",
     eligibility_reference: "",
 });
@@ -116,7 +115,6 @@ const ruleForm = useGuardedForm({
     notification_template_id: null,
     event_type: "payment_received",
     channel: "email",
-    enabled: false,
     lead_days: props.ruleDefaults.leadDays,
     timezone: props.ruleDefaults.timezone,
     window_start: props.ruleDefaults.windowStart,
@@ -128,13 +126,14 @@ const ruleForm = useGuardedForm({
     external_template_locale: "es_MX",
     external_template_status: "draft",
 });
-const consentForm = useGuardedForm({
-    client: null,
+const consentDefaults = (client = null) => ({
+    client,
     channel: "email",
     purpose: "operational",
     source: "documento firmado",
     evidence_reference: "",
 });
+const consentForm = useGuardedForm(consentDefaults());
 const testForm = useForm({ channel: "email" });
 const checkForm = useForm({ channel: "sms" });
 const revokeForm = useForm({});
@@ -148,7 +147,6 @@ function loadChannel() {
         channel: selectedChannel.value,
         sender: item?.sender || "",
         secret: "",
-        enabled: item?.enabled || false,
         eligibility: item?.eligibility || "unverified",
         eligibility_reference: item?.eligibility_reference || "",
     });
@@ -166,7 +164,6 @@ function loadRule() {
         notification_template_id: item?.notification_template_id ?? null,
         event_type: selectedEvent.value,
         channel: selectedRuleChannel.value,
-        enabled: item?.enabled || false,
         lead_days: item
             ? (item.lead_days ?? null)
             : props.ruleDefaults.leadDays,
@@ -265,15 +262,9 @@ watch(
     () => {
         revision++;
         loadChannel();
-        consentCreating.value = false;
-        consentForm.defaults({
-            client: null,
-            channel: "email",
-            purpose: "operational",
-            source: "documento firmado",
-            evidence_reference: "",
-        });
-        for (const form of [consentForm, testForm, checkForm, revokeForm]) {
+        consentForm.cancel();
+        resetConsent();
+        for (const form of [testForm, checkForm, revokeForm]) {
             form.cancel();
             form.reset();
             form.clearErrors();
@@ -287,16 +278,7 @@ watch(
         revision++;
         if (!allowed) {
             consentForm.cancel();
-            consentForm.defaults({
-                client: null,
-                channel: "email",
-                purpose: "operational",
-                source: "",
-                evidence_reference: "",
-            });
-            consentForm.reset();
-            consentForm.clearErrors();
-            consentCreating.value = false;
+            resetConsent();
             confirm.close();
         }
     },
@@ -307,16 +289,7 @@ watch(
         revision++;
         if (!allowed) {
             consentForm.cancel();
-            consentForm.defaults({
-                client: null,
-                channel: "email",
-                purpose: "operational",
-                source: "",
-                evidence_reference: "",
-            });
-            consentForm.reset();
-            consentForm.clearErrors();
-            consentCreating.value = false;
+            resetConsent();
             confirm.close();
         }
     },
@@ -343,18 +316,12 @@ function saveChannel() {
         channelForm.processing
     )
         return;
-    persistChannel();
-}
-function persistChannel() {
-    if (!contextReady.value || !props.canManage || channelForm.processing)
-        return;
     const originalScope = scope();
     channelForm
         .transform((data) =>
             selectedChannel.value === "sms"
                 ? {
                       channel: data.channel,
-                      enabled: data.enabled,
                       eligibility: data.eligibility,
                       eligibility_reference: data.eligibility_reference,
                   }
@@ -381,6 +348,7 @@ function toggleChannel() {
         !contextReady.value ||
         !props.canManage ||
         channelEditing.value ||
+        !selectedChannelData.value ||
         channelForm.processing
     )
         return;
@@ -397,11 +365,16 @@ function toggleChannel() {
             if (
                 !contextReady.value ||
                 !props.canManage ||
+                channelForm.processing ||
                 identity !== scope() + selectedChannel.value
             )
                 return;
-            channelForm.enabled = enabled;
-            persistChannel();
+            channelForm
+                .transform(() => ({ channel: selectedChannel.value, enabled }))
+                .patch(route("comunicaciones.channels.enabled"), {
+                    preserveScroll: true,
+                    onError: focusErrors,
+                });
         },
     });
 }
@@ -462,12 +435,8 @@ function saveRule() {
         ruleForm.processing
     )
         return;
-    persistRule();
-}
-function persistRule() {
-    if (!contextReady.value || !props.canManage || ruleForm.processing) return;
     const originalScope = scope();
-    ruleForm.put(route("comunicaciones.rules.update"), {
+    ruleForm.transform((data) => data).put(route("comunicaciones.rules.update"), {
         preserveScroll: true,
         onSuccess: () => {
             if (originalScope === scope() && props.canManage) loadRule();
@@ -497,12 +466,21 @@ function toggleRule() {
             if (
                 !props.canManage ||
                 !contextReady.value ||
+                ruleForm.processing ||
                 original !==
                     scope() + selectedEvent.value + selectedRuleChannel.value
             )
                 return;
-            ruleForm.enabled = enabled;
-            persistRule();
+            ruleForm
+                .transform(() => ({
+                    channel: selectedRuleChannel.value,
+                    event_type: selectedEvent.value,
+                    enabled,
+                }))
+                .patch(route("comunicaciones.rules.enabled"), {
+                    preserveScroll: true,
+                    onError: focusErrors,
+                });
         },
     });
 }
@@ -514,18 +492,17 @@ function createConsent() {
         !confirmFormDiscard(consentForm)
     )
         return;
-    consentForm.reset();
-    consentForm.client = props.consentClient;
-    consentForm.defaults();
-    consentForm.clearErrors();
+    resetConsent(props.consentClient);
     consentCreating.value = true;
 }
 function cancelConsent() {
-    if (confirmFormDiscard(consentForm)) {
-        consentForm.reset();
-        consentForm.clearErrors();
-        consentCreating.value = false;
-    }
+    if (!consentForm.processing && confirmFormDiscard(consentForm)) resetConsent();
+}
+function resetConsent(client = null) {
+    consentForm.defaults(consentDefaults(client));
+    consentForm.reset();
+    consentForm.clearErrors();
+    consentCreating.value = false;
 }
 function saveConsent() {
     if (
@@ -554,16 +531,7 @@ function saveConsent() {
             preserveScroll: true,
             onSuccess: () => {
                 if (originalScope !== scope() || !props.canManage) return;
-                consentForm.defaults({
-                    client: null,
-                    channel: "email",
-                    purpose: "operational",
-                    source: "documento firmado",
-                    evidence_reference: "",
-                });
-                consentForm.reset();
-                consentForm.clearErrors();
-                consentCreating.value = false;
+                resetConsent();
             },
             onError: focusErrors,
         },

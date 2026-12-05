@@ -34,6 +34,7 @@ const subjectInput = ref(null);
 const activeField = ref("body");
 const subjectSelection = ref({ start: 0, end: 0 });
 const selectionRevision = ref(0);
+const paginationRevision = ref({ page: 0, versiones_page: 0 });
 const search = ref({
     buscar: props.filters.buscar ?? "",
     channel: props.filters.channel ?? "",
@@ -197,6 +198,14 @@ function visit(templateId, versionId, mode = "consulta") {
     );
 }
 function paginate(key, event) {
+    if (!confirmFormDiscard(form)) {
+        paginationRevision.value[key]++;
+        nextTick(() =>
+            document.querySelector(`#notification-pages-${key} [aria-current="page"]`)?.focus(),
+        );
+        return;
+    }
+
     router.get(
         route("notificaciones.index"),
         {
@@ -470,6 +479,8 @@ const stateLabel = (state) =>
                     </p>
                     <Paginator
                         v-if="templates.total > templates.per_page"
+                        id="notification-pages-page"
+                        :key="paginationRevision.page"
                         :first="
                             (templates.current_page - 1) * templates.per_page
                         "
@@ -503,6 +514,8 @@ const stateLabel = (state) =>
                         </ul>
                         <Paginator
                             v-if="versions.total > versions.per_page"
+                            id="notification-pages-versiones_page"
+                            :key="paginationRevision.versiones_page"
                             :first="
                                 (versions.current_page - 1) * versions.per_page
                             "

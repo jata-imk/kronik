@@ -12,6 +12,61 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(fn () => $this->withoutVite());
 
+test('activar o desactivar un canal o una regla solo modifica su estado actual', function () {
+    $actor = actingAsSuperAdmin();
+    $this->actingAs($actor);
+    $channel = CommunicationChannel::create([
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'provider' => 'smtp',
+        'sender' => 'actual@example.test', 'eligibility' => 'approved',
+        'eligibility_reference' => 'aprobación actual', 'enabled' => true,
+    ]);
+    $rule = CommunicationRule::create([
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'event_type' => 'payment_received',
+        'timezone' => 'America/Mexico_City', 'window_start' => '10:00', 'window_end' => '14:00',
+        'daily_limit' => 2, 'enabled' => true, 'body' => '', 'template_version' => 7,
+    ]);
+
+    $this->patch(route('comunicaciones.channels.enabled'), [
+        'channel' => 'email', 'enabled' => false, 'sender' => 'anterior@example.test',
+    ])->assertSessionHasNoErrors();
+    $this->patch(route('comunicaciones.rules.enabled'), [
+        'channel' => 'email', 'event_type' => 'payment_received', 'enabled' => false, 'daily_limit' => 1,
+    ])->assertSessionHasNoErrors();
+
+    expect($channel->refresh()->enabled)->toBeFalse()
+        ->and($channel->sender)->toBe('actual@example.test')
+        ->and($channel->eligibility_reference)->toBe('aprobación actual')
+        ->and($rule->refresh()->enabled)->toBeFalse()
+        ->and($rule->daily_limit)->toBe(2)
+        ->and($rule->template_version)->toBe(7);
+    $this->put(route('comunicaciones.channels.update'), [
+        'channel' => 'email', 'sender' => 'actual@example.test',
+        'eligibility' => 'approved', 'eligibility_reference' => 'referencia revisada',
+    ])->assertSessionHasNoErrors();
+    $this->put(route('comunicaciones.rules.update'), [
+        'channel' => 'email', 'event_type' => 'payment_received', 'timezone' => 'America/Ojinaga',
+        'window_start' => '10:00', 'window_end' => '14:00', 'daily_limit' => 3,
+    ])->assertSessionHasNoErrors();
+    expect($channel->refresh()->enabled)->toBeFalse()
+        ->and($channel->eligibility_reference)->toBe('referencia revisada')
+        ->and($rule->refresh()->enabled)->toBeFalse()
+        ->and($rule->timezone)->toBe('America/Ojinaga');
+    $this->patch(route('comunicaciones.rules.enabled'), [
+        'channel' => 'email', 'event_type' => 'payment_received', 'enabled' => true,
+    ])->assertSessionHasErrors('notification_template_id');
+    $this->patch(route('comunicaciones.channels.enabled'), [
+        'channel' => 'email', 'enabled' => true,
+    ])->assertSessionHasNoErrors();
+    expect($channel->refresh()->enabled)->toBeTrue()
+        ->and($rule->refresh()->enabled)->toBeFalse()
+        ->and(Activity::where('event', 'communication.channel_configured')->count())->toBe(3)
+        ->and(Activity::where('event', 'communication.rule_configured')->count())->toBe(2);
+    $this->patch(route('comunicaciones.channels.enabled'), [
+        'channel' => 'email', 'enabled' => true,
+    ])->assertSessionHasNoErrors();
+    expect(Activity::where('event', 'communication.channel_configured')->count())->toBe(3);
+});
+
 test('la consulta distingue consentimiento vigente contacto cambiado y revocado sin exponer el hash', function (string $channel, bool $removeContact) {
     $admin = actingAsSuperAdmin();
     $client = Cliente::factory()->create(['sucursal_id' => $admin->current_sucursal_id,
@@ -55,6 +110,10 @@ test('solo permisos del equipo activo permiten configurar y consultar sin expone
     $this->actingAs($other)->get(route('comunicaciones.index'))->assertForbidden();
     $this->put(route('comunicaciones.channels.update'), ['channel' => 'email', 'sender' => 'x@example.test',
         'eligibility' => 'approved', 'eligibility_reference' => 'QA', 'enabled' => true])->assertForbidden();
+    $this->patch(route('comunicaciones.channels.enabled'), ['channel' => 'whatsapp', 'enabled' => true])->assertForbidden();
+    $this->patch(route('comunicaciones.rules.enabled'), [
+        'channel' => 'email', 'event_type' => 'payment_received', 'enabled' => true,
+    ])->assertForbidden();
 });
 
 test('la gestión valida elegibilidad y plantillas; la prueba real queda bloqueada en transporte log', function () {
