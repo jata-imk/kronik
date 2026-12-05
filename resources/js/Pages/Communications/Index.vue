@@ -177,19 +177,19 @@ function loadRule() {
         daily_limit: item
             ? (item.daily_limit ?? null)
             : props.ruleDefaults.dailyLimit,
-        subject:
-            item?.subject ||
-            (selectedEvent.value === "payment_received"
+        subject: item
+            ? (item.subject ?? "")
+            : selectedEvent.value === "payment_received"
                 ? "Pago recibido"
-                : "Recordatorio de vencimiento"),
-        body:
-            item?.body ||
-            (selectedEvent.value === "payment_received"
+                : "Recordatorio de vencimiento",
+        body: item
+            ? (item.body ?? "")
+            : selectedEvent.value === "payment_received"
                 ? "Hola {nombre}, registramos tu pago."
-                : "Hola {nombre}, tu próximo vencimiento es el {fecha_vencimiento}."),
+                : "Hola {nombre}, tu próximo vencimiento es el {fecha_vencimiento}.",
         external_template_name: item?.external_template_name || "",
-        external_template_locale: item?.external_template_locale || "es_MX",
-        external_template_status: item?.external_template_status || "draft",
+        external_template_locale: item ? (item.external_template_locale ?? "") : "es_MX",
+        external_template_status: item ? item.external_template_status ?? null : "draft",
     };
     ruleForm.defaults(defaults);
     ruleForm.reset();
@@ -541,6 +541,7 @@ function revokeConsent(item) {
     if (
         !contextReady.value ||
         !props.canManage ||
+        !props.canGrantConsent ||
         !item.can_revoke ||
         item.revoked_at ||
         revokeForm.processing
@@ -557,6 +558,15 @@ function revokeConsent(item) {
             if (
                 !contextReady.value ||
                 !props.canManage ||
+                !props.canGrantConsent ||
+                revokeForm.processing ||
+                !props.consents.some(
+                    (current) =>
+                        current.id === item.id &&
+                        current.cliente_id === item.cliente_id &&
+                        current.can_revoke &&
+                        !current.revoked_at,
+                ) ||
                 originalScope !== scope()
             )
                 return;

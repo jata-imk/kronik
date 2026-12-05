@@ -198,14 +198,12 @@ function visit(templateId, versionId, mode = "consulta") {
     );
 }
 function paginate(key, event) {
-    if (!confirmFormDiscard(form)) {
-        paginationRevision.value[key]++;
-        nextTick(() =>
-            document.querySelector(`#notification-pages-${key} [aria-current="page"]`)?.focus(),
-        );
-        return;
-    }
-
+    paginationRevision.value[key]++;
+    nextTick(() =>
+        document
+            .querySelector(`#notification-pages-${key} [aria-current="page"]`)
+            ?.focus(),
+    );
     router.get(
         route("notificaciones.index"),
         {

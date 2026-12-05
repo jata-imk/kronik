@@ -379,6 +379,7 @@ const preview = computed(() => {
                             inputId="meta-state"
                             aria-label="Estado registrado"
                             v-model="form.external_template_status"
+                            placeholder="Sin registro"
                             :options="metaStates"
                             optionLabel="label"
                             optionValue="value"

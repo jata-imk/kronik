@@ -102,10 +102,14 @@ it("consulta no guarda por teclado y descarta captura cuando cambia capacidad o 
     expect(w.vm.form.body).toBe("Sin guardar");
     expect(w.vm.form.errors.body).toBe("Variable no permitida");
     const paginator = w.get('[aria-label="Páginas de plantillas"]');
-    window.confirm.mockReturnValueOnce(false);
     w.vm.paginate("page", { page: 1 });
     await nextTick();
-    expect(router.get).not.toHaveBeenCalled();
+    expect(router.get).toHaveBeenCalledWith(
+        "/",
+        { page: 2, plantilla_id: 2, version_id: 1, modo: "edicion" },
+        { preserveScroll: true },
+    );
+    expect(hasUnsavedChanges()).toBe(true);
     expect(w.vm.form.body).toBe("Sin guardar");
     const currentPaginator = w.get('[aria-label="Páginas de plantillas"]');
     expect(currentPaginator.element).not.toBe(paginator.element);

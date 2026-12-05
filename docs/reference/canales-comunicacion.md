@@ -65,9 +65,10 @@ visible para reintentar. Se muestra el número junto al nombre para distinguir
 clientes homónimos. Buscar por número encuentra el cliente exacto si se puede
 gestionar en la sucursal actual. Cambiar o borrar el texto cancela la búsqueda
 anterior y retira sus sugerencias.
-Registrar exige la capacidad derivada `canGrantConsent`; cada fila expone
-`can_revoke` según autorización actual del cliente. El backend vuelve a
-comprobarla al conceder o revocar.
+Registrar o revocar exige la capacidad vigente de modificar consentimientos
+(`canGrantConsent`). La revocación exige además `can_revoke` en la fila
+correspondiente. El backend vuelve a comprobar los permisos al recibir la
+acción.
 
 ### Contexto y consentimiento
 

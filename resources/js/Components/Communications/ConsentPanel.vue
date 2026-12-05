@@ -235,7 +235,7 @@ const date = (value) =>
                                 : 'secondary'
                         " /></template
             ></Column>
-            <Column v-if="canManage" header="Acción"
+            <Column v-if="canManage && canGrant" header="Acción"
                 ><template #body="{ data }"
                     ><Button
                         v-if="!data.revoked_at && data.can_revoke"
@@ -273,7 +273,7 @@ const date = (value) =>
                     {{ date(item.granted_at) }}
                 </p>
                 <Button
-                    v-if="canManage && item.can_revoke && !item.revoked_at"
+                    v-if="canManage && canGrant && item.can_revoke && !item.revoked_at"
                     label="Revocar"
                     severity="danger"
                     text

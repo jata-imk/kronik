@@ -47,6 +47,12 @@ regresión usa el canal SMS registrado en el equipo sintético y conserva las
 aserciones de descarte al regresar al contexto original. La revisión
 interrumpida por el límite de uso se repite sobre el nuevo head.
 
+La revisión del 05/12 sobre `78e0ab4` encontró controles de revocación con
+permisos antiguos, un estado de Meta no registrado mostrado como borrador y
+una navegación de página interrumpida capaz de quitar la protección al
+borrador. La revocación usa el permiso vigente, la consulta conserva el
+histórico y la paginación mantiene la protección hasta abandonar la página.
+
 La entrega técnica corresponde a la PR #118. La validación de uso por José
 queda pendiente después de la entrega, con el
 [guion de QA](../how-to/validar-comunicaciones-unificadas.md).

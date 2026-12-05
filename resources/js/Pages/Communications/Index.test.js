@@ -275,6 +275,23 @@ it("guardar una regla acepta una zona IANA escrita y deja su estado al servidor"
     expect(state.sent.mock.lastCall[1]).not.toHaveProperty("enabled");
 });
 
+it("consulta una regla Meta histórica con el estado original ausente", () => {
+    const wrapper = render({
+        activeTab: "rules",
+        rules: [{
+            id: 12,
+            event_type: "payment_received",
+            channel: "whatsapp",
+            external_template_status: null,
+            external_template_locale: null,
+        }],
+    });
+    wrapper.vm.selectRule("channel", "whatsapp");
+    expect(wrapper.vm.ruleForm.external_template_status).toBeNull();
+    expect(wrapper.vm.ruleForm.external_template_locale).toBe("");
+    expect(wrapper.vm.ruleForm.body).toBe("");
+});
+
 it("SMS guarda solo decisiones operativas y no se habilita al guardar", async () => {
     const wrapper = render();
     wrapper.vm.selectChannel("sms");
@@ -328,6 +345,32 @@ it("la autorización cambiada se explica al lector sin ofrecer revocación", () 
     expect(wrapper.text()).not.toContain("Vigente");
     expect(wrapper.text()).not.toContain("Revocar");
     expect(wrapper.find("form").exists()).toBe(false);
+});
+
+it("una recarga parcial sin permiso de cliente retira la revocación aunque conserve la fila", async () => {
+    const consent = {
+        id: 1,
+        cliente_id: 50,
+        channel: "email",
+        purpose: "operational",
+        effective_status: "current",
+        can_revoke: true,
+    };
+    const wrapper = render({
+        activeTab: "consents",
+        canGrantConsent: true,
+        consents: [consent],
+    });
+    expect(wrapper.text()).toContain("Revocar");
+    wrapper.vm.revokeConsent(consent);
+    const pending = state.require.mock.lastCall[0];
+    await wrapper.setProps({ canGrantConsent: false });
+    expect(wrapper.text()).not.toContain("Revocar");
+    state.require.mockClear();
+    wrapper.vm.revokeConsent(consent);
+    pending.accept();
+    expect(state.require).not.toHaveBeenCalled();
+    expect(state.sent).not.toHaveBeenCalled();
 });
 
 it("una validación conserva la edición en una recarga parcial y retirarle permiso la limpia", async () => {
