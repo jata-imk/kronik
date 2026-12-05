@@ -448,6 +448,7 @@ it("desactivar una regla sin versión activa es una acción confirmada independi
     expect(state.sent).toHaveBeenCalledWith(
         "comunicaciones.rules.enabled",
         {
+            team_id: 1,
             channel: "email",
             event_type: "payment_received",
             enabled: false,
@@ -502,7 +503,7 @@ it("el botón y la confirmación usan el estado actualizado en una recarga parci
     configuration.accept();
     expect(state.sent).toHaveBeenCalledWith(
         "comunicaciones.channels.enabled",
-        { channel: "sms", enabled: true },
+        { team_id: 1, channel: "sms", enabled: true },
         expect.any(Object),
     );
 });

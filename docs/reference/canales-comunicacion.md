@@ -47,7 +47,9 @@ que faltan.
 Configurar, habilitar un canal, guardar/activar una regla y probar son acciones
 distintas. El cambio de estado usa `PATCH /comunicaciones/canales` con el
 canal y `enabled`, o `PATCH /comunicaciones/reglas` con el evento, canal y
-`enabled`. El servidor aplica el estado al registro vigente del equipo,
+`enabled`. Ambas peticiones incluyen el `team_id` de la pantalla. Si cambió
+el equipo activo, el servidor rechaza la acción y pide recargar. El servidor
+aplica el estado al registro vigente del equipo,
 conserva las demás configuraciones y registra el evento de auditoría
 correspondiente cuando cambia el estado. Los formularios de configuración
 omiten `enabled` al guardar con `PUT`. Si ese campo se omite, el servidor

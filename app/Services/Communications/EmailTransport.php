@@ -52,7 +52,7 @@ final class EmailTransport implements ChannelTransport
 
         try {
             (new MailManager(app()))->createSymfonyTransport([...$options, 'transport' => $transport]);
-        } catch (\Exception) {
+        } catch (\Throwable) {
             return false;
         }
 

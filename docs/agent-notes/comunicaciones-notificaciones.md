@@ -104,6 +104,13 @@ anticipación registrados.
 El E2E comprueba la pestaña de destino y la fecha civil en la misma URL
 después de completar la visita Inertia.
 
+La revisión medium de `1320809` cerró el barrido completo. Se corrigieron
+dos bloqueos: una dependencia de correo ausente ya no impide consultar
+Comunicaciones, y los cambios de estado indican el equipo de la pantalla
+para que el servidor rechace una pestaña desactualizada. El acceso directo
+a Pruebas desde Canales sigue abriendo una consulta nueva con el canal
+elegido. Los filtros se conservan al navegar con las pestañas operativas.
+
 La entrega técnica corresponde a la PR #118. La validación de uso por José
 queda pendiente después de la entrega, con el
 [guion de QA](../how-to/validar-comunicaciones-unificadas.md).

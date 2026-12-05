@@ -27,10 +27,18 @@ test('activar o desactivar un canal o una regla solo modifica su estado actual',
     ]);
 
     $this->patch(route('comunicaciones.channels.enabled'), [
-        'channel' => 'email', 'enabled' => false, 'sender' => 'anterior@example.test',
+        'team_id' => $actor->current_team_id + 1, 'channel' => 'email', 'enabled' => false,
+    ])->assertSessionHasErrors('team_id');
+    $this->patch(route('comunicaciones.rules.enabled'), [
+        'team_id' => $actor->current_team_id + 1, 'channel' => 'email', 'event_type' => 'payment_received', 'enabled' => false,
+    ])->assertSessionHasErrors('team_id');
+    expect($channel->refresh()->enabled)->toBeTrue()->and($rule->refresh()->enabled)->toBeTrue();
+
+    $this->patch(route('comunicaciones.channels.enabled'), [
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'enabled' => false, 'sender' => 'anterior@example.test',
     ])->assertSessionHasNoErrors();
     $this->patch(route('comunicaciones.rules.enabled'), [
-        'channel' => 'email', 'event_type' => 'payment_received', 'enabled' => false, 'daily_limit' => 1,
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'event_type' => 'payment_received', 'enabled' => false, 'daily_limit' => 1,
     ])->assertSessionHasNoErrors();
 
     expect($channel->refresh()->enabled)->toBeFalse()
@@ -52,17 +60,17 @@ test('activar o desactivar un canal o una regla solo modifica su estado actual',
         ->and($rule->refresh()->enabled)->toBeFalse()
         ->and($rule->timezone)->toBe('America/Ojinaga');
     $this->patch(route('comunicaciones.rules.enabled'), [
-        'channel' => 'email', 'event_type' => 'payment_received', 'enabled' => true,
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'event_type' => 'payment_received', 'enabled' => true,
     ])->assertSessionHasErrors('notification_template_id');
     $this->patch(route('comunicaciones.channels.enabled'), [
-        'channel' => 'email', 'enabled' => true,
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'enabled' => true,
     ])->assertSessionHasNoErrors();
     expect($channel->refresh()->enabled)->toBeTrue()
         ->and($rule->refresh()->enabled)->toBeFalse()
         ->and(Activity::where('event', 'communication.channel_configured')->count())->toBe(3)
         ->and(Activity::where('event', 'communication.rule_configured')->count())->toBe(2);
     $this->patch(route('comunicaciones.channels.enabled'), [
-        'channel' => 'email', 'enabled' => true,
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'enabled' => true,
     ])->assertSessionHasNoErrors();
     expect(Activity::where('event', 'communication.channel_configured')->count())->toBe(3);
 });
@@ -194,6 +202,7 @@ test('un transporte efectivo local o indefinido bloquea la prueba de correo', fu
     'URL de transporte local' => ['smtp', 'log://localhost'],
     'URL local en mayúsculas' => ['smtp', 'LOG://localhost'],
     'URL con transporte desconocido' => ['smtp', 'desconocido://localhost'],
+    'respaldo cuya dependencia falta' => ['roundrobin', null],
 ]);
 
 test('un remitente Meta debe coincidir con el teléfono de las credenciales guardadas', function () {
@@ -212,7 +221,9 @@ test('un remitente Meta debe coincidir con el teléfono de las credenciales guar
     $this->get(route('comunicaciones.index'))
         ->assertInertia(fn (Assert $page) => $page->where('channelStates.2.configured', false)
             ->where('channelStates.2.blockers.0', 'El remitente de WhatsApp debe coincidir con el teléfono de las credenciales guardadas.'));
-    $this->patch(route('comunicaciones.channels.enabled'), ['channel' => 'whatsapp', 'enabled' => true])
+    $this->patch(route('comunicaciones.channels.enabled'), [
+        'team_id' => $actor->current_team_id, 'channel' => 'whatsapp', 'enabled' => true,
+    ])
         ->assertSessionHasErrors('sender');
     expect($channel->refresh()->enabled)->toBeFalse();
 });

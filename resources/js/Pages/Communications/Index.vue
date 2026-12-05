@@ -375,7 +375,11 @@ function toggleChannel() {
             )
                 return;
             channelForm
-                .transform(() => ({ channel: selectedChannel.value, enabled }))
+                .transform(() => ({
+                    team_id: props.contextoOperativo.team_id,
+                    channel: selectedChannel.value,
+                    enabled,
+                }))
                 .patch(route("comunicaciones.channels.enabled"), {
                     preserveScroll: true,
                     onError: focusErrors,
@@ -478,6 +482,7 @@ function toggleRule() {
                 return;
             ruleForm
                 .transform(() => ({
+                    team_id: props.contextoOperativo.team_id,
                     channel: selectedRuleChannel.value,
                     event_type: selectedEvent.value,
                     enabled,
