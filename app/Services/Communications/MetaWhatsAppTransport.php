@@ -27,7 +27,8 @@ final class MetaWhatsAppTransport implements ChannelTransport
         $version = $settings['api_version'];
         $phoneId = $settings['phone_number_id'];
         if (! preg_match('/^v\d+\.\d+$/', $version) || ! ctype_digit((string) $phoneId)
-            || ! ctype_digit((string) $settings['waba_id'])) {
+            || ! ctype_digit((string) $settings['waba_id'])
+            || (string) $phoneId !== $channel->sender) {
             throw new RuntimeException('La configuración de WhatsApp no es válida.');
         }
         $templateResponse = Http::withToken($settings['token'])->timeout(20)

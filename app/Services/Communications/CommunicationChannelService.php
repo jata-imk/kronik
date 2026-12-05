@@ -54,6 +54,9 @@ final class CommunicationChannelService
                 $item->checked_at = null;
             }
             if ($previousSender !== $item->sender) {
+                if ($item->channel === 'whatsapp' && filled($item->secret)) {
+                    $this->validateMetaSender($item);
+                }
                 $item->checked_at = null;
             }
             if ($item->enabled) {
@@ -100,11 +103,23 @@ final class CommunicationChannelService
 
     private function validateActivation(CommunicationChannel $item): void
     {
-        if ($item->channel === 'whatsapp' && ! $item->secret) {
-            throw ValidationException::withMessages(['secret' => 'Faltan las credenciales del proveedor.']);
+        if ($item->channel === 'whatsapp') {
+            if (! $item->secret) {
+                throw ValidationException::withMessages(['secret' => 'Faltan las credenciales del proveedor.']);
+            }
+            $this->validateMetaSender($item);
         }
         if ($item->channel === 'sms' && ! app(LabsMobileConfiguration::class)->configured()) {
             throw ValidationException::withMessages(['channel' => 'Completa la configuración SMS del entorno antes de habilitar el canal.']);
+        }
+    }
+
+    private function validateMetaSender(CommunicationChannel $item): void
+    {
+        if (! $item->metaSenderMatchesCredentials()) {
+            throw ValidationException::withMessages([
+                'sender' => 'El remitente de WhatsApp debe coincidir con el teléfono de las credenciales guardadas.',
+            ]);
         }
     }
 

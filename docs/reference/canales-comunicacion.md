@@ -33,6 +33,9 @@ acredita conexión permanente. El servicio no sustituye al orquestador.
 Una configuración SMS anterior en la base bloquea la preparación. Canales
 muestra que hace falta la limpieza de datos de prueba, incluso si el entorno
 de LabsMobile ya está configurado.
+Correo requiere un transporte definido para el mailer del entorno. El
+remitente de WhatsApp debe coincidir con el teléfono de sus credenciales
+guardadas. Canales muestra si falta alguno de esos requisitos.
 Configurar, habilitar un canal, guardar/activar una regla y probar son acciones
 distintas. El cambio de estado usa `PATCH /comunicaciones/canales` con el
 canal y `enabled`, o `PATCH /comunicaciones/reglas` con el evento, canal y

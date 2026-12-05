@@ -16,10 +16,12 @@ final class CommunicationChannelStatusService
             $smsConfigured = $key === 'sms' && app(LabsMobileConfiguration::class)->configured();
             $legacySms = $key === 'sms' && $channel
                 && ($channel->provider !== 'labsmobile' || $channel->getRawOriginal('secret') !== null);
+            $metaCredentials = $key === 'whatsapp' && filled($channel?->secret);
+            $metaMismatch = $metaCredentials && ! $channel->metaSenderMatchesCredentials();
             $technical = match ($key) {
-                'email' => ! in_array(config('mail.default'), ['log', 'array', null, ''], true) && filled($channel?->sender),
+                'email' => app(EmailTransport::class)->configured() && filled($channel?->sender),
                 'sms' => $smsConfigured && ! $legacySms,
-                'whatsapp' => filled($channel?->secret) && filled($channel?->sender),
+                'whatsapp' => $metaCredentials && ! $metaMismatch,
             };
             $environment = config('comunicaciones.send_enabled') === true
                 && ($key !== 'sms' || config('comunicaciones.sms_send_enabled') === true);
@@ -29,7 +31,10 @@ final class CommunicationChannelStatusService
             if ($legacySms) {
                 $blockers[] = 'Retira la configuración SMS anterior con la limpieza de datos de prueba.';
             }
-            if (! $technical && (! $legacySms || ! $smsConfigured)) {
+            if ($metaMismatch) {
+                $blockers[] = 'El remitente de WhatsApp debe coincidir con el teléfono de las credenciales guardadas.';
+            }
+            if (! $technical && ! $metaMismatch && (! $legacySms || ! $smsConfigured)) {
                 $blockers[] = $key === 'email' ? 'Falta preparar el servicio de correo o su remitente.' : 'Falta completar la preparación técnica del canal.';
             }
             if (! $approved) {

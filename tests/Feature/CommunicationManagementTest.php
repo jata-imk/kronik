@@ -172,6 +172,43 @@ test('la prueba de correo distingue aceptación por transporte de un fallo incie
         ->toBe($accepted ? 'accepted' : 'uncertain');
 })->with([true, false]);
 
+test('un mailer sin transporte configurado bloquea la prueba de correo', function () {
+    $actor = actingAsSuperAdmin();
+    $recipient = 'destinatario@example.test';
+    config(['comunicaciones.send_enabled' => true, 'comunicaciones.test_recipient' => $recipient, 'mail.default' => 'correo-no-configurado']);
+    CommunicationChannel::create([
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'provider' => 'smtp',
+        'sender' => 'remitente@example.test', 'eligibility' => 'approved', 'enabled' => true,
+    ]);
+    Mail::fake();
+    $this->actingAs($actor)->get(route('comunicaciones.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('channelStates.0.configured', false));
+    $this->post(route('comunicaciones.test'), ['channel' => 'email', 'recipient' => $recipient])
+        ->assertSessionHasErrors('recipient');
+    Mail::assertNothingSent();
+});
+
+test('un remitente Meta debe coincidir con el teléfono de las credenciales guardadas', function () {
+    $actor = actingAsSuperAdmin();
+    $channel = CommunicationChannel::create([
+        'team_id' => $actor->current_team_id, 'channel' => 'whatsapp', 'provider' => 'meta_cloud',
+        'sender' => '123456', 'eligibility' => 'approved', 'eligibility_reference' => 'qa',
+        'secret' => json_encode(['phone_number_id' => '123456']), 'enabled' => false,
+    ]);
+    $this->actingAs($actor)->put(route('comunicaciones.channels.update'), [
+        'channel' => 'whatsapp', 'sender' => '654321', 'eligibility' => 'approved', 'eligibility_reference' => 'qa',
+    ])->assertSessionHasErrors('sender');
+    expect($channel->refresh()->sender)->toBe('123456');
+
+    $channel->update(['sender' => '654321']);
+    $this->get(route('comunicaciones.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('channelStates.2.configured', false)
+            ->where('channelStates.2.blockers.0', 'El remitente de WhatsApp debe coincidir con el teléfono de las credenciales guardadas.'));
+    $this->patch(route('comunicaciones.channels.enabled'), ['channel' => 'whatsapp', 'enabled' => true])
+        ->assertSessionHasErrors('sender');
+    expect($channel->refresh()->enabled)->toBeFalse();
+});
+
 test('consentimiento registra origen y evidencia sin mostrarlos en el historial y permite baja', function () {
     $admin = actingAsSuperAdmin();
     $client = Cliente::factory()->create(['sucursal_id' => $admin->current_sucursal_id, 'email' => 'cliente@example.test']);

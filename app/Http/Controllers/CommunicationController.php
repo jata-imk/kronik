@@ -163,7 +163,7 @@ class CommunicationController extends Controller
         $data = $request->validate(['channel' => ['required', 'in:email'], 'recipient' => ['required', 'email']]);
         if (config('comunicaciones.send_enabled') !== true || ! config('comunicaciones.test_recipient')
             || ! hash_equals(mb_strtolower(config('comunicaciones.test_recipient')), mb_strtolower($data['recipient']))
-            || in_array(config('mail.default'), ['log', 'array'], true)) {
+            || ! app(EmailTransport::class)->configured()) {
             throw ValidationException::withMessages(['recipient' => 'Configura un transporte real y el destinatario de prueba autorizado en el entorno.']);
         }
         $channel = CommunicationChannel::where('team_id', $request->user()->current_team_id)->where('channel', 'email')

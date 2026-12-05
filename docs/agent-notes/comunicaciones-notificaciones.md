@@ -61,6 +61,11 @@ clic. El E2E abre el consentimiento con A, elige B con el puntero, provoca una
 validación y verifica qué cliente queda visible y qué ID viaja en el POST
 del reintento.
 
+El E2E de `b752335` confirmó ambos POST y el guardado del cliente B. En esa
+revisión medium se corrigieron otros dos indicadores de preparación: Correo
+requiere un transporte definido y WhatsApp compara el remitente con el
+teléfono de las credenciales antes de guardar un cambio o habilitar.
+
 La entrega técnica corresponde a la PR #118. La validación de uso por José
 queda pendiente después de la entrega, con el
 [guion de QA](../how-to/validar-comunicaciones-unificadas.md).
