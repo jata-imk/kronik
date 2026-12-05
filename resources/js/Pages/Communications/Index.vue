@@ -6,7 +6,7 @@ import ConsentPanel from "@/Components/Communications/ConsentPanel.vue";
 import HistoryPanel from "@/Components/Communications/HistoryPanel.vue";
 import TestPanel from "@/Components/Communications/TestPanel.vue";
 import { useConfirm } from "primevue/useconfirm";
-import { router, useForm } from "@inertiajs/vue3";
+import { router, useForm, usePage } from "@inertiajs/vue3";
 import { useGuardedForm } from "@/Composables/useGuardedForm";
 import { confirmFormDiscard } from "@/Utils/unsavedChanges";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
@@ -35,6 +35,7 @@ const props = defineProps({
     activeTab: String,
     notice: String,
 });
+const page = usePage();
 
 const confirm = useConfirm();
 const channelEditing = ref(false);
@@ -655,6 +656,11 @@ function clearConsentFilter() {
         :canReadTemplates="canReadNotifications"
     >
         <ConfirmDialog />
+        <Message
+            v-if="page.props.errors?.team_id"
+            severity="error"
+            :closable="false"
+        >{{ page.props.errors.team_id }}</Message>
         <div v-if="contextReady" class="space-y-5">
             <Message v-if="!sendingEnabled" severity="info" :closable="false"
                 >Los envíos externos están desactivados en este entorno. Puedes

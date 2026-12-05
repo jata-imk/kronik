@@ -110,6 +110,8 @@ Comunicaciones, y los cambios de estado indican el equipo de la pantalla
 para que el servidor rechace una pestaña desactualizada. El acceso directo
 a Pruebas desde Canales sigue abriendo una consulta nueva con el canal
 elegido. Los filtros se conservan al navegar con las pestañas operativas.
+La revisión incremental comprobó el rechazo por equipo y llevó el aviso a
+la página para que siga visible cuando el nuevo equipo no tenga esa regla.
 
 La entrega técnica corresponde a la PR #118. La validación de uso por José
 queda pendiente después de la entrega, con el

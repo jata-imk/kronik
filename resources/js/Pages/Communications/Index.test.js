@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
     cancelled: vi.fn(),
     require: vi.fn(),
     close: vi.fn(),
+    pageErrors: {},
 }));
 vi.mock("primevue/useconfirm", () => ({
     useConfirm: () => ({ require: state.require, close: state.close }),
@@ -27,6 +28,7 @@ vi.mock("primevue/useconfirm", () => ({
 vi.mock("@inertiajs/vue3", () => ({
     Link: { template: "<a><slot /></a>" },
     router: { get: vi.fn() },
+    usePage: () => ({ props: { errors: state.pageErrors } }),
     useForm: (data) => {
         let defaults = { ...data };
         let transform = (value) => value;
@@ -77,6 +79,7 @@ const wrappers = [];
 beforeEach(() => {
     forgetUnsavedChanges();
     vi.clearAllMocks();
+    state.pageErrors = {};
     vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.stubGlobal("route", (name) => name);
 });
@@ -506,6 +509,12 @@ it("el botón y la confirmación usan el estado actualizado en una recarga parci
         { team_id: 1, channel: "sms", enabled: true },
         expect.any(Object),
     );
+});
+
+it("muestra el rechazo por equipo desactualizado aunque el equipo actual no tenga reglas", () => {
+    state.pageErrors = { team_id: "Cambió el equipo activo. Recarga la página antes de cambiar el estado." };
+    const wrapper = render({ activeTab: "rules", rules: [] });
+    expect(wrapper.text()).toContain(state.pageErrors.team_id);
 });
 
 it("oculta datos y bloquea manejadores si una recarga trae contexto distinto sin los datos nuevos", async () => {
