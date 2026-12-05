@@ -35,7 +35,8 @@ muestra que hace falta la limpieza de datos de prueba, incluso si el entorno
 de LabsMobile ya está configurado.
 Correo requiere un transporte definido para el mailer del entorno. La
 prueba técnica exige que todos los transportes de un mailer compuesto
-puedan enviar, incluidos los de respaldo. El remitente de WhatsApp debe
+puedan enviar, incluidos los de respaldo. Las URL de configuración se
+resuelven antes de determinar cuál es el transporte efectivo. El remitente de WhatsApp debe
 coincidir con el teléfono de sus credenciales guardadas. Una discrepancia
 anula el aviso antes de registrar el intento. Canales muestra los requisitos
 que faltan.

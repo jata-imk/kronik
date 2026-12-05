@@ -108,6 +108,7 @@ function render(changes = {}) {
                 status: "Preparación pendiente",
                 blockers: ["El entorno no permite envíos externos."],
                 severity: "secondary",
+                team_enabled: false,
             })),
             capabilities: {},
             rules: [],
@@ -476,6 +477,34 @@ it("descarta confirmaciones y respuestas tardías incluso al volver al contexto 
     expect(state.sent).not.toHaveBeenCalled();
     expect(wrapper.vm.channelForm.eligibility_reference).toBe("Captura nueva");
     expect(wrapper.vm.channelEditing).toBe(true);
+});
+
+it("el botón y la confirmación usan el estado actualizado en una recarga parcial", async () => {
+    const status = {
+        channel: "sms",
+        label: "SMS",
+        configured: true,
+        approved: true,
+        team_enabled: true,
+        blockers: [],
+    };
+    const wrapper = render({
+        filters: { channel: "sms" },
+        channels: [{ channel: "sms", enabled: true }],
+        channelStates: [status],
+    });
+    await wrapper.setProps({ channelStates: [{ ...status, team_enabled: false }] });
+    const button = wrapper.findAll("button")
+        .find((item) => item.text() === "Habilitar canal para este equipo");
+    await button.trigger("click");
+    const configuration = state.require.mock.lastCall[0];
+    expect(configuration.header).toBe("Habilitar canal");
+    configuration.accept();
+    expect(state.sent).toHaveBeenCalledWith(
+        "comunicaciones.channels.enabled",
+        { channel: "sms", enabled: true },
+        expect.any(Object),
+    );
 });
 
 it("oculta datos y bloquea manejadores si una recarga trae contexto distinto sin los datos nuevos", async () => {

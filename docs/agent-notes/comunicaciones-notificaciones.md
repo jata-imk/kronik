@@ -85,6 +85,11 @@ el contexto del operador y el formulario de acceso podía quedar detrás de
 una sesión previa. El caso de permisos abre un contexto limpio para cada
 lector y conserva las aserciones de lectura y respuesta 403.
 
+La revisión reanudada detectó que la URL del mailer puede cambiar el
+transporte efectivo y que una recarga parcial podía desalinear el botón
+del canal y su confirmación. Ambos usan ahora el estado vigente que
+corresponde, con pruebas de la URL local y del cambio de estado parcial.
+
 La entrega técnica corresponde a la PR #118. La validación de uso por José
 queda pendiente después de la entrega, con el
 [guion de QA](../how-to/validar-comunicaciones-unificadas.md).

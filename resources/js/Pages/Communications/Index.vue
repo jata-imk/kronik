@@ -85,6 +85,9 @@ const selectedRuleChannel = ref("email");
 const selectedChannelData = computed(() =>
     props.channels.find((item) => item.channel === selectedChannel.value),
 );
+const selectedChannelState = computed(() =>
+    props.channelStates.find((item) => item.channel === selectedChannel.value),
+);
 const emailTestReady = computed(() => {
     const email = props.channels.find((item) => item.channel === "email");
     return (
@@ -349,11 +352,12 @@ function toggleChannel() {
         !props.canManage ||
         channelEditing.value ||
         !selectedChannelData.value ||
+        !selectedChannelState.value ||
         channelForm.processing
     )
         return;
     const identity = scope() + selectedChannel.value;
-    const enabled = !selectedChannelData.value?.enabled;
+    const enabled = !selectedChannelState.value.team_enabled;
     confirm.require({
         header: enabled ? "Habilitar canal" : "Desactivar canal",
         message: enabled
@@ -366,6 +370,7 @@ function toggleChannel() {
                 !contextReady.value ||
                 !props.canManage ||
                 channelForm.processing ||
+                selectedChannelState.value?.team_enabled === enabled ||
                 identity !== scope() + selectedChannel.value
             )
                 return;

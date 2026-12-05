@@ -5,6 +5,7 @@ namespace App\Services\Communications;
 use App\Mail\CommunicationMail;
 use App\Models\CommunicationChannel;
 use App\Models\CommunicationRule;
+use Illuminate\Support\ConfigurationUrlParser;
 use Illuminate\Support\Facades\Mail;
 
 final class EmailTransport implements ChannelTransport
@@ -28,6 +29,14 @@ final class EmailTransport implements ChannelTransport
         }
         $options = config("mail.mailers.{$mailer}");
         $transport = $options['transport'] ?? null;
+        if (isset($options['url'])) {
+            try {
+                $options = (new ConfigurationUrlParser)->parseConfiguration($options);
+            } catch (\InvalidArgumentException) {
+                return false;
+            }
+            $transport = $options['driver'] ?? null;
+        }
         if (! is_string($transport) || $transport === '' || in_array($transport, ['log', 'array'], true)) {
             return false;
         }
