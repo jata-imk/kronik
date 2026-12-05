@@ -5,6 +5,9 @@ La rama incluye la bandeja contextual, eventos de pago/vencimiento y orquestaci√
 
 ## Requisitos y comportamiento
 
+- [Experiencia unificada: referencias y propuesta visual](../explanation/comunicaciones-experiencia-unificada.md).
+- [Validar Comunicaciones con una persona nueva](../how-to/validar-comunicaciones-unificadas.md).
+
 - [Contenido de la nota de Notion copiado en Markdown](../reference/comunicaciones-por-canales-envios-y-seguimiento.md).
 - [Contrato de notificaciones internas](../reference/notificaciones-internas.md).
 - [Contrato de eventos candidatos](../reference/eventos-comunicacion.md).

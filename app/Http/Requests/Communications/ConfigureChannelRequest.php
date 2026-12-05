@@ -14,11 +14,18 @@ class ConfigureChannelRequest extends FormRequest
 
     public function rules(): array
     {
+        if ($this->isMethod('PATCH')) {
+            return [
+                'channel' => ['required', Rule::in(['email', 'sms', 'whatsapp'])],
+                'enabled' => ['required', 'boolean'],
+            ];
+        }
+
         return [
             'channel' => ['required', Rule::in(['email', 'sms', 'whatsapp'])],
             'sender' => $this->input('channel') === 'sms' ? ['prohibited'] : ['required', 'string', 'max:255'],
             'secret' => $this->input('channel') === 'sms' ? ['prohibited'] : ['nullable', 'string', 'max:2000'],
-            'enabled' => ['required', 'boolean'],
+            'enabled' => ['sometimes', 'required', 'boolean'],
             'eligibility' => ['required', Rule::in(['unverified', 'testing', 'approved', 'rejected'])],
             'eligibility_reference' => ['required_if:eligibility,approved', 'nullable', 'string', 'max:255'],
         ];

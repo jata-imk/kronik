@@ -2,6 +2,17 @@
 
 ## Estado y contrato
 
+Rediseño de Comunicaciones (04/12/2026): las pestañas, estados explicativos y
+la búsqueda autorizada de clientes son consultas sin escritura, sin HTTP a
+proveedores ni eventos auditables adicionales. Configurar/habilitar canales,
+guardar/activar reglas, consentimientos, pruebas y versiones conservan sus
+eventos y emisores existentes, con actor y contexto original. No se registran
+doblemente acciones por mostrarlas en una pestaña nueva. La búsqueda devuelve
+solo nombre e identificador, sin registrar términos, contactos ni evidencias.
+`CommunicationExperienceTest` cubre consulta sin actividad, privacidad y permisos;
+las suites de gestión, plantillas, transportes y concurrencia conservan sus
+regresiones de emisión y rollback. La Agent Note identifica la evidencia por commit.
+
 Incremento de días de gracia de Empresa (10/11/2026): conserva `empresa.updated`
 y `producto_crediticio.*`; prellenar no es una acción auditable nueva.
 `ProductoDiasGraciaTest` verifica persistencia única, actor/contexto y preservación
@@ -83,8 +94,8 @@ un solo código por acción, sin crear catálogos paralelos.
 | `comunicaciones` | Reverso o lectura desactualizada cancela candidato | `communication.event_cancelled` | S; pago iniciador acreditado por evento del crédito | Evento candidato | Cancelado | Equipo estable del crédito o null histórico; sucursal del crédito | related, state | Q/G | Implementado; integración y QA por SHA en Agent Note | CommunicationEventService::paymentReversed/reconcileCreditReminders | CreditoPagosTest |
 | `comunicaciones` | Operador registra autorización de contacto | `communication.consent_granted` | U | Consentimiento | Registrado | Equipo seleccionado y sucursal del cliente | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::grantConsent | CommunicationManagementTest |
 | `comunicaciones` | Operador revoca autorización | `communication.consent_revoked` | U | Consentimiento | Revocado | Equipo original y sucursal del cliente | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::revokeConsent | CommunicationManagementTest |
-| `comunicaciones` | Operador configura o deshabilita canal | `communication.channel_configured` | U | Canal | Habilitado/deshabilitado | Equipo seleccionado y sucursal del actor | state, provider | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationChannelService::configure | CommunicationManagementTest, LabsMobileConfigurationTest |
-| `comunicaciones` | Operador configura regla y plantilla | `communication.rule_configured` | U | Regla | Habilitada/deshabilitada; versión conservada | Equipo seleccionado y sucursal del actor | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationRuleService::save | CommunicationManagementTest |
+| `comunicaciones` | Operador configura un canal o cambia su estado | `communication.channel_configured` | U | Canal | Habilitado/deshabilitado | Equipo seleccionado y sucursal del actor | state, provider | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationChannelService::configure/setEnabled | CommunicationManagementTest, LabsMobileConfigurationTest |
+| `comunicaciones` | Operador configura regla y plantilla o cambia el estado de la regla | `communication.rule_configured` | U | Regla | Habilitada/deshabilitada; versión conservada para un cambio de estado | Equipo seleccionado y sucursal del actor | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationRuleService::save/setEnabled | CommunicationManagementTest |
 | `comunicaciones` | Operador solicita prueba de correo o consulta de conexión SMS/WhatsApp | `communication.test_sent` | U | Canal | Aceptado/incierto/fallido; consulta de API no equivale a entrega | Equipo seleccionado y sucursal del actor | state, result | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationController::sendTest/checkConnection | CommunicationManagementTest, LabsMobileConfigurationTest |
 | `comunicaciones` | Regla, canal y consentimiento preparan salida | `communication.delivery_prepared` | S | Salida | Preparada | Equipo/sucursal del evento | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::prepare | CommunicationDeliveryTest, LabsMobileSmsTest |
 | `comunicaciones` | Salida pasa a cola | `communication.delivery_queued` | S | Salida | En cola | Equipo/sucursal del evento | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::process | CommunicationDeliveryTest, LabsMobileSmsTest |

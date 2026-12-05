@@ -95,6 +95,7 @@ return [
         'plantilla_id' => 'plantilla',
         'notification_template_id' => 'plantilla global de notificación',
         'channel' => 'canal de comunicación',
+        'enabled' => 'estado de habilitación',
         'sender' => 'remitente',
         'secret' => 'credenciales del proveedor',
         'eligibility' => 'elegibilidad del proveedor',

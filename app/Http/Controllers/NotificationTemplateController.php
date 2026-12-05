@@ -42,9 +42,11 @@ class NotificationTemplateController extends Controller
         }
 
         return Inertia::render('Communications/Notifications', [
+            'dataContext' => ['team_id' => $request->user()->current_team_id, 'sucursal_id' => $request->user()->current_sucursal_id],
+            'canReadCommunications' => Inertia::always(fn () => $request->user()->can('read comunicaciones')),
             'templates' => $page, 'selected' => $selected, 'versions' => $versions, 'version' => $version,
             'filters' => $data, 'mode' => $data['modo'] ?? 'consulta',
-            'permissions' => collect(['read', 'create', 'update', 'version', 'activate', 'retire'])->mapWithKeys(fn ($action) => [$action => $request->user()->can($action.' plantillas-notificaciones')]),
+            'permissions' => Inertia::always(fn () => collect(['read', 'create', 'update', 'version', 'activate', 'retire'])->mapWithKeys(fn ($action) => [$action => $request->user()->can($action.' plantillas-notificaciones')])),
         ]);
     }
 

@@ -1,10 +1,10 @@
-# Editar y comprobar Notificaciones
+# Editar y comprobar plantillas de comunicaciones
 
 Requiere los permisos por acción de
 [plantillas de Notificaciones](../reference/plantillas-notificaciones.md).
 Una plantilla es global; gestionar una regla no concede permiso para redactarla.
 
-1. Abre Notificaciones desde Operación o desde Comunicaciones.
+1. Abre Comunicaciones → Plantillas. Las plantillas se comparten entre todos los equipos.
 2. Crea una plantilla con nombre, clave estable, evento y canal SMS/correo.
    En correo selecciona texto o HTML; cambiar formato limpia el cuerpo explícitamente.
 3. Redacta e inserta variables desde el panel buscable. Nombre significa primer
@@ -14,9 +14,10 @@ Una plantilla es global; gestionar una regla no concede permiso para redactarla.
    La previa no envía ni guarda nada.
 5. Guarda el borrador y actívalo con el permiso correspondiente. La versión activa
    queda inmutable. Para cambiarla, crea una nueva versión desde la elegida.
-6. En Comunicaciones → Reglas y plantillas, selecciona una plantilla global
+6. En Comunicaciones → Reglas, selecciona una plantilla global
    activa compatible con el evento/canal. Conserva las comprobaciones de
    consentimiento, elegibilidad, horario, anticipación y límites.
+   Guardar conserva el estado de la regla; activarla es una acción separada y confirmada.
 7. Consulta cualquier versión exacta desde su historial. Retirar o sustituir
    cancela pendientes sin intento; no se recrean automáticamente con otra redacción.
 

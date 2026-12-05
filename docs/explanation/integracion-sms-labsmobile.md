@@ -1,8 +1,9 @@
 # Investigación de LabsMobile para los SMS de Kronik
 
 Consulta técnica: 2026-11-24. José eligió LabsMobile por costo; transporte y
-configuración I1 se implementan el 25/11/2026. Cuenta, activación y piloto siguen
-pendientes. Ver [ADR 0050](adr-0050-proveedor-sms-labsmobile.md)
+configuración I1 se implementan el 25/11/2026. José confirma el 27/11/2026 que
+ya dispone de credenciales LabsMobile; conexión, saldo, ruta/remitente, recepción
+externa y piloto aún no validados. Ver [ADR 0050](adr-0050-proveedor-sms-labsmobile.md)
 y [Agent Note](../agent-notes/comunicaciones-notificaciones.md).
 El [contrato de canales](../reference/canales-comunicacion.md) describe el transporte
 LabsMobile implementado en I1. Esta investigación conserva los antecedentes y los
@@ -226,7 +227,8 @@ Preparadas para el usuario; no se enviaron:
 
 ## Piloto y criterios propuestos
 
-Sin ejecución: faltan cuenta, número autorizado y presupuesto. Empezar con texto
+Sin ejecución: credenciales disponibles según José el 27/11/2026; faltan
+validación de cuenta/ruta, números autorizados y presupuesto. Empezar con texto
 sintético y una muestra que incluya Telcel, AT&T, Movistar, Bait, PilloFon y Axios
 según disponibilidad, además de un número portado cuando se pueda.
 

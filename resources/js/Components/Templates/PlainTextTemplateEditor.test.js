@@ -1,8 +1,12 @@
 import { mount } from "@vue/test-utils";
 import { expect, it } from "vitest";
 import PlainTextTemplateEditor from "./PlainTextTemplateEditor.vue";
+import PrimeVue from "primevue/config";
 it("inserta en la selección y protege consulta frente a comandos internos", async () => {
-    const w = mount(PlainTextTemplateEditor, { props: { modelValue: "Hola mundo", readonly: false } });
+    const w = mount(PlainTextTemplateEditor, {
+        props: { modelValue: "Hola mundo", readonly: false },
+        global: { plugins: [PrimeVue] },
+    });
     const input = w.get("textarea");
     input.element.setSelectionRange(5, 10);
     await input.trigger("select");

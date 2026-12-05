@@ -12,6 +12,71 @@ La [nota original de producto](comunicaciones-por-canales-envios-y-seguimiento.m
 
 ## Propiedad, consentimiento y permisos
 
+La navegación principal ofrece una sola entrada **Comunicaciones** con pestañas
+Canales, Plantillas, Reglas, Consentimientos, Historial y Pruebas. Plantillas
+conserva su ruta y lectura independientes: quien solo puede consultar ese
+catálogo abre su pestaña, sin recibir operación del equipo. La campana y la
+bandeja interna mantienen su función.
+
+Historial incluye en la URL solo los filtros completados. Las fechas se
+envían como fechas civiles y los identificadores vacíos se omiten. La
+paginación usa los filtros que produjeron la lista. Cuando un aviso deja de
+cumplir un requisito de envío y el historial no identifica cuál, se muestra
+el motivo general.
+
+`channelStates` es una explicación de lectura calculada por
+`CommunicationChannelStatusService`, sin persistencia ni HTTP. Expone presencia
+de configuración, aprobación, habilitación del equipo, permiso del entorno,
+última comprobación exitosa y todas las causas pendientes. Una comprobación
+ausente no se añade como nueva barrera de negocio; una fecha anterior tampoco
+acredita conexión permanente. El servicio no sustituye al orquestador.
+Una configuración SMS anterior en la base bloquea la preparación. Canales
+muestra que hace falta la limpieza de datos de prueba, incluso si el entorno
+de LabsMobile ya está configurado.
+Configurar, habilitar un canal, guardar/activar una regla y probar son acciones
+distintas. El cambio de estado usa `PATCH /comunicaciones/canales` con el
+canal y `enabled`, o `PATCH /comunicaciones/reglas` con el evento, canal y
+`enabled`. El servidor aplica el estado al registro vigente del equipo,
+conserva las demás configuraciones y registra el evento de auditoría
+correspondiente cuando cambia el estado. Los formularios de configuración
+omiten `enabled` al guardar con `PUT`. Si ese campo se omite, el servidor
+conserva el estado vigente y crea registros nuevos deshabilitados.
+
+La consulta reutiliza campos protegidos contra escritura. Una recarga parcial
+actualiza capacidades. `dataContext` identifica el conjunto leído: si equipo o
+sucursal no coincide con el contexto compartido, se ocultan los datos anteriores
+mientras se actualiza la página. Se cancelan peticiones y descartan respuestas o
+confirmaciones anteriores, incluso al volver al contexto inicial.
+
+Pruebas conserva el envío técnico de correo y las consultas de conexión SMS/Meta.
+Un resultado de correo incierto aparece como advertencia. La confirmación
+positiva corresponde a la aceptación por el transporte.
+El envío de prueba SMS desde la interfaz sigue **no disponible**, pendiente de
+su tarea propia. El rediseño no abre barreras ni modifica transportes. Meta
+conserva su formulario técnico existente en una sección avanzada y sus secretos
+cifrados por equipo; no se añaden formularios de secretos ni Integraciones.
+
+### Búsqueda de clientes para consentimiento
+
+`GET /comunicaciones/clientes-autorizados?buscar=...` es una consulta interna,
+fuera del catálogo de destinos navegables. Exige lectura y gestión de
+Comunicaciones; devuelve hasta veinte opciones `{id, label}` de la sucursal
+actual que pasan la política de actualización del cliente. No devuelve contactos,
+documentos ni evidencias; usa `private, no-store` y no crea actividad.
+`consentClient` resuelve la preselección al abrir el formulario con igual
+autorización. Si guardar devuelve errores de validación, el formulario
+conserva la selección del operador y toma el identificador del cliente
+visible para reintentar. Se muestra el número junto al nombre para distinguir
+clientes homónimos. Buscar por número encuentra el cliente exacto si se puede
+gestionar en la sucursal actual. Cambiar o borrar el texto cancela la búsqueda
+anterior y retira sus sugerencias.
+Registrar o revocar exige la capacidad vigente de modificar consentimientos
+(`canGrantConsent`). La revocación exige además `can_revoke` en la fila
+correspondiente. El backend vuelve a comprobar los permisos al recibir la
+acción.
+
+### Contexto y consentimiento
+
 Los créditos nuevos conservan `team_id` del desembolso. La migración recupera créditos históricos solo cuando la auditoría `credito.disbursed` identifica un único equipo. Los créditos ambiguos mantienen `team_id=null` y no pueden generar envíos externos. `communication_events` copia ese contexto estable. El operador debe tener permisos `read comunicaciones`, `manage comunicaciones` o `send test comunicaciones` en el equipo activo según la acción. Las vistas filtran además por la sucursal activa. El equipo del crédito fija el contexto original del aviso. Una instalación representa una financiera; sus equipos son departamentos o contextos de autorización.
 
 `communication_consents` guarda cliente, equipo, canal, finalidad (`operational` o `preventive`), fecha, origen, referencia a evidencia protegida y hash del contacto autorizado. Registrar consentimiento exige permiso de gestión y edición del cliente en su sucursal. La evidencia permanece en su repositorio protegido y no se copia a esta tabla; el operador registra una referencia verificable. La baja revoca autorizaciones y cancela salidas preparadas. Cambiar correo o teléfono invalida el hash. Nunca se utilizan referencias ni terceros.
@@ -36,6 +101,8 @@ No existen reglas activas por defecto. El comando `comunicaciones:preparar-venci
 Cada regla incluye anticipación en días para vencimientos, zona horaria, ventana diaria, límite por cliente compartido entre canales, selección de plantilla global y versión. El valor inicial de anticipación es tres días y el operador autorizado puede elegir de 1 a 30 días por canal; el máximo es configurable. El candidato se crea en cada día correspondiente y el job confirma de nuevo la regla vigente. Variables locales permitidas: `{nombre}` y `{fecha_vencimiento}`. Se usa texto sin enlaces a un portal de cliente. En SMS/correo, el texto se administra en el catálogo global y cada salida referencia su versión exacta. Sustituir o retirar redacción cancela pendientes sin recrearlos. WhatsApp conserva su texto local y contador de versión. Cambiar la anticipación también impide el envío fuera del nuevo día elegido. No hay reintento automático de una salida incierta. `communication_deliveries` conserva preparado, en proceso, aceptado por proveedor, entregado, leído, fallido, cancelado o incierto. Solo un recibo autenticado del proveedor eleva el estado a entregado o leído. Los webhooks Meta duplicados se deduplican y los adelantados se concilian al conocer el identificador del mensaje. SMS conserva aceptación o resultado fallido/incierto en su flujo externo; no recibe callbacks. I2 añade conciliación interna de evidencia sintética, con niveles separados y sin lectura SMS. Correo admite texto o HTML saneado según la versión seleccionada. Correo SMTP solo acredita aceptación del servidor; no incorpora rebotes ni lectura sin un proveedor de eventos de correo adicional.
 
 La lista de reglas muestra anticipación y horario a quienes pueden consultar comunicaciones. Cambiar la anticipación deja una salida aún no intentada en estado preparado hasta el nuevo día configurado; una salida que ya llegó al proveedor no se duplica. El historial de auditoría conserva cada transición.
+El selector de zona horaria admite tanto las opciones sugeridas como otras
+zonas IANA válidas, por ejemplo `America/Ojinaga`.
 
 I4 coordina el inicio del intento con pagos/reversos mediante el bloqueo del
 crédito antes de plantilla, regla, cliente y salida. Las lecturas financieras se
