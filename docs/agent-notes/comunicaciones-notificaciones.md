@@ -73,6 +73,9 @@ Consentimientos con un botón para retirarlo. El hallazgo sobre una lista
 cerrada de zonas no se reproduce con el selector editable. El E2E
 comprueba la escritura y persistencia de `America/Matamoros` fuera de las
 sugerencias.
+La comprobación vuelve a abrir la configuración después de recargar la
+página para verificar el valor guardado del campo de zona horaria. La
+tarjeta de consulta mantiene ese campo dentro de su sección plegable.
 
 La entrega técnica corresponde a la PR #118. La validación de uso por José
 queda pendiente después de la entrega, con el

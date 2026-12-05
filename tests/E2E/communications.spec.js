@@ -164,7 +164,10 @@ test("el operador prepara canales y reglas sin activar tráfico externo", async 
             exact: true,
         }),
     ).toBeVisible();
-    await expect(page.getByText("America/Matamoros", { exact: true })).toBeVisible();
+    await page.reload();
+    await page.getByRole("button", { name: "Configurar regla", exact: true }).click();
+    await expect(timezone).toHaveValue("America/Matamoros");
+    await page.getByRole("button", { name: "Cancelar", exact: true }).click();
     await page.getByRole("tab", { name: "Historial", exact: true }).click();
     await expect(
         page
