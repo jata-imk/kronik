@@ -41,6 +41,12 @@ Guardar configuración conserva la habilitación vigente. Se descartan las
 sugerencias en cuanto cambia el texto de búsqueda y se aceptan zonas IANA
 escritas además de las opciones sugeridas.
 
+El 05/12 se retomó desde `da5d375`. Su CI falló en la prueba de confirmaciones
+tardías: el montaje seleccionaba Correo sin un registro que activar. La
+regresión usa el canal SMS registrado en el equipo sintético y conserva las
+aserciones de descarte al regresar al contexto original. La revisión
+interrumpida por el límite de uso se repite sobre el nuevo head.
+
 La entrega técnica corresponde a la PR #118. La validación de uso por José
 queda pendiente después de la entrega, con el
 [guion de QA](../how-to/validar-comunicaciones-unificadas.md).

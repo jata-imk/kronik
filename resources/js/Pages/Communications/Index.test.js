@@ -409,10 +409,9 @@ it("desactivar una regla sin versión activa es una acción confirmada independi
 });
 
 it("descarta confirmaciones y respuestas tardías incluso al volver al contexto original", async () => {
-    const wrapper = render();
+    const wrapper = render({ filters: { channel: "sms" } });
     wrapper.vm.toggleChannel();
     const stale = state.require.mock.calls.at(-1)[0];
-    wrapper.vm.selectChannel("sms");
     wrapper.vm.editChannel();
     wrapper.vm.saveChannel();
     const response = state.sent.mock.calls.at(-1)[2];
