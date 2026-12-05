@@ -92,8 +92,11 @@ test("el historial usa calendario en español y conserva la fecha civil al filtr
     await page.getByRole("tab", { name: "Reglas", exact: true }).click();
     await expect(page).toHaveURL(/tab=rules/);
     await page.getByRole("tab", { name: "Historial", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`from=${expected}`));
-    expect(new URL(page.url()).searchParams.get("tab")).toBe("history");
+    await expect(page).toHaveURL(
+        (url) =>
+            url.searchParams.get("tab") === "history" &&
+            url.searchParams.get("from") === expected,
+    );
     assertConsole();
 });
 

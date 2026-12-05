@@ -101,6 +101,8 @@ y la consulta de reglas. Se rechazan transportes que Laravel no puede
 resolver, se distinguen conexión y remitente SMS, se conservan los filtros
 entre pestañas operativas y la lista de reglas muestra el horario y la
 anticipación registrados.
+El E2E comprueba la pestaña de destino y la fecha civil en la misma URL
+después de completar la visita Inertia.
 
 La entrega técnica corresponde a la PR #118. La validación de uso por José
 queda pendiente después de la entrega, con el
