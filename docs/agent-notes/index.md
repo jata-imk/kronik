@@ -1,5 +1,7 @@
 # Agent Notes
 
+- [Cotización a crédito PF y PM · Traspaso entre incrementos](cotizacion-solicitud-credito.md).
+
 - [QA del recorrido: claridad, edición y revisión documental](qa-recorrido-usabilidad.md).
 
 - [Comunicaciones y notificaciones](comunicaciones-notificaciones.md)
