@@ -1,89 +1,94 @@
-import { shallowMount } from "@vue/test-utils";
+import { mount } from "@vue/test-utils";
+import { router } from "@inertiajs/vue3";
 import { reactive } from "vue";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import PrimeVue from "primevue/config";
+window.matchMedia = () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+});
 import Index from "./Index.vue";
-import { forgetUnsavedChanges, hasUnsavedChanges } from "@/Utils/unsavedChanges";
+import AutoComplete from "primevue/autocomplete";
+import {
+    forgetUnsavedChanges,
+    hasUnsavedChanges,
+} from "@/Utils/unsavedChanges";
 
-const { sent, cancelled } = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
     sent: vi.fn(),
     cancelled: vi.fn(),
+    require: vi.fn(),
+    close: vi.fn(),
+    pageErrors: {},
 }));
-vi.mock("@sakai-vue/layout/AppLayout.vue", () => ({
-    default: { template: "<main><slot /></main>" },
+vi.mock("primevue/useconfirm", () => ({
+    useConfirm: () => ({ require: state.require, close: state.close }),
 }));
 vi.mock("@inertiajs/vue3", () => ({
     Link: { template: "<a><slot /></a>" },
     router: { get: vi.fn() },
+    usePage: () => ({ props: { errors: state.pageErrors } }),
     useForm: (data) => {
         let defaults = { ...data };
         let transform = (value) => value;
         const form = reactive({ ...data, errors: {}, processing: false });
+        const payload = () =>
+            Object.fromEntries(
+                Object.keys(defaults).map((key) => [key, form[key]]),
+            );
         Object.assign(form, {
-            cancel: cancelled,
+            cancel: state.cancelled,
             clearErrors: () => {
                 form.errors = {};
             },
             defaults: (value) => {
-                defaults = value ? { ...value } : Object.fromEntries(Object.keys(defaults).map(key => [key, form[key]]));
+                defaults = value ? { ...value } : payload();
             },
-            reset: (...keys) => Object.assign(form, keys.length ? Object.fromEntries(keys.map(key => [key, defaults[key]])) : defaults),
+            reset: (...keys) =>
+                Object.assign(
+                    form,
+                    keys.length
+                        ? Object.fromEntries(
+                              keys.map((key) => [key, defaults[key]]),
+                          )
+                        : defaults,
+                ),
             transform: (callback) => {
                 transform = callback;
                 return form;
             },
-            put: (url) =>
-                sent(
-                    url,
-                    transform(
-                        Object.fromEntries(
-                            Object.keys(defaults).map((key) => [
-                                key,
-                                form[key],
-                            ]),
-                        ),
-                    ),
-                ),
-            post: sent,
+            put: (url, options) =>
+                state.sent(url, transform(payload()), options),
+            post: (url, options) =>
+                state.sent(url, transform(payload()), options),
+            patch: (url, options) =>
+                state.sent(url, transform(payload()), options),
         });
-        Object.defineProperty(form, "isDirty", { get: () => Object.keys(defaults).some(key => form[key] !== defaults[key]) });
+        Object.defineProperty(form, "isDirty", {
+            get: () =>
+                Object.keys(defaults).some(
+                    (key) => form[key] !== defaults[key],
+                ),
+        });
         return form;
     },
 }));
 
+const wrappers = [];
 beforeEach(() => {
     forgetUnsavedChanges();
+    vi.clearAllMocks();
+    state.pageErrors = {};
     vi.spyOn(window, "confirm").mockReturnValue(true);
-    sent.mockClear();
-    cancelled.mockClear();
     vi.stubGlobal("route", (name) => name);
 });
-
-it("conserva la captura al cancelar cambio de canal o regla y limpia al cambiar contexto", async () => {
-    const wrapper = render({ activeTab: "channels", contextoOperativo: { team_id: 1, sucursal_id: 1 } });
-    await wrapper.find("select").setValue("whatsapp");
-    wrapper.vm.channelForm.secret = "SYNTHETIC-UNSAVED";
-    expect(hasUnsavedChanges()).toBe(true);
-    window.confirm.mockReturnValue(false);
-    await wrapper.find("select").setValue("sms");
-    expect(wrapper.vm.selectedChannel).toBe("whatsapp");
-    expect(wrapper.find("select").element.value).toBe("whatsapp");
-    expect(wrapper.vm.channelForm.secret).toBe("SYNTHETIC-UNSAVED");
-    wrapper.vm.ruleForm.daily_limit = 7;
-    wrapper.vm.selectRule("event", { target: { value: "upcoming_due" } });
-    expect(wrapper.vm.selectedEvent).toBe("payment_received");
-    expect(wrapper.vm.ruleForm.daily_limit).toBe(7);
-    wrapper.vm.consentForm.evidence_reference = "SYNTHETIC-REFERENCE";
-    wrapper.vm.testForm.recipient = "changed@example.test";
-    await wrapper.setProps({ contextoOperativo: { team_id: 2, sucursal_id: 1 } });
-    expect(wrapper.vm.channelForm.secret).toBe("");
-    expect(wrapper.vm.consentForm.evidence_reference).toBe("");
-    expect(wrapper.vm.testForm.recipient).toBe("");
-    expect(hasUnsavedChanges()).toBe(false);
-    wrapper.unmount();
+afterEach(() => {
+    wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
+    vi.restoreAllMocks();
 });
-
-function render(permissions = {}) {
-    return shallowMount(Index, {
+function render(changes = {}) {
+    const wrapper = mount(Index, {
         props: {
             channels: [
                 {
@@ -95,6 +100,19 @@ function render(permissions = {}) {
                     has_secret: true,
                 },
             ],
+            channelStates: ["email", "sms", "whatsapp"].map((channel) => ({
+                channel,
+                label:
+                    channel === "email"
+                        ? "Correo"
+                        : channel === "sms"
+                          ? "SMS"
+                          : "WhatsApp",
+                status: "Preparación pendiente",
+                blockers: ["El entorno no permite envíos externos."],
+                severity: "secondary",
+                team_enabled: false,
+            })),
             capabilities: {},
             rules: [],
             consents: [],
@@ -107,6 +125,7 @@ function render(permissions = {}) {
                 windowStart: "09:00",
                 windowEnd: "20:00",
                 dailyLimit: 1,
+                maxDailyLimit: 5,
             },
             smsConfiguration: {
                 configured: true,
@@ -117,17 +136,205 @@ function render(permissions = {}) {
             canManage: true,
             canTest: true,
             sendingEnabled: false,
-            ...permissions,
+            contextoOperativo: { team_id: 1, sucursal_id: 1 },
+            ...changes,
         },
         global: {
-            renderStubDefaultSlot: true,
+            plugins: [[PrimeVue, { unstyled: true }]],
             mocks: { route: (name) => name },
+            stubs: {
+                CommunicationsLayout: {
+                    template:
+                        "<main class='communications-layout'><slot /></main>",
+                },
+                ConfirmDialog: true,
+            },
         },
     });
+    wrappers.push(wrapper);
+    return wrapper;
 }
 
-it("explica el contacto cambiado sin presentar la autorización como vigente ni habilitar escritura al lector", async () => {
+it("consulta primero y conserva captura y errores cuando se cancela cambiar canal", async () => {
+    const wrapper = render();
+    expect(
+        wrapper
+            .find('[role="combobox"][aria-label="Aprobación de uso"]')
+            .exists(),
+    ).toBe(true);
+    expect(wrapper.find("input").attributes("readonly")).toBeDefined();
+    wrapper.vm.selectChannel("whatsapp");
+    wrapper.vm.editChannel();
+    wrapper.vm.channelForm.secret = "SYNTHETIC-UNSAVED";
+    wrapper.vm.channelForm.errors.secret = "Revisa la conexión";
+    expect(hasUnsavedChanges()).toBe(true);
+    window.confirm.mockReturnValue(false);
+    wrapper.vm.selectChannel("sms");
+    expect(wrapper.vm.selectedChannel).toBe("whatsapp");
+    expect(wrapper.vm.channelForm.secret).toBe("SYNTHETIC-UNSAVED");
+    expect(wrapper.vm.channelForm.errors.secret).toBe("Revisa la conexión");
+    expect(state.sent).not.toHaveBeenCalled();
+    await wrapper.setProps({
+        contextoOperativo: { team_id: 2, sucursal_id: 1 },
+    });
+    expect(wrapper.vm.channelForm.secret).toBe("");
+    expect(wrapper.vm.channelEditing).toBe(false);
+    expect(hasUnsavedChanges()).toBe(false);
+});
+
+it("registrar consentimiento exige elegir un cliente y conserva un error legible sin construir una ruta inválida", async () => {
+    const wrapper = render({ activeTab: "consents", canGrantConsent: true });
+    wrapper.vm.createConsent();
+    await wrapper.vm.$nextTick();
+    await wrapper.get("#consent-client").setValue("Nombre sin seleccionar");
+    wrapper.vm.saveConsent();
+    expect(state.sent).not.toHaveBeenCalled();
+    expect(wrapper.vm.consentForm.errors.cliente_id).toBe(
+        "Selecciona un cliente autorizado de la sucursal actual.",
+    );
+});
+
+it("conserva el cliente visible y el destino del reintento después de una validación", async () => {
+    const clientA = { id: 41, label: "Cliente A" };
+    const clientB = { id: 42, label: "Cliente B" };
+    vi.stubGlobal("route", (name, clientId) =>
+        name === "comunicaciones.consents.store"
+            ? `/consentimientos/${clientId}`
+            : name,
+    );
     const wrapper = render({
+        activeTab: "consents",
+        canGrantConsent: true,
+        filters: { cliente_id: clientA.id },
+        consentClient: clientA,
+    });
+    wrapper.vm.createConsent();
+    await wrapper.vm.$nextTick();
+    const input = wrapper.get("#consent-client").element;
+    expect(input.value).toBe(clientA.label);
+    wrapper.getComponent(AutoComplete).vm.$emit("update:modelValue", clientB);
+    await wrapper.get("form").trigger("submit");
+    const [url, body, { onError }] = state.sent.mock.lastCall;
+    expect(url).toBe("/consentimientos/42");
+    expect(body).toHaveProperty("cliente_id", clientB.id);
+    expect(body).not.toHaveProperty("client");
+
+    wrapper.vm.consentForm.errors.source =
+        "Indica dónde se obtuvo la autorización.";
+    onError();
+    await wrapper.setProps({ consentClient: { ...clientA } });
+    expect(wrapper.text()).toContain("Indica dónde se obtuvo la autorización.");
+    expect(input.value).toBe(clientB.label);
+    await wrapper.get("form").trigger("submit");
+    expect(state.sent).toHaveBeenCalledTimes(2);
+    expect(state.sent.mock.lastCall.slice(0, 2)).toEqual([url, body]);
+});
+
+it("descartar un consentimiento borra evidencia y errores al registrar otro cliente", async () => {
+    const wrapper = render({
+        activeTab: "consents",
+        canGrantConsent: true,
+        consentClient: { id: 41, label: "Cliente A" },
+    });
+    wrapper.vm.createConsent();
+    wrapper.vm.consentForm.evidence_reference = "evidencia de A";
+    wrapper.vm.consentForm.source = "origen de A";
+    wrapper.vm.consentForm.errors.source = "Revisa el origen";
+    wrapper.vm.cancelConsent();
+    await wrapper.setProps({ consentClient: { id: 42, label: "Cliente B" } });
+    wrapper.vm.createConsent();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get("#consent-client").element.value).toBe("Cliente B");
+    expect(wrapper.get("#consent-evidence").element.value).toBe("");
+    expect(wrapper.get("#consent-source").element.value).toBe("documento firmado");
+    expect(wrapper.vm.consentForm.errors).toEqual({});
+});
+
+it("consultar una regla antigua no completa horario ni límites ausentes con valores actuales", () => {
+    const wrapper = render({
+        activeTab: "rules",
+        rules: [
+            {
+                id: 1,
+                event_type: "payment_received",
+                channel: "email",
+                enabled: false,
+            },
+        ],
+    });
+    expect(wrapper.vm.ruleForm.timezone).toBe("");
+    expect(wrapper.vm.ruleForm.window_start).toBe("");
+    expect(wrapper.vm.ruleForm.daily_limit).toBeNull();
+    expect(wrapper.text()).toContain("sin registro");
+});
+
+it("guardar una regla acepta una zona IANA escrita y deja su estado al servidor", async () => {
+    const wrapper = render({ activeTab: "rules" });
+    wrapper.vm.editRule();
+    await wrapper.vm.$nextTick();
+    const input = wrapper.get("input#rule-zone");
+    await input.setValue("");
+    for (const char of "America/Ojinaga") {
+        await input.setValue(input.element.value + char);
+    }
+    wrapper.vm.saveRule();
+    expect(state.sent.mock.lastCall[0]).toBe("comunicaciones.rules.update");
+    expect(state.sent.mock.lastCall[1]).toHaveProperty("timezone", "America/Ojinaga");
+    expect(state.sent.mock.lastCall[1]).not.toHaveProperty("enabled");
+});
+
+it("consulta una regla Meta histórica con el estado original ausente", () => {
+    const wrapper = render({
+        activeTab: "rules",
+        rules: [{
+            id: 12,
+            event_type: "payment_received",
+            channel: "whatsapp",
+            external_template_status: null,
+            external_template_locale: null,
+        }],
+    });
+    wrapper.vm.selectRule("channel", "whatsapp");
+    expect(wrapper.vm.ruleForm.external_template_status).toBeNull();
+    expect(wrapper.vm.ruleForm.external_template_locale).toBe("");
+    expect(wrapper.vm.ruleForm.body).toBe("");
+});
+
+it("SMS guarda solo decisiones operativas y no se habilita al guardar", async () => {
+    const wrapper = render();
+    wrapper.vm.selectChannel("sms");
+    wrapper.vm.editChannel();
+    wrapper.vm.saveChannel();
+    expect(state.sent).toHaveBeenCalledWith(
+        "comunicaciones.channels.update",
+        {
+            channel: "sms",
+            eligibility: "testing",
+            eligibility_reference: "",
+        },
+        expect.any(Object),
+    );
+    expect(wrapper.find("textarea").exists()).toBe(false);
+    expect(wrapper.text()).toContain("responsable técnico");
+});
+
+it("consulta no ejecuta configuración, consentimiento ni prueba mediante Enter o manejadores", async () => {
+    const wrapper = render({ canManage: false, canTest: false });
+    await wrapper.get("form").trigger("submit");
+    wrapper.vm.saveRule();
+    wrapper.vm.checkConnection();
+    wrapper.vm.saveConsent();
+    wrapper.vm.sendTest();
+    wrapper.vm.revokeConsent({ id: 4 });
+    wrapper.vm.toggleChannel();
+    expect(state.sent).not.toHaveBeenCalled();
+    expect(state.require).not.toHaveBeenCalled();
+    expect(wrapper.text()).not.toContain("Configurar canal");
+});
+
+it("la autorización cambiada se explica al lector sin ofrecer revocación", () => {
+    const wrapper = render({
+        activeTab: "consents",
         canManage: false,
         canTest: false,
         consents: [
@@ -136,107 +343,91 @@ it("explica el contacto cambiado sin presentar la autorización como vigente ni 
                 cliente_id: 2,
                 channel: "email",
                 purpose: "operational",
-                granted_at: "2026-11-26T12:00:00Z",
-                revoked_at: null,
                 effective_status: "contact_changed",
             },
         ],
     });
-    await wrapper
-        .findAll("button")
-        .find((button) => button.text() === "Consentimientos")
-        .trigger("click");
     expect(wrapper.text()).toContain(
         "Contacto cambiado; requiere nueva autorización",
     );
     expect(wrapper.text()).not.toContain("Vigente");
-    expect(wrapper.find("form").exists()).toBe(false);
     expect(wrapper.text()).not.toContain("Revocar");
+    expect(wrapper.find("form").exists()).toBe(false);
 });
 
-it("SMS muestra presencia y envía solo decisiones operativas", async () => {
-    const wrapper = render();
-    await wrapper.find("select").setValue("sms");
-    expect(wrapper.get('[data-testid="sms-environment"]').text()).toContain(
-        "Conexión: configurada",
-    );
-    expect(wrapper.find("textarea").exists()).toBe(false);
-    expect(wrapper.text()).toContain("Los envíos SMS están desactivados");
-    await wrapper.find("form").trigger("submit");
-    expect(sent).toHaveBeenCalledWith("comunicaciones.channels.update", {
-        channel: "sms",
-        enabled: false,
-        eligibility: "testing",
-        eligibility_reference: "",
+it("una recarga parcial sin permiso de cliente retira la revocación aunque conserve la fila", async () => {
+    const consent = {
+        id: 1,
+        cliente_id: 50,
+        channel: "email",
+        purpose: "operational",
+        effective_status: "current",
+        can_revoke: true,
+    };
+    const wrapper = render({
+        activeTab: "consents",
+        canGrantConsent: true,
+        consents: [consent],
     });
+    expect(wrapper.text()).toContain("Revocar");
+    wrapper.vm.revokeConsent(consent);
+    const pending = state.require.mock.lastCall[0];
+    await wrapper.setProps({ canGrantConsent: false });
+    expect(wrapper.text()).not.toContain("Revocar");
+    state.require.mockClear();
+    wrapper.vm.revokeConsent(consent);
+    pending.accept();
+    expect(state.require).not.toHaveBeenCalled();
+    expect(state.sent).not.toHaveBeenCalled();
 });
 
-it("cambiar de canal descarta credenciales Meta y cancela solicitudes pendientes", async () => {
+it("una validación conserva la edición en una recarga parcial y retirarle permiso la limpia", async () => {
     const wrapper = render();
-    await wrapper.find("select").setValue("whatsapp");
-    await wrapper.find("textarea").setValue("SYNTHETIC-META-SECRET");
-    await wrapper.find("select").setValue("sms");
-    expect(wrapper.find("textarea").exists()).toBe(false);
-    await wrapper.find("select").setValue("whatsapp");
-    expect(wrapper.find("textarea").element.value).toBe("");
-    expect(cancelled).toHaveBeenCalled();
-});
-
-it("consulta no ofrece ni ejecuta configuración por teclado o manejador", async () => {
-    const wrapper = render({ canManage: false, canTest: false });
-    expect(wrapper.find("form").exists()).toBe(false);
-    await wrapper.trigger("keydown", { key: "Enter" });
-    wrapper.vm.saveChannel();
-    wrapper.vm.saveRule();
-    wrapper.vm.checkConnection();
-    expect(sent).not.toHaveBeenCalled();
-});
-
-it("recargar la misma selección conserva errores y retirar permiso cancela edición", async () => {
-    const wrapper = render();
-    await wrapper.find("select").setValue("sms");
-    wrapper.vm.channelForm.errors.eligibility = "Revisa la elegibilidad";
+    wrapper.vm.selectChannel("sms");
+    wrapper.vm.editChannel();
+    wrapper.vm.channelForm.errors.eligibility = "Revisa la aprobación";
     await wrapper.setProps({ channels: [{ ...wrapper.props("channels")[0] }] });
-    expect(wrapper.text()).toContain("Revisa la elegibilidad");
+    expect(wrapper.vm.channelForm.errors.eligibility).toBe(
+        "Revisa la aprobación",
+    );
     await wrapper.setProps({ canManage: false, canTest: false });
-    expect(wrapper.find("form").exists()).toBe(false);
+    expect(wrapper.vm.channelEditing).toBe(false);
+    expect(wrapper.vm.channelForm.errors).toEqual({});
     wrapper.vm.saveChannel();
-    expect(sent).not.toHaveBeenCalled();
+    expect(state.sent).not.toHaveBeenCalled();
 });
 
-it("una validación de regla conserva captura y errores hasta cambiar contexto o permisos", async () => {
+it("las reglas conservan errores al cancelar selección y se limpian al cambiar contexto", async () => {
     const rule = {
         id: 4,
         event_type: "payment_received",
         channel: "email",
         enabled: true,
         timezone: "America/Mexico_City",
-        window_start: "09:00:00",
-        window_end: "20:00:00",
+        window_start: "09:00",
+        window_end: "20:00",
         daily_limit: 1,
-        notification_template_id: 8,
     };
-    const wrapper = render({
-        rules: [rule],
-        contextoOperativo: { team_id: 1, sucursal_id: 1 },
-    });
+    const wrapper = render({ activeTab: "rules", rules: [rule] });
+    wrapper.vm.editRule();
     wrapper.vm.ruleForm.window_end = "08:00";
     wrapper.vm.ruleForm.errors.window_end =
         "El fin debe ser posterior al inicio";
     await wrapper.setProps({ rules: [{ ...rule }] });
+    window.confirm.mockReturnValue(false);
+    wrapper.vm.selectRule("event", "upcoming_due");
+    expect(wrapper.vm.selectedEvent).toBe("payment_received");
     expect(wrapper.vm.ruleForm.window_end).toBe("08:00");
     expect(wrapper.vm.ruleForm.errors.window_end).toContain("posterior");
     await wrapper.setProps({
         contextoOperativo: { team_id: 2, sucursal_id: 1 },
     });
+    expect(wrapper.vm.ruleEditing).toBe(false);
     expect(wrapper.vm.ruleForm.window_end).toBe("20:00");
     expect(wrapper.vm.ruleForm.errors).toEqual({});
-    await wrapper.setProps({ canManage: false });
-    wrapper.vm.saveRule();
-    expect(sent).not.toHaveBeenCalled();
 });
 
-it("una regla sin versión activa puede desactivarse sin elegir reemplazo", async () => {
+it("desactivar una regla sin versión activa es una acción confirmada independiente de guardar", () => {
     const wrapper = render({
         activeTab: "rules",
         rules: [
@@ -253,22 +444,196 @@ it("una regla sin versión activa puede desactivarse sin elegir reemplazo", asyn
             },
         ],
     });
-    const selector = wrapper
-        .findAll("select")
-        .find((item) =>
-            item.text().includes("Seleccione una plantilla activa"),
-        );
-    expect(selector.text()).toContain("Aviso retirado · Sin versión activa");
-    expect(selector.attributes("required")).toBeDefined();
-    wrapper.vm.ruleForm.enabled = false;
-    await wrapper.vm.$nextTick();
-    expect(selector.attributes("required")).toBeUndefined();
-    wrapper.vm.saveRule();
-    expect(sent).toHaveBeenCalledWith(
-        "comunicaciones.rules.update",
-        expect.objectContaining({
+    expect(wrapper.text()).toContain("Aviso retirado");
+    wrapper.vm.toggleRule();
+    expect(state.sent).not.toHaveBeenCalled();
+    state.require.mock.calls.at(-1)[0].accept();
+    expect(state.sent).toHaveBeenCalledWith(
+        "comunicaciones.rules.enabled",
+        {
+            team_id: 1,
+            channel: "email",
+            event_type: "payment_received",
             enabled: false,
-            notification_template_id: 8,
-        }),
+        },
+        expect.any(Object),
     );
+});
+
+it("descarta confirmaciones y respuestas tardías incluso al volver al contexto original", async () => {
+    const wrapper = render({ filters: { channel: "sms" } });
+    wrapper.vm.toggleChannel();
+    const stale = state.require.mock.calls.at(-1)[0];
+    wrapper.vm.editChannel();
+    wrapper.vm.saveChannel();
+    const response = state.sent.mock.calls.at(-1)[2];
+    await wrapper.setProps({
+        contextoOperativo: { team_id: 2, sucursal_id: 1 },
+    });
+    await wrapper.setProps({
+        contextoOperativo: { team_id: 1, sucursal_id: 1 },
+    });
+    wrapper.vm.editChannel();
+    wrapper.vm.channelForm.eligibility_reference = "Captura nueva";
+    state.sent.mockClear();
+    stale.accept();
+    response.onSuccess();
+    expect(state.sent).not.toHaveBeenCalled();
+    expect(wrapper.vm.channelForm.eligibility_reference).toBe("Captura nueva");
+    expect(wrapper.vm.channelEditing).toBe(true);
+});
+
+it("el botón y la confirmación usan el estado actualizado en una recarga parcial", async () => {
+    const status = {
+        channel: "sms",
+        label: "SMS",
+        configured: true,
+        approved: true,
+        team_enabled: true,
+        blockers: [],
+    };
+    const wrapper = render({
+        filters: { channel: "sms" },
+        channels: [{ channel: "sms", enabled: true }],
+        channelStates: [status],
+    });
+    await wrapper.setProps({ channelStates: [{ ...status, team_enabled: false }] });
+    const button = wrapper.findAll("button")
+        .find((item) => item.text() === "Habilitar canal para este equipo");
+    await button.trigger("click");
+    const configuration = state.require.mock.lastCall[0];
+    expect(configuration.header).toBe("Habilitar canal");
+    configuration.accept();
+    expect(state.sent).toHaveBeenCalledWith(
+        "comunicaciones.channels.enabled",
+        { team_id: 1, channel: "sms", enabled: true },
+        expect.any(Object),
+    );
+});
+
+it("muestra el rechazo por equipo desactualizado aunque el equipo actual no tenga reglas", () => {
+    state.pageErrors = { team_id: "Cambió el equipo activo. Recarga la página antes de cambiar el estado." };
+    const wrapper = render({ activeTab: "rules", rules: [] });
+    expect(wrapper.text()).toContain(state.pageErrors.team_id);
+});
+
+it("oculta datos y bloquea manejadores si una recarga trae contexto distinto sin los datos nuevos", async () => {
+    const wrapper = render({ dataContext: { team_id: 1, sucursal_id: 1 } });
+    await wrapper.setProps({
+        contextoOperativo: { team_id: 2, sucursal_id: 1 },
+    });
+    expect(wrapper.text()).toContain("Actualizando el contexto");
+    expect(wrapper.text()).not.toContain("Preparación pendiente");
+    wrapper.vm.editChannel();
+    wrapper.vm.saveChannel();
+    wrapper.vm.checkConnection();
+    expect(state.sent).not.toHaveBeenCalled();
+});
+
+it.each([undefined, "", null])(
+    "inicializa filtros numéricos ausentes como null (%s)",
+    (value) => {
+        const wrapper = render({
+            activeTab: "history",
+            filters: { cliente_id: value, credito_id: value },
+        });
+        expect(wrapper.vm.historyFilters.cliente_id).toBeNull();
+        expect(wrapper.vm.historyFilters.credito_id).toBeNull();
+    },
+);
+
+it("conserva filtros numéricos explícitos como números", () => {
+    const wrapper = render({
+        activeTab: "history",
+        filters: { cliente_id: "7", credito_id: "12" },
+    });
+    expect(wrapper.vm.historyFilters.cliente_id).toBe(7);
+    expect(wrapper.vm.historyFilters.credito_id).toBe(12);
+    wrapper.vm.historyFilters.credito_id = null;
+    wrapper.vm.historyFilters.from = "2026-12-04";
+    wrapper.vm.filterHistory();
+    expect(router.get).toHaveBeenCalledWith(
+        "comunicaciones.index",
+        { tab: "history", cliente_id: 7, from: "2026-12-04" },
+        { preserveScroll: true },
+    );
+});
+
+it("Pruebas no ofrece envío SMS y mantiene separada la comprobación sin mensajes", async () => {
+    const wrapper = render({ activeTab: "tests", filters: { channel: "sms" } });
+    expect(wrapper.text()).toContain("Todavía no disponible");
+    expect(wrapper.text()).toContain("sin enviar mensajes");
+    expect(
+        wrapper
+            .findAll("button")
+            .map((item) => item.text())
+            .join(" "),
+    ).not.toContain("Enviar prueba");
+    wrapper.vm.sendTest();
+    expect(state.require).not.toHaveBeenCalled();
+    wrapper.vm.checkConnection();
+    expect(state.sent).toHaveBeenCalledWith(
+        "comunicaciones.connection.check",
+        { channel: "sms" },
+        expect.any(Object),
+    );
+});
+
+it("usa el destinatario autorizado al actualizar permisos y descarta una confirmación anterior", async () => {
+    const wrapper = render({
+        activeTab: "tests",
+        canTest: false,
+        sendingEnabled: true,
+        channels: [{ channel: "email", enabled: true, eligibility: "approved" }],
+        channelStates: [{ channel: "email", configured: true, blockers: [] }],
+    });
+    expect(wrapper.find("#test-recipient").exists()).toBe(false);
+    await wrapper.setProps({ canTest: true, testRecipient: "primero@example.test" });
+    expect(wrapper.get("#test-recipient").element.value).toBe("primero@example.test");
+    wrapper.vm.sendTest();
+    const oldConfirmation = state.require.mock.lastCall[0];
+
+    await wrapper.setProps({ testRecipient: "vigente@example.test" });
+    oldConfirmation.accept();
+    expect(state.sent).not.toHaveBeenCalled();
+    expect(wrapper.get("#test-recipient").element.value).toBe("vigente@example.test");
+    wrapper.vm.sendTest();
+    state.require.mock.lastCall[0].accept();
+    expect(state.sent).toHaveBeenCalledWith(
+        "comunicaciones.test",
+        { channel: "email", recipient: "vigente@example.test" },
+        expect.any(Object),
+    );
+});
+
+it("muestra lista móvil de reglas configuradas y oculta limpiar plantilla en solo consulta", async () => {
+    const wrapper = render({
+        activeTab: "rules",
+        notificationTemplates: [
+            { id: 5, name: "Aviso pago", channel: "email", event_type: "payment_received", active_version: { number: 1 } },
+        ],
+        rules: [
+            {
+                event_type: "payment_received",
+                channel: "email",
+                enabled: false,
+                notification_template_id: 5,
+                notification_template: { id: 5, name: "Aviso pago" },
+                window_start: "09:00:00",
+                window_end: "20:00:00",
+                daily_limit: 1,
+                timezone: "America/Mexico_City",
+            },
+        ],
+    });
+    const mobileList = wrapper.get('ul[aria-label="Reglas configuradas"]');
+    expect(mobileList.text()).toContain("Pago recibido");
+    expect(mobileList.text()).toContain("Aviso pago");
+    expect(mobileList.text()).toContain("Horario 09:00–20:00");
+    expect(wrapper.find('[aria-label="Plantilla compartida"] ~ [data-pc-section="clearicon"]').exists()).toBe(false);
+    const select = wrapper.findAllComponents({ name: "Select" }).find((c) => c.props("inputId") === "rule-template");
+    expect(select?.props("showClear")).toBe(false);
+    wrapper.vm.editRule();
+    await wrapper.vm.$nextTick();
+    expect(select?.props("showClear")).toBe(true);
 });

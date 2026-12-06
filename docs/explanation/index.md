@@ -1,6 +1,9 @@
 # Explicación
 
 - [ADR 0055: CI por cambios, E2E híbrido fail-safe y particiones aisladas](adr-0055-ci-por-cambios-y-aislamiento.md).
+- [Experiencia unificada de Comunicaciones: referencias y propuesta visual](comunicaciones-experiencia-unificada.md).
+- [Roadmap de cotización a crédito PF y PM](roadmap-cotizacion-solicitud-credito.md).
+- [ADR 0054 · Identidad compartida y condiciones comerciales conservadas](adr-0054-identidad-ofertas-condiciones.md).
 
 - [Plan por incrementos de SMS: decisiones, compatibilidad y traspasos](plan-incrementos-sms.md).
 

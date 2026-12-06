@@ -14,11 +14,19 @@ class ConfigureChannelRequest extends FormRequest
 
     public function rules(): array
     {
+        if ($this->isMethod('PATCH')) {
+            return [
+                'team_id' => ['required', 'integer', Rule::in([$this->user()->current_team_id])],
+                'channel' => ['required', Rule::in(['email', 'sms', 'whatsapp'])],
+                'enabled' => ['required', 'boolean'],
+            ];
+        }
+
         return [
             'channel' => ['required', Rule::in(['email', 'sms', 'whatsapp'])],
             'sender' => $this->input('channel') === 'sms' ? ['prohibited'] : ['required', 'string', 'max:255'],
             'secret' => $this->input('channel') === 'sms' ? ['prohibited'] : ['nullable', 'string', 'max:2000'],
-            'enabled' => ['required', 'boolean'],
+            'enabled' => ['sometimes', 'required', 'boolean'],
             'eligibility' => ['required', Rule::in(['unverified', 'testing', 'approved', 'rejected'])],
             'eligibility_reference' => ['required_if:eligibility,approved', 'nullable', 'string', 'max:255'],
         ];
@@ -27,6 +35,7 @@ class ConfigureChannelRequest extends FormRequest
     public function messages(): array
     {
         return ['sender.prohibited' => 'El remitente SMS se configura en el entorno.',
-            'secret.prohibited' => 'Las credenciales SMS se configuran en el entorno.'];
+            'secret.prohibited' => 'Las credenciales SMS se configuran en el entorno.',
+            'team_id.in' => 'Cambió el equipo activo. Recarga la página antes de cambiar el estado.'];
     }
 }

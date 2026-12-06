@@ -1,4 +1,4 @@
-# Plantillas globales de Notificaciones
+# Plantillas globales de comunicaciones
 
 I3 administra SMS y correo dentro de Comunicaciones. Una instalación corresponde a
 una financiera; los equipos son contextos de permisos y operación. Las plantillas
@@ -12,7 +12,10 @@ evento son estables. Eventos iniciales: pago recibido y próximo vencimiento.
 Los permisos independientes de `plantillas-notificaciones` son `read`, `create`,
 `update`, `version`, `activate` y `retire`. No exige Super Admin ni permisos
 de documentos. Gate los evalúa en el equipo autorizado, sin convertirlo en dueño
-del recurso. La navegación ofrece Notificaciones y Comunicaciones enlaza el catálogo.
+del recurso. La navegación ofrece una sola entrada Comunicaciones y el catálogo
+aparece en Plantillas. Su lectura no requiere lectura de la operación del equipo.
+Las rutas `notificaciones.*` y sus parámetros se conservan para enlaces directos,
+historial, versiones y permisos. La cabecera compartida no fusiona sus datos.
 
 El listado y las versiones se paginan de diez en diez. `plantilla_id`,
 `version_id` y `modo=consulta|edicion` resuelven el ID exacto independientemente

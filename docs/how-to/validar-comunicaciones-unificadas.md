@@ -1,0 +1,50 @@
+# Validar la experiencia unificada de Comunicaciones
+
+Recorrido de uso para José después de la entrega. Emplear un entorno QA con
+datos sintéticos y ambas barreras de envío cerradas. La preparación corresponde
+al responsable técnico; el recorrido no requiere conocer la configuración del servidor.
+No ejecutar conexiones a proveedores ni envíos reales para completarlo.
+
+## Recorrido
+
+1. Abre **Comunicaciones**. Debe existir una sola entrada en la navegación
+   principal. Las pestañas disponibles dependen de tus permisos.
+2. En **Canales**, elige SMS. Explica con tus propias palabras qué falta:
+   preparación técnica, aprobación de uso, habilitación del equipo y permiso
+   del entorno. Comprueba que el siguiente paso se entiende. Si puedes gestionar,
+   abre **Configurar canal**, modifica una referencia sintética y cambia de
+   pestaña. Cancela el descarte: deben conservarse captura, errores y selección.
+   Guardar configuración no habilita el canal.
+3. En **Plantillas**, consulta una plantilla y una versión anterior. Debe quedar
+   claro que el contenido es compartido por todos los equipos y que esa versión
+   concreta conserva su redacción. En consulta no se puede escribir, pegar ni
+   insertar variables. La previa usa datos de ejemplo y no genera un envío.
+4. En **Reglas**, elige evento y canal. Identifica qué aviso prepara, qué
+   plantilla utilizará, su horario y límite. Si tienes permiso, prepara y guarda
+   una regla sintética desactivada. Activarla es una acción diferente y confirmada.
+5. En **Consentimientos**, revisa el estado de una autorización. Si puedes
+   gestionar clientes, busca uno por nombre en la sucursal actual. Escribe solo
+   una referencia sintética del comprobante; no pegues documentos ni datos
+   reservados. El contacto cambiado debe indicar que requiere nueva autorización.
+6. En **Pruebas**, distingue el correo técnico de la comprobación de conexión
+   SMS/Meta. SMS debe mostrar **Todavía no disponible** para el envío de prueba.
+   Con las barreras cerradas no debe parecer que se puede enviar correo.
+7. En **Historial**, filtra por canal y fecha. Un listado vacío debe explicarlo.
+   Cuando haya registros sintéticos, distingue aceptación del proveedor, entrega
+   y lectura. Abre la versión exacta enlazada, sin sustituirla por la versión actual.
+8. Repite en móvil y tema oscuro. Usa Tab para recorrer controles, flechas para
+   enfocar pestañas, Enter para abrirlas y Escape para cerrar diálogos. Verifica
+   foco visible, textos completos y ausencia de desbordamiento de página.
+
+## Registrar el resultado
+
+Anotar fecha, entorno, navegador, tamaño aproximado de pantalla y persona que
+realizó el recorrido. Para cada paso registrar resultado, ayuda que necesitó y
+texto o acción que resultó confuso. Un recorrido automatizado no sustituye esta
+evidencia humana. Registrar el resultado en la tarea y en la
+[Agent Note](../agent-notes/comunicaciones-notificaciones.md), sin datos personales
+de clientes ni secretos. Esta validación queda pendiente hasta el reporte de José.
+
+La [guía de pruebas técnicas](probar-comunicaciones.md) conserva comandos y
+aislamiento. La [propuesta visual](../explanation/comunicaciones-experiencia-unificada.md)
+registra referencias y decisiones.

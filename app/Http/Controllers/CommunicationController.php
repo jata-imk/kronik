@@ -56,6 +56,10 @@ class CommunicationController extends Controller
             ->with('event:id,event_type,sucursal_id')->latest();
 
         return Inertia::render('Communications/Index', [
+            'dataContext' => ['team_id' => $teamId, 'sucursal_id' => $request->user()->current_sucursal_id],
+            'consentClient' => app(\App\Services\Communications\ConsentClientLookupService::class)->selected($request->user(), $filters['cliente_id'] ?? null),
+            'channelStates' => app(\App\Services\Communications\CommunicationChannelStatusService::class)->forTeam($teamId),
+            'noticeSeverity' => $request->session()->get('communication_notice_severity', 'success'),
             'channels' => CommunicationChannel::where('team_id', $teamId)->get()
                 ->map(function ($item) {
                     $fields = ['id', 'channel', 'provider', 'enabled', 'eligibility', 'eligibility_reference', 'checked_at'];
@@ -70,7 +74,7 @@ class CommunicationController extends Controller
             'capabilities' => ['email' => app(EmailTransport::class)->capabilities(),
                 'sms' => app(LabsMobileSmsTransport::class)->capabilities(),
                 'whatsapp' => app(MetaWhatsAppTransport::class)->capabilities()],
-            'canReadNotifications' => $request->user()->can('read plantillas-notificaciones'),
+            'canReadNotifications' => Inertia::always(fn () => $request->user()->can('read plantillas-notificaciones')),
             'notificationTemplates' => \App\Models\NotificationTemplate::whereHas('activeVersion')->with(['activeVersion' => $versionSummary])->orderBy('name')->get(['id', 'name', 'channel', 'event_type']),
             'rules' => CommunicationRule::with(['notificationTemplate:id,name,channel,event_type', 'notificationTemplate.activeVersion' => $versionSummary])->where('team_id', $teamId)->orderBy('event_type')->get(),
             'ruleDefaults' => [
@@ -82,22 +86,24 @@ class CommunicationController extends Controller
                 'dailyLimit' => config('comunicaciones.default_daily_limit'),
                 'maxDailyLimit' => config('comunicaciones.max_daily_limit'),
             ],
-            'consents' => CommunicationConsent::with('cliente:id,email,telefono_codigo_pais,telefono')->where('team_id', $teamId)->whereHas('cliente',
+            'consents' => CommunicationConsent::with('cliente:id,sucursal_id,email,telefono_codigo_pais,telefono')->where('team_id', $teamId)->whereHas('cliente',
                 fn ($query) => $query->where('sucursal_id', $request->user()->current_sucursal_id))
                 ->when($filters['cliente_id'] ?? null, fn ($query, $client) => $query->where('cliente_id', $client))
                 ->latest()->limit(30)->get()->map(fn ($item) => $item->only(['id', 'cliente_id', 'channel', 'purpose', 'source', 'granted_at', 'revoked_at'])
-                    + ['effective_status' => app(CommunicationOrchestrator::class)->consentStatus($item)]),
+                    + ['effective_status' => app(CommunicationOrchestrator::class)->consentStatus($item),
+                        'can_revoke' => $request->user()->can('manage comunicaciones') && Gate::forUser($request->user())->allows('update', $item->cliente)]),
             'deliveries' => $history->paginate(20)->withQueryString()->through(fn ($item) => $item->only(['id', 'communication_event_id',
                 'cliente_id', 'credito_id', 'channel', 'status', 'reason', 'attempted_at', 'accepted_at', 'delivered_at',
                 'read_at', 'queued_at', 'created_at', 'provider_message_id', 'provider', 'provider_correlation_id', 'template_version', 'notification_template_version_id']) + ['notification_version' => $item->notificationVersion, 'event_type' => $item->event?->event_type]),
             'filters' => $filters,
-            'activeTab' => in_array($request->query('tab'), ['channels', 'rules', 'consents', 'history'], true)
+            'activeTab' => in_array($request->query('tab'), ['channels', 'rules', 'consents', 'history', 'tests'], true)
                 ? $request->query('tab') : 'channels',
             'notice' => $request->session()->get('success'),
-            'canManage' => $request->user()->can('manage comunicaciones'),
-            'canTest' => $request->user()->can('send test comunicaciones'),
+            'canManage' => Inertia::always(fn () => $request->user()->can('manage comunicaciones')),
+            'canGrantConsent' => Inertia::always(fn () => $request->user()->can('manage comunicaciones') && $request->user()->can('update clientes')),
+            'canTest' => Inertia::always(fn () => $request->user()->can('send test comunicaciones')),
             'sendingEnabled' => config('comunicaciones.send_enabled') === true,
-            'testRecipient' => $request->user()->can('send test comunicaciones') ? config('comunicaciones.test_recipient') : null,
+            'testRecipient' => Inertia::always(fn () => $request->user()->can('send test comunicaciones') ? config('comunicaciones.test_recipient') : null),
         ]);
     }
 
@@ -108,11 +114,30 @@ class CommunicationController extends Controller
         return back()->with('success', 'Canal actualizado.');
     }
 
+    public function setChannelEnabled(ConfigureChannelRequest $request, CommunicationChannelService $service)
+    {
+        $service->setEnabled($request->validated('channel'), $request->boolean('enabled'), $request->user());
+
+        return back()->with('success', 'Canal actualizado.');
+    }
+
+    public function consentClients(\App\Http\Requests\Communications\SearchConsentClientRequest $request, \App\Services\Communications\ConsentClientLookupService $service)
+    {
+        return response()->json($service->search($request->user(), $request->validated('buscar') ?? ''), 200, ['Cache-Control' => 'private, no-store']);
+    }
+
     public function configureRule(ConfigureRuleRequest $request, \App\Services\Communications\CommunicationRuleService $service)
     {
         $service->save($request->validated(), $request->user());
 
         return back()->with('success', 'Regla y plantilla actualizadas.');
+    }
+
+    public function setRuleEnabled(ConfigureRuleRequest $request, \App\Services\Communications\CommunicationRuleService $service)
+    {
+        $service->setEnabled($request->validated('event_type'), $request->validated('channel'), $request->boolean('enabled'), $request->user());
+
+        return back()->with('success', 'Estado de la regla actualizado.');
     }
 
     public function grantConsent(GrantConsentRequest $request, Cliente $cliente, CommunicationOrchestrator $service)
@@ -138,7 +163,7 @@ class CommunicationController extends Controller
         $data = $request->validate(['channel' => ['required', 'in:email'], 'recipient' => ['required', 'email']]);
         if (config('comunicaciones.send_enabled') !== true || ! config('comunicaciones.test_recipient')
             || ! hash_equals(mb_strtolower(config('comunicaciones.test_recipient')), mb_strtolower($data['recipient']))
-            || in_array(config('mail.default'), ['log', 'array'], true)) {
+            || ! app(EmailTransport::class)->configured()) {
             throw ValidationException::withMessages(['recipient' => 'Configura un transporte real y el destinatario de prueba autorizado en el entorno.']);
         }
         $channel = CommunicationChannel::where('team_id', $request->user()->current_team_id)->where('channel', 'email')
@@ -154,7 +179,8 @@ class CommunicationController extends Controller
             ['state' => 'test', 'result' => $result], causer: $request->user(), teamId: $channel->team_id,
             sucursalId: $request->user()->current_sucursal_id, inheritActorContext: false);
 
-        return back()->with('success', $result === 'accepted' ? 'El servidor aceptó la prueba; verifica el buzón.' : 'El resultado es incierto; revisa el proveedor antes de repetir.');
+        return back()->with('communication_notice_severity', $result === 'accepted' ? 'success' : 'warn')
+            ->with('success', $result === 'accepted' ? 'El servidor aceptó la prueba; verifica el buzón.' : 'El resultado es incierto; revisa el proveedor antes de repetir.');
     }
 
     public function checkConnection(Request $request, ActivityLogService $activity)
@@ -194,7 +220,7 @@ class CommunicationController extends Controller
                 sucursalId: $request->user()->current_sucursal_id, inheritActorContext: false);
         });
 
-        return back()->with('success', $connected
+        return back()->with('communication_notice_severity', $connected ? 'success' : 'error')->with('success', $connected
             ? 'La API aceptó la consulta técnica. Esto no confirma elegibilidad ni entrega de mensajes.'
             : 'No se pudo comprobar la conexión. Revisa credenciales, permisos y estado del proveedor.');
     }

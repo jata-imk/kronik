@@ -6,6 +6,8 @@ destinos de las rutas donde se activa cada entrada.
 
 ## Operación
 
+- [Validar la experiencia guiada de Comunicaciones](../how-to/validar-comunicaciones-unificadas.md).
+
 - [Validar la expansión manual del sidebar](../how-to/validar-sidebar.md).
 - [Configurar el catálogo del menú contextual](../how-to/configurar-menu-contextual.md).
 - [Validar el menú contextual y la navegación](../how-to/validar-menu-contextual.md).
@@ -13,6 +15,8 @@ destinos de las rutas donde se activa cada entrada.
 - [Actualizar módulos y capturas de la portada](../how-to/actualizar-portada.md).
 
 ## Referencia y decisiones
+
+- [Comunicaciones unificadas: referencias y propuesta visual con PrimeVue](../explanation/comunicaciones-experiencia-unificada.md).
 
 - [ADR 0047: catálogo compartido y contexto del Menubar](../explanation/adr-0047-menubar-contextual-compartido.md).
 - [Seguimiento de usabilidad del Menubar](../agent-notes/menubar-usabilidad.md).

@@ -1,5 +1,7 @@
 # How-to
 
+- [Validar la experiencia unificada de Comunicaciones](validar-comunicaciones-unificadas.md).
+
 - [Validar expansión, selección y accesibilidad del sidebar](validar-sidebar.md).
 - [Validar el calendario crediticio en QA](qa-calendario-crediticio.md)
 

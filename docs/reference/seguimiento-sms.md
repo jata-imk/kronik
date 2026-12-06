@@ -3,7 +3,9 @@
 Estado al 25/11/2026: núcleo interno implementado en la rama de I2, sin recepción
 pública. La [Agent Note](../agent-notes/comunicaciones-notificaciones.md) registra
 PR, SHA y validaciones. El usuario confirmó que aún no ha creado cuenta ni comprado
-saldo. No existe evidencia de autenticación de callbacks para su cuenta.
+saldo. Ese antecedente cambia el 27/11/2026: José confirma que ya dispone de
+credenciales LabsMobile. No se han comprobado conexión, saldo, ruta ni remitente;
+no existe evidencia de autenticación de callbacks para su cuenta.
 
 ## Frontera de confianza
 
