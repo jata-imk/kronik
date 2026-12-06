@@ -293,7 +293,8 @@ final class CommunicationOrchestrator
             if ($dailyCount >= $rule->daily_limit) {
                 return null;
             }
-            if ($delivery->channel === 'whatsapp' && $rule->external_template_status !== 'approved') {
+            if ($delivery->channel === 'whatsapp'
+                && ($rule->external_template_status !== 'approved' || ! $channel->metaSenderMatchesCredentials())) {
                 $delivery->update(['status' => 'cancelled', 'reason' => 'provider_not_ready']);
                 $this->audit(ActivityEvent::CommunicationDeliveryCancelled, $delivery, $delivery->team_id, $event->sucursal_id);
 

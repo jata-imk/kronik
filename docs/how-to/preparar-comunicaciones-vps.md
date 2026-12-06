@@ -39,6 +39,23 @@ php artisan migrate:status
 php artisan migrate --pretend
 ```
 
+`--pretend` muestra SQL, pero no simula una base con los cambios aplicados:
+Laravel devuelve vacías incluso las consultas de lectura. La migración
+`2026_11_20_100200_register_communications_module` llama a los seeders del catálogo
+y del menú en ese orden; en simulación el segundo puede detenerse con
+«Falta el módulo dashboard». No demuestra que ese módulo falte en la BD real
+ni requiere ejecutar seeders manualmente. El mismo límite afecta a la migración
+de Notificaciones, que también registra el catálogo/menú. Una salida interrumpida
+no acredita las migraciones posteriores ni completa la revisión SQL.
+
+Si ocurre, revisar los archivos pendientes y su evidencia de instalación real
+aislada; no usar seeders generales, modificar tablas ni marcar migraciones como
+ejecutadas para completar la simulación. Tras revisar esos efectos, con respaldo
+y ambas barreras cerradas, aplicar `php artisan migrate --force` y comprobar
+`php artisan migrate:status`. Si falla la ejecución real, conservar toda la salida
+y revisar antes de repetir o revertir: el DDL de MariaDB puede quedar aplicado
+parcialmente.
+
 Revisar la salida antes de aplicar `php artisan migrate --force`. Las adiciones
 SMS I1/I2 y Notificaciones I3 no hacen backfill ni convierten textos desechables.
 El registro de módulos/menús no concede los permisos nuevos a roles existentes.
@@ -52,6 +69,11 @@ Permisos del módulo: `read comunicaciones`, `manage comunicaciones` y
 consentimiento requiere además autorización para actualizar al cliente de la sucursal.
 
 ## Variables y credenciales
+
+José confirmó el 27/11/2026 que dispone de las credenciales del correo existente
+y de LabsMobile. Su disponibilidad no acredita conexión, saldo, ruta ni recepción;
+no compartirlas en el chat, Git o capturas. El piloto SMS conserva las condiciones
+indicadas más abajo; esta confirmación no abre las barreras de envío.
 
 Mantener inicialmente:
 

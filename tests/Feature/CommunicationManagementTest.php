@@ -12,6 +12,69 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(fn () => $this->withoutVite());
 
+test('activar o desactivar un canal o una regla solo modifica su estado actual', function () {
+    $actor = actingAsSuperAdmin();
+    $this->actingAs($actor);
+    $channel = CommunicationChannel::create([
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'provider' => 'smtp',
+        'sender' => 'actual@example.test', 'eligibility' => 'approved',
+        'eligibility_reference' => 'aprobación actual', 'enabled' => true,
+    ]);
+    $rule = CommunicationRule::create([
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'event_type' => 'payment_received',
+        'timezone' => 'America/Mexico_City', 'window_start' => '10:00', 'window_end' => '14:00',
+        'daily_limit' => 2, 'enabled' => true, 'body' => '', 'template_version' => 7,
+    ]);
+
+    $this->patch(route('comunicaciones.channels.enabled'), [
+        'team_id' => $actor->current_team_id + 1, 'channel' => 'email', 'enabled' => false,
+    ])->assertSessionHasErrors('team_id');
+    $this->patch(route('comunicaciones.rules.enabled'), [
+        'team_id' => $actor->current_team_id + 1, 'channel' => 'email', 'event_type' => 'payment_received', 'enabled' => false,
+    ])->assertSessionHasErrors('team_id');
+    expect($channel->refresh()->enabled)->toBeTrue()->and($rule->refresh()->enabled)->toBeTrue();
+
+    $this->patch(route('comunicaciones.channels.enabled'), [
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'enabled' => false, 'sender' => 'anterior@example.test',
+    ])->assertSessionHasNoErrors();
+    $this->patch(route('comunicaciones.rules.enabled'), [
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'event_type' => 'payment_received', 'enabled' => false, 'daily_limit' => 1,
+    ])->assertSessionHasNoErrors();
+
+    expect($channel->refresh()->enabled)->toBeFalse()
+        ->and($channel->sender)->toBe('actual@example.test')
+        ->and($channel->eligibility_reference)->toBe('aprobación actual')
+        ->and($rule->refresh()->enabled)->toBeFalse()
+        ->and($rule->daily_limit)->toBe(2)
+        ->and($rule->template_version)->toBe(7);
+    $this->put(route('comunicaciones.channels.update'), [
+        'channel' => 'email', 'sender' => 'actual@example.test',
+        'eligibility' => 'approved', 'eligibility_reference' => 'referencia revisada',
+    ])->assertSessionHasNoErrors();
+    $this->put(route('comunicaciones.rules.update'), [
+        'channel' => 'email', 'event_type' => 'payment_received', 'timezone' => 'America/Ojinaga',
+        'window_start' => '10:00', 'window_end' => '14:00', 'daily_limit' => 3,
+    ])->assertSessionHasNoErrors();
+    expect($channel->refresh()->enabled)->toBeFalse()
+        ->and($channel->eligibility_reference)->toBe('referencia revisada')
+        ->and($rule->refresh()->enabled)->toBeFalse()
+        ->and($rule->timezone)->toBe('America/Ojinaga');
+    $this->patch(route('comunicaciones.rules.enabled'), [
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'event_type' => 'payment_received', 'enabled' => true,
+    ])->assertSessionHasErrors('notification_template_id');
+    $this->patch(route('comunicaciones.channels.enabled'), [
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'enabled' => true,
+    ])->assertSessionHasNoErrors();
+    expect($channel->refresh()->enabled)->toBeTrue()
+        ->and($rule->refresh()->enabled)->toBeFalse()
+        ->and(Activity::where('event', 'communication.channel_configured')->count())->toBe(3)
+        ->and(Activity::where('event', 'communication.rule_configured')->count())->toBe(2);
+    $this->patch(route('comunicaciones.channels.enabled'), [
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'enabled' => true,
+    ])->assertSessionHasNoErrors();
+    expect(Activity::where('event', 'communication.channel_configured')->count())->toBe(3);
+});
+
 test('la consulta distingue consentimiento vigente contacto cambiado y revocado sin exponer el hash', function (string $channel, bool $removeContact) {
     $admin = actingAsSuperAdmin();
     $client = Cliente::factory()->create(['sucursal_id' => $admin->current_sucursal_id,
@@ -55,6 +118,10 @@ test('solo permisos del equipo activo permiten configurar y consultar sin expone
     $this->actingAs($other)->get(route('comunicaciones.index'))->assertForbidden();
     $this->put(route('comunicaciones.channels.update'), ['channel' => 'email', 'sender' => 'x@example.test',
         'eligibility' => 'approved', 'eligibility_reference' => 'QA', 'enabled' => true])->assertForbidden();
+    $this->patch(route('comunicaciones.channels.enabled'), ['channel' => 'whatsapp', 'enabled' => true])->assertForbidden();
+    $this->patch(route('comunicaciones.rules.enabled'), [
+        'channel' => 'email', 'event_type' => 'payment_received', 'enabled' => true,
+    ])->assertForbidden();
 });
 
 test('la gestión valida elegibilidad y plantillas; la prueba real queda bloqueada en transporte log', function () {
@@ -94,6 +161,73 @@ test('la gestión valida elegibilidad y plantillas; la prueba real queda bloquea
     expect(Activity::where('event', 'communication.test_sent')->count())->toBe(1);
 });
 
+test('la prueba de correo distingue aceptación por transporte de un fallo incierto', function (bool $accepted) {
+    $admin = actingAsSuperAdmin();
+    $recipient = 'destinatario@example.test';
+    config(['comunicaciones.send_enabled' => true, 'comunicaciones.test_recipient' => $recipient, 'mail.default' => 'smtp']);
+    CommunicationChannel::create([
+        'team_id' => $admin->current_team_id, 'channel' => 'email', 'provider' => 'smtp',
+        'sender' => 'remitente@example.test', 'eligibility' => 'approved', 'enabled' => true,
+    ]);
+    if ($accepted) {
+        Mail::fake();
+    } else {
+        Mail::shouldReceive('to')->once()->with($recipient)->andThrow(new RuntimeException('fallo sintético'));
+    }
+    $this->actingAs($admin)->post(route('comunicaciones.test'), ['channel' => 'email', 'recipient' => $recipient])
+        ->assertSessionHas('communication_notice_severity', $accepted ? 'success' : 'warn');
+    expect(Activity::where('event', 'communication.test_sent')->sole()->properties->get('result'))
+        ->toBe($accepted ? 'accepted' : 'uncertain');
+})->with([true, false]);
+
+test('un transporte efectivo local o indefinido bloquea la prueba de correo', function (string $mailer, ?string $url) {
+    $actor = actingAsSuperAdmin();
+    $recipient = 'destinatario@example.test';
+    config(['comunicaciones.send_enabled' => true, 'comunicaciones.test_recipient' => $recipient, 'mail.default' => $mailer]);
+    config(['mail.mailers.smtp.url' => $url]);
+    CommunicationChannel::create([
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'provider' => 'smtp',
+        'sender' => 'remitente@example.test', 'eligibility' => 'approved', 'enabled' => true,
+    ]);
+    Mail::fake();
+    $this->actingAs($actor)->get(route('comunicaciones.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('channelStates.0.configured', false));
+    $this->post(route('comunicaciones.test'), ['channel' => 'email', 'recipient' => $recipient])
+        ->assertSessionHasErrors('recipient');
+    Mail::assertNothingSent();
+    expect(Activity::where('event', 'communication.test_sent')->count())->toBe(0);
+})->with([
+    'mailer indefinido' => ['correo-no-configurado', null],
+    'respaldo local' => ['failover', null],
+    'URL de transporte local' => ['smtp', 'log://localhost'],
+    'URL local en mayúsculas' => ['smtp', 'LOG://localhost'],
+    'URL con transporte desconocido' => ['smtp', 'desconocido://localhost'],
+    'respaldo cuya dependencia falta' => ['roundrobin', null],
+]);
+
+test('un remitente Meta debe coincidir con el teléfono de las credenciales guardadas', function () {
+    $actor = actingAsSuperAdmin();
+    $channel = CommunicationChannel::create([
+        'team_id' => $actor->current_team_id, 'channel' => 'whatsapp', 'provider' => 'meta_cloud',
+        'sender' => '123456', 'eligibility' => 'approved', 'eligibility_reference' => 'qa',
+        'secret' => json_encode(['phone_number_id' => '123456']), 'enabled' => false,
+    ]);
+    $this->actingAs($actor)->put(route('comunicaciones.channels.update'), [
+        'channel' => 'whatsapp', 'sender' => '654321', 'eligibility' => 'approved', 'eligibility_reference' => 'qa',
+    ])->assertSessionHasErrors('sender');
+    expect($channel->refresh()->sender)->toBe('123456');
+
+    $channel->update(['sender' => '654321']);
+    $this->get(route('comunicaciones.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('channelStates.2.configured', false)
+            ->where('channelStates.2.blockers.0', 'El remitente de WhatsApp debe coincidir con el teléfono de las credenciales guardadas.'));
+    $this->patch(route('comunicaciones.channels.enabled'), [
+        'team_id' => $actor->current_team_id, 'channel' => 'whatsapp', 'enabled' => true,
+    ])
+        ->assertSessionHasErrors('sender');
+    expect($channel->refresh()->enabled)->toBeFalse();
+});
+
 test('consentimiento registra origen y evidencia sin mostrarlos en el historial y permite baja', function () {
     $admin = actingAsSuperAdmin();
     $client = Cliente::factory()->create(['sucursal_id' => $admin->current_sucursal_id, 'email' => 'cliente@example.test']);
@@ -101,14 +235,21 @@ test('consentimiento registra origen y evidencia sin mostrarlos en el historial 
     $this->post(route('comunicaciones.consents.store', $client), ['channel' => 'email', 'purpose' => 'operational',
         'source' => 'contrato', 'evidence_reference' => 'archivo-privado-123'])->assertSessionHasNoErrors();
     $consent = CommunicationConsent::sole();
-    expect(Activity::where('event', 'communication.consent_granted')->count())->toBe(1);
     expect($consent->team_id)->toBe($admin->current_team_id)
         ->and($consent->contact_hash)->not->toBe('cliente@example.test');
     $response = $this->get(route('comunicaciones.index'))->assertOk();
     expect($response->getContent())->not->toContain('archivo-privado-123')->not->toContain('cliente@example.test');
     $this->patch(route('comunicaciones.consents.revoke', [$client, $consent]))->assertSessionHasNoErrors();
     expect($consent->fresh()->revoked_at)->not->toBeNull();
-    expect(Activity::where('event', 'communication.consent_revoked')->count())->toBe(1);
+    foreach (['granted', 'revoked'] as $state) {
+        $activity = Activity::where('event', "communication.consent_{$state}")->sole();
+        expect($activity->causer->is($admin))->toBeTrue()
+            ->and($activity->subject->is($consent))->toBeTrue()
+            ->and($activity->team_id)->toBe($admin->current_team_id)
+            ->and($activity->sucursal_id)->toBe($client->sucursal_id)
+            ->and($activity->properties->get('state'))->toBe($state)
+            ->and($activity->properties->toJson())->not->toContain('archivo-privado-123', 'cliente@example.test', $consent->contact_hash);
+    }
 });
 
 test('la ficha del cliente muestra solo autorizaciones de su equipo y enlaza su gestión', function () {

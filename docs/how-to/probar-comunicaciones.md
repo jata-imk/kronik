@@ -4,6 +4,14 @@ La [nota original](../reference/comunicaciones-por-canales-envios-y-seguimiento.
 
 ## Regresión local
 
+La [experiencia unificada](../explanation/comunicaciones-experiencia-unificada.md)
+añade `CommunicationExperienceTest`, pruebas de los paneles y de su layout.
+Cubren estados y barreras independientes, consulta sin actividad, búsqueda mínima
+autorizada, lectura exclusiva de Plantillas, recargas parciales y descarte de
+respuestas anteriores. Los E2E usan controles PrimeVue por rol/nombre, confirmación
+explícita, teclado y móvil claro/oscuro. La prueba humana de José sigue la
+[guía del recorrido](validar-comunicaciones-unificadas.md) y se registra aparte.
+
 La integración con main añade `ComunicacionesIntegracionMainTest`: catálogo
 conjunto idempotente, reverso civil con contexto original tras cambiar equipo,
 rollback ante fallo de auditoría y recordatorios sobre el calendario contractual

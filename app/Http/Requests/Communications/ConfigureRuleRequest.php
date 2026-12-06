@@ -19,10 +19,19 @@ class ConfigureRuleRequest extends FormRequest
 
     public function rules(): array
     {
+        if ($this->isMethod('PATCH')) {
+            return [
+                'team_id' => ['required', 'integer', Rule::in([$this->user()->current_team_id])],
+                'event_type' => ['required', Rule::in(['payment_received', 'upcoming_due'])],
+                'channel' => ['required', Rule::in(['email', 'sms', 'whatsapp'])],
+                'enabled' => ['required', 'boolean'],
+            ];
+        }
+
         return [
             'event_type' => ['required', Rule::in(['payment_received', 'upcoming_due'])],
             'channel' => ['required', Rule::in(['email', 'sms', 'whatsapp'])],
-            'enabled' => ['required', 'boolean'],
+            'enabled' => ['sometimes', 'required', 'boolean'],
             'lead_days' => ['required_if:event_type,upcoming_due', 'nullable', 'integer', 'between:1,'.config('comunicaciones.max_lead_days')],
             'timezone' => ['required', 'timezone'],
             'window_start' => ['required', 'date_format:H:i'],
@@ -35,5 +44,10 @@ class ConfigureRuleRequest extends FormRequest
             'external_template_locale' => ['required_if:channel,whatsapp', 'nullable', 'string', 'max:20'],
             'external_template_status' => ['nullable', Rule::in(['draft', 'submitted', 'approved', 'rejected'])],
         ];
+    }
+
+    public function messages(): array
+    {
+        return ['team_id.in' => 'Cambió el equipo activo. Recarga la página antes de cambiar el estado.'];
     }
 }

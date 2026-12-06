@@ -6,9 +6,14 @@ final class LabsMobileConfiguration
 {
     public function configured(): bool
     {
+        return $this->credentialsConfigured() && $this->senderConfigured();
+    }
+
+    public function senderConfigured(): bool
+    {
         $sender = config('comunicaciones.sms.sender');
 
-        return $this->credentialsConfigured() && is_string($sender) && filled($sender)
+        return is_string($sender) && filled($sender)
             && preg_match('/\A(?:[0-9]{1,16}|[a-zA-Z0-9 ]{1,11})\z/', $sender) === 1;
     }
 
@@ -28,6 +33,6 @@ final class LabsMobileConfiguration
     public function presence(): array
     {
         return ['configured' => $this->configured(), 'credentials' => $this->credentialsConfigured(),
-            'sender' => filled(config('comunicaciones.sms.sender')), 'sending_enabled' => $this->sendingEnabled()];
+            'sender' => $this->senderConfigured(), 'sending_enabled' => $this->sendingEnabled()];
     }
 }

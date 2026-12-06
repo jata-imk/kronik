@@ -16,22 +16,17 @@ final class CommunicationChannelService
     public function configure(array $data, User $actor): CommunicationChannel
     {
         $teamId = $actor->current_team_id;
-        if ($data['channel'] === 'email') {
-            if (! filter_var($data['sender'], FILTER_VALIDATE_EMAIL)) {
-                throw ValidationException::withMessages(['sender' => 'Indica un correo remitente válido.']);
-            }
-            if (($data['secret'] ?? null) !== null) {
-                throw ValidationException::withMessages(['secret' => 'Configura las credenciales SMTP en el entorno, no en este formulario.']);
-            }
-        } elseif ($data['channel'] === 'whatsapp' && ! ctype_digit($data['sender'])) {
-            throw ValidationException::withMessages(['sender' => 'Indica el ID numérico del teléfono de WhatsApp Business.']);
+        $this->validateSender($data['channel'], $data['sender'] ?? null);
+        if ($data['channel'] === 'email' && ($data['secret'] ?? null) !== null) {
+            throw ValidationException::withMessages(['secret' => 'Configura las credenciales SMTP en el entorno, no en este formulario.']);
         }
-        if ($data['enabled'] && $data['eligibility'] !== 'approved') {
-            throw ValidationException::withMessages(['enabled' => 'Confirma la elegibilidad del proveedor antes de activar el canal.']);
-        }
-
         return DB::transaction(function () use ($data, $teamId, $actor) {
-            $item = CommunicationChannel::firstOrNew(['team_id' => $teamId, 'channel' => $data['channel']]);
+            $key = ['team_id' => $teamId, 'channel' => $data['channel']];
+            $item = CommunicationChannel::where($key)->lockForUpdate()->first() ?? new CommunicationChannel($key);
+            $enabled = $data['enabled'] ?? $item->enabled ?? false;
+            if ($enabled && $data['eligibility'] !== 'approved') {
+                throw ValidationException::withMessages(['enabled' => 'Confirma la elegibilidad del proveedor antes de activar el canal.']);
+            }
             if ($data['channel'] === 'sms' && $item->exists && ($item->provider !== 'labsmobile' || $item->getRawOriginal('secret') !== null)) {
                 throw ValidationException::withMessages(['channel' => 'Retira primero la configuración SMS anterior con la limpieza de datos de prueba.']);
             }
@@ -42,7 +37,7 @@ final class CommunicationChannelService
             $item->sender = $data['channel'] === 'sms' ? null : $data['sender'];
             $item->eligibility = $data['eligibility'];
             $item->eligibility_reference = $data['eligibility_reference'] ?? null;
-            $item->enabled = $data['enabled'];
+            $item->enabled = $enabled;
             if ($data['channel'] === 'whatsapp' && filled($data['secret'] ?? null)) {
                 $json = json_decode($data['secret'], true);
                 $valid = is_array($json) && filled($json['token'] ?? null) && filled($json['api_version'] ?? null)
@@ -59,21 +54,80 @@ final class CommunicationChannelService
                 $item->checked_at = null;
             }
             if ($previousSender !== $item->sender) {
+                if ($item->channel === 'whatsapp' && filled($item->secret)) {
+                    $this->validateMetaSender($item);
+                }
                 $item->checked_at = null;
             }
-            if ($item->enabled && $data['channel'] === 'whatsapp' && ! $item->secret) {
-                throw ValidationException::withMessages(['secret' => 'Faltan las credenciales del proveedor.']);
+            if ($item->enabled) {
+                $this->validateActivation($item);
             }
-            if ($item->enabled && $data['channel'] === 'sms' && ! app(LabsMobileConfiguration::class)->configured()) {
-                throw ValidationException::withMessages(['channel' => 'Completa la configuración SMS del entorno antes de habilitar el canal.']);
-            }
-            $item->save();
-            $this->activity->log(ActivityEvent::CommunicationChannelConfigured, 'Canal de comunicación configurado', $item,
-                ['state' => $item->enabled ? 'enabled' : 'disabled', 'provider' => $item->provider],
-                causer: $actor, teamId: $teamId, sucursalId: $actor->current_sucursal_id, inheritActorContext: false);
+            $this->persist($item, $actor);
 
             return $item;
         });
 
+    }
+
+    public function setEnabled(string $channel, bool $enabled, User $actor): void
+    {
+        DB::transaction(function () use ($channel, $enabled, $actor) {
+            $item = CommunicationChannel::where('team_id', $actor->current_team_id)
+                ->where('channel', $channel)->lockForUpdate()->firstOrFail();
+            if ($enabled) {
+                if ($item->eligibility !== 'approved' || ! filled($item->eligibility_reference)) {
+                    throw ValidationException::withMessages(['enabled' => 'Confirma la elegibilidad del proveedor antes de activar el canal.']);
+                }
+                if ($channel === 'sms' && ($item->provider !== 'labsmobile' || $item->getRawOriginal('secret') !== null)) {
+                    throw ValidationException::withMessages(['channel' => 'Retira primero la configuración SMS anterior con la limpieza de datos de prueba.']);
+                }
+                $this->validateSender($channel, $item->sender);
+                $this->validateActivation($item);
+            }
+            if ($item->enabled !== $enabled) {
+                $item->enabled = $enabled;
+                $this->persist($item, $actor);
+            }
+        });
+    }
+
+    private function validateSender(string $channel, ?string $sender): void
+    {
+        if ($channel === 'email' && ! filter_var($sender, FILTER_VALIDATE_EMAIL)) {
+            throw ValidationException::withMessages(['sender' => 'Indica un correo remitente válido.']);
+        }
+        if ($channel === 'whatsapp' && ! ctype_digit($sender ?? '')) {
+            throw ValidationException::withMessages(['sender' => 'Indica el ID numérico del teléfono de WhatsApp Business.']);
+        }
+    }
+
+    private function validateActivation(CommunicationChannel $item): void
+    {
+        if ($item->channel === 'whatsapp') {
+            if (! $item->secret) {
+                throw ValidationException::withMessages(['secret' => 'Faltan las credenciales del proveedor.']);
+            }
+            $this->validateMetaSender($item);
+        }
+        if ($item->channel === 'sms' && ! app(LabsMobileConfiguration::class)->configured()) {
+            throw ValidationException::withMessages(['channel' => 'Completa la configuración SMS del entorno antes de habilitar el canal.']);
+        }
+    }
+
+    private function validateMetaSender(CommunicationChannel $item): void
+    {
+        if (! $item->metaSenderMatchesCredentials()) {
+            throw ValidationException::withMessages([
+                'sender' => 'El remitente de WhatsApp debe coincidir con el teléfono de las credenciales guardadas.',
+            ]);
+        }
+    }
+
+    private function persist(CommunicationChannel $item, User $actor): void
+    {
+        $item->save();
+        $this->activity->log(ActivityEvent::CommunicationChannelConfigured, 'Canal de comunicación configurado', $item,
+            ['state' => $item->enabled ? 'enabled' : 'disabled', 'provider' => $item->provider],
+            causer: $actor, teamId: $item->team_id, sucursalId: $actor->current_sucursal_id, inheritActorContext: false);
     }
 }

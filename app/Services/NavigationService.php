@@ -44,12 +44,10 @@ class NavigationService
         if ($allowed(['read creditos', 'read solicitudes', 'read clientes'])) {
             $operacion[] = $item('Créditos y pagos', 'pi pi-wallet', 'creditos.index', ['creditos.show', 'creditos.pagos.*']);
         }
-        if ($allowed(['read comunicaciones'])) {
-            $operacion[] = $item('Comunicaciones', 'pi pi-envelope', 'comunicaciones.index');
-        }
-
-        if ($allowed(['read plantillas-notificaciones'])) {
-            $operacion[] = $item('Notificaciones', 'pi pi-comment', 'notificaciones.index');
+        if ($allowed(['read comunicaciones']) || $allowed(['read plantillas-notificaciones'])) {
+            $operacion[] = $item('Comunicaciones', 'pi pi-envelope',
+                $allowed(['read comunicaciones']) ? 'comunicaciones.index' : 'notificaciones.index',
+                ['comunicaciones.index', 'notificaciones.index']);
         }
 
         $configuracion = [];

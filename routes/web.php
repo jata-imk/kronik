@@ -63,8 +63,11 @@ Route::middleware([
     Route::patch('notificaciones/{notification}/leer', [\App\Http\Controllers\OperatorNotificationController::class, 'markRead'])->whereNumber('notification')->name('notifications.read');
 
     Route::get('comunicaciones', [\App\Http\Controllers\CommunicationController::class, 'index'])->name('comunicaciones.index');
+    Route::get('comunicaciones/clientes-autorizados', [\App\Http\Controllers\CommunicationController::class, 'consentClients'])->name('comunicaciones.consents.clients');
     Route::put('comunicaciones/canales', [\App\Http\Controllers\CommunicationController::class, 'configureChannel'])->name('comunicaciones.channels.update');
+    Route::patch('comunicaciones/canales', [\App\Http\Controllers\CommunicationController::class, 'setChannelEnabled'])->name('comunicaciones.channels.enabled');
     Route::put('comunicaciones/reglas', [\App\Http\Controllers\CommunicationController::class, 'configureRule'])->name('comunicaciones.rules.update');
+    Route::patch('comunicaciones/reglas', [\App\Http\Controllers\CommunicationController::class, 'setRuleEnabled'])->name('comunicaciones.rules.enabled');
     Route::post('comunicaciones/prueba', [\App\Http\Controllers\CommunicationController::class, 'sendTest'])->name('comunicaciones.test');
     Route::post('comunicaciones/comprobar-conexion', [\App\Http\Controllers\CommunicationController::class, 'checkConnection'])->name('comunicaciones.connection.check');
     Route::post('clientes/{cliente}/comunicaciones/consentimientos', [\App\Http\Controllers\CommunicationController::class, 'grantConsent'])->name('comunicaciones.consents.store');
