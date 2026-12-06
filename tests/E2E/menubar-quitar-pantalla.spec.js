@@ -54,13 +54,17 @@ test("quitar de esta pantalla: compartido, última asociación, grupo, teclado y
     const listbox = dialog(page).getByRole("listbox");
     await listbox.focus();
     const compartida = listbox.getByRole("option", { name: "Acción compartida E2E", exact: true });
-    for (let step = 0; step < 20; step++) {
-        if ((await compartida.getAttribute("data-p-focused")) === "true") {
-            await page.keyboard.press("Enter");
-            break;
-        }
+    // Wait for each ArrowDown to re-render the focused option before deciding the next
+    // key: reading a stale attribute overshoots the target on slower runners.
+    const focused = listbox.locator('[role="option"][data-p-focused="true"]');
+    const focusedText = async () => ((await focused.count()) ? (await focused.first().textContent()).trim() : "");
+    for (let step = 0; step < 20 && (await focusedText()) !== "Acción compartida E2E"; step++) {
+        const previous = await focusedText();
         await page.keyboard.press("ArrowDown");
+        await expect.poll(focusedText).not.toBe(previous);
     }
+    await expect(compartida).toHaveAttribute("data-p-focused", "true");
+    await page.keyboard.press("Enter");
     await expect(compartida).toHaveAttribute("aria-selected", "true");
     await page.screenshot({ path: testInfo.outputPath("quitar-pantalla-escritorio.png"), fullPage: true });
     await confirmar.focus();

@@ -20,7 +20,7 @@ no se han recibido. La aceptación de 9A y 9B sigue abierta.
 - Rama 9A: `feat/menubar-solicitudes-cliente` (worktree aislado desde `origin/main` `f762df0`).
 - PR 9A: [#108](https://github.com/jata-imk/kronik/pull/108), integrada en `main` por squash como `6bc861e` (2026-11-30). Commits de la rama: `73a0279` (implementación) y `ad00158` (correcciones de `/review medium`).
 - Rama 9B: `feat/menubar-quitar-pantalla` (worktree aislado `crysis-entrega-9b` desde `origin/main` `0daa961`, `.env` sintético con SQLite).
-- PR 9B: [#109](https://github.com/jata-imk/kronik/pull/109), integrada en `main` como `c3cb958` el 2026-11-30. Commits: `86a54ff` (implementación) y correcciones de `/review medium` y CI.
+- PR 9B: [#109](https://github.com/jata-imk/kronik/pull/109), integrada en `main` por squash como `c3cb958` (2026-11-30). Commits de la rama: `86a54ff` (implementación), `f5a4d63` (correcciones de `/review medium` y CI), `dc39b69` (registro) y `2116fa6` (estabilidad del E2E). Estabilidad adicional del E2E de teclado en PR [#111](https://github.com/jata-imk/kronik/pull/111) (`5e8a168`).
 - ADR relacionados: [ADR 0047](../explanation/adr-0047-menubar-contextual-compartido.md). Sin ADR nuevo: 9A y 9B reutilizan catálogo compartido, resolvedor y autorización existentes.
 
 ## Objetivo
@@ -31,7 +31,7 @@ Ambos incrementos están integrados y aceptados en QA por el usuario.
 
 ## Estado actual
 
-- Estado: 9A y 9B integradas en `main` (`6bc861e` y `c3cb958`) e incluidas en la consolidación de comunicaciones; despliegue y aceptación QA confirmados por el usuario.
+- Estado: 9A y 9B integradas en `main` (`6bc861e`, `c3cb958` y `5e8a168`) e incluidas en la consolidación de comunicaciones; despliegue y aceptación QA confirmados por el usuario.
 - Ultima actualizacion: 2026-12-01
 - Ultimo punto estable preparado para QA: consolidación `7fe2419`; el SHA instalado aún no fue compartido.
 - Integración y despliegue: 9A y 9B integradas; despliegue QA confirmado y migración 9A aplicada en lote 19 según `migrate:status`. 9B no requiere migraciones, seeders ni configuración. Aceptación de ambas confirmada el 01/12.
@@ -99,6 +99,13 @@ Ambos incrementos están integrados y aceptados en QA por el usuario.
   diálogo. Localmente la medición pasó 3/3; dos ejecuciones locales posteriores quedaron
   en blanco por `net::ERR_NO_BUFFER_SPACE` de Windows (agotamiento de sockets del servidor
   PHP integrado), ajeno al código.
+- CI de la PR documental #110 ([ejecución 46449731245](https://github.com/jata-imk/kronik/actions/runs/46449731245))
+  falló en el E2E de 9B al navegar el Listbox con teclado: tras cada `ArrowDown` la prueba
+  leía `data-p-focused` antes del nuevo render y se pasaba de la opción. Corregido
+  esperando a que cambie la opción enfocada antes de la siguiente tecla. PR
+  [#111](https://github.com/jata-imk/kronik/pull/111) con CI aprobado
+  ([ejecución 46452585731](https://github.com/jata-imk/kronik/actions/runs/46452585731)),
+  integrada en `main` como `5e8a168` (2026-11-30) a petición del usuario.
 - Barrido conjunto 9A + 9B (2026-11-30) sobre la rama 9B (`f5a4d63`, contiene `6bc861e`),
   contra la base funcional `f762df0` y la aceptación de Notion:
   - 9A: homónimos con varias páginas, cliente sin solicitudes, acceso directo sin permiso,
@@ -111,8 +118,11 @@ Ambos incrementos están integrados y aceptados en QA por el usuario.
     menú contextual y navegación E2E 13/13. Sin conflictos entre incrementos: el acceso
     «Solicitudes del cliente» es un elemento más del catálogo y se puede quitar de una
     pantalla con 9B; `menubarAdmin.canUpdate` no altera Configurar para perfiles de 9A.
-  - Pendiente para cerrar la tarea 9: integrar #109, desplegar ambos incrementos en QA y
-    registrar el resultado del usuario. Seguimiento separado: ninguno.
+  - Pendiente para cerrar la tarea 9: desplegar ambos incrementos en QA y registrar el
+    resultado del usuario. Seguimiento separado: ninguno.
+- CI de PR #109 sobre `2116fa6` ([ejecución 46443946949](https://github.com/jata-imk/kronik/actions/runs/46443946949)):
+  aprobado al primer intento, incluidos los pasos E2E de 9A y 9B. Integrada por squash
+  como `c3cb958` el 2026-11-30 a petición del usuario.
 - 9A · pruebas locales 2026-11-30 en el worktree (Windows, PHP 8.3.37, SQLite aislada), antes del commit:
   - Pest completo: 1103 aprobadas, 2 omitidas, 49 731 aserciones. Incluye
     `tests/Feature/SolicitudesClienteTest.php` (14 pruebas: homónimos con tres
@@ -141,17 +151,15 @@ Ambos incrementos están integrados y aceptados en QA por el usuario.
 
 ## Siguiente paso
 
-1. Revisar e integrar la PR [#109](https://github.com/jata-imk/kronik/pull/109) (decisión del usuario).
-2. Desplegar `main` en QA con `php artisan migrate` (lo requiere la migración de 9A; 9B no
+1. Desplegar `main` en QA con `php artisan migrate` (lo requiere la migración de 9A; 9B no
    añade migraciones).
-3. Registrar el QA del usuario con los guiones de
+2. Registrar el QA del usuario con los guiones de
    [accesos del cliente](../how-to/accesos-contextuales-clientes.md#solicitudes-del-cliente) y
    [validación del menú](../how-to/validar-menu-contextual.md#revisar-la-experiencia) (paso 7).
-4. Con el QA confirmado, cerrar la tarea 9 en Notion y condensar esta nota.
+3. Con el QA confirmado, cerrar la tarea 9 en Notion y condensar esta nota.
 
 ## Cierre
 
-- Commit o merge: 9A integrada en `6bc861e`. 9B en `feat/menubar-quitar-pantalla`
-  (`86a54ff`, `f5a4d63`, más este registro), PR #109 sin integrar.
-- Pendientes diferidos: ninguno de implementación. Quedan la integración de #109 y el QA
-  de 9A y 9B.
+- Commit o merge: 9A integrada en `6bc861e`; 9B integrada en `c3cb958`; estabilidad del
+  E2E de 9B en `5e8a168` (#111).
+- Pendientes diferidos: ninguno de implementación. Queda el despliegue y QA de 9A y 9B.
