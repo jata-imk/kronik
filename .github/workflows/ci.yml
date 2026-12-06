@@ -2,16 +2,107 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
-    branches:
-      - devjatejero
-      - main
-      - feat/comunicaciones-notificaciones
+    branches: [devjatejero, main, feat/comunicaciones-notificaciones]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_ENV: testing
+  DB_CONNECTION: sqlite
+  DB_DATABASE: ":memory:"
+  APP_KEY: base64:VdUXfE4mVbQd4D4QnS2SGdlx1DsFJsPhlfLCMyn5LIk=
+  CACHE_STORE: array
+  QUEUE_CONNECTION: sync
+  SESSION_DRIVER: array
+  MAIL_MAILER: array
+  BCRYPT_ROUNDS: 4
+  PUPPETEER_SKIP_DOWNLOAD: "true"
 
 jobs:
-  test:
+  changes:
     runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.classify.outputs.frontend }}
+      backend: ${{ steps.classify.outputs.backend }}
+      build: ${{ steps.classify.outputs.build }}
+      e2e: ${{ steps.classify.outputs.e2e }}
+      full: ${{ steps.classify.outputs.full }}
+      e2e_mode: ${{ steps.classify.outputs.e2e_mode }}
+      e2e_scenarios: ${{ steps.classify.outputs.e2e_scenarios }}
+      e2e_shards: ${{ steps.classify.outputs.e2e_shards }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - id: classify
+        run: node .github/scripts/changes.mjs
 
+  documentation:
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify classification, gate, hook and suite contracts
+        run: node --test tests/CI/*.test.mjs
+      - name: Check documentation and affected local links
+        run: node .github/scripts/docs.mjs
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/php
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: echo "$GITHUB_SHA" > public/build/ci-sha.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build
+          path: public/build/
+          retention-days: 7
+
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run test:unit
+
+  backend:
+    needs: [changes, build]
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     services:
       mariadb:
         image: mariadb:11
@@ -20,220 +111,161 @@ jobs:
           MARIADB_DATABASE: kronik_test
           MARIADB_USER: kronik
           MARIADB_PASSWORD: secret
-        ports:
-          - 3306:3306
+        ports: [3306:3306]
         options: >-
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-
+          --health-interval=10s --health-timeout=5s --health-retries=5
     env:
-      APP_ENV: testing
-      APP_KEY: base64:VdUXfE4mVbQd4D4QnS2SGdlx1DsFJsPhlfLCMyn5LIk=
       DB_CONNECTION: mysql
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
       DB_DATABASE: kronik_test
       DB_USERNAME: kronik
       DB_PASSWORD: secret
-      CACHE_STORE: array
-      QUEUE_CONNECTION: sync
-      SESSION_DRIVER: array
-      MAIL_MAILER: array
-      BCRYPT_ROUNDS: 4
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/php
+      - uses: actions/download-artifact@v4
         with:
-          php-version: "8.3"
-          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo_mysql, bcmath, soap, intl, gd
-          coverage: none
+          name: frontend-build
+          path: public/build/
+      - name: Verify build identity
+        run: test "$(cat public/build/ci-sha.txt)" = "$GITHUB_SHA"
+      - name: Run complete backend partition on isolated MariaDB
+        run: php .github/scripts/backend-shard.php ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: storage/framework/testing/ci-backend-*
+          retention-days: 7
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+  concurrency:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: kronik_test
+          MARIADB_USER: kronik
+          MARIADB_PASSWORD: secret
+        ports: [3306:3306]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=5
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: kronik_test
+      DB_USERNAME: kronik
+      DB_PASSWORD: secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/php
+      - name: Migrate isolated MariaDB schema
+        run: php artisan migrate --force
+      - name: Verify folio concurrency on isolated MariaDB
+        run: php tests/Concurrency/folios.php
+      - name: Verify audit concurrency on isolated MariaDB
+        run: php tests/Concurrency/auditoria.php
+      - name: Verify Bullet financial concurrency on isolated MariaDB
+        run: php tests/Concurrency/bullet.php
+      - name: Verify communication concurrency on isolated MariaDB
+        run: php tests/Concurrency/comunicaciones.php
+      - name: Verify calendar publication concurrency on isolated MariaDB
+        run: php tests/Concurrency/calendario.php
+
+  pdf:
+    needs: [changes, build]
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/php
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
-
-      - name: Install Composer dependencies
-        run: composer install --no-interaction --prefer-dist --no-progress
-
-      - name: Install Node dependencies
-        run: npm ci
-
-      - name: Check documentation coverage
-        shell: bash
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-build
+          path: public/build/
+      - name: Verify build identity
+        run: test "$(cat public/build/ci-sha.txt)" = "$GITHUB_SHA"
+      - name: Resolve Chrome with renderer sandbox preserved
         run: |
-          if [ -n "${GITHUB_BASE_REF:-}" ]; then
-            git fetch origin "$GITHUB_BASE_REF" --depth=1
-            diff_range="origin/$GITHUB_BASE_REF...HEAD"
-          elif [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
-            diff_range="${{ github.event.before }}...HEAD"
-          else
-            diff_range="HEAD~1...HEAD"
-          fi
-
-          changed_files="$(git diff --name-only --diff-filter=ACMR "$diff_range" || true)"
-
-          if [ -z "$changed_files" ]; then
-            exit 0
-          fi
-
-          needs_docs=0
-          has_docs=0
-
-          while IFS= read -r file; do
-            case "$file" in
-              app/*|bootstrap/*|config/*|database/*|resources/*|routes/*|tests/*|composer.json|composer.lock|package.json|package-lock.json|vite.config.js|tailwind.config.js|biome.json|phpunit.xml|.github/*|.githooks/*)
-                needs_docs=1
-                ;;
-            esac
-
-            case "$file" in
-              docs/*|README.md|AGENTS.md|CLAUDE.md|.env.example)
-                has_docs=1
-                ;;
-            esac
-          done <<< "$changed_files"
-
-          if [ "$needs_docs" -eq 1 ] && [ "$has_docs" -eq 0 ]; then
-            echo "Code/config changes require related documentation changes."
-            exit 1
-          fi
-
-      - name: Build frontend
-        run: npm run build
-
-      - name: Run frontend unit tests
-        run: npm run test:unit
-
-      - name: Verify isolated E2E database guards
-        run: node --test tests/E2E/prepare-guards.mjs tests/E2E/historico-oracle-cases.mjs
-
-      - name: Run backend tests
-        run: php artisan test
-
-      - name: Verify folio concurrency on isolated MariaDB
-        run: php tests/Concurrency/folios.php
-
-      - name: Verify audit concurrency on isolated MariaDB
-        run: php tests/Concurrency/auditoria.php
-
-      - name: Verify Bullet financial concurrency on isolated MariaDB
-        run: php tests/Concurrency/bullet.php
-
-      - name: Verify communication concurrency on isolated MariaDB
-        run: php tests/Concurrency/comunicaciones.php
-
-      - name: Verify concurrent calendar publications on isolated MariaDB
-        run: php tests/Concurrency/calendario.php
-
-      - name: Install browsers for UI and PDF verification
-        run: |
-          npx playwright install --with-deps chromium
           echo "DOCUMENTOS_CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
           echo "DOCUMENTOS_NODE_BINARY=$(command -v node)" >> "$GITHUB_ENV"
           echo "DOCUMENTOS_NODE_MODULES_PATH=$GITHUB_WORKSPACE/node_modules" >> "$GITHUB_ENV"
-
-      - name: Verify real PDF renderer before browser flows
+      - name: Verify real PDF with header and footer
         run: php tests/E2E/support/pdf.php
 
-      - name: Verify company grace defaults end to end
-        run: npm run test:e2e -- dias-gracia.spec.js --output=test-results-gracia
-
-      - name: Verify financial dashboard end to end
+  e2e:
+    needs: [changes, build]
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        shard: ${{ fromJSON(needs.changes.outputs.e2e == 'true' && needs.changes.outputs.e2e_shards || '[1]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/php
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-build
+          path: public/build/
+      - name: Verify build identity
+        run: test "$(cat public/build/ci-sha.txt)" = "$GITHUB_SHA"
+      - name: Verify isolated database and historical oracle guards
+        run: node --test tests/E2E/prepare-guards.mjs tests/E2E/historico-oracle-cases.mjs
+      - name: Cache Playwright browser binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: playwright-${{ runner.os }}-
+      - name: Install UI browser and resolve real PDF renderer
+        run: |
+          npx playwright install --with-deps chromium --only-shell
+          echo "DOCUMENTOS_CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          echo "DOCUMENTOS_NODE_BINARY=$(command -v node)" >> "$GITHUB_ENV"
+          echo "DOCUMENTOS_NODE_MODULES_PATH=$GITHUB_WORKSPACE/node_modules" >> "$GITHUB_ENV"
+      - name: Run isolated E2E scenarios
         env:
-          E2E_TABLERO_FIXTURES: "true"
-        run: npm run test:e2e -- tablero.spec.js --output=test-results-tablero
-
-      - name: Verify historical origination and chronological payments
-        env:
-          E2E_HISTORICO_FIXTURES: "true"
-          E2E_FRESH_DATABASE: "true"
-        run: npm run test:e2e -- historico-ciclo.spec.js --output=test-results-historico
-
-      - name: Verify both Bullet policies end to end
-        env:
-          E2E_BULLET_FIXTURES: "true"
-        run: npm run test:e2e -- bullet-ciclo.spec.js productos-bullet.spec.js
-
-      - name: Verify existing dual origination end to end
-        env:
-          E2E_ORIGINACION_DUAL: "true"
-        run: npm run test:e2e -- solicitudes-dual.spec.js
-
-      - name: Verify origination policy inside the product end to end
-        env:
-          E2E_POLITICA_ORIGINACION: "true"
-        run: npm run test:e2e -- politica-originacion.spec.js --output=test-results-politica
-
-      - name: Verify document checklist and concurrent dossier refresh
-        env:
-          E2E_CHECKLIST_DOCUMENTAL: "true"
-        run: npm run test:e2e -- solicitudes-checklist-documental.spec.js --output=test-results-checklist
-
-      - name: Verify the request stepper and dossier appearance
-        env:
-          E2E_RECORRIDO_SOLICITUD: "true"
-        run: node tests/E2E/run.js expediente-tema.spec.js recorrido-solicitud.spec.js --output=test-results-recorrido
-
-      - name: Verify stored SIC report summary and detail
-        env:
-          E2E_SIC_RESUMEN: "true"
-        run: npm run test:e2e -- sic-resumen-detalle.spec.js --output=test-results-sic-resumen
-
-      - name: Verify client-scoped solicitudes from the contextual menu
-        env:
-          E2E_SOLICITUDES_CLIENTE: "true"
-        run: npm run test:e2e -- solicitudes-cliente.spec.js --output=test-results-solicitudes-cliente
-
-      - name: Verify removing a menu item from the current screen
-        env:
-          E2E_MENUBAR_PANTALLA: "true"
-        run: npm run test:e2e -- menubar-quitar-pantalla.spec.js --output=test-results-menubar-pantalla
-
-      - name: Verify client generic RFC capture end to end
-        run: npm run test:e2e -- clientes-rfc-genericos.spec.js --output=test-results-rfc
-
-      - name: Verify notification editor and HTML previews
-        env:
-          E2E_FRESH_DATABASE: "true"
-        run: npm run test:e2e -- notificaciones.spec.js communications.spec.js documentos-editor.spec.js consulta-versiones.spec.js --output=test-results-notificaciones
-
-      - name: Verify credit calendar and adjusted due dates
-        env:
-          E2E_FRESH_DATABASE: "true"
-        run: npm run test:e2e -- calendario-crediticio.spec.js --output=test-results-calendario
-
-      - name: Verify protected navigation and contextual menus
-        env:
-          E2E_FRESH_DATABASE: "true"
-        run: npm run test:e2e -- menubar.spec.js menubar-navegacion.spec.js sidebar.spec.js --output=test-results-navegacion
-
-      - name: Upload browser evidence
+          E2E_SUITE: ${{ needs.changes.outputs.full == 'true' && 'full' || 'ci' }}
+          E2E_SHARD: ${{ matrix.shard }}/6
+          E2E_SCENARIOS: ${{ needs.changes.outputs.e2e_scenarios }}
+        run: node tests/E2E/suite.mjs --suite="$E2E_SUITE" --shard="$E2E_SHARD" --scenarios="$E2E_SCENARIOS"
+      - name: Upload every scenario and first-attempt evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-evidence
-          path: |
-            test-results/
-            test-results-gracia/
-            test-results-tablero/
-            test-results-notificaciones/
-            playwright-report/
-            test-results-rfc/
-            test-results-historico/
-            test-results-calendario/
-            test-results-navegacion/
-            test-results-politica/
-            test-results-recorrido/
-            test-results-checklist/
-            test-results-sic-resumen/
-            test-results-solicitudes-cliente/
-            test-results-menubar-pantalla/
+          name: browser-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: test-results-e2e/
           retention-days: 7
+
+  test:
+    if: always()
+    needs: [changes, documentation, build, frontend, backend, concurrency, pdf, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify all expected dependencies
+        env:
+          CI_NEEDS: ${{ toJSON(needs) }}
+        run: node .github/scripts/gate.mjs

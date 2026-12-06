@@ -29,7 +29,7 @@ use Tests\Support\BulletScenario;
  */
 final class E2eSicResumenSeeder extends Seeder
 {
-    public const FIXTURE = 'storage/framework/testing/sic-resumen-e2e.json';
+    public const FIXTURE = 'framework/testing/sic-resumen-e2e.json';
 
     public function run(): void
     {
@@ -197,7 +197,7 @@ final class E2eSicResumenSeeder extends Seeder
             'historico_reciente' => $historicoReciente->id,
         ];
 
-        file_put_contents(base_path(self::FIXTURE), json_encode($fixtures, JSON_THROW_ON_ERROR));
+        file_put_contents(storage_path(self::FIXTURE), json_encode($fixtures, JSON_THROW_ON_ERROR));
     }
 
     private function crearConsultaQa(

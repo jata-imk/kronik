@@ -44,22 +44,6 @@ test('el límite diario usa la zona de almacenamiento también durante la madrug
     }
 });
 
-function communicationReadyPayment($test): array
-{
-    [$actor, $credit, $data] = creditoPagableQa($test);
-    $data['previa_hash'] = $test->postJson(route('creditos.pagos.preview', $credit), $data)->assertOk()->json('previa_hash');
-    $test->post(route('creditos.pagos.store', $credit), $data)->assertSessionHasNoErrors();
-    $event = CommunicationEvent::where('event_type', 'payment_received')->sole();
-    $credit->cliente->update(['email' => 'acreditada@example.test']);
-    CommunicationChannel::create(['team_id' => $credit->team_id, 'channel' => 'email', 'provider' => 'smtp',
-        'sender' => 'avisos@example.test', 'eligibility' => 'approved', 'eligibility_reference' => 'QA-1', 'enabled' => true]);
-    communicationRuleQa(['team_id' => $credit->team_id, 'event_type' => 'payment_received', 'channel' => 'email',
-        'enabled' => true, 'timezone' => 'America/Mexico_City', 'window_start' => '09:00:00', 'window_end' => '20:00:00',
-        'daily_limit' => 1, 'subject' => 'Pago recibido', 'body' => 'Hola {nombre}, registramos tu pago.', 'template_version' => 1]);
-
-    return [$actor, $credit, $event];
-}
-
 test('el envío externo exige consentimiento y activación doble, se acepta una sola vez sin fingir entrega', function () {
     [$actor, $credit] = communicationReadyPayment($this);
     $service = app(CommunicationOrchestrator::class);

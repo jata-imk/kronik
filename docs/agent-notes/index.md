@@ -1,5 +1,6 @@
 # Agent Notes
 
+- [Optimización de CI: mediciones, cobertura y aislamiento](optimizacion-ci.md).
 - [Cotización a crédito PF y PM · Traspaso entre incrementos](cotizacion-solicitud-credito.md).
 
 - [QA del recorrido: claridad, edición y revisión documental](qa-recorrido-usabilidad.md).

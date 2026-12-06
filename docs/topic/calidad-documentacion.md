@@ -16,6 +16,10 @@ después de integrar, desplegar o recibir resultados de QA.
 
 ## Decisiones y seguimiento
 
+- [ADR 0055: selección de CI, E2E híbrido fail-safe y aislamiento de pruebas](../explanation/adr-0055-ci-por-cambios-y-aislamiento.md).
+
+- [Optimización de CI: mediciones y entrega](../agent-notes/optimizacion-ci.md).
+
 - [ADR 0002: CI con GitHub Actions](../explanation/adr-0002-ci-github-actions.md).
 - [Agent Notes y sus convenciones](../agent-notes/index.md).
 - [Plantilla de Agent Notes](../agent-notes/template.md).

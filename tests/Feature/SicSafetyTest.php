@@ -11,19 +11,6 @@ use Database\Seeders\SicsSeeder;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 
-function historicalSicQuery(Cliente $cliente, array $attributes = []): SicQuery
-{
-    return SicQuery::create(array_merge([
-        'cliente_id' => $cliente->id,
-        'sic_id' => Sic::where('clave', 'circulo-credito')->firstOrFail()->id,
-        'sic_api_id' => SicApi::where('clave', 'fico_score_v2')->firstOrFail()->id,
-        'fecha_consulta' => now(),
-        'status' => 'success',
-        'response_data' => ['secreto' => 'NO_EXPONER_RESPUESTA'],
-        'mensaje_error' => 'NO_EXPONER_ERROR',
-    ], $attributes));
-}
-
 test('SIC history uses its own permission in addition to client access', function () {
     $this->seed(ModulesAndPermissionsSeeder::class);
     $user = actingAsSuperAdmin();

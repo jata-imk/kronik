@@ -1,3 +1,4 @@
+import { fixturePath } from "./support/paths.js";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { failOnConsoleErrors, login } from "./support/auth.js";
@@ -5,7 +6,7 @@ import { failOnConsoleErrors, login } from "./support/auth.js";
 test.skip(process.env.E2E_SIC_RESUMEN !== "true", "Requiere el fixture aislado del resumen SIC (Entrega 8).");
 
 const fixture = () =>
-    JSON.parse(readFileSync(new URL("../../storage/framework/testing/sic-resumen-e2e.json", import.meta.url), "utf8"));
+    JSON.parse(readFileSync(fixturePath("sic-resumen-e2e.json"), "utf8"));
 const operador = { email: "operador.sic@example.test", password: "password" };
 const lector = { email: "lector.sic@example.test", password: "password" };
 const sinSic = { email: "sin.sic@example.test", password: "password" };

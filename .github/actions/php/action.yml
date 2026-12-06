@@ -1,0 +1,20 @@
+name: PHP and Composer
+description: Install PHP and locked dependencies with a download cache
+runs:
+  using: composite
+  steps:
+    - uses: shivammathur/setup-php@v2
+      with:
+        php-version: "8.3"
+        extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo_mysql, pdo_sqlite, sqlite3, bcmath, soap, intl, gd
+        coverage: none
+    - id: composer-cache
+      shell: bash
+      run: echo "directory=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v4
+      with:
+        path: ${{ steps.composer-cache.outputs.directory }}
+        key: composer-${{ runner.os }}-php83-${{ hashFiles('composer.lock') }}
+        restore-keys: composer-${{ runner.os }}-php83-
+    - shell: bash
+      run: composer install --no-interaction --prefer-dist --no-progress
