@@ -41,9 +41,21 @@ modelos centrales, rutas no mapeadas o `push` a rama base; 44 specs con
 
 - **Tiempo de reloj total:** 4 min 47 s (`00:11:47Z` → `00:16:34Z`) sobre los 22 specs habituales en 6 particiones paralelas.
 - **Jobs aprobados en el primer intento:** `changes` (11 s), `documentation` (13 s), `build` (47 s), `concurrency` (48 s), `frontend` (68 s), `pdf` (43 s), `e2e (1)` (2 m 54 s), `e2e (2)` (2 m 38 s), `e2e (3)` (2 m 55 s), `e2e (4)` (1 m 59 s, incluye `historico-ciclo.spec.js`), `e2e (5)` (2 m 01 s), `e2e (6)` (3 m 38 s).
-- **Dos hallazgos descubiertos en particiones backend y corregidos en el siguiente commit:**
+- **Dos hallazgos descubiertos en particiones backend y corregidos en `d2114d5`:**
   1. `backend (1)` aprobó sus 643 pruebas / 43,631 aserciones en 104 s (0 fallos), pero `backend-shard.php` falló al parsear el JUnit porque Pest truncó un nombre español largo a mitad de un carácter UTF-8 (`inter\xC3`). Se sanitiza el XML con `mb_convert_encoding(..., 'UTF-8', 'UTF-8')` antes de `simplexml_load_string`.
   2. `backend (2)` tuvo 35 fallos por helpers globales declarados dentro de otros archivos `*Test.php` que cayeron en la partición 1 (`communicationReadyPayment`, `sicQaFixture`, `historicalSicQuery`). Se movieron a `tests/Support/NotificationFixtures.php` y `tests/Support/SicFixtures.php` (cargados desde `tests/Pest.php`) y se añadió contrato en `tests/CI/contracts.test.mjs` para impedir dependencias cruzadas entre `*Test.php`.
+
+### Mediciones finales en GitHub Actions (`d2114d5`)
+
+| Escenario | Run / SHA | Resultado | Reloj total | Cola inicial | Minutos runner | Detalle |
+| --- | --- | --- | --- | --- | --- | --- |
+| Base secuencial (referencia) | [#395](https://github.com/jata-imk/kronik/actions/runs/46977319034) / `7ec35f8` | Aprobado (intento 1) | **934 s (15:34)** | — | 15.57 min | 1 job secuencial incluso en commit solo-docs |
+| Antecedente PR #118 (secuencial) | [#47576125620](https://github.com/jata-imk/kronik/actions/runs/47576125620) / `3cb4119` | Aprobado | **1145 s (19:05)** | — | 19.08 min | 1 job secuencial completo |
+| **Habitual paralelo (22 E2E)** | [#47587616142](https://github.com/jata-imk/kronik/actions/runs/47587616142) / `d2114d5` | **Aprobado (15/15, intento 1)** | **271 s (4:31)** | 2 s | 24.55 min | `changes` 7 s, `documentation` 7 s, `frontend` 39 s, `build` 41 s, `concurrency` 48 s, `pdf` 39 s, `backend (1)` 143 s, `backend (2)` 194 s, `e2e (1..6)` 130–211 s, `test` 7 s |
+| **Ampliada `ci:completo` (44 E2E)** | [#47588102894](https://github.com/jata-imk/kronik/actions/runs/47588102894) / `d2114d5` | 43/44 specs aprobados (`e2e (4)` falló 1 extra) | **369 s (6:09)** | 2 s | 32.53 min | 22/22 habituales + 21/22 adicionales aprobados; `test` bloqueó correctamente al fallar `equipo-bitacora.spec.js:21` (defecto preexistente de altura de tarjeta de rol de Equipo: `|width - height| = 12 px > 2 px`, fuera de alcance de CI) |
+
+- **Revisión `medium`:** barrido completo sobre `253311c...d2114d5` (48 archivos): 0 hallazgos bloqueantes, `git diff --check` limpio, 21/21 contratos/guardas aprobados y enlaces locales verificados sin errores. Sin eventos auditables nuevos de negocio (infraestructura CI/pruebas y documentación).
+- **Retiro de `ci:completo`:** retirada la etiqueta tras la medición ampliada para volver al modo habitual en PR #116. Pendiente de medición final en vivo de la ruta documental `<2 min` al registrar la integración sobre `feat/comunicaciones-notificaciones` sin `[skip ci]`.
 
 ### Estado histórico — 02/12/2026
 
@@ -97,10 +109,13 @@ Revisar también los antecedentes de apariencia y menú ya corregidos.
 
 ## Siguiente paso
 
-Abrir PR borrador contra Comunicaciones, medir este commit sin optimizaciones e
-implementar el plan aprobado: clasificación compartida, check `test`, un build,
-jobs aislados, diagnósticos y selección habitual/ampliada. Actualizar esta nota,
-Notion, documentación e índices con resultados por SHA y revisión medium.
+Aprobar el CI habitual del HEAD final de la PR #116, integrar en
+`feat/comunicaciones-notificaciones`, registrar la integración con un commit
+documental sin `[skip ci]` para acreditar en vivo la ruta documental (`<2 min` y
+check `test` verde), y actualizar Notion con todas las mediciones finales.
 
-Integración, despliegue y validación VPS: no realizados. No hay migraciones
-operativas ni nuevas acciones de negocio auditables en este registro documental.
+Seguimiento diferido detectado por la primera corrida de 44 specs (`ci:completo`):
+revisar el ajuste visual de las tarjetas cuadradas de roles en
+`tests/E2E/equipo-bitacora.spec.js:21` (fuera de alcance de CI). Despliegue y
+validación VPS: no aplican a esta entrega de infraestructura CI. No hay
+migraciones operativas ni nuevas acciones de negocio auditables.
