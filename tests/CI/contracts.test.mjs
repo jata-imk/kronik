@@ -5,11 +5,11 @@ import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { createServer } from "node:net";
-import { classify, changesForEvent, diffPaths, git, statusPaths } from "../../.github/scripts/changes.mjs";
+import { classify, changesForEvent, diffPaths, git, moduleScenarioRules, statusPaths } from "../../.github/scripts/changes.mjs";
 import { evaluateGate } from "../../.github/scripts/gate.mjs";
 import { checkDocumentation, localLinks } from "../../.github/scripts/docs.mjs";
 import { pushedChanges, pushCommands } from "../../.github/scripts/pre-push.mjs";
-import { fixtureFlags, scenarioEnvironment, suiteScenarios } from "../E2E/suites.mjs";
+import { allShards, fixtureFlags, scenarioById, scenarioEnvironment, shardsForScenarios, suiteScenarios } from "../E2E/suites.mjs";
 import { scenarioReport } from "../E2E/support/report.mjs";
 import { closeContext } from "../E2E/support/context.js";
 import { measure } from "../../.github/scripts/measure.mjs";
@@ -44,13 +44,81 @@ test("el diff incluye eliminaciones, nombres con espacios y ambos extremos de re
 function needsFor(change) {
     const needs = Object.fromEntries(["changes", "documentation", "build", "frontend", "backend", "concurrency", "pdf", "e2e"]
         .map(name => [name, { result: "skipped" }]));
-    needs.changes = { result: "success", outputs: Object.fromEntries(["frontend", "backend", "build", "e2e", "full"].map(key => [key, String(change[key])])) };
+    needs.changes = {
+        result: "success",
+        outputs: {
+            frontend: String(change.frontend),
+            backend: String(change.backend),
+            build: String(change.build),
+            e2e: String(change.e2e),
+            full: String(change.full),
+            e2e_mode: change.e2eMode,
+            e2e_scenarios: change.e2eScenarios.join(","),
+            e2e_shards: JSON.stringify(change.e2eShards),
+        },
+    };
     for (const name of ["documentation", ...(change.build ? ["build", "pdf", "e2e"] : []), ...(change.frontend ? ["frontend"] : []), ...(change.backend ? ["backend", "concurrency"] : [])]) needs[name].result = "success";
     return needs;
 }
 
+test("el modo híbrido fail-safe selecciona escenarios locales y recurre a 22 E2E ante rutas compartidas o push", () => {
+    for (const rule of moduleScenarioRules) {
+        for (const id of rule.scenarios) assert.ok(scenarioById.has(id), `Escenario ausente: ${id}`);
+    }
+
+    const comm = classify(["resources/js/Pages/Communications/Index.vue", "docs/agent-notes/comunicaciones-notificaciones.md"]);
+    assert.equal(comm.frontend, true);
+    assert.equal(comm.backend, false);
+    assert.equal(comm.e2eMode, "selective");
+    assert.deepEqual(comm.e2eScenarios, ["notificaciones"]);
+    assert.deepEqual(comm.e2eShards, [6]);
+
+    const combined = classify(["resources/js/Pages/Communications/Index.vue", "app/Services/Credito/CalendarioCrediticioService.php"]);
+    assert.equal(combined.frontend, true);
+    assert.equal(combined.backend, true);
+    assert.equal(combined.e2eMode, "selective");
+    assert.deepEqual(combined.e2eScenarios, ["calendario", "notificaciones"]);
+    assert.deepEqual(combined.e2eShards, [1, 6]);
+
+    const specOnly = classify(["tests/E2E/historico-ciclo.spec.js"]);
+    assert.equal(specOnly.frontend, false);
+    assert.equal(specOnly.backend, false);
+    assert.equal(specOnly.build, true);
+    assert.equal(specOnly.e2eMode, "selective");
+    assert.deepEqual(specOnly.e2eScenarios, ["historico"]);
+    assert.deepEqual(specOnly.e2eShards, [4]);
+
+    for (const shared of [
+        ["resources/js/Pages/Communications/Index.vue", "resources/js/app.js"],
+        ["resources/js/Utils/primeVueLocale.js"],
+        ["app/Models/Cliente.php"],
+        ["routes/web.php"],
+        ["database/migrations/2026_12_05_test.php"],
+        ["tests/E2E/support/auth.js"],
+    ]) {
+        const result = classify(shared);
+        assert.equal(result.e2eMode, "habitual", `Esperaba habitual para ${shared}`);
+        assert.deepEqual(result.e2eShards, allShards);
+        assert.deepEqual(result.e2eScenarios, []);
+    }
+
+    const onPush = classify(["resources/js/Pages/Communications/Index.vue"], { forceHabitual: true });
+    assert.equal(onPush.e2eMode, "habitual");
+    assert.deepEqual(onPush.e2eShards, allShards);
+
+    const onFull = classify(["resources/js/Pages/Communications/Index.vue"], { forceFull: true });
+    assert.equal(onFull.e2eMode, "full");
+    assert.deepEqual(onFull.e2eShards, allShards);
+
+    assert.deepEqual(suiteScenarios("ci", "6/6", { selectedScenarios: ["notificaciones"] }).map(s => s.id), ["notificaciones"]);
+    assert.deepEqual(suiteScenarios("ci", "1/6", { selectedScenarios: ["notificaciones"] }), []);
+    assert.deepEqual(shardsForScenarios(["notificaciones", "calendario"]), [1, 6]);
+    assert.throws(() => suiteScenarios("ci", undefined, { selectedScenarios: ["inexistente"] }));
+    assert.throws(() => suiteScenarios("full", undefined, { selectedScenarios: ["notificaciones"] }));
+});
+
 test("el check obligatorio acepta solamente éxitos y omisiones previstos por clasificación", () => {
-    for (const paths of [["README.md"], ["resources/css/app.css"], ["app/Test.php"], ["package.json"]]) {
+    for (const paths of [["README.md"], ["resources/css/app.css"], ["resources/js/Pages/Communications/Index.vue"], ["tests/E2E/communications.spec.js"], ["app/Test.php"], ["package.json"]]) {
         const needs = needsFor(classify(paths));
         assert.deepEqual(evaluateGate(needs), []);
         for (const result of ["failure", "cancelled", "skipped", undefined]) {
@@ -59,6 +127,13 @@ test("el check obligatorio acepta solamente éxitos y omisiones previstos por cl
             assert.ok(evaluateGate(failed).length > 0, `${paths}: ${result}`);
         }
     }
+    const selective = needsFor(classify(["resources/js/Pages/Communications/Index.vue"]));
+    const badShards = structuredClone(selective);
+    badShards.changes.outputs.e2e_shards = "[1]";
+    assert.ok(evaluateGate(badShards).some(error => error.includes("no coinciden")));
+    const badScenario = structuredClone(selective);
+    badScenario.changes.outputs.e2e_scenarios = "desconocido";
+    assert.ok(evaluateGate(badScenario).some(error => error.includes("desconocidos")));
     const docs = needsFor(classify(["README.md"]));
     docs.build.result = "success";
     assert.ok(evaluateGate(docs).length > 0);

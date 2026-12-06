@@ -20,14 +20,38 @@ export const scenarios = [
     { id: "menubar-pantalla", shard: 6, flags: ["E2E_MENUBAR_PANTALLA"], specs: ["menubar-quitar-pantalla.spec.js"] },
 ];
 
+export const scenarioById = new Map(scenarios.map(item => [item.id, item]));
+export const allShards = [1, 2, 3, 4, 5, 6];
+
 export const fixtureFlags = ["E2E_RECORRIDO_SOLICITUD", "E2E_BULLET_FIXTURES", "E2E_HISTORICO_FIXTURES",
     "E2E_TABLERO_FIXTURES", "E2E_ORIGINACION_DUAL", "E2E_POLITICA_ORIGINACION", "E2E_CHECKLIST_DOCUMENTAL",
     "E2E_SIC_RESUMEN", "E2E_SOLICITUDES_CLIENTE", "E2E_MENUBAR_PANTALLA", "E2E_SIC_FIXTURES"];
 
-export function suiteScenarios(suite = "ci", shard) {
+export function shardsForScenarios(ids) {
+    const shards = new Set();
+    for (const id of ids) {
+        const scenario = scenarioById.get(id);
+        if (!scenario) throw new Error(`Escenario E2E desconocido: ${id}`);
+        shards.add(scenario.shard);
+    }
+    return [...shards].sort((left, right) => left - right);
+}
+
+export function suiteScenarios(suite = "ci", shard, { selectedScenarios = [] } = {}) {
     if (!["ci", "full"].includes(suite)) throw new Error("La suite debe ser ci o full.");
     if (shard && !/^[1-6]\/6$/.test(shard)) throw new Error("La partición E2E debe ser 1/6 a 6/6.");
-    const result = [...scenarios];
+    if (suite === "full" && selectedScenarios.length > 0) {
+        throw new Error("La suite ampliada (full) no admite selección parcial de escenarios.");
+    }
+    let result = [...scenarios];
+    if (selectedScenarios.length > 0) {
+        const requested = new Set();
+        for (const id of selectedScenarios) {
+            if (!scenarioById.has(id)) throw new Error(`Escenario E2E desconocido: ${id}`);
+            requested.add(id);
+        }
+        result = result.filter(item => requested.has(item.id));
+    }
     if (suite === "full") {
         const included = new Set(scenarios.flatMap(item => item.specs));
         const extra = readdirSync(fileURLToPath(new URL(".", import.meta.url)))

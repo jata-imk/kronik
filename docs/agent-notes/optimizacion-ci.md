@@ -7,7 +7,37 @@
 - PR: [#116](https://github.com/jata-imk/kronik/pull/116), borrador contra Comunicaciones.
 - Contrato: [CI](../reference/ci.md).
 
-## Estado — 02/12/2026
+## Estado — 05/12/2026
+
+En progreso en el worktree independiente `output/pr-116` sobre
+`perf/ci-calidad-mantenimiento`. José aprobó evolucionar el diseño hacia
+**E2E híbrido fail-safe** (escenarios selectivos por módulo en PRs acotadas;
+22 specs habituales en 6 particiones paralelas ante archivos compartidos,
+modelos centrales, rutas no mapeadas o `push` a rama base; 44 specs con
+`ci:completo`), además de reforzar la regla de revisión incremental en
+`AGENTS.md` y `docs/reference/flujo-tareas-pruebas-pr.md`.
+
+### Hallazgos corregidos respecto a `0f89b22` ([CI #46983351867](https://github.com/jata-imk/kronik/actions/runs/46983351867))
+
+- **`build` fallido (19 s):** `resources/js/app.js` importa `../../vendor/tightenco/ziggy`
+  y `tailwind.config.js` escanea `vendor/laravel/*`. Se añadió `./.github/actions/php`
+  (con caché Composer) al job `build` antes de `npm run build`.
+- **`concurrency` fallido (47 s):** el job aislado usaba una MariaDB vacía sin
+  esquema migrado. Se añadió `php artisan migrate --force` previo a los cinco
+  harness de concurrencia.
+- **Ruta crítica y caché:** `e2e` corre en paralelo con `pdf` tras `build`
+  (`needs: [changes, build]`), y se añadió caché de `~/.cache/ms-playwright`
+  conservando `npx playwright install --with-deps chromium --only-shell`.
+- **Colisión de ADR:** `adr-0054-ci-por-cambios-y-aislamiento.md` se renumeró a
+  [ADR 0055](../explanation/adr-0055-ci-por-cambios-y-aislamiento.md) para no
+  chocar con `adr-0054-identidad-ofertas-condiciones.md` (PR #117).
+- **Flake `historico-ciclo.spec.js`:** se añadió espera explícita de apertura y
+  fin de transición (`p-connected-overlay-enter`) del desplegable PrimeVue
+  `<Select filter>` antes de hacer clic en `Producto y versión`, `Periodicidad`
+  y `Amortización`.
+- **Contratos locales:** `node --test tests/CI/*.test.mjs` — **12/12 aprobados**.
+
+### Estado histórico — 02/12/2026
 
 En progreso. José prioriza Calidad y mantenimiento; confirmó terminada la limpieza
 de ramas. No repetir eliminaciones. El checkout original conserva cambios locales

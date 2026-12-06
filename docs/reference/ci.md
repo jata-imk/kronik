@@ -44,19 +44,24 @@ comprobaciones. El resto conserva la selección por rutas.
 
 | Cambio | Comprobaciones |
 | --- | --- |
-| Documentación y Markdown | Contratos del selector/hook/check/manifiesto, cobertura documental y enlaces locales afectados |
-| Vue, JS, CSS y recursos estáticos | Documentación, build, Vitest, PDF real, guardas y 22 specs E2E |
-| PHP, rutas, configuración y datos | Documentación, build, Pest completo, cinco concurrencias MariaDB, PDF real, guardas y 22 specs E2E |
-| Mixto, Blade, dependencias, harness, workflow, hooks o ruta desconocida | Todas las anteriores |
+| Documentación y Markdown | Contratos del selector/hook/check/manifiesto, cobertura documental y enlaces locales afectados (`e2e_mode=none`) |
+| Spec E2E habitual aislado (`tests/E2E/<spec>.spec.js`) | Documentación, build, PDF real, guardas y solo el escenario E2E afectado (`e2e_mode=selective`) |
+| Vue, JS, CSS o recursos de un módulo mapeado (en PR) | Documentación, build, Vitest, PDF real, guardas y solo los escenarios E2E de ese módulo (`e2e_mode=selective`) |
+| PHP/tests de un módulo mapeado (en PR) | Documentación, build, Pest completo, cinco concurrencias MariaDB, PDF real, guardas y solo los escenarios E2E de ese módulo (`e2e_mode=selective`) |
+| Archivos compartidos/transversales, modelos centrales, rutas no mapeadas o `push` a rama base | Documentación, build, suites aplicables (o todas), PDF real, guardas y 22 specs E2E en 6 particiones (`e2e_mode=habitual`) |
+| Etiqueta `ci:completo` | Todas las comprobaciones y los 44 specs E2E en 6 particiones (`e2e_mode=full`) |
 
 El clasificador de `.github/scripts/changes.mjs` compara la PR acumulada contra su
 base y los pushes contra el SHA anterior. Incluye eliminaciones y ambos lados de
 renombres, sin separar nombres por espacios. Un diff irresoluble ejecuta todas
 las comprobaciones habituales; no interpreta un error como ausencia de cambios.
 `.env.example` es configuración. La presencia de documentación no exime de pruebas.
+Cualquier ruta de código no mapeada explícitamente en `moduleScenarioRules` cae
+de forma conservadora (`fail-safe`) a los 22 specs E2E habituales.
 
 El job `test` exige éxito de clasificación, documentación y cada dependencia
-seleccionada; solo permite `skipped` para jobs excluidos por rutas. Fallos,
+seleccionada, y verifica coherencia entre `e2e_mode`, `e2e_scenarios` y
+`e2e_shards`; solo permite `skipped` para jobs excluidos por rutas. Fallos,
 cancelaciones, outputs ausentes y omisiones causadas por una dependencia fallida
 impiden aprobar. Si GitHub cancela toda la ejecución antes de lanzar el job final,
 conserva su estado cancelado: no se publica un éxito sustituto. Se conserva el
@@ -64,22 +69,25 @@ nombre anterior `test`; no se modifica la protección de ramas desde el código.
 
 ### Jobs, dependencias y cachés
 
-- Build único con Node 22. `public/build` se comparte dentro del mismo run y se
-  comprueba su SHA antes de Pest/E2E; no se usa un build de otra ejecución.
+- Build único con PHP 8.3 (Composer en caché para `vendor/tightenco/ziggy` y
+  vistas de Tailwind) y Node 22. `public/build` se comparte dentro del mismo run y
+  se comprueba su SHA antes de Pest, PDF y E2E; no se usa un build de otra
+  ejecución.
 - Vitest independiente. El modo `test` de Vite omite `laravel-vite-plugin` para no
   iniciar HMR. Frontend no inicia MariaDB ni ejecuta Pest.
 - Pest se divide por archivos ordenados en dos particiones disjuntas. Cada una
   corre secuencialmente con PHP 8.3 y MariaDB 11 en un runner propio. No se activa
   `--parallel` dentro del runner ni se comparte `kronik_test` entre jobs.
-- Las cinco concurrencias corren en orden en otro job MariaDB: folios, auditoría,
-  Bullet, Comunicaciones y calendario. Conservan procesos/barreras reales.
-- El preflight PDF usa Chrome real con encabezado/pie y sandbox. E2E depende de
-  su resultado y del build, y usa seis particiones con un worker por servidor.
-- Cachés de descargas npm y Composer por lockfile/plataforma. `npm ci` sigue
-  verificando el lockfile. Puppeteer no descarga otro navegador: PDF resuelve el
-  Chrome instalado. Playwright instala su Chromium headless con dependencias.
-  No se introduce caché de navegadores: restaurarla puede costar tanto como la
-  descarga y las dependencias del sistema no quedan cacheadas.
+- Las cinco concurrencias corren en orden en otro job MariaDB tras ejecutar
+  `php artisan migrate --force` sobre la BD aislada `kronik_test`: folios,
+  auditoría, Bullet, Comunicaciones y calendario. Conservan procesos/barreras reales.
+- El preflight PDF usa Chrome real con encabezado/pie y sandbox y corre en
+  paralelo con E2E tras el build. E2E usa una matriz dinámica de 1 a 6
+  particiones según `e2e_shards`, con un worker por servidor.
+- Cachés de descargas npm, Composer y binarios de Playwright (`~/.cache/ms-playwright`)
+  por lockfile/plataforma. `npm ci` sigue verificando el lockfile. Puppeteer no
+  descarga otro navegador: PDF resuelve el Chrome instalado. Playwright instala
+  sus dependencias del sistema y reutiliza el binario Chromium headless en caché.
 - Una ejecución nueva cancela la superada de la misma PR/ref, sin afectar otras
   ramas. Las matrices usan `fail-fast: false` para conservar diagnósticos de
   particiones independientes cuando una falla.
@@ -140,8 +148,11 @@ el primer resultado y su diagnóstico. Los casos que pasan tras reintento se
 muestran explícitamente; no se endurece el check con `failOnFlakyTests`.
 
 Antecedentes: #393 perdió la selección de producto histórico durante un clic y
-pasó al repetir el mismo SHA. El test ahora confirma el producto seleccionado y
-Periodicidad habilitada antes de continuar. En #394 el navegador se detuvo al
+pasó al repetir el mismo SHA (y volvió a observarse en corridas posteriores de
+otras PR). El test ahora espera la apertura estable del desplegable PrimeVue
+(`aria-expanded="true"` y fin de la transición `p-connected-overlay-enter`) y
+confirma el producto seleccionado y Periodicidad habilitada antes de continuar.
+En #394 el navegador se detuvo al
 hacer scroll nativo hasta el segundo reverso móvil y el cierre ocultó ese error;
 se conserva el primer reverso por clic y el segundo por teclado, con cierre
 acotado que no sustituye el error original. Ver SHA, artefactos y resultados en

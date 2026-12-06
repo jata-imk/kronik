@@ -16,7 +16,7 @@ después de integrar, desplegar o recibir resultados de QA.
 
 ## Decisiones y seguimiento
 
-- [ADR 0054: selección de CI y aislamiento de pruebas](../explanation/adr-0054-ci-por-cambios-y-aislamiento.md).
+- [ADR 0055: selección de CI, E2E híbrido fail-safe y aislamiento de pruebas](../explanation/adr-0055-ci-por-cambios-y-aislamiento.md).
 
 - [Optimización de CI: mediciones y entrega](../agent-notes/optimizacion-ci.md).
 

@@ -50,9 +50,17 @@ con datos sintéticos, preferentemente antes/después cuando expliquen el cambio
 Usar enlaces a commits o artefactos conservados para que las imágenes sigan
 disponibles al eliminar la rama; no publicar datos personales, sesiones ni secretos.
 
-Cada PR debe pasar `/review medium` antes de integración. Registrar base, commit
-revisado, resultado y resolución de hallazgos; repetir revisión si cambia el código
-después de corregirlos. La revisión complementa las pruebas, no las sustituye.
+Cada PR debe pasar una revisión `/review medium` completa sobre `base...HEAD`
+antes de integración, cuando el cambio esté funcionalmente listo. Registrar base,
+commit revisado, resultado y resolución de hallazgos. Al atender hallazgos,
+agrupar las correcciones localmente con pruebas focales antes de hacer push para
+no disparar un CI ni una revisión por cada micro-ajuste. La revisión posterior a
+las correcciones debe ser **incremental** (`commit_revisado..HEAD` más los
+archivos y contratos afectados); solo repetir revisión completa sobre todo el
+diff si hubo un cambio estructural o un nuevo incremento funcional grande.
+Separar hallazgos bloqueantes (defectos funcionales, seguridad, datos o
+regresiones) de pulido cosmético menor, que puede anotarse para una PR chica de
+seguimiento. La revisión complementa las pruebas, no las sustituye.
 
 Una tarea puede requerir varias PR. Antes de cerrar su funcionalidad, revisar el
 diff acumulado y la interacción de todas sus PR contra la base funcional, incluidos

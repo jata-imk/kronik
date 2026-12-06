@@ -8,11 +8,15 @@ import { scenarioReport } from "./support/report.mjs";
 const args = process.argv.slice(2);
 const suite = args.find(arg => arg.startsWith("--suite="))?.split("=")[1] ?? "ci";
 const shard = args.find(arg => arg.startsWith("--shard="))?.split("=")[1];
-if (args.some(arg => !/^(--suite=|--shard=|--list$)/.test(arg))) throw new Error("Opciones de suite E2E desconocidas.");
-const scenarios = suiteScenarios(suite, shard);
+const scenariosArg = args.find(arg => arg.startsWith("--scenarios="))?.slice("--scenarios=".length)
+    ?? process.env.E2E_SCENARIOS ?? "";
+if (args.some(arg => !/^(--suite=|--shard=|--scenarios=|--list$)/.test(arg))) throw new Error("Opciones de suite E2E desconocidas.");
+const selectedScenarios = scenariosArg.split(",").map(item => item.trim()).filter(Boolean);
+const scenarios = suiteScenarios(suite, shard, { selectedScenarios });
 if (args.includes("--list")) {
     console.log(JSON.stringify(scenarios, null, 2));
 } else {
+    if (!scenarios.length) throw new Error("La selección E2E no produjo ningún escenario para esta partición.");
     const results = [];
     for (const scenario of scenarios) {
         const directory = resolve(`test-results-e2e/${scenario.id}-${randomUUID()}`);
@@ -39,6 +43,6 @@ if (args.includes("--list")) {
         if (result.error) console.error(result.error);
         // Continue independent scenarios to retain coverage and diagnostics after one failure.
     }
-    writeFileSync(`test-results-e2e/summary-${shard?.replace("/", "-") ?? "all"}.json`, JSON.stringify({ suite, shard, results }, null, 2) + "\n");
+    writeFileSync(`test-results-e2e/summary-${shard?.replace("/", "-") ?? "all"}.json`, JSON.stringify({ suite, shard, selectedScenarios, results }, null, 2) + "\n");
     process.exitCode = results.some(result => result.code !== 0) ? 1 : 0;
 }

@@ -1,6 +1,6 @@
 # Explicación
 
-- [ADR 0054: CI por cambios y particiones aisladas](adr-0054-ci-por-cambios-y-aislamiento.md).
+- [ADR 0055: CI por cambios, E2E híbrido fail-safe y particiones aisladas](adr-0055-ci-por-cambios-y-aislamiento.md).
 
 - [Plan por incrementos de SMS: decisiones, compatibilidad y traspasos](plan-incrementos-sms.md).
 

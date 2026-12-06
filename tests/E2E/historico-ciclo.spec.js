@@ -8,6 +8,23 @@ const fixturesFile = fixturePath("historico-e2e-fixtures.json");
 
 test.describe.configure({ retries: 0 });
 
+async function selectDropdownOption(page, label, optionName) {
+    const control = page.getByRole("combobox", { name: label, exact: true });
+    await control.scrollIntoViewIfNeeded();
+    await expect(control).toBeEnabled();
+    await control.click();
+    await expect(control).toHaveAttribute("aria-expanded", "true");
+    const listbox = page.locator(`[id="${await control.getAttribute("aria-controls")}"]`);
+    const overlay = listbox.locator("xpath=ancestor::*[@data-pc-section='overlay'][1]");
+    await expect(overlay).toBeVisible();
+    await expect(overlay).not.toHaveClass(/p-connected-overlay-enter/);
+    const option = listbox.getByRole("option", { name: optionName, exact: typeof optionName === "string" });
+    await option.scrollIntoViewIfNeeded();
+    await expect(option).toBeInViewport();
+    await option.click();
+    await expect(control).toHaveAttribute("aria-expanded", "false");
+}
+
 for (const policy of ["periodicos", "al_vencimiento"]) {
     test(`Histórico ${policy}: UI real, pagos cronológicos, saldo y reverso`, async ({ page }, testInfo) => {
         test.setTimeout(300_000);
@@ -56,19 +73,13 @@ for (const policy of ["periodicos", "al_vencimiento"]) {
 
         await page.goto(`/solicitudes/create?cliente_id=${fixture.cliente}`, { waitUntil: "domcontentloaded" });
         await expect(page.getByLabel("Fecha estimada de desembolso", { exact: true })).toHaveValue(fixture.hoy);
-        await page.getByLabel("Producto y versión", { exact: true }).click();
-        const productOption = page.getByRole("option", { name: new RegExp(`Bullet QA ${policy}`) });
-        await productOption.scrollIntoViewIfNeeded();
-        await expect(productOption).toBeInViewport();
-        await productOption.click();
+        await selectDropdownOption(page, "Producto y versión", new RegExp(`Bullet QA ${policy}`));
         await expect(page.getByRole("combobox", { name: "Producto y versión", exact: true })).toContainText(`Bullet QA ${policy}`);
         await expect(page.getByRole("combobox", { name: "Periodicidad", exact: true })).toBeEnabled();
         await page.getByLabel("Monto solicitado (MXN)").pressSequentially("12000");
-        await page.getByRole("combobox", { name: "Periodicidad", exact: true }).click();
-        await page.getByRole("option", { name: "Mensual", exact: true }).click();
+        await selectDropdownOption(page, "Periodicidad", "Mensual");
         await page.getByLabel("Número de periodos hasta vencer el capital").fill("3");
-        await page.getByRole("combobox", { name: "Amortización", exact: true }).click();
-        await page.getByRole("option", { name: "Bullet", exact: true }).click();
+        await selectDropdownOption(page, "Amortización", "Bullet");
         await page.getByLabel("Fecha estimada de desembolso").fill(fixture.fecha);
         await page.getByLabel("Destino del crédito", { exact: true }).fill("Ciclo Bullet sintético aislado.");
         await page.getByRole("button", { name: "Guardar borrador", exact: true }).click();
