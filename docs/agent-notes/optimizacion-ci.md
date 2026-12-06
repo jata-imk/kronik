@@ -35,7 +35,15 @@ modelos centrales, rutas no mapeadas o `push` a rama base; 44 specs con
   fin de transición (`p-connected-overlay-enter`) del desplegable PrimeVue
   `<Select filter>` antes de hacer clic en `Producto y versión`, `Periodicidad`
   y `Amortización`.
-- **Contratos locales:** `node --test tests/CI/*.test.mjs` — **12/12 aprobados**.
+- **Contratos locales:** `node --test tests/CI/*.test.mjs` — **13/13 aprobados** (incluye contrato que impide helpers globales compartidos entre archivos `*Test.php`).
+
+### Primera ejecución paralela en GitHub Actions (`5ce083e`, [CI #47586446305](https://github.com/jata-imk/kronik/actions/runs/47586446305))
+
+- **Tiempo de reloj total:** 4 min 47 s (`00:11:47Z` → `00:16:34Z`) sobre los 22 specs habituales en 6 particiones paralelas.
+- **Jobs aprobados en el primer intento:** `changes` (11 s), `documentation` (13 s), `build` (47 s), `concurrency` (48 s), `frontend` (68 s), `pdf` (43 s), `e2e (1)` (2 m 54 s), `e2e (2)` (2 m 38 s), `e2e (3)` (2 m 55 s), `e2e (4)` (1 m 59 s, incluye `historico-ciclo.spec.js`), `e2e (5)` (2 m 01 s), `e2e (6)` (3 m 38 s).
+- **Dos hallazgos descubiertos en particiones backend y corregidos en el siguiente commit:**
+  1. `backend (1)` aprobó sus 643 pruebas / 43,631 aserciones en 104 s (0 fallos), pero `backend-shard.php` falló al parsear el JUnit porque Pest truncó un nombre español largo a mitad de un carácter UTF-8 (`inter\xC3`). Se sanitiza el XML con `mb_convert_encoding(..., 'UTF-8', 'UTF-8')` antes de `simplexml_load_string`.
+  2. `backend (2)` tuvo 35 fallos por helpers globales declarados dentro de otros archivos `*Test.php` que cayeron en la partición 1 (`communicationReadyPayment`, `sicQaFixture`, `historicalSicQuery`). Se movieron a `tests/Support/NotificationFixtures.php` y `tests/Support/SicFixtures.php` (cargados desde `tests/Pest.php`) y se añadió contrato en `tests/CI/contracts.test.mjs` para impedir dependencias cruzadas entre `*Test.php`.
 
 ### Estado histórico — 02/12/2026
 

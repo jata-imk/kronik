@@ -47,8 +47,18 @@ if (is_file($junit)) {
 $process = proc_open([PHP_BINARY, $root.'/vendor/pestphp/pest/bin/pest', '--configuration='.$path,
     '--log-junit='.$output.'/ci-backend-'.$shard.'-junit.xml'], [STDIN, STDOUT, STDERR], $pipes, $root);
 $code = is_resource($process) ? proc_close($process) : 1;
-if ($code === 0 && (! is_file($junit) || count(simplexml_load_file($junit)->xpath('//testcase')) === 0)) {
-    fwrite(STDERR, "La partición no produjo evidencia de casos ejecutados.\n");
-    $code = 1;
+if ($code === 0) {
+    $raw = is_file($junit) ? file_get_contents($junit) : false;
+    // Pest's JUnit logger can truncate long UTF-8 suite names mid-character.
+    $clean = is_string($raw) ? mb_convert_encoding($raw, 'UTF-8', 'UTF-8') : false;
+    $previous = libxml_use_internal_errors(true);
+    $xml = is_string($clean) ? simplexml_load_string($clean) : false;
+    libxml_clear_errors();
+    libxml_use_internal_errors($previous);
+    $cases = $xml !== false ? $xml->xpath('//testcase') : false;
+    if (! is_array($cases) || count($cases) === 0) {
+        fwrite(STDERR, "La partición no produjo evidencia de casos ejecutados.\n");
+        $code = 1;
+    }
 }
 exit($code);

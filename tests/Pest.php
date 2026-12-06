@@ -5,6 +5,7 @@ require_once __DIR__.'/Support/ProductoFixtures.php';
 require_once __DIR__.'/Support/ClienteFixtures.php';
 require_once __DIR__.'/Support/AuditAssertions.php';
 require_once __DIR__.'/Support/NotificationFixtures.php';
+require_once __DIR__.'/Support/SicFixtures.php';
 
 /*
 |--------------------------------------------------------------------------

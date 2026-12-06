@@ -303,3 +303,23 @@ test("la medición diferencia tiempo de reloj, suma de runners, cola y fallos", 
     assert.equal(measure({ ...run, conclusion: "failure" }, jobs).successful, false);
     assert.throws(() => measure(run, { jobs: [] }));
 });
+
+test("ningún archivo Pest *Test.php depende de funciones globales definidas en otro *Test.php", () => {
+    const files = git(["ls-files", "tests/Feature", "tests/Unit"]).trim().split(/\r?\n/).filter(file => file.endsWith("Test.php"));
+    const definitions = new Map();
+    for (const file of files) {
+        const source = readFileSync(resolve(file), "utf8");
+        for (const match of source.matchAll(/^function\s+([a-zA-Z0-9_]+)\s*\(/gm)) {
+            definitions.set(match[1], [...(definitions.get(match[1]) ?? []), file]);
+        }
+    }
+    const crossReferences = [];
+    for (const file of files) {
+        const source = readFileSync(resolve(file), "utf8");
+        for (const [fn, owners] of definitions.entries()) {
+            if (owners.includes(file)) continue;
+            if (new RegExp(`\\b${fn}\\s*\\(`).test(source)) crossReferences.push(`${file} -> ${fn} (${owners.join(", ")})`);
+        }
+    }
+    assert.deepEqual(crossReferences, [], `Mover helpers compartidos a tests/Support/: ${crossReferences.join("; ")}`);
+});
