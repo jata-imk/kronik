@@ -126,9 +126,13 @@ cruce de sesión tras `clearCookies()` que ya se corrigió en `sic-resumen-detal
 se aisló el segundo lector en un contexto limpio `browser.newPage`. No se
 modifican contratos backend, rutas, permisos ni eventos auditables.
 
-La entrega técnica corresponde a la PR #118. La validación de uso por José
-queda pendiente después de la entrega, con el
-[guion de QA](../how-to/validar-comunicaciones-unificadas.md).
+### Integración de PR #118 — 05/12/2026
+
+- **HEAD final revisado:** `a6e6bf0807ad5fd08f3a1d6faf3a94b75f83cc99` (Vitest 90/90 archivos · 335/335 pruebas, build Vite, `communications.spec.js` 6/6, `notificaciones.spec.js` 3/3 y 15 capturas claro/oscuro escritorio/móvil con 0 errores de consola y 0 desbordamiento).
+- **CI remoto aprobado:** [CI #47583920736](https://github.com/jata-imk/kronik/actions/runs/47583920736) (`success`, 13 min 25 s).
+- **Integración:** [PR #118](https://github.com/jata-imk/kronik/pull/118) integrada en `feat/comunicaciones-notificaciones` mediante el merge `1b45b54ba5f306c8d26ef906e89e5b4f4c3efd36`. Ramas conservadas; `main` y `feat/comunicaciones-whatsapp` intactas; ambas barreras externas cerradas.
+- **Pendiente real:** validación de uso humano por José con el
+  [guion de QA](../how-to/validar-comunicaciones-unificadas.md) (tarea en Notion en `Doing` hasta completar QA), prueba SMS desde interfaz, I2 externo autenticado y despliegue en VPS.
 
 ## Rediseño unificado — implementación, 04/12/2026
 
