@@ -686,7 +686,6 @@ function clearConsentFilter() {
                 :editing="channelEditing"
                 :canManage="canManage"
                 :canTest="canTest"
-                :smsConfiguration="smsConfiguration"
                 @select="selectChannel"
                 @edit="editChannel"
                 @cancel="cancelChannel"

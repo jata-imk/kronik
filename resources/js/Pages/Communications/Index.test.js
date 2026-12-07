@@ -680,23 +680,132 @@ it("muestra lista móvil de reglas configuradas y oculta limpiar plantilla en so
     expect(select?.props("showClear")).toBe(true);
 });
 
+it("Correo con remitente y aprobación puede activarse aunque falte el servicio, y si ya está activo ofrece editar y desactivar sin duplicar team_id", async () => {
+    const emailState = {
+        channel: "email",
+        label: "Correo",
+        configured: false,
+        approved: true,
+        team_enabled: false,
+        environment_enabled: false,
+        ready: false,
+        current_step: "connection",
+        status: "Conexión pendiente",
+        headline: "Falta conectar el servicio de correo",
+        summary: "Falta conectar el servicio de correo.",
+        blockers: ["Falta conectar el servicio de correo."],
+    };
+    const wrapper = render({
+        filters: { channel: "email" },
+        channels: [
+            {
+                id: 2,
+                channel: "email",
+                provider: "smtp",
+                sender: "avisos@example.test",
+                eligibility: "approved",
+                eligibility_reference: "ACTA-1",
+                enabled: false,
+            },
+        ],
+        channelStates: [emailState],
+    });
+    const activateButton = wrapper
+        .findAll("button")
+        .find((item) => item.text() === "Activar canal en este equipo");
+    expect(activateButton).toBeDefined();
+    await activateButton.trigger("click");
+    state.require.mock.lastCall[0].accept();
+    expect(state.sent).toHaveBeenCalledWith(
+        "comunicaciones.channels.enabled",
+        { team_id: 1, channel: "email", enabled: true },
+        expect.any(Object),
+    );
+
+    await wrapper.setProps({
+        channels: [
+            {
+                id: 2,
+                channel: "email",
+                provider: "smtp",
+                sender: "avisos@example.test",
+                eligibility: "approved",
+                eligibility_reference: "ACTA-1",
+                enabled: true,
+            },
+        ],
+        channelStates: [{ ...emailState, team_enabled: true }],
+    });
+    expect(wrapper.find(".k-canal-accion").exists()).toBe(false);
+    expect(wrapper.text()).toContain("Editar configuración");
+    expect(wrapper.text()).toContain("Desactivar canal");
+
+    const teamError =
+        "Cambió el equipo activo. Recarga la página antes de cambiar el estado.";
+    wrapper.vm.channelForm.errors.team_id = teamError;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).not.toContain(teamError);
+
+    state.pageErrors = { team_id: teamError };
+    const withPageError = render({
+        filters: { channel: "email" },
+        channels: [
+            {
+                id: 2,
+                channel: "email",
+                provider: "smtp",
+                sender: "avisos@example.test",
+                eligibility: "approved",
+                eligibility_reference: "ACTA-1",
+                enabled: true,
+            },
+        ],
+        channelStates: [{ ...emailState, team_enabled: true }],
+    });
+    withPageError.vm.channelForm.errors.team_id = teamError;
+    await withPageError.vm.$nextTick();
+    expect(withPageError.text().split(teamError).length - 1).toBe(1);
+});
+
 it("ninguna pestaña operativa muestra menciones de roles, jerga de entorno ni el enlace a GitHub", () => {
-    for (const activeTab of [
-        "channels",
-        "rules",
-        "consents",
-        "history",
-        "tests",
-    ]) {
-        const wrapper = render({
-            activeTab,
-            canManage: false,
-            canTest: false,
-            filters: { channel: "sms" },
-        });
-        expect(wrapper.text()).not.toMatch(
-            /responsable|entorno|técnic|sintétic|IANA|siguiente tarea/i,
-        );
-        expect(wrapper.html()).not.toContain("preparar-comunicaciones-vps.md");
+    const scenarios = [
+        { canManage: false, canTest: false, channel: "sms" },
+        { canManage: true, canTest: true, channel: "email" },
+        { canManage: true, canTest: true, channel: "whatsapp" },
+    ];
+    for (const scenario of scenarios) {
+        for (const activeTab of [
+            "channels",
+            "rules",
+            "consents",
+            "history",
+            "tests",
+        ]) {
+            const wrapper = render({
+                activeTab,
+                canManage: scenario.canManage,
+                canTest: scenario.canTest,
+                filters: { channel: scenario.channel },
+                deliveries: {
+                    data: [
+                        {
+                            id: 1,
+                            cliente_id: 2,
+                            credito_id: 3,
+                            channel: scenario.channel,
+                            event_type: "payment_received",
+                            status: "cancelled",
+                            reason: "sending_disabled",
+                        },
+                    ],
+                },
+            });
+            expect(wrapper.text()).not.toMatch(
+                /responsable|entorno|técnic|sintétic|IANA|siguiente tarea/i,
+            );
+            expect(wrapper.html()).not.toContain(
+                "preparar-comunicaciones-vps.md",
+            );
+        }
     }
 });

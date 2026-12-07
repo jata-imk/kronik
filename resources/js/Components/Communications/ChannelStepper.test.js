@@ -192,11 +192,123 @@ describe("ChannelStepper", () => {
         const readonly = render({ canManage: false, canTest: false });
         expect(readonly.find(".k-canal-accion").exists()).toBe(false);
         expect(readonly.text()).toContain(
-            "Solo tienes permiso de consulta para este canal.",
+            "Solo tienes permiso de consulta para la configuración de este canal.",
         );
         expect(readonly.text()).not.toMatch(/responsable/i);
 
         const editing = render({ editing: true });
         expect(editing.find(".k-canal-accion").exists()).toBe(false);
+    });
+
+    it("permite activar Correo cuando falta servicio pero ya tiene remitente y aprobación, y omite CTA si ya está activo", async () => {
+        const emailWaitingService = makeState({
+            channel: "email",
+            label: "Correo",
+            configured: false,
+            approved: true,
+            team_enabled: false,
+            current_step: "connection",
+            headline: "Falta conectar el servicio de correo",
+        });
+
+        const canActivate = render({
+            state: emailWaitingService,
+            hasSender: true,
+            canEnable: true,
+        });
+        const activateBtn = canActivate.get(".k-canal-accion button");
+        expect(activateBtn.text()).toBe("Activar canal en este equipo");
+        await activateBtn.trigger("click");
+        expect(canActivate.emitted("toggle")).toHaveLength(1);
+
+        const alreadyEnabled = render({
+            state: { ...emailWaitingService, team_enabled: true },
+            hasSender: true,
+            canEnable: false,
+        });
+        expect(alreadyEnabled.find(".k-canal-accion").exists()).toBe(false);
+
+        const missingSender = render({
+            state: emailWaitingService,
+            hasSender: false,
+            canEnable: false,
+        });
+        expect(missingSender.get(".k-canal-accion button").text()).toBe(
+            "Configurar canal",
+        );
+    });
+
+    it("cubre pasos de aprobación, rechazo, activación sin registro, envíos sin comprobación y respaldo sin steps", () => {
+        const approvalStep = render({
+            state: makeState({
+                configured: true,
+                approved: false,
+                current_step: "approval",
+                steps: makeState().steps.map((step) =>
+                    step.key === "connection"
+                        ? { ...step, status: "completed", current: false }
+                        : step.key === "approval"
+                          ? {
+                                ...step,
+                                status: "blocked",
+                                current: true,
+                                detail: "Uso rechazado",
+                            }
+                          : step,
+                ),
+            }),
+        });
+        expect(approvalStep.get(".k-canal-accion button").text()).toBe(
+            "Configurar canal",
+        );
+
+        const teamWithoutRecord = render({
+            canEnable: false,
+            state: makeState({
+                configured: true,
+                approved: true,
+                team_enabled: false,
+                current_step: "team",
+            }),
+        });
+        expect(teamWithoutRecord.get(".k-canal-accion button").text()).toBe(
+            "Configurar canal",
+        );
+
+        const deliveryNoCheck = render({
+            canCheck: false,
+            state: makeState({
+                configured: true,
+                approved: true,
+                team_enabled: true,
+                current_step: "delivery",
+            }),
+        });
+        expect(deliveryNoCheck.find(".k-canal-accion").exists()).toBe(false);
+
+        const readyNoTest = render({
+            canTest: false,
+            state: makeState({
+                configured: true,
+                approved: true,
+                team_enabled: true,
+                environment_enabled: true,
+                ready: true,
+                current_step: "delivery",
+            }),
+        });
+        expect(readyNoTest.find(".k-canal-accion").exists()).toBe(false);
+
+        const fallback = render({
+            state: {
+                channel: "email",
+                label: "Correo",
+                configured: false,
+                approved: false,
+                team_enabled: false,
+                environment_enabled: false,
+            },
+        });
+        expect(fallback.findAll("li.k-canal-paso")).toHaveLength(4);
     });
 });

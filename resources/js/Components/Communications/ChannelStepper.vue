@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from "vue";
+import { isChannelReady, resolveChannelAction } from "./channelStepperAction";
 
 let sequence = 0;
 
@@ -10,6 +11,7 @@ const props = defineProps({
     canTest: Boolean,
     canEnable: Boolean,
     canCheck: Boolean,
+    hasSender: Boolean,
     processing: Boolean,
 });
 
@@ -101,11 +103,7 @@ const steps = computed(() =>
         : fallbackSteps.value,
 );
 
-const isReady = computed(() =>
-    typeof props.state.ready === "boolean"
-        ? props.state.ready
-        : steps.value.every((step) => step.status === "completed"),
-);
+const isReady = computed(() => isChannelReady(props.state, steps.value));
 
 const currentIndex = computed(() =>
     Math.max(
@@ -115,10 +113,6 @@ const currentIndex = computed(() =>
 );
 
 const currentStep = computed(() => steps.value[currentIndex.value] ?? null);
-
-const currentStepKey = computed(
-    () => props.state.current_step ?? currentStep.value?.key ?? "connection",
-);
 
 const headline = computed(() => {
     if (props.state.headline) return props.state.headline;
@@ -133,79 +127,19 @@ const summary = computed(() => {
     return (props.state.blockers ?? [])[0] || "";
 });
 
-const primaryAction = computed(() => {
-    if (props.editing) return null;
-    if (isReady.value) {
-        return props.canTest
-            ? {
-                  label: "Ir a Pruebas",
-                  icon: "pi pi-play",
-                  event: "test",
-                  severity: "secondary",
-                  outlined: true,
-                  loading: false,
-              }
-            : null;
-    }
-    if (currentStepKey.value === "connection") {
-        if (!props.canManage) return null;
-        if (props.state.channel === "sms" && props.state.approved) return null;
-        return {
-            label: "Configurar canal",
-            icon: "pi pi-sliders-h",
-            event: "edit",
-            severity: undefined,
-            outlined: false,
-            loading: false,
-        };
-    }
-    if (currentStepKey.value === "approval") {
-        return props.canManage
-            ? {
-                  label: "Configurar canal",
-                  icon: "pi pi-sliders-h",
-                  event: "edit",
-                  severity: undefined,
-                  outlined: false,
-                  loading: false,
-              }
-            : null;
-    }
-    if (currentStepKey.value === "team") {
-        if (!props.canManage) return null;
-        if (props.canEnable) {
-            return {
-                label: "Activar canal en este equipo",
-                icon: "pi pi-power-off",
-                event: "toggle",
-                severity: undefined,
-                outlined: false,
-                loading: props.processing,
-            };
-        }
-        return {
-            label: "Configurar canal",
-            icon: "pi pi-sliders-h",
-            event: "edit",
-            severity: undefined,
-            outlined: false,
-            loading: false,
-        };
-    }
-    if (currentStepKey.value === "delivery") {
-        return props.canTest && props.canCheck
-            ? {
-                  label: "Comprobar conexión",
-                  icon: "pi pi-link",
-                  event: "test",
-                  severity: "secondary",
-                  outlined: true,
-                  loading: false,
-              }
-            : null;
-    }
-    return null;
-});
+const primaryAction = computed(() =>
+    resolveChannelAction({
+        state: props.state,
+        editing: props.editing,
+        canManage: props.canManage,
+        canTest: props.canTest,
+        canEnable: props.canEnable,
+        canCheck: props.canCheck,
+        hasSender: props.hasSender,
+        processing: props.processing,
+        steps: steps.value,
+    }),
+);
 
 const summaryState = computed(() =>
     isReady.value ? "completed" : (currentStep.value?.status ?? "current"),
@@ -355,7 +289,8 @@ const runAction = () => {
                 v-if="!canManage && !editing"
                 class="text-xs text-surface-500 dark:text-surface-400"
             >
-                Solo tienes permiso de consulta para este canal.
+                Solo tienes permiso de consulta para la configuración de este
+                canal.
             </p>
         </nav>
     </div>

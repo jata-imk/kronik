@@ -115,10 +115,11 @@ const emailReady = computed(
                 Verifica que el servicio responda sin enviar mensajes a
                 clientes. No activa los avisos automáticos.
             </p>
-            <Message v-if="!canCheck" severity="info" :closable="false"
-                >Primero completa la configuración y la conexión de este canal
-                en la pestaña Canales.</Message
-            >
+            <Message v-if="!canCheck" severity="info" :closable="false">{{
+                selected === "sms"
+                    ? "Primero guarda el canal en la pestaña Canales y asegúrate de que el servicio SMS esté conectado."
+                    : "Primero completa la configuración y la conexión de este canal en la pestaña Canales."
+            }}</Message>
             <Button
                 v-if="canTest"
                 label="Comprobar conexión"

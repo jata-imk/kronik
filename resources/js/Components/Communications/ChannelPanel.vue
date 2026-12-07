@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import ChannelStepper from "./ChannelStepper.vue";
+import { resolveChannelAction } from "./channelStepperAction";
 
 const props = defineProps({
     channels: Array,
@@ -10,7 +11,6 @@ const props = defineProps({
     editing: Boolean,
     canManage: Boolean,
     canTest: Boolean,
-    smsConfiguration: Object,
 });
 defineEmits(["select", "edit", "cancel", "save", "toggle", "test"]);
 const current = computed(() =>
@@ -19,13 +19,16 @@ const current = computed(() =>
 const channelRecord = computed(() =>
     props.channels.find((item) => item.channel === props.selected),
 );
+const hasSender = computed(() => !!channelRecord.value?.sender);
 const canEnable = computed(
     () =>
         !!current.value &&
         !current.value.team_enabled &&
         !!current.value.approved &&
         !!channelRecord.value &&
-        (props.selected === "email" || !!current.value.configured),
+        (props.selected === "email"
+            ? hasSender.value
+            : !!current.value.configured),
 );
 const canCheck = computed(
     () =>
@@ -34,42 +37,24 @@ const canCheck = computed(
         (props.selected !== "sms" ||
             channelRecord.value?.provider === "labsmobile"),
 );
-const currentStepKey = computed(() => {
-    const state = current.value;
-    if (!state) return "connection";
-    if (state.current_step) return state.current_step;
-    if (!state.configured) return "connection";
-    if (!state.approved) return "approval";
-    if (!state.team_enabled) return "team";
-    return "delivery";
-});
-const isReady = computed(() => {
-    const state = current.value;
-    if (!state) return false;
-    if (typeof state.ready === "boolean") return state.ready;
-    return (
-        !!state.configured &&
-        !!state.approved &&
-        !!state.team_enabled &&
-        !!state.environment_enabled
-    );
-});
-const stepperOffersEdit = computed(
-    () =>
-        !props.editing &&
-        props.canManage &&
-        !isReady.value &&
-        ((currentStepKey.value === "connection" &&
-            !(props.selected === "sms" && current.value?.approved)) ||
-            currentStepKey.value === "approval" ||
-            (currentStepKey.value === "team" && !canEnable.value)),
+const primaryAction = computed(() =>
+    resolveChannelAction({
+        state: current.value,
+        editing: props.editing,
+        canManage: props.canManage,
+        canTest: props.canTest,
+        canEnable: canEnable.value,
+        canCheck: canCheck.value,
+        hasSender: hasSender.value,
+        processing: props.form.processing,
+    }),
 );
-const stepperOffersTest = computed(
-    () =>
-        !props.editing &&
-        props.canTest &&
-        (isReady.value ||
-            (currentStepKey.value === "delivery" && canCheck.value)),
+const stepperOffersEdit = computed(() => primaryAction.value?.event === "edit");
+const stepperOffersTest = computed(() => primaryAction.value?.event === "test");
+const panelErrors = computed(() =>
+    Object.entries(props.form.errors ?? {})
+        .filter(([key]) => key !== "team_id")
+        .map(([, value]) => value),
 );
 const approvalOptions = [
     { label: "Pendiente de revisión", value: "unverified" },
@@ -155,16 +140,17 @@ const date = (value) =>
                     :canTest="canTest"
                     :canEnable="canEnable"
                     :canCheck="canCheck"
+                    :hasSender="hasSender"
                     :processing="form.processing"
                     @edit="$emit('edit')"
                     @toggle="$emit('toggle')"
                     @test="$emit('test')"
                 />
                 <Message
-                    v-if="!editing && Object.keys(form.errors).length"
+                    v-if="!editing && panelErrors.length"
                     severity="error"
                     :closable="false"
-                    >{{ Object.values(form.errors).join(" ") }}</Message
+                    >{{ panelErrors.join(" ") }}</Message
                 >
                 <Fieldset
                     :legend="
@@ -251,7 +237,8 @@ const date = (value) =>
                                         !!form.errors.eligibility_reference
                                     "
                                     placeholder="Folio o referencia interna"
-                                /><small class="text-surface-500"
+                                /><small
+                                    class="text-surface-500 dark:text-surface-400"
                                     >Registra la referencia de la autorización
                                     para este uso.</small
                                 >
@@ -332,7 +319,9 @@ const date = (value) =>
                         :loading="form.processing"
                         @click="$emit('toggle')"
                     />
-                    <p class="max-w-xl text-xs text-surface-500">
+                    <p
+                        class="max-w-xl text-xs text-surface-500 dark:text-surface-400"
+                    >
                         Desactivar el canal detiene los avisos pendientes sin
                         borrar la configuración.
                     </p>
