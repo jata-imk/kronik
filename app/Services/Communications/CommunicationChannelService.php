@@ -18,17 +18,18 @@ final class CommunicationChannelService
         $teamId = $actor->current_team_id;
         $this->validateSender($data['channel'], $data['sender'] ?? null);
         if ($data['channel'] === 'email' && ($data['secret'] ?? null) !== null) {
-            throw ValidationException::withMessages(['secret' => 'Configura las credenciales SMTP en el entorno, no en este formulario.']);
+            throw ValidationException::withMessages(['secret' => 'La conexión del servicio de correo no se modifica desde este formulario.']);
         }
+
         return DB::transaction(function () use ($data, $teamId, $actor) {
             $key = ['team_id' => $teamId, 'channel' => $data['channel']];
             $item = CommunicationChannel::where($key)->lockForUpdate()->first() ?? new CommunicationChannel($key);
             $enabled = $data['enabled'] ?? $item->enabled ?? false;
             if ($enabled && $data['eligibility'] !== 'approved') {
-                throw ValidationException::withMessages(['enabled' => 'Confirma la elegibilidad del proveedor antes de activar el canal.']);
+                throw ValidationException::withMessages(['enabled' => 'Aprueba el uso del canal antes de activarlo.']);
             }
             if ($data['channel'] === 'sms' && $item->exists && ($item->provider !== 'labsmobile' || $item->getRawOriginal('secret') !== null)) {
-                throw ValidationException::withMessages(['channel' => 'Retira primero la configuración SMS anterior con la limpieza de datos de prueba.']);
+                throw ValidationException::withMessages(['channel' => 'Hay una configuración SMS anterior que debe retirarse antes de continuar.']);
             }
             $previousSender = $item->sender;
             $item->provider = match ($data['channel']) {
@@ -48,7 +49,7 @@ final class CommunicationChannelService
                 }
                 if ($data['channel'] === 'whatsapp' && (! preg_match('/\Av\d+\.\d+\z/', $json['api_version'])
                     || ! ctype_digit((string) $json['waba_id']) || ! ctype_digit((string) $json['phone_number_id']))) {
-                    throw ValidationException::withMessages(['secret' => 'La versión Graph y los identificadores de Meta deben ser válidos.']);
+                    throw ValidationException::withMessages(['secret' => 'Los datos de conexión de WhatsApp no tienen un formato válido.']);
                 }
                 $item->secret = $data['secret'];
                 $item->checked_at = null;
@@ -76,10 +77,10 @@ final class CommunicationChannelService
                 ->where('channel', $channel)->lockForUpdate()->firstOrFail();
             if ($enabled) {
                 if ($item->eligibility !== 'approved' || ! filled($item->eligibility_reference)) {
-                    throw ValidationException::withMessages(['enabled' => 'Confirma la elegibilidad del proveedor antes de activar el canal.']);
+                    throw ValidationException::withMessages(['enabled' => 'Aprueba el uso del canal antes de activarlo.']);
                 }
                 if ($channel === 'sms' && ($item->provider !== 'labsmobile' || $item->getRawOriginal('secret') !== null)) {
-                    throw ValidationException::withMessages(['channel' => 'Retira primero la configuración SMS anterior con la limpieza de datos de prueba.']);
+                    throw ValidationException::withMessages(['channel' => 'Hay una configuración SMS anterior que debe retirarse antes de continuar.']);
                 }
                 $this->validateSender($channel, $item->sender);
                 $this->validateActivation($item);
@@ -110,7 +111,7 @@ final class CommunicationChannelService
             $this->validateMetaSender($item);
         }
         if ($item->channel === 'sms' && ! app(LabsMobileConfiguration::class)->configured()) {
-            throw ValidationException::withMessages(['channel' => 'Completa la configuración SMS del entorno antes de habilitar el canal.']);
+            throw ValidationException::withMessages(['channel' => 'Completa la conexión y el remitente del servicio SMS antes de activar el canal.']);
         }
     }
 
@@ -118,7 +119,7 @@ final class CommunicationChannelService
     {
         if (! $item->metaSenderMatchesCredentials()) {
             throw ValidationException::withMessages([
-                'sender' => 'El remitente de WhatsApp debe coincidir con el teléfono de las credenciales guardadas.',
+                'sender' => 'El número remitente de WhatsApp debe coincidir con la cuenta conectada.',
             ]);
         }
     }

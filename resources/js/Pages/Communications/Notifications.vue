@@ -1,14 +1,14 @@
 <script setup>
-import CommunicationsLayout from "@/Layouts/CommunicationsLayout.vue";
-import { useConfirm } from "primevue/useconfirm";
-import { Link, router, usePage } from "@inertiajs/vue3";
-import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
-import { confirmFormDiscard } from "@/Utils/unsavedChanges";
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import DocumentEditor from "@/Components/Documents/DocumentEditor.vue";
-import TemplateVariablesPanel from "@/Components/Templates/TemplateVariablesPanel.vue";
-import TemplatePreview from "@/Components/Templates/TemplatePreview.vue";
 import PlainTextTemplateEditor from "@/Components/Templates/PlainTextTemplateEditor.vue";
+import TemplatePreview from "@/Components/Templates/TemplatePreview.vue";
+import TemplateVariablesPanel from "@/Components/Templates/TemplateVariablesPanel.vue";
+import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
+import CommunicationsLayout from "@/Layouts/CommunicationsLayout.vue";
+import { confirmFormDiscard } from "@/Utils/unsavedChanges";
+import { Link, router, usePage } from "@inertiajs/vue3";
+import { useConfirm } from "primevue/useconfirm";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 
 const props = defineProps({
     dataContext: Object,
@@ -678,8 +678,8 @@ const stateLabel = (state) =>
                                     optionValue="value"
                                     @update:modelValue="changeFormat"
                                 /><small
-                                    >Cambiar el formato limpia el cuerpo para
-                                    redactarlo explícitamente.</small
+                                    >Cambiar el formato limpia el contenido para
+                                    redactarlo desde cero.</small
                                 >
                             </div>
                             <label
@@ -751,13 +751,16 @@ const stateLabel = (state) =>
                     </form>
                 </section>
                 <p v-else class="p-4">
-                    Selecciona una plantilla o crea un borrador con el permiso
-                    correspondiente.
+                    {{
+                        permissions.create
+                            ? "Selecciona una plantilla o crea una nueva."
+                            : "Selecciona una plantilla para consultarla."
+                    }}
                 </p>
             </div>
         </div>
         <div v-else role="status">
-            <p>Actualizando las plantillas del contexto autorizado…</p>
+            <p>Actualizando las plantillas…</p>
             <Skeleton height="12rem" />
         </div>
     </CommunicationsLayout>

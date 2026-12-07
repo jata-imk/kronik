@@ -1,14 +1,14 @@
 <script setup>
-import CommunicationsLayout from "@/Layouts/CommunicationsLayout.vue";
 import ChannelPanel from "@/Components/Communications/ChannelPanel.vue";
-import RulePanel from "@/Components/Communications/RulePanel.vue";
 import ConsentPanel from "@/Components/Communications/ConsentPanel.vue";
 import HistoryPanel from "@/Components/Communications/HistoryPanel.vue";
+import RulePanel from "@/Components/Communications/RulePanel.vue";
 import TestPanel from "@/Components/Communications/TestPanel.vue";
-import { useConfirm } from "primevue/useconfirm";
-import { router, useForm, usePage } from "@inertiajs/vue3";
 import { useGuardedForm } from "@/Composables/useGuardedForm";
+import CommunicationsLayout from "@/Layouts/CommunicationsLayout.vue";
 import { confirmFormDiscard } from "@/Utils/unsavedChanges";
+import { router, useForm, usePage } from "@inertiajs/vue3";
+import { useConfirm } from "primevue/useconfirm";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 
 const props = defineProps({
@@ -184,16 +184,20 @@ function loadRule() {
         subject: item
             ? (item.subject ?? "")
             : selectedEvent.value === "payment_received"
-                ? "Pago recibido"
-                : "Recordatorio de vencimiento",
+              ? "Pago recibido"
+              : "Recordatorio de vencimiento",
         body: item
             ? (item.body ?? "")
             : selectedEvent.value === "payment_received"
-                ? "Hola {nombre}, registramos tu pago."
-                : "Hola {nombre}, tu próximo vencimiento es el {fecha_vencimiento}.",
+              ? "Hola {nombre}, registramos tu pago."
+              : "Hola {nombre}, tu próximo vencimiento es el {fecha_vencimiento}.",
         external_template_name: item?.external_template_name || "",
-        external_template_locale: item ? (item.external_template_locale ?? "") : "es_MX",
-        external_template_status: item ? item.external_template_status ?? null : "draft",
+        external_template_locale: item
+            ? (item.external_template_locale ?? "")
+            : "es_MX",
+        external_template_status: item
+            ? (item.external_template_status ?? null)
+            : "draft",
     };
     ruleForm.defaults(defaults);
     ruleForm.reset();
@@ -360,11 +364,11 @@ function toggleChannel() {
     const identity = scope() + selectedChannel.value;
     const enabled = !selectedChannelState.value.team_enabled;
     confirm.require({
-        header: enabled ? "Habilitar canal" : "Desactivar canal",
+        header: enabled ? "Activar canal" : "Desactivar canal",
         message: enabled
-            ? "Se habilitará para este equipo. Las reglas y los permisos del entorno conservan su estado."
-            : "Los envíos pendientes se detendrán antes de salir. ¿Desactivar este canal?",
-        acceptLabel: enabled ? "Habilitar canal" : "Desactivar canal",
+            ? "Se activará para este equipo. Las reglas y la configuración general conservan su estado."
+            : "Los avisos pendientes se detendrán antes de salir. ¿Desactivar este canal?",
+        acceptLabel: enabled ? "Activar canal" : "Desactivar canal",
         rejectLabel: "Cancelar",
         accept: () => {
             if (
@@ -446,13 +450,15 @@ function saveRule() {
     )
         return;
     const originalScope = scope();
-    ruleForm.transform((data) => data).put(route("comunicaciones.rules.update"), {
-        preserveScroll: true,
-        onSuccess: () => {
-            if (originalScope === scope() && props.canManage) loadRule();
-        },
-        onError: focusErrors,
-    });
+    ruleForm
+        .transform((data) => data)
+        .put(route("comunicaciones.rules.update"), {
+            preserveScroll: true,
+            onSuccess: () => {
+                if (originalScope === scope() && props.canManage) loadRule();
+            },
+            onError: focusErrors,
+        });
 }
 function toggleRule() {
     if (
@@ -468,7 +474,7 @@ function toggleRule() {
     confirm.require({
         header: enabled ? "Activar regla" : "Desactivar regla",
         message: enabled
-            ? "La regla participará en los avisos cuando el canal, los consentimientos y el entorno lo permitan."
+            ? "La regla preparará avisos cuando el canal esté listo, los envíos estén activos y el cliente haya dado su autorización."
             : "La regla dejará de preparar avisos. Los intentos ya realizados conservan su historial.",
         acceptLabel: enabled ? "Activar regla" : "Desactivar regla",
         rejectLabel: "Cancelar",
@@ -507,7 +513,8 @@ function createConsent() {
     consentCreating.value = true;
 }
 function cancelConsent() {
-    if (!consentForm.processing && confirmFormDiscard(consentForm)) resetConsent();
+    if (!consentForm.processing && confirmFormDiscard(consentForm))
+        resetConsent();
 }
 function resetConsent(client = null) {
     consentForm.defaults(consentDefaults(client));
@@ -536,17 +543,14 @@ function saveConsent() {
         ...data,
         cliente_id: client.id,
     }));
-    consentForm.post(
-        route("comunicaciones.consents.store", clientId),
-        {
-            preserveScroll: true,
-            onSuccess: () => {
-                if (originalScope !== scope() || !props.canManage) return;
-                resetConsent();
-            },
-            onError: focusErrors,
+    consentForm.post(route("comunicaciones.consents.store", clientId), {
+        preserveScroll: true,
+        onSuccess: () => {
+            if (originalScope !== scope() || !props.canManage) return;
+            resetConsent();
         },
-    );
+        onError: focusErrors,
+    });
 }
 function revokeConsent(item) {
     if (
@@ -605,7 +609,7 @@ function sendTest() {
     confirm.require({
         header: "Enviar prueba de correo",
         message:
-            "Se enviará un correo técnico al destinatario autorizado, sin datos de clientes. No activa automatizaciones.",
+            "Se enviará un correo de prueba al destinatario autorizado, sin datos de clientes. No activa los avisos automáticos.",
         acceptLabel: "Enviar prueba",
         rejectLabel: "Cancelar",
         accept: () => {
@@ -663,9 +667,9 @@ function clearConsentFilter() {
         >{{ page.props.errors.team_id }}</Message>
         <div v-if="contextReady" class="space-y-5">
             <Message v-if="!sendingEnabled" severity="info" :closable="false"
-                >Los envíos externos están desactivados en este entorno. Puedes
-                preparar la configuración; habilitar envíos corresponde al
-                responsable técnico.</Message
+                >Los envíos a clientes están desactivados por ahora. Puedes
+                preparar canales, reglas y autorizaciones sin enviar mensajes
+                reales.</Message
             >
             <Message
                 v-if="notice"
@@ -682,7 +686,6 @@ function clearConsentFilter() {
                 :editing="channelEditing"
                 :canManage="canManage"
                 :canTest="canTest"
-                :smsConfiguration="smsConfiguration"
                 @select="selectChannel"
                 @edit="editChannel"
                 @cancel="cancelChannel"
@@ -747,7 +750,7 @@ function clearConsentFilter() {
             />
         </div>
         <div v-else class="space-y-4" role="status">
-            <p>Actualizando el contexto de Comunicaciones…</p>
+            <p>Actualizando la información de Comunicaciones…</p>
             <Skeleton height="12rem" />
         </div>
     </CommunicationsLayout>

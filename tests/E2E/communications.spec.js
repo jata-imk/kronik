@@ -102,7 +102,7 @@ test("el historial usa calendario en español y conserva la fecha civil al filtr
 
 test("el operador prepara canales y reglas sin activar tráfico externo", async ({
     page,
-}) => {
+}, testInfo) => {
     const assertConsole = await failOnConsoleErrors(page);
     await login(page);
     const key = "regla-correo-" + Date.now();
@@ -112,22 +112,45 @@ test("el operador prepara canales y reglas sin activar tráfico externo", async 
         page.getByRole("heading", { name: "Comunicaciones", exact: true }),
     ).toBeVisible();
     await expect(
-        page.getByText(/Los envíos externos están desactivados/),
+        page.getByText(/Los envíos a clientes están desactivados/),
     ).toBeVisible();
     await page
-        .getByRole("button", { name: /SMS Preparación pendiente/ })
+        .getByRole("button", { name: /SMS Conexión pendiente/ })
         .click();
     await expect(
         page.getByRole("heading", { name: "SMS", exact: true }),
     ).toBeVisible();
     await expect(
-        page.getByText("El canal está desactivado para este equipo."),
+        page.getByRole("list", { name: "Pasos de preparación para SMS" }),
     ).toBeVisible();
+    await expect(
+        page.getByText(/Desactivado en este equipo/),
+    ).toBeVisible();
+    await expect(
+        page.getByText("Todavía no puede enviar avisos"),
+    ).toHaveCount(0);
+    await page.screenshot({
+        path: testInfo.outputPath("canales-sms-desktop-light.png"),
+        fullPage: true,
+    });
+    await page.evaluate(() =>
+        document.documentElement.classList.add("app-dark"),
+    );
+    await page.screenshot({
+        path: testInfo.outputPath("canales-sms-desktop-dark.png"),
+        fullPage: true,
+    });
+    await page.evaluate(() =>
+        document.documentElement.classList.remove("app-dark"),
+    );
     await page
         .getByRole("button", { name: "Configurar canal", exact: true })
         .click();
     await expect(page.getByTestId("sms-environment")).toContainText(
-        "responsable técnico",
+        "fuera de esta pantalla",
+    );
+    await expect(page.getByTestId("sms-environment")).not.toContainText(
+        /responsable|entorno/i,
     );
     await expect(page.locator("textarea")).toHaveCount(0);
     await selectPrime(page, "Aprobación de uso", "En preparación para pruebas");
@@ -141,7 +164,9 @@ test("el operador prepara canales y reglas sin activar tráfico externo", async 
         page.getByRole("button", { name: "Guardar canal", exact: true }),
     ).toHaveCount(0);
     await expect(
-        page.getByText("El canal está desactivado para este equipo."),
+        page
+            .getByRole("list", { name: "Pasos de preparación para SMS" })
+            .getByText(/En preparación para pruebas/),
     ).toBeVisible();
     await page.getByRole("tab", { name: "Reglas", exact: true }).click();
     await expect(
@@ -180,7 +205,7 @@ test("el operador prepara canales y reglas sin activar tráfico externo", async 
     await page.getByRole("tab", { name: "Historial", exact: true }).click();
     await expect(
         page
-            .getByText("Aún no hay envíos en este contexto.")
+            .getByText("Aún no hay avisos registrados en esta sucursal.")
             .filter({ visible: true }),
     ).toBeVisible();
     assertConsole();
@@ -231,10 +256,10 @@ test("las seis pestañas caben en móvil claro y oscuro y Pruebas no ofrece envi
             page.getByText("Todavía no disponible", { exact: true }),
         ).toBeVisible();
         await expect(
-            page.getByRole("button", { name: /Enviar prueba/ }),
+            page.getByRole("button", { name: /Enviar prueba|Enviar correo de prueba/ }),
         ).toHaveCount(0);
         await expect(
-            page.getByRole("button", { name: "Comprobar conexión técnica" }),
+            page.getByRole("button", { name: "Comprobar conexión", exact: true }),
         ).toBeDisabled();
         const path = testInfo.outputPath(
             `pruebas-mobile-${dark ? "dark" : "light"}.png`,
@@ -245,10 +270,14 @@ test("las seis pestañas caben en móvil claro y oscuro y Pruebas no ofrece envi
             contentType: "image/png",
         });
 
-        await page.setViewportSize({ width: 320, height: 800 });
+        await page.getByRole("button", { name: "Anterior" }).click();
         await page
             .getByRole("tab", { name: "Consentimientos", exact: true })
             .click();
+        await expect(
+            page.getByRole("tab", { name: "Consentimientos", exact: true }),
+        ).toHaveAttribute("aria-selected", "true");
+        await page.setViewportSize({ width: 320, height: 800 });
         await page
             .getByRole("button", { name: "Registrar consentimiento" })
             .click();
@@ -279,6 +308,44 @@ test("las seis pestañas caben en móvil claro y oscuro y Pruebas no ofrece envi
         });
         await page.getByRole("button", { name: "Cancelar", exact: true }).click();
         await page.setViewportSize({ width: 390, height: 844 });
+    }
+    assertConsole();
+});
+
+test("el stepper de canales se despliega en móvil claro y oscuro sin desbordamiento", async ({
+    page,
+}, testInfo) => {
+    const assertConsole = await failOnConsoleErrors(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page);
+    await page.goto("/comunicaciones");
+    await page.getByRole("button", { name: /SMS Conexión pendiente/ }).click();
+    const toggleSteps = page.getByRole("button", { name: /Ver los 4 pasos/ });
+    await expect(toggleSteps).toBeVisible();
+    await toggleSteps.click();
+    await expect(
+        page.getByRole("list", { name: "Pasos de preparación para SMS" }),
+    ).toBeVisible();
+    for (const dark of [false, true]) {
+        await page.evaluate(
+            (value) =>
+                document.documentElement.classList.toggle("app-dark", value),
+            dark,
+        );
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    () => document.documentElement.scrollWidth <= innerWidth,
+                ),
+            )
+            .toBe(true);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({
+            path: testInfo.outputPath(
+                `canales-sms-mobile-${dark ? "dark" : "light"}.png`,
+            ),
+            fullPage: true,
+        });
     }
     assertConsole();
 });

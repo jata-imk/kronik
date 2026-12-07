@@ -1,19 +1,19 @@
-import { mount } from "@vue/test-utils";
 import { router } from "@inertiajs/vue3";
-import { reactive } from "vue";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { mount } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { reactive } from "vue";
 window.matchMedia = () => ({
     matches: false,
     addEventListener() {},
     removeEventListener() {},
 });
-import Index from "./Index.vue";
-import AutoComplete from "primevue/autocomplete";
 import {
     forgetUnsavedChanges,
     hasUnsavedChanges,
 } from "@/Utils/unsavedChanges";
+import AutoComplete from "primevue/autocomplete";
+import Index from "./Index.vue";
 
 const state = vi.hoisted(() => ({
     sent: vi.fn(),
@@ -108,8 +108,10 @@ function render(changes = {}) {
                         : channel === "sms"
                           ? "SMS"
                           : "WhatsApp",
-                status: "Preparación pendiente",
-                blockers: ["El entorno no permite envíos externos."],
+                status: "Conexión pendiente",
+                blockers: [
+                    "Los envíos a clientes están desactivados en el sistema.",
+                ],
                 severity: "secondary",
                 team_enabled: false,
             })),
@@ -246,7 +248,9 @@ it("descartar un consentimiento borra evidencia y errores al registrar otro clie
     await wrapper.vm.$nextTick();
     expect(wrapper.get("#consent-client").element.value).toBe("Cliente B");
     expect(wrapper.get("#consent-evidence").element.value).toBe("");
-    expect(wrapper.get("#consent-source").element.value).toBe("documento firmado");
+    expect(wrapper.get("#consent-source").element.value).toBe(
+        "documento firmado",
+    );
     expect(wrapper.vm.consentForm.errors).toEqual({});
 });
 
@@ -279,20 +283,25 @@ it("guardar una regla acepta una zona IANA escrita y deja su estado al servidor"
     }
     wrapper.vm.saveRule();
     expect(state.sent.mock.lastCall[0]).toBe("comunicaciones.rules.update");
-    expect(state.sent.mock.lastCall[1]).toHaveProperty("timezone", "America/Ojinaga");
+    expect(state.sent.mock.lastCall[1]).toHaveProperty(
+        "timezone",
+        "America/Ojinaga",
+    );
     expect(state.sent.mock.lastCall[1]).not.toHaveProperty("enabled");
 });
 
 it("consulta una regla Meta histórica con el estado original ausente", () => {
     const wrapper = render({
         activeTab: "rules",
-        rules: [{
-            id: 12,
-            event_type: "payment_received",
-            channel: "whatsapp",
-            external_template_status: null,
-            external_template_locale: null,
-        }],
+        rules: [
+            {
+                id: 12,
+                event_type: "payment_received",
+                channel: "whatsapp",
+                external_template_status: null,
+                external_template_locale: null,
+            },
+        ],
     });
     wrapper.vm.selectRule("channel", "whatsapp");
     expect(wrapper.vm.ruleForm.external_template_status).toBeNull();
@@ -304,6 +313,7 @@ it("SMS guarda solo decisiones operativas y no se habilita al guardar", async ()
     const wrapper = render();
     wrapper.vm.selectChannel("sms");
     wrapper.vm.editChannel();
+    await wrapper.vm.$nextTick();
     wrapper.vm.saveChannel();
     expect(state.sent).toHaveBeenCalledWith(
         "comunicaciones.channels.update",
@@ -315,7 +325,10 @@ it("SMS guarda solo decisiones operativas y no se habilita al guardar", async ()
         expect.any(Object),
     );
     expect(wrapper.find("textarea").exists()).toBe(false);
-    expect(wrapper.text()).toContain("responsable técnico");
+    expect(wrapper.text()).toContain(
+        "La conexión y el remitente de SMS se configuran fuera de esta pantalla.",
+    );
+    expect(wrapper.text()).not.toMatch(/responsable|entorno|técnic/i);
 });
 
 it("consulta no ejecuta configuración, consentimiento ni prueba mediante Enter o manejadores", async () => {
@@ -497,12 +510,15 @@ it("el botón y la confirmación usan el estado actualizado en una recarga parci
         channels: [{ channel: "sms", enabled: true }],
         channelStates: [status],
     });
-    await wrapper.setProps({ channelStates: [{ ...status, team_enabled: false }] });
-    const button = wrapper.findAll("button")
-        .find((item) => item.text() === "Habilitar canal para este equipo");
+    await wrapper.setProps({
+        channelStates: [{ ...status, team_enabled: false }],
+    });
+    const button = wrapper
+        .findAll("button")
+        .find((item) => item.text() === "Activar canal en este equipo");
     await button.trigger("click");
     const configuration = state.require.mock.lastCall[0];
-    expect(configuration.header).toBe("Habilitar canal");
+    expect(configuration.header).toBe("Activar canal");
     configuration.accept();
     expect(state.sent).toHaveBeenCalledWith(
         "comunicaciones.channels.enabled",
@@ -512,7 +528,10 @@ it("el botón y la confirmación usan el estado actualizado en una recarga parci
 });
 
 it("muestra el rechazo por equipo desactualizado aunque el equipo actual no tenga reglas", () => {
-    state.pageErrors = { team_id: "Cambió el equipo activo. Recarga la página antes de cambiar el estado." };
+    state.pageErrors = {
+        team_id:
+            "Cambió el equipo activo. Recarga la página antes de cambiar el estado.",
+    };
     const wrapper = render({ activeTab: "rules", rules: [] });
     expect(wrapper.text()).toContain(state.pageErrors.team_id);
 });
@@ -522,8 +541,8 @@ it("oculta datos y bloquea manejadores si una recarga trae contexto distinto sin
     await wrapper.setProps({
         contextoOperativo: { team_id: 2, sucursal_id: 1 },
     });
-    expect(wrapper.text()).toContain("Actualizando el contexto");
-    expect(wrapper.text()).not.toContain("Preparación pendiente");
+    expect(wrapper.text()).toContain("Actualizando la información");
+    expect(wrapper.text()).not.toContain("Conexión pendiente");
     wrapper.vm.editChannel();
     wrapper.vm.saveChannel();
     wrapper.vm.checkConnection();
@@ -584,19 +603,28 @@ it("usa el destinatario autorizado al actualizar permisos y descarta una confirm
         activeTab: "tests",
         canTest: false,
         sendingEnabled: true,
-        channels: [{ channel: "email", enabled: true, eligibility: "approved" }],
+        channels: [
+            { channel: "email", enabled: true, eligibility: "approved" },
+        ],
         channelStates: [{ channel: "email", configured: true, blockers: [] }],
     });
     expect(wrapper.find("#test-recipient").exists()).toBe(false);
-    await wrapper.setProps({ canTest: true, testRecipient: "primero@example.test" });
-    expect(wrapper.get("#test-recipient").element.value).toBe("primero@example.test");
+    await wrapper.setProps({
+        canTest: true,
+        testRecipient: "primero@example.test",
+    });
+    expect(wrapper.get("#test-recipient").element.value).toBe(
+        "primero@example.test",
+    );
     wrapper.vm.sendTest();
     const oldConfirmation = state.require.mock.lastCall[0];
 
     await wrapper.setProps({ testRecipient: "vigente@example.test" });
     oldConfirmation.accept();
     expect(state.sent).not.toHaveBeenCalled();
-    expect(wrapper.get("#test-recipient").element.value).toBe("vigente@example.test");
+    expect(wrapper.get("#test-recipient").element.value).toBe(
+        "vigente@example.test",
+    );
     wrapper.vm.sendTest();
     state.require.mock.lastCall[0].accept();
     expect(state.sent).toHaveBeenCalledWith(
@@ -610,7 +638,13 @@ it("muestra lista móvil de reglas configuradas y oculta limpiar plantilla en so
     const wrapper = render({
         activeTab: "rules",
         notificationTemplates: [
-            { id: 5, name: "Aviso pago", channel: "email", event_type: "payment_received", active_version: { number: 1 } },
+            {
+                id: 5,
+                name: "Aviso pago",
+                channel: "email",
+                event_type: "payment_received",
+                active_version: { number: 1 },
+            },
         ],
         rules: [
             {
@@ -630,10 +664,148 @@ it("muestra lista móvil de reglas configuradas y oculta limpiar plantilla en so
     expect(mobileList.text()).toContain("Pago recibido");
     expect(mobileList.text()).toContain("Aviso pago");
     expect(mobileList.text()).toContain("Horario 09:00–20:00");
-    expect(wrapper.find('[aria-label="Plantilla compartida"] ~ [data-pc-section="clearicon"]').exists()).toBe(false);
-    const select = wrapper.findAllComponents({ name: "Select" }).find((c) => c.props("inputId") === "rule-template");
+    expect(
+        wrapper
+            .find(
+                '[aria-label="Plantilla compartida"] ~ [data-pc-section="clearicon"]',
+            )
+            .exists(),
+    ).toBe(false);
+    const select = wrapper
+        .findAllComponents({ name: "Select" })
+        .find((c) => c.props("inputId") === "rule-template");
     expect(select?.props("showClear")).toBe(false);
     wrapper.vm.editRule();
     await wrapper.vm.$nextTick();
     expect(select?.props("showClear")).toBe(true);
+});
+
+it("Correo con remitente y aprobación puede activarse aunque falte el servicio, y si ya está activo ofrece editar y desactivar sin duplicar team_id", async () => {
+    const emailState = {
+        channel: "email",
+        label: "Correo",
+        configured: false,
+        approved: true,
+        team_enabled: false,
+        environment_enabled: false,
+        ready: false,
+        current_step: "connection",
+        status: "Conexión pendiente",
+        headline: "Falta conectar el servicio de correo",
+        summary: "Falta conectar el servicio de correo.",
+        blockers: ["Falta conectar el servicio de correo."],
+    };
+    const wrapper = render({
+        filters: { channel: "email" },
+        channels: [
+            {
+                id: 2,
+                channel: "email",
+                provider: "smtp",
+                sender: "avisos@example.test",
+                eligibility: "approved",
+                eligibility_reference: "ACTA-1",
+                enabled: false,
+            },
+        ],
+        channelStates: [emailState],
+    });
+    const activateButton = wrapper
+        .findAll("button")
+        .find((item) => item.text() === "Activar canal en este equipo");
+    expect(activateButton).toBeDefined();
+    await activateButton.trigger("click");
+    state.require.mock.lastCall[0].accept();
+    expect(state.sent).toHaveBeenCalledWith(
+        "comunicaciones.channels.enabled",
+        { team_id: 1, channel: "email", enabled: true },
+        expect.any(Object),
+    );
+
+    await wrapper.setProps({
+        channels: [
+            {
+                id: 2,
+                channel: "email",
+                provider: "smtp",
+                sender: "avisos@example.test",
+                eligibility: "approved",
+                eligibility_reference: "ACTA-1",
+                enabled: true,
+            },
+        ],
+        channelStates: [{ ...emailState, team_enabled: true }],
+    });
+    expect(wrapper.find(".k-canal-accion").exists()).toBe(false);
+    expect(wrapper.text()).toContain("Editar configuración");
+    expect(wrapper.text()).toContain("Desactivar canal");
+
+    const teamError =
+        "Cambió el equipo activo. Recarga la página antes de cambiar el estado.";
+    wrapper.vm.channelForm.errors.team_id = teamError;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).not.toContain(teamError);
+
+    state.pageErrors = { team_id: teamError };
+    const withPageError = render({
+        filters: { channel: "email" },
+        channels: [
+            {
+                id: 2,
+                channel: "email",
+                provider: "smtp",
+                sender: "avisos@example.test",
+                eligibility: "approved",
+                eligibility_reference: "ACTA-1",
+                enabled: true,
+            },
+        ],
+        channelStates: [{ ...emailState, team_enabled: true }],
+    });
+    withPageError.vm.channelForm.errors.team_id = teamError;
+    await withPageError.vm.$nextTick();
+    expect(withPageError.text().split(teamError).length - 1).toBe(1);
+});
+
+it("ninguna pestaña operativa muestra menciones de roles, jerga de entorno ni el enlace a GitHub", () => {
+    const scenarios = [
+        { canManage: false, canTest: false, channel: "sms" },
+        { canManage: true, canTest: true, channel: "email" },
+        { canManage: true, canTest: true, channel: "whatsapp" },
+    ];
+    for (const scenario of scenarios) {
+        for (const activeTab of [
+            "channels",
+            "rules",
+            "consents",
+            "history",
+            "tests",
+        ]) {
+            const wrapper = render({
+                activeTab,
+                canManage: scenario.canManage,
+                canTest: scenario.canTest,
+                filters: { channel: scenario.channel },
+                deliveries: {
+                    data: [
+                        {
+                            id: 1,
+                            cliente_id: 2,
+                            credito_id: 3,
+                            channel: scenario.channel,
+                            event_type: "payment_received",
+                            status: "cancelled",
+                            reason: "sending_disabled",
+                        },
+                    ],
+                },
+            });
+            expect(wrapper.text()).not.toMatch(
+                /responsable|entorno|técnic|sintétic|IANA|siguiente tarea/i,
+            );
+            expect(wrapper.html()).not.toContain(
+                "preparar-comunicaciones-vps.md",
+            );
+        }
+    }
 });

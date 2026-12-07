@@ -143,7 +143,7 @@ test("la navegación conjunta permite conservar o descartar un borrador de notif
     await page.getByRole("tab", { name: "Canales", exact: true }).click();
     await expect(page).toHaveURL(/\/comunicaciones\?tab=channels$/);
     await expect(
-        page.getByText(/Los envíos externos están desactivados/),
+        page.getByText(/Los envíos a clientes están desactivados/),
     ).toBeVisible();
     assertConsole();
 });

@@ -97,8 +97,8 @@ onBeforeUnmount(clear);
             </p>
         </template>
         <p v-else-if="!loading && !error" class="text-sm">
-            Actualiza la previsualización para consultar el contenido con datos
-            sintéticos.
+            Actualiza la previsualización para ver el contenido con datos de
+            ejemplo.
         </p>
     </section>
 </template>

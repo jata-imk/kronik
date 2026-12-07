@@ -44,7 +44,7 @@ const emailReady = computed(
                 Comprueba antes de usar
             </h2>
             <p class="mt-1 text-sm text-surface-500 dark:text-surface-400">
-                Elegir una prueba no activa canales ni automatizaciones.
+                Realizar una prueba no activa canales ni avisos automáticos.
             </p>
         </div>
         <div class="grid max-w-sm gap-2">
@@ -60,15 +60,15 @@ const emailReady = computed(
             />
         </div>
         <Message v-if="!canTest" severity="info" :closable="false"
-            >Puedes consultar las pruebas disponibles. Solicita al responsable
-            del equipo permiso para ejecutarlas.</Message
+            >Puedes consultar las pruebas disponibles, pero no tienes permiso
+            para ejecutarlas en este equipo.</Message
         >
         <template v-if="selected === 'email'">
-            <h3 class="font-semibold">Prueba técnica de correo</h3>
+            <h3 class="font-semibold">Correo de prueba</h3>
             <p class="text-sm">
-                Envía un mensaje sin datos de clientes al destinatario
-                autorizado. La aceptación por el servidor no confirma la llegada
-                al buzón.
+                Envía un mensaje de prueba sin datos de clientes al destinatario
+                autorizado. Que el servicio acepte el correo no confirma que
+                haya llegado a la bandeja de entrada.
             </p>
             <form
                 v-if="canTest"
@@ -84,15 +84,14 @@ const emailReady = computed(
                         :invalid="!!form.errors.recipient"
                         readonly
                     /><small
-                        >El responsable técnico define este destinatario para el
-                        entorno.</small
+                        >Este destinatario autorizado se define en la
+                        configuración general del sistema.</small
                     >
                 </div>
                 <Message v-if="!emailReady" severity="warn" :closable="false"
-                    >La prueba requiere preparar el correo, aprobar y habilitar
-                    el canal, definir el destinatario y permitir envíos en el
-                    entorno. Puedes revisar estos requisitos en
-                    Canales.</Message
+                    >Para enviar esta prueba es necesario completar los pasos
+                    del canal de correo en Canales y contar con un destinatario
+                    de prueba autorizado.</Message
                 >
                 <Message
                     v-if="Object.keys(form.errors).length"
@@ -102,7 +101,7 @@ const emailReady = computed(
                 >
                 <Button
                     type="submit"
-                    label="Enviar prueba técnica de correo"
+                    label="Enviar correo de prueba"
                     :disabled="!emailReady"
                     :loading="form.processing"
                 />
@@ -113,17 +112,17 @@ const emailReady = computed(
                 Comprobar conexión {{ selected === "sms" ? "SMS" : "WhatsApp" }}
             </h3>
             <p class="text-sm">
-                Consulta al proveedor sin enviar mensajes. Esta comprobación
-                conserva su función actual y no requiere abrir los envíos
-                automáticos.
+                Verifica que el servicio responda sin enviar mensajes a
+                clientes. No activa los avisos automáticos.
             </p>
-            <Message v-if="!canCheck" severity="info" :closable="false"
-                >Primero guarda la configuración del canal y solicita al
-                responsable técnico que complete la conexión.</Message
-            >
+            <Message v-if="!canCheck" severity="info" :closable="false">{{
+                selected === "sms"
+                    ? "Primero guarda el canal en la pestaña Canales y asegúrate de que el servicio SMS esté conectado."
+                    : "Primero completa la configuración y la conexión de este canal en la pestaña Canales."
+            }}</Message>
             <Button
                 v-if="canTest"
-                label="Comprobar conexión técnica"
+                label="Comprobar conexión"
                 icon="pi pi-link"
                 :disabled="!canCheck"
                 :loading="checkForm.processing"
@@ -136,8 +135,8 @@ const emailReady = computed(
                 >{{ Object.values(checkForm.errors).join(" ") }}</Message
             >
             <p class="text-xs text-surface-500">
-                Una consulta correcta no confirma permiso de uso, capacidad de
-                envío ni recepción por un destinatario.
+                Una conexión exitosa no confirma que el canal esté aprobado ni
+                garantiza que los mensajes lleguen al destinatario.
             </p>
             <div
                 v-if="selected === 'sms'"
@@ -146,9 +145,8 @@ const emailReady = computed(
                 <h3 class="font-semibold">Envío de prueba SMS</h3>
                 <Tag value="Todavía no disponible" severity="secondary" />
                 <p class="text-sm">
-                    Las pruebas SMS simuladas y reales desde la interfaz
-                    pertenecen a la siguiente tarea. Aquí todavía no se envían
-                    SMS ni se confirma su recepción.
+                    El envío de mensajes SMS de prueba aún no está disponible.
+                    Por ahora solo puedes comprobar la conexión del servicio.
                 </p>
             </div>
         </template>

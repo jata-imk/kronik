@@ -35,8 +35,10 @@ test('backend rechaza secretos y remitente SMS en español y no los conserva en 
     $response = $this->actingAs($admin)->from('/comunicaciones')->put(route('comunicaciones.channels.update'),
         ['channel' => 'sms', 'sender' => 'BAD-SENDER', 'secret' => 'DO-NOT-FLASH', 'token' => 'DO-NOT-FLASH-TOKEN',
             'enabled' => false, 'eligibility' => 'testing']);
-    $response->assertSessionHasErrors(['sender' => 'El remitente SMS se configura en el entorno.',
-        'secret' => 'Las credenciales SMS se configuran en el entorno.']);
+    $response->assertSessionHasErrors([
+        'sender' => 'El remitente SMS no se modifica desde este formulario.',
+        'secret' => 'La conexión SMS no se modifica desde este formulario.',
+    ]);
     expect(session()->get('_old_input'))->not->toHaveKeys(['secret', 'token']);
     $this->assertDatabaseCount('communication_channels', 0);
     Http::assertNothingSent();

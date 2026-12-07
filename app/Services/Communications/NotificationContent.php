@@ -70,6 +70,6 @@ final class NotificationContent
         $rendered = $this->render($this->content($channel, $data), ['nombre' => 'María', 'fecha_vencimiento' => '30/11/2026']);
 
         return [...$rendered, 'measurement' => $channel === 'sms' ? app(SmsText::class)->measure($rendered['body'], true) : null,
-            'notice' => 'Previsualización estimada con datos sintéticos. No genera envíos ni documentos.'];
+            'notice' => 'Vista previa estimada con datos de ejemplo. No genera envíos ni documentos.'];
     }
 }
