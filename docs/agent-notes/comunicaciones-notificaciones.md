@@ -1,5 +1,60 @@
 # Comunicaciones y notificaciones
 
+## Despliegue QA y acuerdos de siguientes entregas — 07/12/2026
+
+José confirmó el despliegue correcto en la VPS QA
+(`~/htdocs/kronik.josetejero.com`). Estado previo compartido por el usuario:
+rama `feat/comunicaciones-notificaciones` limpia en `b4de52a`, PHP 8.4.27 y
+Node v22.23.1. El corte preparado en `origin/feat/comunicaciones-notificaciones`
+fue `e24f56e` (incluye PR #118 merge `1b45b54` / código `a6e6bf0`, PR #117,
+PR #116 y sincronización de `main` `48eabfd`, sin migraciones ni variables
+`.env` nuevas). José confirmó que todas las migraciones figuran aplicadas y que
+el despliegue terminó correctamente. Evidencia reportada por el usuario sin
+acceso directo a la VPS ni transcripción posterior de `git rev-parse HEAD`,
+`route:list` o `/up`: no se infiere el SHA instalado ni se acreditan todavía
+validación funcional completa, worker/scheduler activos ni envíos externos.
+
+El checkout local de esta PC se sincronizó por fast-forward:
+`feat/comunicaciones-notificaciones` en `e24f56e` y `main` en `48eabfd` (cuatro
+índices/temas locales previos quedaron respaldados en el stash
+`respaldo-docs-locales-2026-12-07`).
+
+### Observaciones de QA y orden acordado (base `feat/comunicaciones-notificaciones`)
+
+Tras revisar la pantalla desplegada de **Canales → SMS**, José acordó ejecutar
+las siguientes entregas en este orden, una tarea por sesión iniciando en modo
+plan y con una PR por tarea conforme a
+[flujo-tareas-pruebas-pr.md](../reference/flujo-tareas-pruebas-pr.md):
+
+1. **Pulido UX de Comunicaciones (cierre de QA de la experiencia unificada):**
+   - Reescribir textos para que sean cero técnicos y eliminar menciones a roles
+     («responsable técnico», «responsable del equipo») y jerga como «entorno» o
+     «remitente en el entorno».
+   - Eliminar la duplicidad entre la cuadrícula 2×2 y la caja amarilla de
+     bloqueos, sustituyéndolas por un **Stepper** (horizontal en escritorio,
+     vertical en móvil, siguiendo el patrón de `SolicitudRecorrido.vue`) que
+     muestre la etapa exacta de preparación del canal y una sola acción clara
+     para el paso actual.
+2. **Tarea 2 — [Pruebas SMS simuladas y reales desde la interfaz](https://app.notion.com/p/42c61db7db7f81939c5cf58279e2c435):**
+   - Permitir pruebas SMS simuladas y reales hacia teléfonos autorizados en QA
+     mediante un modo de prueba simple y aislado (sin activar reglas
+     automáticas ni abrir tráfico general), con confirmación explícita, límite
+     de intentos, auditoría y distinción entre aceptación de LabsMobile y
+     confirmación manual de recepción. I2 externo autenticado sigue aparte.
+3. **[Estandarización de entornos con `APP_ENV` y retiro de banderas QA redundantes](https://app.notion.com/p/42f61db7db7f81589efdda6d3b1c85bb)** (entrega transversal con ADR):
+   - Analizar el `.env` real de la VPS QA, definir `APP_ENV` como fuente de
+     verdad para diferenciar `local`/`qa`/`production`, retirar banderas
+     `*_QA_*` redundantes (Originación, SIC, Comunicaciones) y verificar todos
+     los flujos afectados.
+
+Notion sincronizado el 07/12/2026: actualizadas la iniciativa
+[Comunicaciones](https://app.notion.com/p/3fe61db7db7f81e4af50c4f0f3ab7e41),
+la [Tarea 1](https://app.notion.com/p/42c61db7db7f815c8184cdbad0c3bba6)
+(`Doing`) y la [Tarea 2](https://app.notion.com/p/42c61db7db7f81939c5cf58279e2c435)
+(`To Do`), y creada la [Tarea 3 de `APP_ENV`](https://app.notion.com/p/42f61db7db7f81589efdda6d3b1c85bb)
+(`To Do`). Listo para iniciar el Paso 1 en una nueva sesión en modo plan
+(`/plan`) a partir de `feat/comunicaciones-notificaciones`.
+
 ## Continuación de la PR #118 — 04/12/2026
 
 Se incorporó la base funcional `de0d822` al head `b5e88b2` mediante el merge
