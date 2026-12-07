@@ -152,6 +152,7 @@ const selectedSmsRecipientKey = ref(
     props.smsTest?.authorized_recipients?.[0]?.key || "",
 );
 const currentSmsTestResult = computed(() =>
+    props.canTest &&
     props.smsTestResult &&
     props.smsTestResult.team_id === props.contextoOperativo.team_id
         ? props.smsTestResult
@@ -459,6 +460,7 @@ function checkConnection() {
         !contextReady.value ||
         !props.canTest ||
         checkForm.processing ||
+        smsTestForm.processing ||
         selectedChannel.value === "email" ||
         !selectedChannelData.value?.has_secret ||
         (selectedChannel.value === "sms" &&
@@ -690,7 +692,7 @@ function runSmsTest(mode) {
             .transform(() => ({
                 team_id: teamId,
                 mode: "simulated",
-                recipient_key: recipientKey,
+                recipient_key: null,
             }))
             .post(route("comunicaciones.test.sms"), {
                 preserveScroll: true,

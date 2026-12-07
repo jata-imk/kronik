@@ -51,6 +51,9 @@ final class LabsMobileConfiguration
         }
 
         $appKey = (string) config('app.key');
+        if ($appKey === '') {
+            return [];
+        }
         $seen = [];
         $recipients = [];
 
@@ -94,6 +97,17 @@ final class LabsMobileConfiguration
         }
 
         return null;
+    }
+
+    public function isAuthorizedTestRecipient(string $e164): bool
+    {
+        foreach ($this->authorizedTestRecipients() as $recipient) {
+            if (hash_equals($recipient['e164'], $e164)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Only presence indicators may leave the server. */

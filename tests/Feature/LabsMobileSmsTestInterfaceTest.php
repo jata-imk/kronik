@@ -483,3 +483,83 @@ test('un fallo de auditoría en simulación revierte sin reportar éxito ni desc
             ->and(Activity::where('event', 'communication.sms_test_executed')->count())->toBe(0);
     }
 });
+
+test('sendTest exige lista blanca en transporte y un APP_KEY vacío falla cerrado', function () {
+    config([
+        'comunicaciones.sms_test.enabled' => true,
+        'comunicaciones.sms_test.recipients' => '+525512345678',
+    ]);
+
+    expect(app(LabsMobileSmsTransport::class)->sendTest(
+        '+525599999999',
+        SmsTestService::TEST_MESSAGE,
+        str_repeat('c', 20),
+    )['status'])->toBe('failed');
+
+    config(['app.key' => '']);
+    expect(app(LabsMobileConfiguration::class)->authorizedTestRecipients())->toBe([]);
+
+    Http::assertNothingSent();
+});
+
+test('un almacén de caché sin LockProvider falla cerrado para real y simulación sin HTTP', function () {
+    $admin = actingAsSuperAdmin();
+    createSmsChannelFor($admin);
+    config([
+        'comunicaciones.sms_test.enabled' => true,
+        'comunicaciones.sms_test.recipients' => '+525512345678',
+        'comunicaciones.sms.rate_cache_store' => 'null',
+        'cache.stores.null' => ['driver' => 'null'],
+    ]);
+    $key = app(LabsMobileConfiguration::class)->authorizedTestRecipients()[0]['key'];
+
+    $state = app(SmsTestService::class)->stateForTeam($admin->current_team_id, true);
+    expect($state['can_send_real'])->toBeFalse()
+        ->and($state['real_blockers'])->toContain('El control compartido de intentos de prueba SMS no está disponible en este momento.');
+
+    $this->actingAs($admin)->post(route('comunicaciones.test.sms'), [
+        'team_id' => $admin->current_team_id,
+        'mode' => 'real',
+        'recipient_key' => $key,
+    ])->assertSessionHasErrors('mode');
+
+    $this->post(route('comunicaciones.test.sms'), [
+        'team_id' => $admin->current_team_id,
+        'mode' => 'simulated',
+    ])->assertSessionHasErrors('mode');
+
+    Http::assertNothingSent();
+    expect(Activity::where('event', 'communication.sms_test_executed')->where('properties->result', 'rate_limited')->count())->toBe(2);
+});
+
+test('smsTestResult no se expone sin permiso send test comunicaciones ni a otro equipo', function () {
+    $admin = actingAsSuperAdmin();
+    $reader = User::factory()->create([
+        'current_team_id' => $admin->current_team_id,
+        'current_sucursal_id' => $admin->current_sucursal_id,
+    ]);
+    grantTeamPermissions($reader, $admin->currentTeam, ['read comunicaciones']);
+
+    $flash = [
+        'mode' => 'real',
+        'status' => 'accepted',
+        'correlation_id' => str_repeat('a', 20),
+        'recipient_mask' => '•••• 5678',
+        'recipient_last4' => '5678',
+        'segments' => 1,
+        'tested_at' => now()->toIso8601String(),
+        'team_id' => $admin->current_team_id,
+    ];
+
+    $this->actingAs($reader)
+        ->withSession(['communication_sms_test_result' => $flash])
+        ->get(route('comunicaciones.index', ['tab' => 'tests']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('smsTestResult', null));
+
+    $this->actingAs($admin)
+        ->withSession(['communication_sms_test_result' => [...$flash, 'team_id' => $admin->current_team_id + 1]])
+        ->get(route('comunicaciones.index', ['tab' => 'tests']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('smsTestResult', null));
+});

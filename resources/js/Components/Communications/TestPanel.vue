@@ -242,6 +242,13 @@ const smsResultMeta = computed(() => {
                 <div
                     v-if="smsResultMeta"
                     data-testid="sms-test-result"
+                    :role="
+                        smsResultMeta.severity === 'danger' ||
+                        smsResultMeta.severity === 'warn'
+                            ? 'alert'
+                            : 'status'
+                    "
+                    aria-live="polite"
                     class="space-y-2 rounded-lg border border-surface-200 p-4 dark:border-surface-700"
                 >
                     <div class="flex flex-wrap items-center gap-2">

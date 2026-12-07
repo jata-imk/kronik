@@ -40,6 +40,7 @@ final class LabsMobileSmsTransport implements ChannelTransport
         $measure = $this->text->measure($body);
         if (! $this->configuration->testModeEnabled() || ! $this->configuration->configured()
             || ! preg_match('/\A\+[1-9][0-9]{7,14}\z/', $recipient)
+            || ! $this->configuration->isAuthorizedTestRecipient($recipient)
             || ! preg_match('/\A[a-f0-9]{20}\z/', $correlationId)
             || $measure['segments'] < 1 || $measure['segments'] > 2) {
             return $failed;

@@ -192,6 +192,12 @@ describe("TestPanel (SMS)", () => {
             });
 
             const card = wrapper.get('[data-testid="sms-test-result"]');
+            expect(card.attributes("role")).toBe(
+                status === "failed" || status === "uncertain"
+                    ? "alert"
+                    : "status",
+            );
+            expect(card.attributes("aria-live")).toBe("polite");
             expect(card.text()).toContain(expectedTag);
             expect(card.text()).toContain(expectedText);
             expect(card.text()).toContain("0123456789abcdef0123");

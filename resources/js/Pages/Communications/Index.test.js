@@ -644,10 +644,35 @@ it("Pruebas SMS separa conexión, simulación sin costo y envío real con confir
         {
             team_id: 1,
             mode: "simulated",
-            recipient_key: "1111111111111111",
+            recipient_key: null,
         },
         expect.any(Object),
     );
+
+    // Una recarga parcial que retira canTest oculta el resultado previo y bloquea checkConnection si smsTestForm procesa.
+    await wrapper.setProps({
+        smsTestResult: {
+            mode: "real",
+            status: "accepted",
+            correlation_id: "0123456789abcdef0123",
+            recipient_mask: "•••• 5678",
+            recipient_last4: "5678",
+            segments: 1,
+            team_id: 1,
+        },
+    });
+    expect(wrapper.find('[data-testid="sms-test-result"]').exists()).toBe(true);
+    await wrapper.setProps({ canTest: false });
+    expect(wrapper.find('[data-testid="sms-test-result"]').exists()).toBe(
+        false,
+    );
+    await wrapper.setProps({ canTest: true });
+
+    state.sent.mockClear();
+    wrapper.vm.smsTestForm.processing = true;
+    wrapper.vm.checkConnection();
+    expect(state.sent).not.toHaveBeenCalled();
+    wrapper.vm.smsTestForm.processing = false;
 
     // Validación sobre el mismo listado conserva errores tras recarga parcial de smsTest.
     wrapper.vm.smsTestForm.errors.mode =

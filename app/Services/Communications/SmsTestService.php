@@ -6,6 +6,8 @@ use App\Enums\ActivityEvent;
 use App\Models\CommunicationChannel;
 use App\Models\User;
 use App\Services\ActivityLogService;
+use Illuminate\Cache\NullStore;
+use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -175,37 +177,54 @@ final class SmsTestService
         $max = $this->maxAttempts('simulated');
         $windowSeconds = $this->windowMinutes() * 60;
         $correlationId = bin2hex(random_bytes(10));
+        $auditFailed = false;
 
-        $result = $cache->lock($key.':lock', 15)->get(function () use ($cache, $key, $max, $windowSeconds, $actor, $channel, $correlationId) {
-            $now = now()->timestamp;
-            $timestamps = $this->pruneTimestamps($cache->get($key, []), $now - $windowSeconds);
-            if (count($timestamps) >= $max) {
-                return ['outcome' => 'quota_exceeded', 'retry_after' => $this->retryAfterMinutes($timestamps, $now, $windowSeconds)];
-            }
+        try {
+            $result = $cache->lock($key.':lock', 15)->get(function () use ($cache, $key, $max, $windowSeconds, $actor, $channel, $correlationId, &$auditFailed) {
+                $now = now()->timestamp;
+                $timestamps = $this->pruneTimestamps($cache->get($key, []), $now - $windowSeconds);
+                if (count($timestamps) >= $max) {
+                    return ['outcome' => 'quota_exceeded', 'retry_after' => $this->retryAfterMinutes($timestamps, $now, $windowSeconds)];
+                }
 
-            DB::transaction(function () use ($actor, $channel, $correlationId): void {
-                $this->activity->log(
-                    ActivityEvent::CommunicationSmsTestExecuted,
-                    'Prueba SMS simulada ejecutada',
-                    $channel,
-                    [
-                        'state' => 'simulated',
-                        'provider' => 'labsmobile',
-                        'result' => 'simulated',
-                        'related' => ['type' => 'sms_test', 'id' => $correlationId],
-                    ],
-                    causer: $actor,
-                    teamId: $channel->team_id,
-                    sucursalId: $actor->current_sucursal_id,
-                    inheritActorContext: false,
-                );
+                try {
+                    DB::transaction(function () use ($actor, $channel, $correlationId): void {
+                        $this->activity->log(
+                            ActivityEvent::CommunicationSmsTestExecuted,
+                            'Prueba SMS simulada ejecutada',
+                            $channel,
+                            [
+                                'state' => 'simulated',
+                                'provider' => 'labsmobile',
+                                'result' => 'simulated',
+                                'related' => ['type' => 'sms_test', 'id' => $correlationId],
+                            ],
+                            causer: $actor,
+                            teamId: $channel->team_id,
+                            sucursalId: $actor->current_sucursal_id,
+                            inheritActorContext: false,
+                        );
+                    });
+                } catch (Throwable $exception) {
+                    $auditFailed = true;
+                    throw $exception;
+                }
+
+                $timestamps[] = $now;
+                $cache->put($key, $timestamps, $windowSeconds + 60);
+
+                return ['outcome' => 'simulated'];
             });
+        } catch (Throwable $exception) {
+            if ($auditFailed) {
+                throw $exception;
+            }
+            $this->auditRateLimited($actor, $channel, 'simulated');
 
-            $timestamps[] = $now;
-            $cache->put($key, $timestamps, $windowSeconds + 60);
-
-            return ['outcome' => 'simulated'];
-        });
+            throw ValidationException::withMessages([
+                'mode' => 'El control de intentos de prueba SMS no está disponible en este momento.',
+            ]);
+        }
 
         if (! is_array($result)) {
             $this->auditRateLimited($actor, $channel, 'simulated');
@@ -294,7 +313,14 @@ final class SmsTestService
         $max = $this->maxAttempts('real');
         $windowSeconds = $this->windowMinutes() * 60;
         $precheck = $this->inspectUsage($channel->team_id, 'real');
-        if ($precheck['available'] && $precheck['used'] >= $max) {
+        if (! $precheck['available']) {
+            $this->auditRateLimited($actor, $channel, 'real');
+
+            throw ValidationException::withMessages([
+                'mode' => 'El control compartido de intentos de prueba SMS no está disponible en este momento.',
+            ]);
+        }
+        if ($precheck['used'] >= $max) {
             $this->auditRateLimited($actor, $channel, 'real');
 
             throw ValidationException::withMessages([
@@ -443,7 +469,10 @@ final class SmsTestService
         }
 
         try {
-            return Cache::store($store);
+            $repository = Cache::store($store);
+            $driver = $repository->getStore();
+
+            return $driver instanceof LockProvider && ! $driver instanceof NullStore ? $repository : null;
         } catch (Throwable) {
             return null;
         }

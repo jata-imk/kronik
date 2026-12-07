@@ -107,7 +107,14 @@ class CommunicationController extends Controller
             'sendingEnabled' => config('comunicaciones.send_enabled') === true,
             'testRecipient' => Inertia::always(fn () => $request->user()->can('send test comunicaciones') ? config('comunicaciones.test_recipient') : null),
             'smsTest' => Inertia::always(fn () => app(SmsTestService::class)->stateForTeam($teamId, $request->user()->can('send test comunicaciones'))),
-            'smsTestResult' => fn () => $request->session()->get('communication_sms_test_result'),
+            'smsTestResult' => function () use ($request, $teamId) {
+                if (! $request->user()->can('send test comunicaciones')) {
+                    return null;
+                }
+                $result = $request->session()->get('communication_sms_test_result');
+
+                return is_array($result) && ($result['team_id'] ?? null) === $teamId ? $result : null;
+            },
         ]);
     }
 
