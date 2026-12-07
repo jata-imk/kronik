@@ -135,6 +135,25 @@ function render(changes = {}) {
                 sender: true,
                 sending_enabled: false,
             },
+            smsTest: {
+                message:
+                    "Kronik: mensaje de prueba SMS. No contiene datos de clientes.",
+                segments: 1,
+                max_segments: 2,
+                real_mode_enabled: false,
+                can_simulate: true,
+                simulate_blockers: [],
+                can_send_real: false,
+                real_blockers: [
+                    "Las pruebas reales de SMS están desactivadas en el sistema.",
+                ],
+                channel_setup_required: false,
+                real_max_attempts: 5,
+                real_attempts_used: 0,
+                real_attempts_remaining: 5,
+                window_minutes: 60,
+                authorized_recipients: [],
+            },
             canManage: true,
             canTest: true,
             sendingEnabled: false,
@@ -338,6 +357,8 @@ it("consulta no ejecuta configuración, consentimiento ni prueba mediante Enter 
     wrapper.vm.checkConnection();
     wrapper.vm.saveConsent();
     wrapper.vm.sendTest();
+    wrapper.vm.runSmsTest("simulated");
+    wrapper.vm.runSmsTest("real");
     wrapper.vm.revokeConsent({ id: 4 });
     wrapper.vm.toggleChannel();
     expect(state.sent).not.toHaveBeenCalled();
@@ -578,22 +599,92 @@ it("conserva filtros numéricos explícitos como números", () => {
     );
 });
 
-it("Pruebas no ofrece envío SMS y mantiene separada la comprobación sin mensajes", async () => {
-    const wrapper = render({ activeTab: "tests", filters: { channel: "sms" } });
-    expect(wrapper.text()).toContain("Todavía no disponible");
+it("Pruebas SMS separa conexión, simulación sin costo y envío real con confirmación explícita y descarte tardío", async () => {
+    const smsTestReady = {
+        message:
+            "Kronik: mensaje de prueba SMS. No contiene datos de clientes.",
+        segments: 1,
+        max_segments: 2,
+        real_mode_enabled: true,
+        can_simulate: true,
+        simulate_blockers: [],
+        can_send_real: true,
+        real_blockers: [],
+        channel_setup_required: false,
+        real_max_attempts: 5,
+        real_attempts_used: 0,
+        real_attempts_remaining: 5,
+        window_minutes: 60,
+        authorized_recipients: [
+            { key: "1111111111111111", label: "•••• 5678", last4: "5678" },
+        ],
+    };
+    const wrapper = render({
+        activeTab: "tests",
+        filters: { channel: "sms" },
+        smsTest: smsTestReady,
+    });
     expect(wrapper.text()).toContain("sin enviar mensajes");
-    expect(
-        wrapper
-            .findAll("button")
-            .map((item) => item.text())
-            .join(" "),
-    ).not.toContain("Enviar prueba");
+    expect(wrapper.text()).toContain("Simular envío");
+    expect(wrapper.text()).toContain("Enviar SMS a mi teléfono de prueba");
+
     wrapper.vm.sendTest();
     expect(state.require).not.toHaveBeenCalled();
+
     wrapper.vm.checkConnection();
     expect(state.sent).toHaveBeenCalledWith(
         "comunicaciones.connection.check",
         { channel: "sms" },
+        expect.any(Object),
+    );
+
+    wrapper.vm.runSmsTest("simulated");
+    expect(state.sent).toHaveBeenLastCalledWith(
+        "comunicaciones.test.sms",
+        {
+            team_id: 1,
+            mode: "simulated",
+            recipient_key: "1111111111111111",
+        },
+        expect.any(Object),
+    );
+
+    // Validación sobre el mismo listado conserva errores tras recarga parcial de smsTest.
+    wrapper.vm.smsTestForm.errors.mode =
+        "Se alcanzó el límite de intentos reales.";
+    await wrapper.setProps({ smsTest: { ...smsTestReady } });
+    expect(wrapper.text()).toContain(
+        "Se alcanzó el límite de intentos reales.",
+    );
+
+    // Envío real exige confirmación explícita y descarta si cambia la lista autorizada.
+    state.sent.mockClear();
+    wrapper.vm.runSmsTest("real");
+    expect(state.sent).not.toHaveBeenCalled();
+    const staleConfirm = state.require.mock.lastCall[0];
+    expect(staleConfirm.message).toContain("5678");
+    expect(staleConfirm.message).toContain("consumir saldo");
+
+    await wrapper.setProps({
+        smsTest: {
+            ...smsTestReady,
+            authorized_recipients: [
+                { key: "2222222222222222", label: "•••• 4321", last4: "4321" },
+            ],
+        },
+    });
+    staleConfirm.accept();
+    expect(state.sent).not.toHaveBeenCalled();
+
+    wrapper.vm.runSmsTest("real");
+    state.require.mock.lastCall[0].accept();
+    expect(state.sent).toHaveBeenCalledWith(
+        "comunicaciones.test.sms",
+        {
+            team_id: 1,
+            mode: "real",
+            recipient_key: "2222222222222222",
+        },
         expect.any(Object),
     );
 });
@@ -770,6 +861,7 @@ it("Correo con remitente y aprobación puede activarse aunque falte el servicio,
 it("ninguna pestaña operativa muestra menciones de roles, jerga de entorno ni el enlace a GitHub", () => {
     const scenarios = [
         { canManage: false, canTest: false, channel: "sms" },
+        { canManage: true, canTest: true, channel: "sms" },
         { canManage: true, canTest: true, channel: "email" },
         { canManage: true, canTest: true, channel: "whatsapp" },
     ];
@@ -801,7 +893,7 @@ it("ninguna pestaña operativa muestra menciones de roles, jerga de entorno ni e
                 },
             });
             expect(wrapper.text()).not.toMatch(
-                /responsable|entorno|técnic|sintétic|IANA|siguiente tarea/i,
+                /responsable|entorno|técnic|sintétic|IANA|siguiente tarea|APP_ENV|webhook|HTTP|E\.164|whitelist/i,
             );
             expect(wrapper.html()).not.toContain(
                 "preparar-comunicaciones-vps.md",

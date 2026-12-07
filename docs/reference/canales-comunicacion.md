@@ -69,9 +69,33 @@ confirmaciones anteriores, incluso al volver al contexto inicial.
 Pruebas conserva el envío técnico de correo y las consultas de conexión SMS/Meta.
 Un resultado de correo incierto aparece como advertencia. La confirmación
 positiva corresponde a la aceptación por el transporte.
-El envío de prueba SMS desde la interfaz sigue **no disponible**, pendiente de
-su tarea propia. El rediseño no abre barreras ni modifica transportes. Meta
-conserva su formulario técnico existente en una sección avanzada y sus secretos
+Para SMS, la pestaña Pruebas añade un **modo de prueba aislado**
+(`POST /comunicaciones/prueba-sms`, ver
+[ADR 0056](../explanation/adr-0056-modo-prueba-sms-aislado.md)) completamente
+separado de las barreras automáticas (`COMMUNICATIONS_SEND_ENABLED` y
+`COMMUNICATIONS_SMS_SEND_ENABLED`), del programador y de las reglas:
+
+- **Simular envío (`mode=simulated`):** valida permisos, canal SMS sin
+  configuración heredada y medición de segmentos (`SmsText`) sin realizar
+  llamadas HTTP a LabsMobile ni consumir saldo; funciona con las barreras
+  cerradas.
+- **Envío real de prueba (`mode=real`):** requiere `send test comunicaciones`,
+  `COMMUNICATIONS_SMS_TEST_ENABLED=true`, lista blanca E.164 en
+  `COMMUNICATIONS_SMS_TEST_RECIPIENTS`, credenciales y remitente LabsMobile
+  válidos y canal SMS del equipo en `testing` o `approved` (sin exigir activarlo
+  ni crear clientes, créditos o consentimientos). La interfaz recibe solo claves
+  opacas HMAC y etiquetas enmascaradas (`•••• 5678`), solicita confirmación
+  explícita con advertencia de posible consumo de saldo, aplica un límite de
+  intentos por equipo (`COMMUNICATIONS_SMS_TEST_MAX_ATTEMPTS` /
+  `COMMUNICATIONS_SMS_TEST_WINDOW_MINUTES`) y comparte la exclusión de cuenta de
+  `LabsMobileRequestLimiter`.
+- **Resultados y auditoría:** distingue `simulated`, `accepted` (aceptado por
+  LabsMobile, indicando revisar el teléfono para confirmar la llegada), `failed`
+  y `uncertain` (sin reintento automático). Registra
+  `communication.sms_test_executed` sin teléfonos, contenido ni secretos. No
+  incorpora recepción externa autenticada I2 ni abre tráfico automático.
+
+Meta conserva su formulario técnico existente en una sección avanzada y sus secretos
 cifrados por equipo; no se añaden formularios de secretos ni Integraciones.
 
 ### Búsqueda de clientes para consentimiento

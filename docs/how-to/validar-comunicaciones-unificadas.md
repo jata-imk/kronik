@@ -28,10 +28,13 @@ No ejecutar conexiones a proveedores ni envíos reales para completarlo.
    gestionar clientes, busca uno por nombre en la sucursal actual. Escribe solo
    una referencia sintética del comprobante; no pegues documentos ni datos
    reservados. El contacto cambiado debe indicar que requiere nueva autorización.
-6. En **Pruebas**, distingue **Correo de prueba** de **Comprobar conexión**
-   SMS/WhatsApp. SMS debe mostrar **Todavía no disponible** para el envío de
-   prueba, sin textos internos ni menciones a roles. Con las barreras cerradas no
-   debe parecer que se puede enviar correo.
+6. En **Pruebas**, distingue **Correo de prueba**, **Comprobar conexión**
+   SMS/WhatsApp y **Prueba de envío SMS** (**Simular envío** sin costo frente a
+   **Enviar SMS a mi teléfono de prueba**). Con las barreras y el modo de prueba
+   SMS cerrados, **Simular envío** funciona sin salir al proveedor y el envío
+   real debe permanecer deshabilitado explicando con claridad qué falta, sin
+   textos internos ni menciones a roles. Con las barreras cerradas no debe
+   parecer que se puede enviar correo.
 7. En **Historial**, filtra por canal y fecha. Un listado vacío debe explicarlo.
    Cuando haya registros sintéticos, distingue aceptación del proveedor, entrega
    y lectura. Abre la versión exacta enlazada, sin sustituirla por la versión actual.

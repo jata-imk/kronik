@@ -27,6 +27,7 @@ La rama incluye la bandeja contextual, eventos de pago/vencimiento y orquestaci�
 - [Evaluación de editor, variables y categoría de notificaciones](../explanation/editor-plantillas-notificaciones.md).
 - [Investigación de LabsMobile: API, estados, OMV y caducidad](../explanation/integracion-sms-labsmobile.md).
 - [ADR 0050: elección de LabsMobile para SMS](../explanation/adr-0050-proveedor-sms-labsmobile.md).
+- [ADR 0056: modo de prueba SMS aislado desde la interfaz](../explanation/adr-0056-modo-prueba-sms-aislado.md).
 - [Comparación inicial de proveedores SMS para México](../explanation/evaluacion-proveedores-sms-mexico.md).
 - [Set de pruebas y revisión manual](../how-to/probar-comunicaciones.md).
 - [Preparar la VPS: variables, SMTP existente y activación controlada](../how-to/preparar-comunicaciones-vps.md).

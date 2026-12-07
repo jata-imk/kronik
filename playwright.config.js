@@ -41,6 +41,8 @@ const e2eEnvironment = {
     MAIL_MAILER: "array",
         COMMUNICATIONS_SEND_ENABLED: "false",
         COMMUNICATIONS_SMS_SEND_ENABLED: "false",
+        COMMUNICATIONS_SMS_TEST_ENABLED: "false",
+        COMMUNICATIONS_SMS_TEST_RECIPIENTS: "",
         LABSMOBILE_USERNAME: "",
         LABSMOBILE_TOKEN: "",
         LABSMOBILE_SENDER: "",

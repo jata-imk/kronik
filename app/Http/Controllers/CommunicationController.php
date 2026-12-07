@@ -6,6 +6,7 @@ use App\Enums\ActivityEvent;
 use App\Http\Requests\Communications\ConfigureChannelRequest;
 use App\Http\Requests\Communications\ConfigureRuleRequest;
 use App\Http\Requests\Communications\GrantConsentRequest;
+use App\Http\Requests\Communications\SendSmsTestRequest;
 use App\Mail\CommunicationMail;
 use App\Models\Cliente;
 use App\Models\CommunicationChannel;
@@ -19,6 +20,7 @@ use App\Services\Communications\EmailTransport;
 use App\Services\Communications\LabsMobileConfiguration;
 use App\Services\Communications\LabsMobileSmsTransport;
 use App\Services\Communications\MetaWhatsAppTransport;
+use App\Services\Communications\SmsTestService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -104,6 +106,8 @@ class CommunicationController extends Controller
             'canTest' => Inertia::always(fn () => $request->user()->can('send test comunicaciones')),
             'sendingEnabled' => config('comunicaciones.send_enabled') === true,
             'testRecipient' => Inertia::always(fn () => $request->user()->can('send test comunicaciones') ? config('comunicaciones.test_recipient') : null),
+            'smsTest' => Inertia::always(fn () => app(SmsTestService::class)->stateForTeam($teamId, $request->user()->can('send test comunicaciones'))),
+            'smsTestResult' => fn () => $request->session()->get('communication_sms_test_result'),
         ]);
     }
 
@@ -183,6 +187,42 @@ class CommunicationController extends Controller
             ->with('success', $result === 'accepted'
                 ? 'El correo de prueba fue aceptado para envío. Revisa la bandeja de entrada para confirmar su llegada.'
                 : 'No pudimos confirmar si el correo salió. Revisa la configuración antes de intentarlo de nuevo.');
+    }
+
+    public function sendSmsTest(SendSmsTestRequest $request, SmsTestService $service)
+    {
+        $result = $service->execute(
+            $request->user(),
+            $request->validated('mode'),
+            $request->validated('recipient_key'),
+        );
+
+        [$severity, $message] = match ($result['status']) {
+            'simulated' => [
+                'info',
+                'La simulación se completó sin contactar al proveedor ni consumir saldo. No se envió ningún SMS.',
+            ],
+            'accepted' => [
+                'success',
+                sprintf(
+                    'El proveedor aceptó el SMS de prueba para el teléfono terminado en %s. Revisa el teléfono para confirmar que haya llegado.',
+                    $result['recipient_last4'],
+                ),
+            ],
+            'failed' => [
+                'error',
+                'El proveedor rechazó el SMS de prueba. Revisa la conexión, el remitente o el saldo disponible antes de intentar de nuevo.',
+            ],
+            default => [
+                'warn',
+                'No fue posible confirmar si el proveedor aceptó el SMS de prueba. No se volvió a enviar automáticamente; revisa el teléfono y el proveedor antes de intentar de nuevo.',
+            ],
+        };
+
+        return back()
+            ->with('communication_notice_severity', $severity)
+            ->with('success', $message)
+            ->with('communication_sms_test_result', $result);
     }
 
     public function checkConnection(Request $request, ActivityLogService $activity)

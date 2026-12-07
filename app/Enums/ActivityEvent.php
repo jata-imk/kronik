@@ -89,6 +89,7 @@ enum ActivityEvent: string
     case CommunicationDeliveryCancelled = 'communication.delivery_cancelled';
     case CommunicationDeliveryStatusUpdated = 'communication.delivery_status_updated';
     case CommunicationTestSent = 'communication.test_sent';
+    case CommunicationSmsTestExecuted = 'communication.sms_test_executed';
     case CommunicationSmsTestDataCleaned = 'communication.sms_test_data_cleaned';
     case TwoFactorCompleted = 'login.2fa_completed';
     case UserProfileUpdated = 'user.profile.updated';
@@ -223,6 +224,7 @@ enum ActivityEvent: string
             self::CommunicationDeliveryCancelled => 'Envío de comunicación cancelado',
             self::CommunicationDeliveryStatusUpdated => 'Estado de envío actualizado',
             self::CommunicationTestSent => 'Prueba técnica de canal realizada',
+            self::CommunicationSmsTestExecuted => 'Prueba SMS ejecutada',
             self::CommunicationSmsTestDataCleaned => 'Datos SMS de prueba retirados',
             self::ApplicationCreated => 'Solicitud creada',
             self::ApplicationUpdated => 'Borrador de solicitud actualizado',
@@ -397,6 +399,7 @@ enum ActivityEvent: string
             self::ClientDocumentViewed,
             self::ClientSicConsentEvidenceViewed => 'pi-eye',
             self::DocumentDownloaded => 'pi-download',
+            self::CommunicationSmsTestExecuted => 'pi-mobile',
             default => 'pi-circle',
         };
     }

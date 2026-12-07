@@ -31,6 +31,8 @@ const props = defineProps({
     sendingEnabled: Boolean,
     smsConfiguration: { type: Object, required: true },
     testRecipient: String,
+    smsTest: { type: Object, default: null },
+    smsTestResult: { type: Object, default: null },
     filters: { type: Object, required: true },
     activeTab: String,
     notice: String,
@@ -140,7 +142,21 @@ const consentDefaults = (client = null) => ({
 const consentForm = useGuardedForm(consentDefaults());
 const testForm = useForm({ channel: "email" });
 const checkForm = useForm({ channel: "sms" });
+const smsTestForm = useForm({
+    team_id: null,
+    mode: "simulated",
+    recipient_key: "",
+});
 const revokeForm = useForm({});
+const selectedSmsRecipientKey = ref(
+    props.smsTest?.authorized_recipients?.[0]?.key || "",
+);
+const currentSmsTestResult = computed(() =>
+    props.smsTestResult &&
+    props.smsTestResult.team_id === props.contextoOperativo.team_id
+        ? props.smsTestResult
+        : null,
+);
 
 function loadChannel() {
     channelEditing.value = false;
@@ -207,6 +223,8 @@ function selectChannel(value) {
     if (!confirmFormDiscard(channelForm)) return;
     revision++;
     confirm.close();
+    smsTestForm.cancel();
+    smsTestForm.clearErrors();
     selectedChannel.value = value;
     loadChannel();
 }
@@ -272,7 +290,7 @@ watch(
         loadChannel();
         consentForm.cancel();
         resetConsent();
-        for (const form of [testForm, checkForm, revokeForm]) {
+        for (const form of [testForm, checkForm, smsTestForm, revokeForm]) {
             form.cancel();
             form.reset();
             form.clearErrors();
@@ -302,13 +320,26 @@ watch(
         }
     },
 );
+const smsRecipientsSignature = computed(() =>
+    JSON.stringify(props.smsTest?.authorized_recipients || []),
+);
 watch(
-    () => [props.canTest, props.testRecipient],
+    () => [props.canTest, props.testRecipient, smsRecipientsSignature.value],
     ([allowed]) => {
         revision++;
         testForm.cancel();
         testForm.clearErrors();
+        smsTestForm.cancel();
+        smsTestForm.clearErrors();
         confirm.close();
+        const recipients = props.smsTest?.authorized_recipients || [];
+        if (
+            !recipients.some(
+                (item) => item.key === selectedSmsRecipientKey.value,
+            )
+        ) {
+            selectedSmsRecipientKey.value = recipients[0]?.key || "";
+        }
         if (!allowed) {
             checkForm.cancel();
             checkForm.clearErrors();
@@ -398,6 +429,12 @@ function goToTests() {
         channel: selectedChannel.value,
     });
 }
+function goToSmsChannel() {
+    router.get(route("comunicaciones.index"), {
+        tab: "channels",
+        channel: "sms",
+    });
+}
 watch(
     () => props.activeTab,
     (value) => {
@@ -412,6 +449,7 @@ onBeforeUnmount(() => {
         consentForm,
         testForm,
         checkForm,
+        smsTestForm,
         revokeForm,
     ])
         form.cancel();
@@ -631,6 +669,77 @@ function sendTest() {
         },
     });
 }
+function runSmsTest(mode) {
+    if (
+        !contextReady.value ||
+        !props.canTest ||
+        selectedChannel.value !== "sms" ||
+        smsTestForm.processing ||
+        checkForm.processing ||
+        !props.smsTest
+    )
+        return;
+
+    const teamId = props.contextoOperativo.team_id;
+    const recipientKey = selectedSmsRecipientKey.value || null;
+
+    if (mode === "simulated") {
+        if (!props.smsTest.can_simulate) return;
+        smsTestForm.mode = "simulated";
+        smsTestForm
+            .transform(() => ({
+                team_id: teamId,
+                mode: "simulated",
+                recipient_key: recipientKey,
+            }))
+            .post(route("comunicaciones.test.sms"), {
+                preserveScroll: true,
+                onError: focusErrors,
+            });
+        return;
+    }
+
+    if (mode !== "real" || !props.smsTest.can_send_real || !recipientKey) {
+        return;
+    }
+
+    const recipient = (props.smsTest.authorized_recipients || []).find(
+        (item) => item.key === recipientKey,
+    );
+    if (!recipient) return;
+
+    const originalScope = scope();
+    confirm.require({
+        header: "Confirmar envío real de SMS",
+        message: `Se enviará un SMS real al teléfono terminado en ${recipient.last4} (${recipient.label}). Esta prueba puede consumir saldo del servicio y no activa los avisos automáticos. ¿Deseas continuar?`,
+        acceptLabel: "Sí, enviar SMS de prueba",
+        rejectLabel: "Cancelar",
+        accept: () => {
+            if (
+                !contextReady.value ||
+                !props.canTest ||
+                selectedChannel.value !== "sms" ||
+                smsTestForm.processing ||
+                checkForm.processing ||
+                !props.smsTest?.can_send_real ||
+                originalScope !== scope() ||
+                selectedSmsRecipientKey.value !== recipientKey
+            )
+                return;
+            smsTestForm.mode = "real";
+            smsTestForm
+                .transform(() => ({
+                    team_id: props.contextoOperativo.team_id,
+                    mode: "real",
+                    recipient_key: recipientKey,
+                }))
+                .post(route("comunicaciones.test.sms"), {
+                    preserveScroll: true,
+                    onError: focusErrors,
+                });
+        },
+    });
+}
 function filterHistory() {
     const filters = Object.fromEntries(
         Object.entries(historyFilters.value).filter(
@@ -672,7 +781,14 @@ function clearConsentFilter() {
                 reales.</Message
             >
             <Message
-                v-if="notice"
+                v-if="
+                    notice &&
+                    !(
+                        tab === 'tests' &&
+                        selectedChannel === 'sms' &&
+                        currentSmsTestResult
+                    )
+                "
                 :severity="noticeSeverity"
                 :closable="false"
                 >{{ notice }}</Message
@@ -739,14 +855,22 @@ function clearConsentFilter() {
                 :selected="selectedChannel"
                 :channels="channels"
                 :states="channelStates"
+                :canManage="canManage"
                 :canTest="canTest"
                 :form="testForm"
                 :checkForm="checkForm"
+                :smsTestForm="smsTestForm"
                 :sendingEnabled="sendingEnabled"
                 :testRecipient="testRecipient"
+                :smsTest="smsTest"
+                :smsTestResult="currentSmsTestResult"
+                :smsRecipientKey="selectedSmsRecipientKey"
                 @select="selectChannel"
                 @check="checkConnection"
                 @send="sendTest"
+                @update:smsRecipientKey="selectedSmsRecipientKey = $event"
+                @runSmsTest="runSmsTest"
+                @goToChannels="goToSmsChannel"
             />
         </div>
         <div v-else class="space-y-4" role="status">
