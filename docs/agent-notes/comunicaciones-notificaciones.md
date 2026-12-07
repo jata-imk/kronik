@@ -1,5 +1,24 @@
 # Comunicaciones y notificaciones
 
+## Paso 1 — Pulido UX de Comunicaciones (cierre de QA) — 07/12/2026
+
+- **Rama:** `feat/comunicaciones-pulido-ux` desde `feat/comunicaciones-notificaciones` (`ea4255c`).
+- **Commits de código:** `2f86f35` (Stepper horizontal/vertical de Canales + reescritura 100% no técnica sin roles ni jerga de entorno + pruebas + documentación Diátaxis + capturas sintéticas) y `9af5f3e` (correcciones agrupadas tras `/review medium`).
+- **Cambios principales:**
+  - `CommunicationChannelStatusService` conserva todas las claves previas de `channelStates` y añade `steps`, `current_step`, `ready`, `headline` y `summary` de solo lectura (sin escrituras BD, HTTP ni secretos), distinguiendo en Correo el servicio de correo del remitente del equipo.
+  - Nuevo `ChannelStepper.vue` + fuente única `channelStepperAction.js` (horizontal en escritorio `>= 36rem`, vertical desplegable con 4 barras mini en móvil `< 36rem`, siguiendo el patrón y tokens de `SolicitudRecorrido.vue`) que sustituye la cuadrícula 2×2 y la caja amarilla redundante de `ChannelPanel.vue`, ofreciendo una sola acción clara para el paso actual.
+  - Reescritura de textos visibles sin menciones de roles («responsable técnico», «responsable del equipo»), sin jerga de entorno ni términos técnicos en las seis pestañas (`ChannelPanel`, `RulePanel`, `TestPanel`, `HistoryPanel`, `Index`, `Notifications`, `TemplatePreview`) y mensajes de validación/controlador (`CommunicationController`, `CommunicationChannelService`, `ConfigureChannelRequest`, `NotificationContent`, `lang/es/validation.php`, incluido mensaje español dedicado para `eligibility_reference.required_if`). Retirado el enlace externo a GitHub (`preparar-comunicaciones-vps.md`) de la interfaz operativa.
+- **Auditoría y límites:** cambio exclusivamente de presentación/lectura y redacción; no agrega acciones auditables nuevas ni altera permisos, rutas, migraciones, seeders ni `.env`. Ambas barreras de envío (`COMMUNICATIONS_SEND_ENABLED` y `COMMUNICATIONS_SMS_SEND_ENABLED`) permanecen cerradas; sin envíos reales ni acceso a VPS.
+- **Revisión `/review medium`:**
+  - Barrido completo estático sobre `feat/comunicaciones-notificaciones...2f86f35`: detectó **1 P1** (Correo con `configured=false` pero con remitente y aprobación guardados dejaba de ofrecer «Activar canal en este equipo» y mostraba «Configurar canal» de forma redundante) y **6 P3** (prop `smsConfiguration` sin uso, precisión del texto de solo consulta cuando `canTest=true`, aviso `!canCheck` para SMS en `TestPanel`, duplicación de error `team_id` en `ChannelPanel`, contraste `dark:text-surface-400` y casos borde de pruebas).
+  - Correcciones agrupadas localmente en `9af5f3e` y revisión **incremental** sobre `2f86f35..9af5f3e`: **aprobada sin hallazgos bloqueantes**.
+- **Evidencia local:**
+  - Frontend completo (`npm run test:unit` sobre `9af5f3e`): **91/91 archivos · 343/343 pruebas aprobadas** (incluye 6 pruebas nuevas en `ChannelStepper.test.js` y regresiones en `Index.test.js`).
+  - Backend focal Pest (sobre `2f86f35`; `9af5f3e` solo modifica frontend/Vitest): **85 pruebas · 1,185 aserciones aprobadas** (`CommunicationExperienceTest`, `CommunicationManagementTest`, `CommunicationReadinessTest`, `NotificationTemplateTest`, `ComunicacionesIntegracionMainTest`).
+  - `npm run build` aprobado sobre `9af5f3e`; Pint y Biome sin errores en los archivos modificados.
+  - E2E Playwright aislado (BD SQLite nueva, barreras cerradas): `communications.spec.js` **6/6** sobre `2f86f35`, más verificación tras separar el Stepper móvil en su propio escenario (**2/2** en `1.4m` y `18.6s`), y `notificaciones.spec.js` **3/3**. Capturas sintéticas verificadas (0 errores de consola, 0 desbordamiento horizontal): `docs/assets/comunicaciones-ux/stepper-sms-{desktop,desktop-dark,mobile,mobile-dark}.png`.
+- **Pendiente real:** aprobar CI remoto de la PR, integrar en `feat/comunicaciones-notificaciones`, despliegue posterior por José en la VPS QA y validación de uso humano con [validar-comunicaciones-unificadas.md](../how-to/validar-comunicaciones-unificadas.md). La tarea en Notion (`42c61db7db7f815c8184cdbad0c3bba6`) permanece en `Doing` (`Done` sin marcar) hasta esa validación humana.
+
 ## Despliegue QA y acuerdos de siguientes entregas — 07/12/2026
 
 José confirmó el despliegue correcto en la VPS QA
