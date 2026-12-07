@@ -27,9 +27,17 @@ test('la lectura explica todos los requisitos pendientes sin crear canales ni co
         ->where('channelStates.1.environment_enabled', false)
         ->where('channelStates.1.team_enabled', false)
         ->where('channelStates.1.approved', false)
+        ->where('channelStates.1.ready', false)
+        ->where('channelStates.1.current_step', 'connection')
+        ->where('channelStates.1.status', 'Conexión pendiente')
+        ->has('channelStates.1.steps', 4)
+        ->where('channelStates.1.steps.0.key', 'connection')
+        ->where('channelStates.1.steps.0.status', 'blocked')
+        ->where('channelStates.1.steps.0.current', true)
+        ->where('channelStates.1.steps.1.current', false)
         ->has('channelStates.1.blockers', 5)
-        ->where('channelStates.1.blockers.0', 'Falta configurar la conexión de LabsMobile en el entorno.')
-        ->where('channelStates.1.blockers.1', 'Falta un remitente SMS válido en el entorno.'));
+        ->where('channelStates.1.blockers.0', 'Falta conectar el servicio de mensajes SMS.')
+        ->where('channelStates.1.blockers.1', 'Falta configurar un remitente válido para los mensajes SMS.'));
     expect(CommunicationChannel::count())->toBe(0)->and(Activity::count())->toBe($before);
     Http::assertNothingSent();
     Mail::assertNothingSent();
@@ -45,8 +53,14 @@ test('una conexión previa y el canal habilitado no abren la barrera SMS ni acre
     $status = app(CommunicationChannelStatusService::class)->forTeam($actor->current_team_id)[1];
     expect($status['configured'])->toBeTrue()->and($status['team_enabled'])->toBeTrue()
         ->and($status['environment_enabled'])->toBeFalse()->and($status['blockers'])->toHaveCount(1)
-        ->and($status['checked_at'])->not->toBeNull()->and($status['status'])->toBe('Bloqueado por el entorno');
-    expect(json_encode($status))->not->toContain('synthetic-user', 'synthetic-secret', 'delivered', 'entregado');
+        ->and($status['checked_at'])->not->toBeNull()->and($status['status'])->toBe('Envíos desactivados')
+        ->and($status['ready'])->toBeFalse()->and($status['current_step'])->toBe('delivery')
+        ->and($status['steps'][0]['status'])->toBe('completed')
+        ->and($status['steps'][1]['status'])->toBe('completed')
+        ->and($status['steps'][2]['status'])->toBe('completed')
+        ->and($status['steps'][3]['status'])->toBe('blocked')
+        ->and($status['steps'][3]['current'])->toBeTrue();
+    expect(json_encode($status))->not->toContain('synthetic-user', 'synthetic-secret', 'delivered', 'entregado', 'entorno', 'responsable');
     Http::assertNothingSent();
 });
 
@@ -93,7 +107,7 @@ test('un secreto SMS anterior bloquea la preparación aunque el entorno sea vál
     ]);
     $this->actingAs($actor)->get(route('comunicaciones.index'))
         ->assertInertia(fn (Assert $page) => $page->where('channelStates.1.configured', false)
-            ->where('channelStates.1.blockers.0', 'Retira la configuración SMS anterior con la limpieza de datos de prueba.'));
+            ->where('channelStates.1.blockers.0', 'Hay una configuración SMS anterior que debe retirarse antes de continuar.'));
 });
 
 test('el estado SMS distingue conexión y remitente inválido', function () {
@@ -105,12 +119,48 @@ test('el estado SMS distingue conexión y remitente inválido', function () {
     ]);
     $this->actingAs($actor)->get(route('comunicaciones.index'))
         ->assertInertia(fn (Assert $page) => $page->where('channelStates.1.configured', false)
-            ->where('channelStates.1.blockers.0', 'Falta un remitente SMS válido en el entorno.'));
+            ->where('channelStates.1.blockers.0', 'Falta configurar un remitente válido para los mensajes SMS.'));
 
     config(['comunicaciones.sms.token' => null, 'comunicaciones.sms.sender' => 'Kronik']);
     $this->get(route('comunicaciones.index'))
         ->assertInertia(fn (Assert $page) => $page->where('channelStates.1.configured', false)
-            ->where('channelStates.1.blockers.0', 'Falta configurar la conexión de LabsMobile en el entorno.'));
+            ->where('channelStates.1.blockers.0', 'Falta conectar el servicio de mensajes SMS.'));
+});
+
+test('el stepper de canales calcula una sola etapa actual y textos no técnicos para todos los estados', function () {
+    $actor = actingAsSuperAdmin();
+    config([
+        'mail.default' => 'smtp',
+        'comunicaciones.send_enabled' => true,
+        'comunicaciones.sms_send_enabled' => true,
+        'comunicaciones.sms.username' => 'qa@example.test',
+        'comunicaciones.sms.token' => 'sintetico',
+        'comunicaciones.sms.sender' => 'Kronik',
+    ]);
+    CommunicationChannel::create([
+        'team_id' => $actor->current_team_id, 'channel' => 'email', 'provider' => 'smtp',
+        'sender' => 'avisos@example.test', 'eligibility' => 'approved', 'enabled' => true,
+    ]);
+    CommunicationChannel::create([
+        'team_id' => $actor->current_team_id, 'channel' => 'sms', 'provider' => 'labsmobile',
+        'eligibility' => 'rejected', 'enabled' => false,
+    ]);
+    $states = app(CommunicationChannelStatusService::class)->forTeam($actor->current_team_id);
+
+    expect($states[0]['ready'])->toBeTrue()
+        ->and($states[0]['status'])->toBe('Listo para usar')
+        ->and(collect($states[0]['steps'])->every(fn ($step) => $step['status'] === 'completed'))->toBeTrue()
+        ->and(collect($states[0]['steps'])->where('current', true)->count())->toBe(1);
+
+    expect($states[1]['ready'])->toBeFalse()
+        ->and($states[1]['current_step'])->toBe('approval')
+        ->and($states[1]['status'])->toBe('Uso rechazado')
+        ->and($states[1]['steps'][0]['status'])->toBe('completed')
+        ->and($states[1]['steps'][1]['status'])->toBe('blocked')
+        ->and($states[1]['steps'][1]['current'])->toBeTrue();
+
+    expect(mb_strtolower(json_encode($states, JSON_UNESCAPED_UNICODE)))
+        ->not->toContain('responsable', 'entorno', 'técnic', 'labsmobile', 'smtp', 'graph');
 });
 
 test('la búsqueda de consentimientos devuelve solo nombre e identificador de clientes gestionables en la sucursal', function () {

@@ -34,8 +34,11 @@ class ConfigureChannelRequest extends FormRequest
 
     public function messages(): array
     {
-        return ['sender.prohibited' => 'El remitente SMS se configura en el entorno.',
-            'secret.prohibited' => 'Las credenciales SMS se configuran en el entorno.',
-            'team_id.in' => 'Cambió el equipo activo. Recarga la página antes de cambiar el estado.'];
+        return [
+            'sender.prohibited' => 'El remitente SMS no se modifica desde este formulario.',
+            'secret.prohibited' => 'La conexión SMS no se modifica desde este formulario.',
+            'eligibility_reference.required_if' => 'Indica la referencia de aprobación para marcar este canal como aprobado.',
+            'team_id.in' => 'Cambió el equipo activo. Recarga la página antes de cambiar el estado.',
+        ];
     }
 }

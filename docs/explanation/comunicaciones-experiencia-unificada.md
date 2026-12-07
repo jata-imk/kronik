@@ -25,8 +25,12 @@ conservan su contexto operativo. La campana continúa independiente.
 
 Escritorio: cabecera y pestañas; lista de canales de 260 px y detalle flexible.
 Móvil: lista y detalle apilados, pestañas desplazables, formularios de una columna.
-El detalle explica preparación técnica, aprobación de uso, habilitación del equipo
-y permiso del entorno. Todas las causas pendientes permanecen visibles.
+El detalle reemplaza la cuadrícula 2×2 y el aviso amarillo redundante por un
+**Stepper** de cuatro etapas ordenadas (**Conexión**, **Aprobación**,
+**Activación** y **Envíos**), horizontal en escritorio y vertical desplegable en
+móvil siguiendo el patrón de `SolicitudRecorrido.vue`, con una sola acción clara
+para el paso actual. Todos los textos visibles usan lenguaje no técnico, sin
+mencionar nombres de roles ni jerga de entorno.
 
 Los controles compartidos de PrimeVue reciben etiquetas, calendarios, búsquedas
 y paginación en español mediante su configuración existente; no se cambia el tema
@@ -56,8 +60,14 @@ detectó que Select necesitaba etiquetas ARIA explícitas; se corrigieron y se
 conservaron los E2E con búsquedas por rol y nombre.
 
 La propuesta se captura en escritorio/móvil y claro/oscuro antes de extender
-el resto de la implementación. La evidencia final y los resultados pertenecen
-al commit registrado en la [Agent Note](../agent-notes/comunicaciones-notificaciones.md).
+el resto de la implementación. El pulido UX posterior del Stepper de Canales se
+verifica con capturas sintéticas:
+[escritorio claro](../assets/comunicaciones-ux/stepper-sms-desktop.png),
+[escritorio oscuro](../assets/comunicaciones-ux/stepper-sms-desktop-dark.png),
+[móvil claro](../assets/comunicaciones-ux/stepper-sms-mobile.png) y
+[móvil oscuro](../assets/comunicaciones-ux/stepper-sms-mobile-dark.png). La
+evidencia final y los resultados pertenecen al commit registrado en la
+[Agent Note](../agent-notes/comunicaciones-notificaciones.md).
 
 José realizará la prueba de uso tras la entrega. No se acredita esa validación
 con las pruebas automáticas. No se incorporan envío de prueba SMS, Integraciones,

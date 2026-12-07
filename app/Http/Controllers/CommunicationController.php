@@ -164,13 +164,13 @@ class CommunicationController extends Controller
         if (config('comunicaciones.send_enabled') !== true || ! config('comunicaciones.test_recipient')
             || ! hash_equals(mb_strtolower(config('comunicaciones.test_recipient')), mb_strtolower($data['recipient']))
             || ! app(EmailTransport::class)->configured()) {
-            throw ValidationException::withMessages(['recipient' => 'Configura un transporte real y el destinatario de prueba autorizado en el entorno.']);
+            throw ValidationException::withMessages(['recipient' => 'Falta configurar el servicio de correo y el destinatario de prueba autorizado antes de enviar.']);
         }
         $channel = CommunicationChannel::where('team_id', $request->user()->current_team_id)->where('channel', 'email')
             ->where('enabled', true)->where('eligibility', 'approved')->firstOrFail();
         try {
-            Mail::to($data['recipient'])->send(new CommunicationMail('Prueba técnica de Kronik',
-                'Prueba técnica de correo de Kronik. No contiene datos de clientes.', $channel->sender));
+            Mail::to($data['recipient'])->send(new CommunicationMail('Correo de prueba de Kronik',
+                'Este es un correo de prueba enviado desde Kronik. No contiene datos de clientes.', $channel->sender));
             $result = 'accepted';
         } catch (\Throwable $exception) {
             $result = 'uncertain';
@@ -180,7 +180,9 @@ class CommunicationController extends Controller
             sucursalId: $request->user()->current_sucursal_id, inheritActorContext: false);
 
         return back()->with('communication_notice_severity', $result === 'accepted' ? 'success' : 'warn')
-            ->with('success', $result === 'accepted' ? 'El servidor aceptó la prueba; verifica el buzón.' : 'El resultado es incierto; revisa el proveedor antes de repetir.');
+            ->with('success', $result === 'accepted'
+                ? 'El correo de prueba fue aceptado para envío. Revisa la bandeja de entrada para confirmar su llegada.'
+                : 'No pudimos confirmar si el correo salió. Revisa la configuración antes de intentarlo de nuevo.');
     }
 
     public function checkConnection(Request $request, ActivityLogService $activity)
@@ -191,10 +193,10 @@ class CommunicationController extends Controller
             ->where('channel', $data['channel'])->firstOrFail();
         if ($data['channel'] === 'sms') {
             if ($channel->provider !== 'labsmobile') {
-                throw ValidationException::withMessages(['channel' => 'Retira primero la configuración SMS anterior con la limpieza de datos de prueba.']);
+                throw ValidationException::withMessages(['channel' => 'Hay una configuración SMS anterior que debe retirarse antes de continuar.']);
             }
             if (! app(LabsMobileConfiguration::class)->credentialsConfigured()) {
-                throw ValidationException::withMessages(['channel' => 'Configura primero la conexión SMS en el entorno.']);
+                throw ValidationException::withMessages(['channel' => 'Falta conectar el servicio de mensajes SMS antes de comprobar la conexión.']);
             }
             $connected = app(LabsMobileSmsTransport::class)->checkConnection();
         } else {
@@ -221,7 +223,7 @@ class CommunicationController extends Controller
         });
 
         return back()->with('communication_notice_severity', $connected ? 'success' : 'error')->with('success', $connected
-            ? 'La API aceptó la consulta técnica. Esto no confirma elegibilidad ni entrega de mensajes.'
-            : 'No se pudo comprobar la conexión. Revisa credenciales, permisos y estado del proveedor.');
+            ? 'La conexión respondió correctamente. Esto no confirma la aprobación del canal ni la entrega de mensajes.'
+            : 'No se pudo comprobar la conexión. Revisa la configuración y el estado del servicio.');
     }
 }

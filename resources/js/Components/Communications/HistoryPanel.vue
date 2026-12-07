@@ -1,6 +1,6 @@
 <script setup>
-import { ref, watch } from "vue";
 import { Link, router } from "@inertiajs/vue3";
+import { ref, watch } from "vue";
 const props = defineProps({
     deliveries: Object,
     filters: Object,
@@ -48,14 +48,15 @@ const reasons = {
     sms_content_invalid: "El texto o el teléfono no cumple los límites SMS.",
     sms_rate_limited: "Esperando disponibilidad del proveedor SMS.",
     sms_provider_replaced:
-        "Salida de prueba invalidada al sustituir el proveedor.",
-    eligibility_changed: "El aviso dejó de cumplir los requisitos para enviarse.",
-    provider_not_ready: "La preparación del proveedor está incompleta.",
+        "Aviso cancelado al cambiar el servicio de mensajes.",
+    eligibility_changed:
+        "El aviso dejó de cumplir los requisitos para enviarse.",
+    provider_not_ready: "La conexión del canal está incompleta.",
     channel_disabled: "El canal fue desactivado.",
     consent_revoked: "La autorización del cliente fue revocada.",
     payment_reversed: "El pago de origen fue reversado.",
     contact_changed: "El contacto autorizado cambió.",
-    sending_disabled: "El entorno no permite enviar avisos.",
+    sending_disabled: "Los envíos a clientes están desactivados en el sistema.",
 };
 const label = (options, value) =>
     options.find((item) => item.value === value)?.label ||
@@ -191,7 +192,7 @@ function paginate(event) {
             tableStyle="min-width: 40rem"
             class="hidden md:block"
         >
-            <template #empty>Aún no hay envíos en este contexto.</template>
+            <template #empty>Aún no hay avisos registrados en esta sucursal.</template>
             <Column expander style="width: 3rem" />
             <Column header="Fecha"
                 ><template #body="{ data }">{{
@@ -276,7 +277,7 @@ function paginate(event) {
                     </div>
                 </dl>
                 <Fieldset
-                    legend="Referencias técnicas del intento"
+                    legend="Detalles del registro"
                     toggleable
                     collapsed
                     ><dl class="grid gap-3 text-sm sm:grid-cols-2">
@@ -291,7 +292,7 @@ function paginate(event) {
                             </dd>
                         </div>
                         <div>
-                            <dt>Correlación</dt>
+                            <dt>Folio de seguimiento</dt>
                             <dd class="break-all">
                                 {{
                                     data.provider_correlation_id ||
@@ -380,7 +381,7 @@ function paginate(event) {
                             <dd>{{ date(item[key]) }}</dd>
                         </div>
                         <div>
-                            <dt class="font-medium">Referencias técnicas</dt>
+                            <dt class="font-medium">Detalles del registro</dt>
                             <dd class="break-all">
                                 {{
                                     item.provider || "Sin proveedor registrado"
@@ -393,7 +394,7 @@ function paginate(event) {
                                 ·
                                 {{
                                     item.provider_correlation_id ||
-                                    "Sin correlación"
+                                    "Sin folio de seguimiento"
                                 }}
                             </dd>
                         </div>
@@ -408,7 +409,7 @@ function paginate(event) {
                 v-if="!deliveries.data.length"
                 class="py-5 text-sm text-surface-500"
             >
-                Aún no hay envíos en este contexto.
+                Aún no hay avisos registrados en esta sucursal.
             </p>
         </div>
         <Paginator

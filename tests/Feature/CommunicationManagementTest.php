@@ -130,6 +130,9 @@ test('la gestión valida elegibilidad y plantillas; la prueba real queda bloquea
     $this->put(route('comunicaciones.channels.update'), ['channel' => 'email', 'sender' => 'avisos@example.test',
         'eligibility' => 'testing', 'enabled' => true])->assertSessionHasErrors('enabled');
     $this->put(route('comunicaciones.channels.update'), ['channel' => 'email', 'sender' => 'avisos@example.test',
+        'eligibility' => 'approved', 'eligibility_reference' => ''])
+        ->assertSessionHasErrors(['eligibility_reference' => 'Indica la referencia de aprobación para marcar este canal como aprobado.']);
+    $this->put(route('comunicaciones.channels.update'), ['channel' => 'email', 'sender' => 'avisos@example.test',
         'eligibility' => 'approved', 'eligibility_reference' => 'QA-EMAIL', 'enabled' => true])->assertSessionHasNoErrors();
     $data = ['event_type' => 'payment_received', 'channel' => 'email', 'enabled' => true,
         'timezone' => 'America/Mexico_City', 'window_start' => '09:00', 'window_end' => '20:00',
@@ -220,7 +223,7 @@ test('un remitente Meta debe coincidir con el teléfono de las credenciales guar
     $channel->update(['sender' => '654321']);
     $this->get(route('comunicaciones.index'))
         ->assertInertia(fn (Assert $page) => $page->where('channelStates.2.configured', false)
-            ->where('channelStates.2.blockers.0', 'El remitente de WhatsApp debe coincidir con el teléfono de las credenciales guardadas.'));
+            ->where('channelStates.2.blockers.0', 'El número remitente de WhatsApp debe coincidir con la cuenta conectada.'));
     $this->patch(route('comunicaciones.channels.enabled'), [
         'team_id' => $actor->current_team_id, 'channel' => 'whatsapp', 'enabled' => true,
     ])

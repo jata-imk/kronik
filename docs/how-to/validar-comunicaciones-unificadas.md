@@ -9,12 +9,14 @@ No ejecutar conexiones a proveedores ni envíos reales para completarlo.
 
 1. Abre **Comunicaciones**. Debe existir una sola entrada en la navegación
    principal. Las pestañas disponibles dependen de tus permisos.
-2. En **Canales**, elige SMS. Explica con tus propias palabras qué falta:
-   preparación técnica, aprobación de uso, habilitación del equipo y permiso
-   del entorno. Comprueba que el siguiente paso se entiende. Si puedes gestionar,
-   abre **Configurar canal**, modifica una referencia sintética y cambia de
-   pestaña. Cancela el descarte: deben conservarse captura, errores y selección.
-   Guardar configuración no habilita el canal.
+2. En **Canales**, elige SMS. Revisa el **Stepper** de 4 pasos (**Conexión**,
+   **Aprobación**, **Activación** y **Envíos**) y explica con tus propias
+   palabras en qué paso se detiene el canal y qué falta. Comprueba que se
+   muestra una sola acción clara para el paso actual, sin menciones a roles ni
+   jerga técnica o de entorno. Si puedes gestionar, abre **Configurar canal**,
+   modifica una referencia sintética y cambia de pestaña. Cancela el descarte:
+   deben conservarse captura, errores y selección. Guardar configuración no
+   activa el canal.
 3. En **Plantillas**, consulta una plantilla y una versión anterior. Debe quedar
    claro que el contenido es compartido por todos los equipos y que esa versión
    concreta conserva su redacción. En consulta no se puede escribir, pegar ni
@@ -26,9 +28,10 @@ No ejecutar conexiones a proveedores ni envíos reales para completarlo.
    gestionar clientes, busca uno por nombre en la sucursal actual. Escribe solo
    una referencia sintética del comprobante; no pegues documentos ni datos
    reservados. El contacto cambiado debe indicar que requiere nueva autorización.
-6. En **Pruebas**, distingue el correo técnico de la comprobación de conexión
-   SMS/Meta. SMS debe mostrar **Todavía no disponible** para el envío de prueba.
-   Con las barreras cerradas no debe parecer que se puede enviar correo.
+6. En **Pruebas**, distingue **Correo de prueba** de **Comprobar conexión**
+   SMS/WhatsApp. SMS debe mostrar **Todavía no disponible** para el envío de
+   prueba, sin textos internos ni menciones a roles. Con las barreras cerradas no
+   debe parecer que se puede enviar correo.
 7. En **Historial**, filtra por canal y fecha. Un listado vacío debe explicarlo.
    Cuando haya registros sintéticos, distingue aceptación del proveedor, entrega
    y lectura. Abre la versión exacta enlazada, sin sustituirla por la versión actual.

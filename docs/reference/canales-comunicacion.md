@@ -28,8 +28,13 @@ el motivo general.
 
 `channelStates` es una explicación de lectura calculada por
 `CommunicationChannelStatusService`, sin persistencia ni HTTP. Expone presencia
-de configuración, aprobación, habilitación del equipo, permiso del entorno,
-última comprobación exitosa y todas las causas pendientes. Una comprobación
+de configuración, aprobación, habilitación del equipo, permiso del sistema,
+última comprobación exitosa, todas las causas pendientes (`blockers`) y la
+estructura ordenada de cuatro pasos (`steps`, `current_step`, `ready`,
+`headline`, `summary`) que renderiza `ChannelStepper.vue` con textos no técnicos
+sin menciones de roles ni jerga de entorno. El pulido UX del Stepper y de la
+redacción es exclusivamente de presentación/lectura: no introduce mutaciones ni
+eventos de auditoría nuevos y conserva los existentes. Una comprobación
 ausente no se añade como nueva barrera de negocio; una fecha anterior tampoco
 acredita conexión permanente. El servicio no sustituye al orquestador.
 Una configuración SMS anterior en la base bloquea la preparación. Canales

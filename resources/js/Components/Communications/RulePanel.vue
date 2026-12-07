@@ -1,7 +1,7 @@
 <script setup>
-import { computed } from "vue";
-import { Link } from "@inertiajs/vue3";
 import PlainTextTemplateEditor from "@/Components/Templates/PlainTextTemplateEditor.vue";
+import { Link } from "@inertiajs/vue3";
+import { computed } from "vue";
 
 const props = defineProps({
     rules: Array,
@@ -292,7 +292,7 @@ const preview = computed(() => {
             >{{
                 canManage
                     ? "Prepara la regla para elegir contenido, horario y límites."
-                    : "El responsable del equipo puede preparar esta regla."
+                    : "Solo tienes permiso de consulta para esta regla."
             }}</Message
         >
         <form
@@ -367,7 +367,7 @@ const preview = computed(() => {
                             :disabled="!editing"
                             :invalid="!!form.errors.timezone"
                         />
-                        <small v-if="editing">Puedes escribir otra zona horaria IANA, por ejemplo America/Ojinaga.</small>
+                        <small v-if="editing">Si tu ciudad no aparece en la lista, puedes escribir otra zona horaria, por ejemplo America/Ojinaga.</small>
                     </div>
                     <div class="grid gap-2">
                         <label for="rule-limit">Máximo diario por cliente</label
@@ -463,7 +463,7 @@ const preview = computed(() => {
                     class="mt-4 rounded border border-surface-200 p-3 dark:border-surface-700"
                 >
                     <p class="text-sm font-medium">
-                        Vista previa con datos sintéticos
+                        Vista previa con datos de ejemplo
                     </p>
                     <p class="mt-2 whitespace-pre-wrap text-sm">
                         {{ preview }}
@@ -508,8 +508,9 @@ const preview = computed(() => {
                 @click="$emit('toggle')"
             />
             <p class="max-w-xl text-xs text-surface-500">
-                Cada envío seguirá comprobando canal, consentimiento, permisos
-                del entorno y límites.
+                Antes de cada envío se verifica que el canal esté listo, los
+                envíos estén activos, exista autorización del cliente y no se
+                supere el límite diario.
             </p>
         </div>
     </section>
