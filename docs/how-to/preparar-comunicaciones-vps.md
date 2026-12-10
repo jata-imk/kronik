@@ -137,8 +137,10 @@ reglas ni tráfico automático (ver [ADR 0056](../explanation/adr-0056-modo-prue
    `COMMUNICATIONS_SMS_TEST_ENABLED=true` y
    `COMMUNICATIONS_SMS_TEST_RECIPIENTS=+52...` (solo teléfonos propios
    autorizados en formato E.164, sin guardarlos en Git).
-3. Regenerar caché y recargar workers: `php artisan config:cache` y
-   `php artisan queue:restart`.
+3. Regenerar cachés de configuración y rutas (indispensable para que Ziggy
+   conozca las rutas nuevas) y recargar workers: `php artisan route:clear &&
+   php artisan route:cache && php artisan config:cache && php artisan
+   view:cache && php artisan queue:restart`.
 4. En **Comunicaciones → Canales → SMS**, guardar el canal en **En preparación
    para pruebas** (sin activarlo en el equipo).
 5. En **Comunicaciones → Pruebas → SMS**:
