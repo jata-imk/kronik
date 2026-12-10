@@ -1,5 +1,6 @@
 # Explicación
 
+- [ADR 0056: Modo de prueba SMS aislado para pruebas simuladas y reales desde la interfaz](adr-0056-modo-prueba-sms-aislado.md).
 - [ADR 0055: CI por cambios, E2E híbrido fail-safe y particiones aisladas](adr-0055-ci-por-cambios-y-aislamiento.md).
 - [Experiencia unificada de Comunicaciones: referencias y propuesta visual](comunicaciones-experiencia-unificada.md).
 - [Roadmap de cotización a crédito PF y PM](roadmap-cotizacion-solicitud-credito.md).

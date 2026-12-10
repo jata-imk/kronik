@@ -115,6 +115,8 @@ return [
         'source' => 'origen del consentimiento',
         'evidence_reference' => 'referencia de evidencia',
         'recipient' => 'destinatario de prueba',
+        'mode' => 'tipo de prueba',
+        'recipient_key' => 'teléfono autorizado',
         'politica_id' => 'política seleccionada',
         'modo' => 'modo de consulta',
         'team' => 'equipo seleccionado',

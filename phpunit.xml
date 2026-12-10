@@ -28,6 +28,8 @@
         <env name="MAIL_MAILER" value="array"/>
         <env name="COMMUNICATIONS_SEND_ENABLED" value="false" force="true"/>
         <env name="COMMUNICATIONS_SMS_SEND_ENABLED" value="false" force="true"/>
+        <env name="COMMUNICATIONS_SMS_TEST_ENABLED" value="false" force="true"/>
+        <env name="COMMUNICATIONS_SMS_TEST_RECIPIENTS" value="" force="true"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SIC_QA_HABILITADO" value="false"/>

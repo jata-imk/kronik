@@ -2,6 +2,17 @@
 
 ## Estado y contrato
 
+Pruebas SMS desde la interfaz (07/12/2026): el modo de prueba SMS aislado
+añade `communication.sms_test_executed` para registrar pruebas simuladas (sin
+HTTP), envíos reales a teléfonos autorizados en lista blanca y bloqueos por
+límite de intentos/exclusión compartida. Conserva actor, canal SMS, equipo y
+sucursal originales con `inheritActorContext: false` y referencia de
+correlación en `related`, sin registrar teléfonos, texto del mensaje, usuario,
+token ni remitente técnico. La lectura del estado de pruebas no crea actividad
+ni expone teléfonos sin `send test comunicaciones`.
+`LabsMobileSmsTestInterfaceTest` verifica emisión, contexto, aislamiento,
+rollback y ausencia de datos sensibles.
+
 Rediseño de Comunicaciones (04/12/2026): las pestañas, estados explicativos y
 la búsqueda autorizada de clientes son consultas sin escritura, sin HTTP a
 proveedores ni eventos auditables adicionales. Configurar/habilitar canales,
@@ -97,6 +108,7 @@ un solo código por acción, sin crear catálogos paralelos.
 | `comunicaciones` | Operador configura un canal o cambia su estado | `communication.channel_configured` | U | Canal | Habilitado/deshabilitado | Equipo seleccionado y sucursal del actor | state, provider | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationChannelService::configure/setEnabled | CommunicationManagementTest, LabsMobileConfigurationTest |
 | `comunicaciones` | Operador configura regla y plantilla o cambia el estado de la regla | `communication.rule_configured` | U | Regla | Habilitada/deshabilitada; versión conservada para un cambio de estado | Equipo seleccionado y sucursal del actor | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationRuleService::save/setEnabled | CommunicationManagementTest |
 | `comunicaciones` | Operador solicita prueba de correo o consulta de conexión SMS/WhatsApp | `communication.test_sent` | U | Canal | Aceptado/incierto/fallido; consulta de API no equivale a entrega | Equipo seleccionado y sucursal del actor | state, result | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationController::sendTest/checkConnection | CommunicationManagementTest, LabsMobileConfigurationTest |
+| `comunicaciones` | Operador ejecuta prueba SMS simulada o real a teléfono autorizado, o alcanza límite de intentos | `communication.sms_test_executed` | U | Canal SMS | Simulado, aceptado por proveedor, fallido, incierto o limitado por frecuencia; aceptación no equivale a entrega física | Equipo seleccionado y sucursal del actor (`inheritActorContext: false`) | state, provider, result, related | Q | Implementado Paso 2; integración y QA por SHA en Agent Note | SmsTestService::execute | LabsMobileSmsTestInterfaceTest |
 | `comunicaciones` | Regla, canal y consentimiento preparan salida | `communication.delivery_prepared` | S | Salida | Preparada | Equipo/sucursal del evento | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::prepare | CommunicationDeliveryTest, LabsMobileSmsTest |
 | `comunicaciones` | Salida pasa a cola | `communication.delivery_queued` | S | Salida | En cola | Equipo/sucursal del evento | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::process | CommunicationDeliveryTest, LabsMobileSmsTest |
 | `comunicaciones` | Trabajo retrasado vuelve a cola | `communication.delivery_requeued` | S | Salida | Preparada para nuevo intento de cola, sin reenviar si ya salió | Equipo/sucursal del evento | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::requeueStale/send | CommunicationDeliveryTest, LabsMobileSmsTest |

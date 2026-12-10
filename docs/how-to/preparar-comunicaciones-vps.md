@@ -115,19 +115,49 @@ LABSMOBILE_TOKEN=
 LABSMOBILE_SENDER=
 LABSMOBILE_REQUESTS_PER_SECOND=5
 LABSMOBILE_RATE_CACHE_STORE=database
+COMMUNICATIONS_SMS_TEST_ENABLED=false
+COMMUNICATIONS_SMS_TEST_RECIPIENTS=
+COMMUNICATIONS_SMS_TEST_MAX_ATTEMPTS=5
+COMMUNICATIONS_SMS_TEST_WINDOW_MINUTES=60
 ```
 
 Usuario/token/remitente deben venir de la cuenta y ruta autorizadas, no de valores
-inventados. El almacén del limitador debe existir y compartir locks entre todos
-los workers; `array` solo sirve en pruebas. Con ambas barreras cerradas puede
-comprobarse la conexión consultando saldo, sin enviar SMS; saldo cero no demuestra
-capacidad de envío ni elegibilidad.
+inventados (usar el **token API** generado en LabsMobile, nunca la contraseña de
+acceso al panel). El almacén del limitador debe existir y compartir locks entre
+todos los workers; `array` solo sirve en pruebas. Con ambas barreras cerradas
+puede comprobarse la conexión consultando saldo, sin enviar SMS; saldo cero no
+demuestra capacidad de envío ni elegibilidad.
 
-**No habilitar SMS para el piloto de esta entrega.** Falta confirmar el contrato
-de autenticidad y completar la recepción externa correspondiente. I2 solo aporta
-el [núcleo interno de seguimiento](../reference/seguimiento-sms.md). No configurar
-`ackurl`, un webhook permisivo o una consulta de estado supuesta. Cuenta, remitente,
-ruta mexicana/OMV, tarifas, presupuesto y números autorizados también requieren
+Para ejecutar una **prueba SMS controlada desde la interfaz en QA** sin abrir
+reglas ni tráfico automático (ver [ADR 0056](../explanation/adr-0056-modo-prueba-sms-aislado.md)):
+
+1. Mantener `COMMUNICATIONS_SEND_ENABLED=false` y
+   `COMMUNICATIONS_SMS_SEND_ENABLED=false`.
+2. Configurar `LABSMOBILE_USERNAME`, `LABSMOBILE_TOKEN`, `LABSMOBILE_SENDER`,
+   `COMMUNICATIONS_SMS_TEST_ENABLED=true` y
+   `COMMUNICATIONS_SMS_TEST_RECIPIENTS=+52...` (solo teléfonos propios
+   autorizados en formato E.164, sin guardarlos en Git).
+3. Regenerar caché y recargar workers: `php artisan config:cache` y
+   `php artisan queue:restart`.
+4. En **Comunicaciones → Canales → SMS**, guardar el canal en **En preparación
+   para pruebas** (sin activarlo en el equipo).
+5. En **Comunicaciones → Pruebas → SMS**:
+   - Probar **Comprobar conexión** (`GET /json/balance`, sin envío).
+   - Probar **Simular envío** (sin salir a LabsMobile ni consumir saldo).
+   - Ejecutar **Enviar SMS a mi teléfono de prueba**, revisar la confirmación
+     con teléfono enmascarado y confirmar el envío real.
+6. Anotar fecha, entorno, referencia de correlación y si el mensaje llegó
+   físicamente al teléfono (la aceptación de LabsMobile no acredita entrega
+   física). Ante resultado incierto, revisar el teléfono y el panel de
+   LabsMobile antes de repetir.
+7. Al terminar, volver a `COMMUNICATIONS_SMS_TEST_ENABLED=false`, ejecutar
+   `php artisan config:cache` y `php artisan queue:restart`.
+
+**No habilitar `COMMUNICATIONS_SMS_SEND_ENABLED=true` para el piloto automático
+de esta entrega.** Falta confirmar el contrato de autenticidad y completar la
+recepción externa correspondiente (I2 externo). No configurar `ackurl`, un
+webhook permisivo o una consulta de estado supuesta. Cuenta, remitente, ruta
+mexicana/OMV, tarifas, presupuesto y números autorizados también requieren
 evidencia. El [procedimiento de piloto](../explanation/integracion-sms-labsmobile.md#piloto-y-criterios-propuestos)
 define escenarios y mediciones, sin autorizar su ejecución.
 

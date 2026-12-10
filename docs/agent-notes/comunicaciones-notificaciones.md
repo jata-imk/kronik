@@ -1,5 +1,24 @@
 # Comunicaciones y notificaciones
 
+## Paso 2 — Pruebas SMS simuladas y reales desde la interfaz — 07/12/2026
+
+- **Tarea en Notion:** [42c61db7db7f81939c5cf58279e2c435](https://app.notion.com/p/42c61db7db7f81939c5cf58279e2c435).
+- **Rama:** `feat/comunicaciones-pruebas-sms` desde `feat/comunicaciones-notificaciones` (`7771781`).
+- **Commit principal:** `2c60e92` (modo de prueba SMS aislado, evento de auditoría `communication.sms_test_executed`, servicio `SmsTestService`, transporte `LabsMobileSmsTransport::sendTest()`, UI PrimeVue 100% no técnica en `TestPanel.vue` / `Index.vue`, pruebas backend/frontend/E2E, ADR 0056 y documentación viva) + commit de correcciones agrupadas tras `/review medium`.
+- **Cambios principales:**
+  - **Modo de prueba SMS aislado (`ADR 0056`):** nuevas variables `COMMUNICATIONS_SMS_TEST_ENABLED=false`, `COMMUNICATIONS_SMS_TEST_RECIPIENTS=`, `COMMUNICATIONS_SMS_TEST_MAX_ATTEMPTS=5` y `COMMUNICATIONS_SMS_TEST_WINDOW_MINUTES=60` en `config/comunicaciones.php` y `.env.example`, completamente independientes de `COMMUNICATIONS_SEND_ENABLED` y `COMMUNICATIONS_SMS_SEND_ENABLED` (nunca leídas por `CommunicationOrchestrator`, `SendCommunicationDelivery` ni `LabsMobileSmsTransport::send()`). Arneses `phpunit.xml` y `playwright.config.js` fuerzan ambas cerradas.
+  - **Lista blanca E.164 opaca y defensa en profundidad:** `LabsMobileConfiguration` normaliza E.164, falla cerrado si `APP_KEY` está vacío, expone solo claves opacas HMAC y etiquetas enmascaradas (`•••• 5678`) únicamente con permiso `send test comunicaciones`, y `LabsMobileSmsTransport::sendTest()` revalida la lista blanca en el propio transporte.
+  - **Simulación local vs envío real:** `SmsTestService` ofrece `mode=simulated` (0 HTTP, 0 consumo de saldo, cuota separada) y `mode=real` (requiere canal SMS en `testing` o `approved` sin exigir activarlo, confirmación explícita en `ConfirmDialog`, cuota por equipo con caché `LockProvider` no `NullStore` y exclusión compartida vía `LabsMobileRequestLimiter`). No crea clientes, créditos, consentimientos ni `communication_deliveries`, ni incorpora I2 externo ni cambios de `APP_ENV` (Paso 3).
+  - **Resultado y auditoría:** distingue `Simulación completada`, `Aceptado por el proveedor` (aclarando que no acredita entrega física e indicando revisar el teléfono), `No aceptado` y `Resultado incierto` (sin reintento automático). Registra `ActivityEvent::CommunicationSmsTestExecuted` (`communication.sms_test_executed`) mediante `ActivityLogService` (`inheritActorContext: false`) sin teléfonos, texto ni secretos; matriz actualizada en [auditoria-eventos.md](../reference/auditoria-eventos.md).
+- **Revisión `/review medium`:**
+  - Barrido completo estático sobre `feat/comunicaciones-notificaciones...2c60e92`: **0 P0 / 0 P1**, **3 P2** (fallo cerrado de `quotaCache` ante almacenes sin `LockProvider`/`NullStore` y fallos de caché en `executeSimulated`/`executeReal`, validación de `canTest` y `team_id` en `smsTestResult`, y defensa en profundidad de lista blanca en `LabsMobileSmsTransport::sendTest()`) y **4 P3** (región viva ARIA `role`/`aria-live` en tarjeta de resultado, guarda `smsTestForm.processing` en `checkConnection()`, desacoplar simulación de `recipient_key` rotada y fallo cerrado con `APP_KEY` vacío).
+  - Todos los hallazgos agrupados y corregidos localmente con pruebas de regresión y revisión incremental sobre `2c60e92..HEAD`.
+- **Evidencia local:**
+  - Backend focal de Comunicaciones/SMS/Notificaciones sobre `2c60e92`: **206 pruebas · 2,214 aserciones aprobadas**. Tras correcciones agrupadas: `LabsMobileSmsTestInterfaceTest` **27/27 (223 aserciones)** aprobadas y Pint **PASS**.
+  - Frontend completo (`npm run test:unit`): **92/92 archivos · 350/350 pruebas aprobadas** (incluye 7 pruebas nuevas en `TestPanel.test.js` y regresiones en `Index.test.js`); tras correcciones agrupadas: focal `TestPanel.test.js` + `Index.test.js` **34/34 aprobadas**, Biome sin errores y `npm run build` aprobado.
+  - E2E Playwright aislado (`E2E_FRESH_DATABASE=true`, barreras cerradas): `communications.spec.js` **9 escenarios verificados** (6 escenarios previos + los 3 escenarios móvil/320 px/simulación SMS aprobados en **3/3**, 0 errores de consola y 0 desbordamiento horizontal claro/oscuro).
+- **Pendiente real:** aprobación de CI remoto de la PR, integración en `feat/comunicaciones-notificaciones`, despliegue en la VPS QA por José y prueba real controlada con cuenta LabsMobile y teléfono autorizado siguiendo [preparar-comunicaciones-vps.md](../how-to/preparar-comunicaciones-vps.md).
+
 ## Paso 1 — Pulido UX de Comunicaciones (cierre de QA) — 07/12/2026
 
 - **Rama:** `feat/comunicaciones-pulido-ux` desde `feat/comunicaciones-notificaciones` (`ea4255c`).

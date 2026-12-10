@@ -29,13 +29,18 @@ colas fake y HTTP fake; no reutilizar la BD local para pruebas.
 
 ```powershell
 php artisan test --filter='Communication|LabsMobile|SmsText|SmsTestDataCleanup|SmsMigrationInventory|CreditoPagos|OperatorNotifications'
-npm run test:unit -- resources/js/Pages/Communications/Index.test.js resources/js/Components/Notifications/OperatorNotificationBell.test.js
+npm run test:unit -- resources/js/Pages/Communications/Index.test.js resources/js/Components/Communications/TestPanel.test.js resources/js/Components/Notifications/OperatorNotificationBell.test.js
 npm run build
 $env:E2E_FRESH_DATABASE='true'
 npm run test:e2e -- communications.spec.js
 ```
 
-El harness E2E fuerza ambas barreras cerradas y credenciales LabsMobile vacías.
+El harness E2E y `phpunit.xml` fuerzan cerradas las barreras automáticas y
+`COMMUNICATIONS_SMS_TEST_ENABLED=false`, con credenciales LabsMobile y lista
+blanca SMS vacías. `LabsMobileSmsTestInterfaceTest` cubre permisos, simulación
+local sin HTTP, aislamiento total respecto al orquestador y jobs, lista blanca
+HMAC, límites por equipo y contención con `LabsMobileRequestLimiter`, resultados
+(`simulated`/`accepted`/`failed`/`uncertain`) y ausencia de datos sensibles.
 
 I4 añade `CommunicationSchemaTest` para migraciones I1–I3: instalación, rollback
 y reinstalación en otra conexión SQLite en memoria, conservando correo/Meta y sin

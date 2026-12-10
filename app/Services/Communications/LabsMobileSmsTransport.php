@@ -21,7 +21,6 @@ final class LabsMobileSmsTransport implements ChannelTransport
     public function send(CommunicationChannel $channel, CommunicationRule $rule, string $recipient, string $subject, string $body, array $variables = [], ?string $correlationId = null, string $format = 'text'): array
     {
         $failed = ['status' => 'failed', 'message_id' => null];
-        $uncertain = ['status' => 'uncertain', 'message_id' => null];
         $measure = $this->text->measure($body);
         if (! $this->configuration->sendingEnabled() || ! $this->configuration->configured()
             || $channel->provider !== 'labsmobile' || ! $channel->enabled || $channel->eligibility !== 'approved'
@@ -30,6 +29,30 @@ final class LabsMobileSmsTransport implements ChannelTransport
             || $measure['segments'] < 1 || $measure['segments'] > 2) {
             return $failed;
         }
+
+        return $this->dispatchToLabsMobile($recipient, $body, $correlationId, $measure);
+    }
+
+    /** Isolated manual SMS test send; never opens automated delivery barriers. */
+    public function sendTest(string $recipient, string $body, string $correlationId): array
+    {
+        $failed = ['status' => 'failed', 'message_id' => null];
+        $measure = $this->text->measure($body);
+        if (! $this->configuration->testModeEnabled() || ! $this->configuration->configured()
+            || ! preg_match('/\A\+[1-9][0-9]{7,14}\z/', $recipient)
+            || ! $this->configuration->isAuthorizedTestRecipient($recipient)
+            || ! preg_match('/\A[a-f0-9]{20}\z/', $correlationId)
+            || $measure['segments'] < 1 || $measure['segments'] > 2) {
+            return $failed;
+        }
+
+        return $this->dispatchToLabsMobile($recipient, $body, $correlationId, $measure);
+    }
+
+    private function dispatchToLabsMobile(string $recipient, string $body, string $correlationId, array $measure): array
+    {
+        $failed = ['status' => 'failed', 'message_id' => null];
+        $uncertain = ['status' => 'uncertain', 'message_id' => null];
         try {
             $response = $this->request()->post(config('comunicaciones.sms.base_url').'/send', [
                 'message' => $body, 'tpoa' => config('comunicaciones.sms.sender'),

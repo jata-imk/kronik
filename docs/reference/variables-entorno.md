@@ -107,6 +107,10 @@ El geocodificador actual usa Nominatim y no consume una API key configurable.
 | `LABSMOBILE_SENDER` | Remitente autorizado; sin valor inicial. Numérico de hasta 16 dígitos o alfanumérico de hasta 11 caracteres. |
 | `LABSMOBILE_REQUESTS_PER_SECOND` | 5; acotado entre 1 y 10, compartido por cuenta, saldo y envíos. |
 | `LABSMOBILE_RATE_CACHE_STORE` | `database`; almacén de caché con locks compartidos por todos los workers. `array` solo en testing. |
+| `COMMUNICATIONS_SMS_TEST_ENABLED` | `false`; habilita solo pruebas SMS reales desde la pestaña Pruebas. Nunca habilita reglas, colas ni envíos automáticos. |
+| `COMMUNICATIONS_SMS_TEST_RECIPIENTS` | Vacía por defecto; lista separada por comas de teléfonos autorizados en formato internacional E.164 (ej. `+525512345678`) solo para pruebas. Nunca guardar teléfonos personales en Git. |
+| `COMMUNICATIONS_SMS_TEST_MAX_ATTEMPTS` | `5`; máximo de intentos reales de prueba SMS por equipo dentro de la ventana (acotado 1–20). |
+| `COMMUNICATIONS_SMS_TEST_WINDOW_MINUTES` | `60`; duración en minutos de la ventana de intentos de prueba SMS (acotada 5–1440). |
 
 El código usa `config()` para respetar el caché de configuración. Rotar credenciales
 requiere actualizar ese caché y reiniciar workers mediante el procedimiento del

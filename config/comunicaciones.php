@@ -15,6 +15,13 @@ return [
         'requests_per_second' => min(10, max(1, (int) env('LABSMOBILE_REQUESTS_PER_SECOND', 5))),
         'rate_cache_store' => env('LABSMOBILE_RATE_CACHE_STORE', 'database'),
     ],
+    'sms_test' => [
+        // Isolated manual UI SMS test gate; never enables automated rules, scheduler, or deliveries.
+        'enabled' => filter_var(env('COMMUNICATIONS_SMS_TEST_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'recipients' => env('COMMUNICATIONS_SMS_TEST_RECIPIENTS', ''),
+        'max_attempts' => min(20, max(1, (int) env('COMMUNICATIONS_SMS_TEST_MAX_ATTEMPTS', 5))),
+        'window_minutes' => min(1440, max(5, (int) env('COMMUNICATIONS_SMS_TEST_WINDOW_MINUTES', 60))),
+    ],
     'test_recipient' => env('COMMUNICATIONS_TEST_RECIPIENT'),
     'default_lead_days' => min($maxLeadDays, max(1, (int) env('COMMUNICATIONS_DEFAULT_LEAD_DAYS', 3))),
     'max_lead_days' => $maxLeadDays,

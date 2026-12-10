@@ -211,7 +211,7 @@ test("el operador prepara canales y reglas sin activar tráfico externo", async 
     assertConsole();
 });
 
-test("las seis pestañas caben en móvil claro y oscuro y Pruebas no ofrece enviar SMS", async ({
+test("las seis pestañas caben en móvil claro y oscuro y Pruebas SMS separa simulación y envío real", async ({
     page,
 }, testInfo) => {
     const assertConsole = await failOnConsoleErrors(page);
@@ -253,11 +253,20 @@ test("las seis pestañas caben en móvil claro y oscuro y Pruebas no ofrece envi
         }
         await selectPrime(page, "Canal de prueba", "SMS");
         await expect(
-            page.getByText("Todavía no disponible", { exact: true }),
+            page.getByRole("heading", {
+                name: "Prueba de envío SMS",
+                exact: true,
+            }),
         ).toBeVisible();
         await expect(
-            page.getByRole("button", { name: /Enviar prueba|Enviar correo de prueba/ }),
-        ).toHaveCount(0);
+            page.getByRole("button", { name: "Simular envío", exact: true }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole("button", {
+                name: "Enviar SMS a mi teléfono de prueba",
+                exact: true,
+            }),
+        ).toBeDisabled();
         await expect(
             page.getByRole("button", { name: "Comprobar conexión", exact: true }),
         ).toBeDisabled();
@@ -269,15 +278,26 @@ test("las seis pestañas caben en móvil claro y oscuro y Pruebas no ofrece envi
             path,
             contentType: "image/png",
         });
+    }
+    assertConsole();
+});
 
-        await page.getByRole("button", { name: "Anterior" }).click();
-        await page
-            .getByRole("tab", { name: "Consentimientos", exact: true })
-            .click();
+test("el formulario de consentimientos cabe en móvil de 320 px claro y oscuro", async ({
+    page,
+}, testInfo) => {
+    const assertConsole = await failOnConsoleErrors(page);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await login(page);
+    await page.goto("/comunicaciones?tab=consents");
+    for (const dark of [false, true]) {
+        await page.evaluate(
+            (value) =>
+                document.documentElement.classList.toggle("app-dark", value),
+            dark,
+        );
         await expect(
             page.getByRole("tab", { name: "Consentimientos", exact: true }),
         ).toHaveAttribute("aria-selected", "true");
-        await page.setViewportSize({ width: 320, height: 800 });
         await page
             .getByRole("button", { name: "Registrar consentimiento" })
             .click();
@@ -307,7 +327,6 @@ test("las seis pestañas caben en móvil claro y oscuro y Pruebas no ofrece envi
             fullPage: true,
         });
         await page.getByRole("button", { name: "Cancelar", exact: true }).click();
-        await page.setViewportSize({ width: 390, height: 844 });
     }
     assertConsole();
 });
@@ -429,10 +448,98 @@ test("cada lector descubre solo sus secciones sin controles de escritura", async
         ).toHaveCount(0);
         await readerPage.getByRole("tab", { name: "Pruebas", exact: true }).click();
         await expect(
-            readerPage.getByRole("button", { name: /Enviar prueba/ }),
+            readerPage.getByRole("button", { name: /Enviar|Simular/ }),
         ).toHaveCount(0);
         assertReaderConsole();
     } finally {
         await readerPage.close();
     }
+});
+
+test("el operador simula un SMS desde Pruebas sin habilitar envío real ni reglas automáticas", async ({
+    page,
+}, testInfo) => {
+    const assertConsole = await failOnConsoleErrors(page);
+    await login(page);
+    await page.goto("/comunicaciones?tab=tests&channel=sms");
+    await expect(
+        page.getByRole("heading", { name: "Prueba de envío SMS", exact: true }),
+    ).toBeVisible();
+
+    const simulateBtn = page.getByRole("button", {
+        name: "Simular envío",
+        exact: true,
+    });
+    if (await simulateBtn.isDisabled()) {
+        await page
+            .getByRole("button", { name: "Ir a Canales", exact: true })
+            .click();
+        await expect(
+            page.getByRole("heading", { name: "SMS", exact: true }),
+        ).toBeVisible();
+        await page
+            .getByRole("button", { name: "Configurar canal", exact: true })
+            .click();
+        await selectPrime(
+            page,
+            "Aprobación de uso",
+            "En preparación para pruebas",
+        );
+        await page
+            .getByRole("button", { name: "Guardar canal", exact: true })
+            .click();
+        await expect(
+            page.getByText("Canal actualizado.", { exact: true }),
+        ).toBeVisible();
+        await page.goto("/comunicaciones?tab=tests&channel=sms");
+    }
+
+    await expect(
+        page.getByText(
+            "Kronik: mensaje de prueba SMS. No contiene datos de clientes.",
+        ),
+    ).toBeVisible();
+    await expect(
+        page.getByText("1 segmento estimado (máximo 2)"),
+    ).toBeVisible();
+    await expect(
+        page.getByRole("button", {
+            name: "Enviar SMS a mi teléfono de prueba",
+            exact: true,
+        }),
+    ).toBeDisabled();
+    await expect(
+        page.getByText(
+            "Las pruebas reales de SMS están desactivadas en el sistema.",
+        ),
+    ).toBeVisible();
+
+    await simulateBtn.click();
+    const resultCard = page.getByTestId("sms-test-result");
+    await expect(resultCard).toBeVisible();
+    await expect(resultCard).toContainText("Simulación completada");
+    await expect(resultCard).toContainText("Referencia:");
+    await expect(resultCard).toContainText(
+        "sin contactar al proveedor ni consumir saldo",
+    );
+
+    for (const dark of [false, true]) {
+        await page.evaluate(
+            (value) => {
+                document.documentElement.classList.toggle("app-dark", value);
+                window.scrollTo(0, 0);
+            },
+            dark,
+        );
+        await page.screenshot({
+            path: testInfo.outputPath(
+                `pruebas-sms-desktop-${dark ? "dark" : "light"}.png`,
+            ),
+            fullPage: true,
+        });
+    }
+    await page.evaluate(() =>
+        document.documentElement.classList.remove("app-dark"),
+    );
+    assertConsole();
 });
