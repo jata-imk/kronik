@@ -92,13 +92,14 @@ test('el alta, reparación y baja de identidades revierten si falta la auditorí
     app(ActivityLogStatus::class)->disable();
 
     $this->deleteJson(route('api.clientes.destroy', $cliente))->assertStatus(503);
+    $this->artisan('clientes:identidad-rellenar')->expectsOutputToContain('Activa ACTIVITY_LOGGER_ENABLED')->assertFailed();
     expect($cliente->fresh()->persona_id)->not->toBeNull()->and(Persona::count())->toBe(1);
     Storage::disk('local')->assertExists('evidencia.pdf');
 
     app(ActivityLogStatus::class)->enable();
     config(['activitylog.database_connection' => 'auditoria_separada']);
     $this->deleteJson(route('api.clientes.destroy', $cliente))->assertStatus(503);
-    $this->artisan('clientes:identidad-rellenar')->assertFailed();
+    $this->artisan('clientes:identidad-rellenar')->expectsOutputToContain('Configura ACTIVITY_LOGGER_DB_CONNECTION')->assertFailed();
     config(['activitylog.database_connection' => null]);
     expect($cliente->fresh()->persona_id)->not->toBeNull()
         ->and(Activity::where('event', ActivityEvent::ClientDeleted->value)->exists())->toBeFalse();

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Enums\ActivityEvent;
+use App\Exceptions\AuditoriaIdentidadNoDisponible;
 use App\Models\Cliente;
 use App\Services\ActivityLogService;
 use App\Services\ClienteIdentidadService;
@@ -32,6 +33,14 @@ class RellenarIdentidadClientes extends Command
             return self::INVALID;
         }
 
+        try {
+            $identidad->exigirAuditoriaTransaccional();
+        } catch (AuditoriaIdentidadNoDisponible $error) {
+            $this->error($error->detalleOperativo ?? $error->getMessage());
+
+            return self::FAILURE;
+        }
+
         $ejecucion = (string) Str::uuid();
         $incidencias = 0;
         $cambios = 0;
@@ -39,7 +48,6 @@ class RellenarIdentidadClientes extends Command
         $this->info("Ejecución {$ejecucion}. Tope de la ejecución {$tope}.");
 
         try {
-            $identidad->exigirAuditoriaTransaccional();
             Cliente::where('id', '>', $cursor)->where('id', '<=', $tope)->select('id')->chunkById($lote,
                 function ($filas) use ($identidad, $auditoria, $ejecucion, &$cursor, &$hastaLote, &$cambios, &$incidencias): void {
                     $hastaLote = $filas->last()->id;

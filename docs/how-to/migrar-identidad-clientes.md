@@ -6,7 +6,9 @@ con una copia consistente de base y discos privados. Confirmar qué base y disco
 usa la configuración efectiva. Los comandos modifican identidades y escriben
 auditoría. Requieren acceso operativo a Artisan. El relleno y las escrituras
 en línea deben compartir la conexión de clientes con la auditoría para
-confirmar o revertir la operación completa.
+confirmar o revertir la operación completa. Si Artisan señala un problema con
+`ACTIVITY_LOGGER_ENABLED` o `ACTIVITY_LOGGER_DB_CONNECTION`, corregir la
+configuración efectiva antes de volver a ejecutar el comando.
 
 1. Con el código del incremento desplegado y
    `CLIENTES_IDENTIDAD_ESCRITURA_HABILITADA=false`, confirmar el respaldo y aplicar

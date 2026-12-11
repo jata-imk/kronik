@@ -6,6 +6,7 @@ use App\Exceptions\AuditoriaIdentidadNoDisponible;
 use App\Models\Cliente;
 use App\Models\Persona;
 use Illuminate\Support\Facades\DB;
+use Spatie\Activitylog\ActivityLogStatus;
 
 class ClienteIdentidadService
 {
@@ -13,9 +14,12 @@ class ClienteIdentidadService
 
     public function exigirAuditoriaTransaccional(): void
     {
+        if (app(ActivityLogStatus::class)->disabled()) {
+            throw new AuditoriaIdentidadNoDisponible('Activa ACTIVITY_LOGGER_ENABLED y renueva el caché de configuración antes de reintentar.');
+        }
         $conexion = DB::getDefaultConnection();
         if ((config('activitylog.database_connection') ?: $conexion) !== $conexion) {
-            throw new AuditoriaIdentidadNoDisponible;
+            throw new AuditoriaIdentidadNoDisponible('Configura ACTIVITY_LOGGER_DB_CONNECTION para usar la misma conexión que clientes y renueva el caché de configuración antes de reintentar.');
         }
     }
 

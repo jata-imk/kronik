@@ -36,6 +36,7 @@
 | Revisión medium | Revisión completa `71698ca...188ad69`. Detectó una sincronización sin auditoría al guardar el expediente intacto y la necesidad de cotejar el destinatario autorizado de comunicaciones. Se agregó el evento de corrección, la huella de contacto al cotejo y pruebas de ambos casos. |
 | Revisión incremental | `188ad69..70fa80e` pidió versionar el manifiesto y revertir la sincronización cuando el registrador no escribe actividad. El formato 2 exige una captura desde el respaldo original si el formato previo es incompatible. Se comprueba la reversión ante una auditoría deshabilitada. |
 | Segunda incremental | `70fa80e..8bbd763` pidió garantizar la misma conexión para transacción y auditoría, y mostrar el error de auditoría en el flujo web. El servicio verifica la conexión y devuelve un error de expediente legible en web o JSON según el flujo. |
+| Tercera incremental | `8bbd763..6f865ec` pidió distinguir una configuración de auditoría incorrecta de un lote interrumpido. El comando muestra el ajuste de configuración correspondiente antes de empezar el relleno. |
 | Despliegue | Pendiente de aplicar y validar en la instalación QA por el operador. |
 
 ## Siguiente paso

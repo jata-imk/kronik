@@ -9,7 +9,7 @@ use RuntimeException;
 
 class AuditoriaIdentidadNoDisponible extends RuntimeException
 {
-    public function __construct()
+    public function __construct(public readonly ?string $detalleOperativo = null)
     {
         parent::__construct('La auditoría de identidad no está disponible. Intenta de nuevo.');
     }
