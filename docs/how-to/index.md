@@ -18,6 +18,7 @@
 - [Desplegar Kronik en una VPS Debian 12](desplegar-vps-nuevo.md)
 - [Editar plantillas documentales](editar-plantillas-documentales.md)
 - [Migrar VPS](migrar-vps.md)
+- [Migrar y conciliar la identidad de los clientes](migrar-identidad-clientes.md)
 - [Probar correos de acceso y seguridad](probar-correos-acceso.md)
 - [Probar comunicaciones y notificaciones](probar-comunicaciones.md)
 - [Preparar variables y probar Comunicaciones en la VPS](preparar-comunicaciones-vps.md)

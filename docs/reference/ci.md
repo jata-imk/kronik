@@ -47,7 +47,7 @@ comprobaciones. El resto conserva la selección por rutas.
 | Documentación y Markdown | Contratos del selector/hook/check/manifiesto, cobertura documental y enlaces locales afectados (`e2e_mode=none`) |
 | Spec E2E habitual aislado (`tests/E2E/<spec>.spec.js`) | Documentación, build, PDF real, guardas y solo el escenario E2E afectado (`e2e_mode=selective`) |
 | Vue, JS, CSS o recursos de un módulo mapeado (en PR) | Documentación, build, Vitest, PDF real, guardas y solo los escenarios E2E de ese módulo (`e2e_mode=selective`) |
-| PHP/tests de un módulo mapeado (en PR) | Documentación, build, Pest completo, cinco concurrencias MariaDB, PDF real, guardas y solo los escenarios E2E de ese módulo (`e2e_mode=selective`) |
+| PHP/tests de un módulo mapeado (en PR) | Documentación, build, Pest completo, concurrencias MariaDB, PDF real, guardas y solo los escenarios E2E de ese módulo (`e2e_mode=selective`) |
 | Archivos compartidos/transversales, modelos centrales, rutas no mapeadas o `push` a rama base | Documentación, build, suites aplicables (o todas), PDF real, guardas y 22 specs E2E en 6 particiones (`e2e_mode=habitual`) |
 | Etiqueta `ci:completo` | Todas las comprobaciones y los 44 specs E2E en 6 particiones (`e2e_mode=full`) |
 
@@ -78,9 +78,10 @@ nombre anterior `test`; no se modifica la protección de ramas desde el código.
 - Pest se divide por archivos ordenados en dos particiones disjuntas. Cada una
   corre secuencialmente con PHP 8.3 y MariaDB 11 en un runner propio. No se activa
   `--parallel` dentro del runner ni se comparte `kronik_test` entre jobs.
-- Las cinco concurrencias corren en orden en otro job MariaDB tras ejecutar
+- Las seis concurrencias corren en orden en otro job MariaDB tras ejecutar
   `php artisan migrate --force` sobre la BD aislada `kronik_test`: folios,
-  auditoría, Bullet, Comunicaciones y calendario. Conservan procesos/barreras reales.
+  auditoría, Bullet, Comunicaciones, calendario e identidad de clientes. Conservan
+  procesos y barreras reales.
 - El preflight PDF usa Chrome real con encabezado/pie y sandbox y corre en
   paralelo con E2E tras el build. E2E usa una matriz dinámica de 1 a 6
   particiones según `e2e_shards`, con un worker por servidor.
@@ -276,6 +277,13 @@ retiros, sin eventos duplicados y con una sola versión final vigente. No consul
 proveedores ni usa datos de la aplicación. Ver el
 [contrato de auditoría](auditoria-eventos.md) y la evidencia del commit en su
 [Agent Note](../agent-notes/auditoria-actividad.md).
+
+## Concurrencia de identidad de clientes
+
+`php tests/Concurrency/identidad-clientes.php` exige `APP_ENV=testing`, driver
+MySQL y base aislada `kronik_test`. Coordina un alta, una edición y dos rellenos
+en procesos independientes. Verifica que cada expediente conserve su propia
+persona y que los contactos reflejen la edición final. [Guía de migración](../how-to/migrar-identidad-clientes.md).
 
 ## Concurrencia financiera y E2E Bullet
 

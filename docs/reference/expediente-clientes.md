@@ -18,6 +18,29 @@ El alta admite [RFC genéricos](validacion-rfc.md#genéricos-en-clientes) repeti
 con aviso de identidad fiscal propia pendiente, para física y moral. Esto no
 amplía los tipos de persona que pueden aprobarse ni habilita integraciones.
 
+## Identidad compartida durante la migración
+
+`clientes.persona_id` enlaza internamente la persona del expediente. Cada
+expediente legado tiene su propia identidad, incluso si comparte teléfono,
+correo o RFC con otro. `personas.cliente_origen_id` conserva el ID de procedencia.
+El nombre PF proviene del expediente y el nombre PM de la razón social fiscal.
+El tipo queda indeterminado si falta evidencia o si es contradictoria. Una PM
+sin razón social inequívoca conserva el nombre de identidad vacío. Los contactos
+con origen `expediente_cliente` reflejan el teléfono y el correo registrados;
+conservar un contacto no autoriza comunicaciones ni consultas SIC.
+
+La categoría cliente de una identidad migrada se acredita por una solicitud
+propia legada, incluso en borrador o cerrada. Se consulta por `cliente_id` para
+seguir la evidencia vigente sin denormalizarla durante la convivencia. Los
+vínculos de aval y los propietarios de garantías conservan sus IDs y roles.
+Los datos fiscales, el expediente, sus permisos y las evidencias se consultan
+mediante los contratos de Clientes existentes. Las altas, ediciones y bajas
+permitidas conservan sus eventos; la copia interna forma parte de la operación.
+Si una edición sincroniza la identidad y el expediente queda igual, se audita
+la sincronización por separado. Los lotes y la conciliación tienen
+[sus propios eventos](auditoria-eventos.md).
+[Preparar, conciliar y activar la migración](../how-to/migrar-identidad-clientes.md).
+
 ## Perfil economico
 
 - `ocupacion`

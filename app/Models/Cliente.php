@@ -12,6 +12,8 @@ class Cliente extends Model
 
     protected $table = 'clientes';
 
+    protected $hidden = ['persona_id'];
+
     protected $fillable = [
         'primer_nombre',
         'segundo_nombre',
@@ -46,6 +48,11 @@ class Cliente extends Model
     public function sucursal(): BelongsTo
     {
         return $this->belongsTo(Sucursal::class);
+    }
+
+    public function persona(): BelongsTo
+    {
+        return $this->belongsTo(Persona::class);
     }
 
     public function datosFiscales()
