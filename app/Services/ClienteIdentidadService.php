@@ -2,12 +2,22 @@
 
 namespace App\Services;
 
+use App\Exceptions\AuditoriaIdentidadNoDisponible;
 use App\Models\Cliente;
 use App\Models\Persona;
+use Illuminate\Support\Facades\DB;
 
 class ClienteIdentidadService
 {
     private const ORIGEN_CONTACTO = 'expediente_cliente';
+
+    public function exigirAuditoriaTransaccional(): void
+    {
+        $conexion = DB::getDefaultConnection();
+        if ((config('activitylog.database_connection') ?: $conexion) !== $conexion) {
+            throw new AuditoriaIdentidadNoDisponible;
+        }
+    }
 
     /** El cliente debe estar bloqueado o haberse creado en la transacción actual. */
     public function sincronizar(Cliente $cliente): ?bool

@@ -77,6 +77,10 @@ test('el alta, reparación y baja de identidades revierten si falta la auditorí
     $this->postJson(route('api.clientes.store'), $payload)->assertStatus(503)
         ->assertJsonPath('message', 'La auditoría de identidad no está disponible. Intenta de nuevo.');
     $this->patchJson(route('api.clientes.update', $cliente), ['email' => $cliente->email])->assertStatus(503);
+    $edicion = route('clientes.edit', $cliente);
+    $this->from($edicion)->patch(route('clientes.update', $cliente), ['email' => $cliente->email], ['X-Inertia' => 'true'])
+        ->assertStatus(303)->assertRedirect($edicion)
+        ->assertSessionHasErrors(['cliente' => 'La auditoría de identidad no está disponible. Intenta de nuevo.']);
     expect($cliente->fresh()->persona_id)->toBeNull()->and(Cliente::count())->toBe(1)
         ->and(Persona::count())->toBe(0)->and(PersonaContacto::count())->toBe(0);
 
@@ -89,6 +93,15 @@ test('el alta, reparación y baja de identidades revierten si falta la auditorí
 
     $this->deleteJson(route('api.clientes.destroy', $cliente))->assertStatus(503);
     expect($cliente->fresh()->persona_id)->not->toBeNull()->and(Persona::count())->toBe(1);
+    Storage::disk('local')->assertExists('evidencia.pdf');
+
+    app(ActivityLogStatus::class)->enable();
+    config(['activitylog.database_connection' => 'auditoria_separada']);
+    $this->deleteJson(route('api.clientes.destroy', $cliente))->assertStatus(503);
+    $this->artisan('clientes:identidad-rellenar')->assertFailed();
+    config(['activitylog.database_connection' => null]);
+    expect($cliente->fresh()->persona_id)->not->toBeNull()
+        ->and(Activity::where('event', ActivityEvent::ClientDeleted->value)->exists())->toBeFalse();
     Storage::disk('local')->assertExists('evidencia.pdf');
 });
 

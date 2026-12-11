@@ -39,6 +39,7 @@ class RellenarIdentidadClientes extends Command
         $this->info("Ejecución {$ejecucion}. Tope de la ejecución {$tope}.");
 
         try {
+            $identidad->exigirAuditoriaTransaccional();
             Cliente::where('id', '>', $cursor)->where('id', '<=', $tope)->select('id')->chunkById($lote,
                 function ($filas) use ($identidad, $auditoria, $ejecucion, &$cursor, &$hastaLote, &$cambios, &$incidencias): void {
                     $hastaLote = $filas->last()->id;

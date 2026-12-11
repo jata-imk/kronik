@@ -4,7 +4,9 @@ El operador ejecuta estos pasos primero sobre una copia aislada y representativa
 con expedientes y archivos sintéticos. Usar el mismo motor de la instalación,
 con una copia consistente de base y discos privados. Confirmar qué base y discos
 usa la configuración efectiva. Los comandos modifican identidades y escriben
-auditoría. Requieren acceso operativo a Artisan.
+auditoría. Requieren acceso operativo a Artisan. El relleno y las escrituras
+en línea deben compartir la conexión de clientes con la auditoría para
+confirmar o revertir la operación completa.
 
 1. Con el código del incremento desplegado y
    `CLIENTES_IDENTIDAD_ESCRITURA_HABILITADA=false`, confirmar el respaldo y aplicar
