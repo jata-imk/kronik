@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\DB;
 
 class ClienteService
 {
+    private const AUDITORIA_IDENTIDAD_NO_DISPONIBLE = 'La auditoría de identidad no está disponible. Intenta de nuevo.';
+
     public function __construct(
         private readonly ClienteExpedienteService $expedienteService,
         private readonly ClienteDocumentoService $documentoService,
@@ -78,11 +80,10 @@ class ClienteService
                 $cliente->direcciones()->create($direccion);
             }
 
-            if (config('identidad-clientes.escritura_habilitada')) {
-                $this->identidadService->sincronizar($cliente);
-            }
+            $identidadCambiada = config('identidad-clientes.escritura_habilitada')
+                && $this->identidadService->sincronizar($cliente) === true;
 
-            $this->activityLog->log(
+            $actividad = $this->activityLog->log(
                 event: ActivityEvent::ClientCreated,
                 description: 'Cliente creado',
                 subject: $cliente,
@@ -92,6 +93,7 @@ class ClienteService
                 sucursalId: $cliente->sucursal_id,
                 inheritActorContext: false,
             );
+            abort_if($identidadCambiada && ! $actividad, 503, self::AUDITORIA_IDENTIDAD_NO_DISPONIBLE);
 
             return $cliente;
         });
@@ -138,7 +140,7 @@ class ClienteService
 
             if ($changed || $identidadCambiada) {
                 $evento = $changed ? ActivityEvent::ClientUpdated : ActivityEvent::ClientIdentityRepaired;
-                $this->activityLog->log(
+                $actividad = $this->activityLog->log(
                     event: $evento,
                     description: $evento->label(),
                     subject: $cliente,
@@ -151,6 +153,7 @@ class ClienteService
                     sucursalId: $cliente->sucursal_id,
                     inheritActorContext: false,
                 );
+                abort_if($identidadCambiada && ! $actividad, 503, self::AUDITORIA_IDENTIDAD_NO_DISPONIBLE);
             }
 
             return $cliente;
@@ -171,14 +174,7 @@ class ClienteService
                     'cliente' => 'No se puede eliminar un cliente con solicitudes. Su expediente debe conservarse.',
                 ]);
             }
-            $this->documentoService->deleteFilesFor($cliente);
-            $this->consentimientoService->deleteFilesFor($cliente);
-            $cliente->direcciones()->delete();
-            $cliente->datosFiscales()->delete();
-            $cliente->delete();
-            $this->identidadService->retirarCopia($cliente);
-
-            $this->activityLog->log(
+            $actividad = $this->activityLog->log(
                 event: ActivityEvent::ClientDeleted,
                 description: 'Cliente eliminado',
                 subject: $cliente,
@@ -188,6 +184,14 @@ class ClienteService
                 sucursalId: $cliente->sucursal_id,
                 inheritActorContext: false,
             );
+            abort_if($cliente->persona_id !== null && ! $actividad, 503, self::AUDITORIA_IDENTIDAD_NO_DISPONIBLE);
+
+            $this->documentoService->deleteFilesFor($cliente);
+            $this->consentimientoService->deleteFilesFor($cliente);
+            $cliente->direcciones()->delete();
+            $cliente->datosFiscales()->delete();
+            $cliente->delete();
+            $this->identidadService->retirarCopia($cliente);
         });
     }
 

@@ -34,6 +34,7 @@
 | Migración y operación | Migración aditiva `2026_12_10_120000_create_personas_for_clientes`. Bandera `CLIENTES_IDENTIDAD_ESCRITURA_HABILITADA=false` por defecto. El relleno y la conciliación son comandos operativos auditados. [Guía](../how-to/migrar-identidad-clientes.md). |
 | Validación | Ensayo en MariaDB 11.4.10 aislada con PF y PM, contacto compartido, vínculo, propietario y archivo cargado antes de migrar. Cotejo sin diferencias ni documentos faltantes y repetición con cero cambios. Concurrencia con alta, edición y dos ejecuciones de relleno. Pruebas focales de identidad y reinicio QA en SQLite. |
 | Revisión medium | Revisión completa `71698ca...188ad69`. Detectó una sincronización sin auditoría al guardar el expediente intacto y la necesidad de cotejar el destinatario autorizado de comunicaciones. Se agregó el evento de corrección, la huella de contacto al cotejo y pruebas de ambos casos. |
+| Revisión incremental | `188ad69..70fa80e` pidió versionar el manifiesto y revertir la sincronización cuando el registrador no escribe actividad. El formato 2 exige una captura desde el respaldo original si el formato previo es incompatible. Se comprueba la reversión ante una auditoría deshabilitada. |
 | Despliegue | Pendiente de aplicar y validar en la instalación QA por el operador. |
 
 ## Siguiente paso

@@ -15,6 +15,7 @@ use App\Services\SICs\SicOperacionService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Spatie\Activitylog\ActivityLogStatus;
 
 test('el expediente web y API conserva sus contratos al sincronizar la identidad', function (string $canal, bool $moral) {
     config(['identidad-clientes.escritura_habilitada' => true]);
@@ -64,6 +65,31 @@ test('una edición sin cambios legados audita la sincronización de identidad un
     expect($actividad->subject_id)->toBe($cliente->id)
         ->and($actividad->properties['related']['id'])->toBe($cliente->fresh()->persona_id)
         ->and(Activity::where('event', ActivityEvent::ClientUpdated->value)->exists())->toBeFalse();
+});
+
+test('el alta, reparación y baja de identidades revierten si falta la auditoría', function () {
+    $payload = clientePayload(clienteFiscalCatalogs());
+    $this->actingAs(actingAsSuperAdmin())->postJson(route('api.clientes.store'), $payload)->assertCreated();
+    $cliente = Cliente::sole();
+    config(['identidad-clientes.escritura_habilitada' => true]);
+    app(ActivityLogStatus::class)->disable();
+
+    $this->postJson(route('api.clientes.store'), $payload)->assertStatus(503)
+        ->assertJsonPath('message', 'La auditoría de identidad no está disponible. Intenta de nuevo.');
+    $this->patchJson(route('api.clientes.update', $cliente), ['email' => $cliente->email])->assertStatus(503);
+    expect($cliente->fresh()->persona_id)->toBeNull()->and(Cliente::count())->toBe(1)
+        ->and(Persona::count())->toBe(0)->and(PersonaContacto::count())->toBe(0);
+
+    app(ActivityLogStatus::class)->enable();
+    $this->patchJson(route('api.clientes.update', $cliente), ['email' => $cliente->email])->assertOk();
+    Storage::fake('local');
+    Storage::disk('local')->put('evidencia.pdf', 'Evidencia sintética');
+    $cliente->documentos()->where('tipo', 'ine')->update(['disk' => 'local', 'path' => 'evidencia.pdf']);
+    app(ActivityLogStatus::class)->disable();
+
+    $this->deleteJson(route('api.clientes.destroy', $cliente))->assertStatus(503);
+    expect($cliente->fresh()->persona_id)->not->toBeNull()->and(Persona::count())->toBe(1);
+    Storage::disk('local')->assertExists('evidencia.pdf');
 });
 
 test('el relleno conserva claves, archivos y propietarios en un inventario histórico', function () {
@@ -121,6 +147,14 @@ test('el relleno conserva claves, archivos y propietarios en un inventario hist�
         ->and($actividad->properties->toJson())->not->toContain($titular->email, 'evidencia.pdf');
     expect(Activity::where('event', ActivityEvent::ClientIdentityReconciled->value)->get()->pluck('properties.result')->all())
         ->toBe(['capturada', 'coincide', 'con_diferencias']);
+
+    $baseAnterior = json_decode(Storage::disk('local')->get($archivo), true, flags: JSON_THROW_ON_ERROR);
+    $baseAnterior['version'] = 1;
+    Storage::disk('local')->put($archivo, json_encode($baseAnterior, JSON_THROW_ON_ERROR));
+    $this->artisan('clientes:identidad-conciliar', ['--comparar' => $referencia])
+        ->expectsOutput('El formato de la referencia cambió. Captura otra a partir de la copia original anterior al relleno.')->assertFailed();
+    expect(Activity::where('event', ActivityEvent::ClientIdentityReconciled->value)->latest('id')->first()->properties['result'])
+        ->toBe('referencia_incompatible');
 });
 
 test('un lote fallido revierte la identidad y se reanuda desde el último confirmado', function () {

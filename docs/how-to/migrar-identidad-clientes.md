@@ -15,7 +15,9 @@ auditoría. Requieren acceso operativo a Artisan.
    referencia. La captura sintetiza por tabla la secuencia ordenada de claves,
    titulares, referencias y huellas de los archivos privados. Guardar la
    referencia en su almacén privado y usar la misma clave de aplicación al
-   comparar. Los resultados operativos muestran conteos y tablas afectadas.
+   comparar. Si cambia el formato de conciliación, volver a capturar desde la
+   copia original anterior al relleno. Los resultados operativos muestran
+   conteos y tablas afectadas.
 3. Ejecutar `php artisan clientes:identidad-rellenar`. Cada lote confirma su ID
    final después del commit. Ante una interrupción, copiar el último ID
    confirmado y el tope al comando siguiente. El rango comienza después del

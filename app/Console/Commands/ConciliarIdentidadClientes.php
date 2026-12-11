@@ -14,6 +14,8 @@ use Throwable;
 
 class ConciliarIdentidadClientes extends Command
 {
+    private const VERSION_REFERENCIA = 2;
+
     protected $signature = 'clientes:identidad-conciliar
         {--capturar : Guarda una referencia privada del expediente legado}
         {--comparar= : UUID de la referencia privada a comparar}';
@@ -38,6 +40,12 @@ class ConciliarIdentidadClientes extends Command
 
         try {
             $base = $capturar ? null : json_decode($disco->get($ruta) ?? '', true, flags: JSON_THROW_ON_ERROR);
+            if (! $capturar && ($base['version'] ?? null) !== self::VERSION_REFERENCIA) {
+                $this->auditar($auditoria, $ejecucion, $estado, 'referencia_incompatible');
+                $this->error('El formato de la referencia cambió. Captura otra a partir de la copia original anterior al relleno.');
+
+                return self::FAILURE;
+            }
             [$inventario, $incidencias] = DB::transaction(fn () => [
                 $conciliacion->inventario(),
                 $capturar ? [] : $conciliacion->incidencias(),
@@ -45,12 +53,12 @@ class ConciliarIdentidadClientes extends Command
 
             $diferencias = [];
             if ($capturar) {
-                if (! $disco->put($ruta, json_encode(['version' => 1, 'tablas' => $inventario], JSON_THROW_ON_ERROR))) {
+                if (! $disco->put($ruta, json_encode(['version' => self::VERSION_REFERENCIA, 'tablas' => $inventario], JSON_THROW_ON_ERROR))) {
                     throw new RuntimeException('No se pudo guardar la referencia.');
                 }
                 $guardada = true;
             } else {
-                if (($base['version'] ?? null) !== 1 || array_keys($base['tablas'] ?? []) !== array_keys($inventario)) {
+                if (array_keys($base['tablas'] ?? []) !== array_keys($inventario)) {
                     throw new RuntimeException('La referencia no corresponde a este inventario.');
                 }
                 $diferencias = array_keys(array_filter($inventario, fn ($datos, $tabla) => $datos !== $base['tablas'][$tabla], ARRAY_FILTER_USE_BOTH));
