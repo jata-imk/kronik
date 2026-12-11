@@ -66,7 +66,7 @@ El comando solo permite mutaciones con `APP_ENV=local`, `APP_ENV=testing` o `APP
   consentimientos, reglas, conexiones guardadas en BD y eventos candidatos. Se
   eliminan antes de créditos, clientes y equipos para conservar las claves
   foráneas. No cancela mensajes ya aceptados por un proveedor externo.
-- Clientes, datos fiscales, direcciones, referencias, avales/vínculos, garantías, documentos y consentimientos SIC.
+- Clientes, sus identidades sincronizadas y contactos, datos fiscales, direcciones, referencias, avales/vínculos, garantías, documentos y consentimientos SIC. Las referencias privadas de conciliación anteriores al reinicio corresponden al corte histórico previo.
 - Consultas SIC, resultados, eventos y evidencias, incluidos registros históricos de simulación.
 - Solicitudes, revisiones, dictámenes, resoluciones, eventos, paquetes, firmas y formalizaciones.
 - Créditos QA, cronogramas y sus versiones, desembolsos, movimientos, pagos, anticipos, liquidaciones y reversos.

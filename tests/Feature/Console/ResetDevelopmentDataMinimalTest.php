@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Cliente;
 use App\Models\Credito;
 use App\Models\CreditoPago;
 use App\Models\EmpresaConfiguracion;
@@ -43,12 +44,18 @@ it('preserves one administrator with credentials company catalogs and usable con
     Storage::disk('local')->put('backups/conservar.sql', 'respaldo');
     $globals = DB::table('roles')->whereNull('team_id')->get()->toJson();
     $perms = DB::table('permissions')->get()->toJson();
+    Cliente::factory()->create(['sucursal_id' => $matriz->id, 'email' => 'identidad-qa@example.test']);
+    $this->artisan('clientes:identidad-rellenar')->assertSuccessful();
+    $this->assertDatabaseCount('personas', 1);
+    $this->assertDatabaseCount('persona_contactos', 2);
 
     $this->artisan('dev:reset-data', minimalResetOptions($admin))->assertSuccessful();
     $this->assertDatabaseCount('users', 1);
     $this->assertDatabaseCount('teams', 1);
     $this->assertDatabaseCount('sucursales', 1);
     $this->assertDatabaseCount('clientes', 0);
+    $this->assertDatabaseCount('personas', 0);
+    $this->assertDatabaseCount('persona_contactos', 0);
     $this->assertDatabaseCount('sic_queries', 0);
     $this->assertDatabaseCount('personal_access_tokens', 0);
     $this->assertDatabaseCount('user_invitation_tokens', 0);

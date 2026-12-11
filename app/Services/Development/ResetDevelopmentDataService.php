@@ -33,7 +33,7 @@ class ResetDevelopmentDataService
         'producto_version_usos', 'originacion_politicas', 'producto_version_comisiones',
         'producto_version_reglas', 'producto_version_periodicidades', 'producto_versiones', 'productos_crediticios',
         'cliente_consentimientos_sic', 'cliente_garantias', 'cliente_vinculos', 'cliente_referencias', 'cliente_documentos',
-        'direcciones', 'clientes_datos_fiscales', 'clientes',
+        'direcciones', 'clientes_datos_fiscales', 'clientes', 'persona_contactos', 'personas',
         'personal_access_tokens', 'team_invitations', 'team_user', 'sucursal_user',
         'menubar_item_module', 'menubar_items',
         'sessions', 'password_reset_tokens', 'user_invitation_tokens', 'jobs', 'failed_jobs', 'job_batches', 'cache', 'cache_locks',

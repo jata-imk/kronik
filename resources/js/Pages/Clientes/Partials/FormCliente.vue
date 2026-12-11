@@ -236,7 +236,7 @@ const onSubmit = () => {
                 toast.add({
                     severity: "error",
                     summary: "No se pudo guardar el cliente",
-                    detail: `${Object.keys(errors).length} campo(s) requieren atención.`,
+                    detail: errors.cliente ?? `${Object.keys(errors).length} campo(s) requieren atención.`,
                     life: 5000,
                 });
             },

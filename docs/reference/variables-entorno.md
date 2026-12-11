@@ -64,6 +64,7 @@ esa configuración con las variables del workflow.
 
 ## Originación
 
+- `CLIENTES_IDENTIDAD_ESCRITURA_HABILITADA` habilita la sincronización en línea de la identidad de expedientes y tiene valor `false` por defecto. Aplicar el esquema y seguir la [migración compatible de clientes](../how-to/migrar-identidad-clientes.md) antes de habilitarla.
 - En `local` y `qa` (`APP_ENV`), los flujos QA (aprobaciones, paquetes, firmas, desembolsos, fechas históricas, pagos y anticipos) quedan activos automáticamente sin banderas adicionales. En `production` los flujos QA permanecen siempre bloqueados en código.
 - `ORIGINACION_APROBACIONES_HABILITADAS`: `false` por defecto; solo se evalúa cuando `APP_ENV=production` (no hace falta declararla en QA). Mantener cerrada hasta validar al operador y sus políticas. Solo `true` explícito satisface esta barrera; no omite permisos, separación de funciones, SIC, documentos ni dictámenes.
 - No habilita formalización, desembolso ni pagos reales. Las pruebas positivas usan configuración aislada, nunca cambian la instalación real.
