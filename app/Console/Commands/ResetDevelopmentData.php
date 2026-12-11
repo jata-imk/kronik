@@ -36,11 +36,14 @@ class ResetDevelopmentData extends Command
                 if (! $this->option('confirm-qa')) {
                     throw new ResetDataException('No se ha eliminado nada. Revisa --dry-run y añade --confirm-qa solo para una instalación exclusivamente de prueba.');
                 }
+                if (! app()->environment(['local', 'testing', 'qa'])) {
+                    throw new ResetDataException('No se admite ejecutar dev:reset-data en producción ni en entornos no autorizados.');
+                }
                 if (! app()->environment(['local', 'testing']) && ! app()->isDownForMaintenance()) {
                     throw new ResetDataException('Activa el modo mantenimiento y detén los workers y el programador antes del reinicio QA.');
                 }
-                if (app()->isProduction() && $mode !== 'minimal' && ! $resume) {
-                    throw new ResetDataException('Con APP_ENV=production solo se admite --minimal en una instalación exclusivamente QA.');
+                if (app()->environment('qa') && $mode !== 'minimal' && ! $resume) {
+                    throw new ResetDataException('En APP_ENV=qa solo se admite --minimal o --resume-cleanup para no crear cuentas demo con contraseñas conocidas.');
                 }
                 $lock = fopen(storage_path('framework/dev-reset-data.lock'), 'c');
                 if ($lock === false || ! flock($lock, LOCK_EX | LOCK_NB)) {

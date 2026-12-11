@@ -1,12 +1,18 @@
 <?php
 
+$env = strtolower(trim((string) env('APP_ENV', 'production')));
+$e2eSic = $env === 'e2e' && (
+    filter_var(env('E2E_SIC_FIXTURES', false), FILTER_VALIDATE_BOOLEAN)
+    || filter_var(env('E2E_SIC_RESUMEN', false), FILTER_VALIDATE_BOOLEAN)
+);
+
 return [
-    'escenarios_qa_habilitados' => env('SIC_QA_ESCENARIOS_HABILITADOS', false),
-    'aprobacion_sintetica_habilitada' => env('SIC_QA_APROBACION_SINTETICA_HABILITADA', false),
-    'qa_habilitado' => env('SIC_QA_HABILITADO', false),
+    // Consultas SIC QA, escenarios sintéticos y aprobación sintética se derivan exclusivamente de APP_ENV.
+    'qa_habilitado' => in_array($env, ['local', 'qa'], true) || $e2eSic,
+    // Sandbox obligatorio: SIC productivo permanece cerrado hasta validación formal del proveedor y cumplimiento.
+    'sandbox' => true,
     'host' => env('CIRCULO_CREDITO_HOST', 'https://services.circulodecredito.com.mx'),
     'api_key' => env('CIRCULO_CREDITO_API_KEY'),
-    'sandbox' => env('CIRCULO_CREDITO_SANDBOX', true),
     'ca_bundle' => env('SIC_CA_BUNDLE'),
     'connect_timeout' => 10,
     'timeout' => 30,

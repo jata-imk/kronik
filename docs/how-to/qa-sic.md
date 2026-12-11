@@ -4,8 +4,9 @@
 
 1. Respaldar base y archivos privados. Aplicar migraciones con `php artisan migrate`.
    No usar `migrate:fresh` en una instalación existente.
-2. Configurar `SIC_QA_HABILITADO=true`, `CIRCULO_CREDITO_SANDBOX=true`, host
-   `https://services.circulodecredito.com.mx` y API key sandbox autorizada en `.env`.
+2. Configurar `APP_ENV=qa` (o `APP_ENV=local`), host
+   `https://services.circulodecredito.com.mx` y API key sandbox autorizada en `.env`
+   (sandbox es obligatorio y los flujos QA permanecen bloqueados en `production`, ver [ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md)).
 3. Si PHP carece de autoridades confiables, configurar `SIC_CA_BUNDLE` con un
    archivo confiable. Nunca desactivar verificación TLS.
 4. Limpiar/reconstruir configuración y reiniciar workers. Mantener worker y
@@ -14,7 +15,7 @@
 
 ## Modalidad por escenarios
 
-Para usar cualquier cliente de prueba autorizado, habilitar `SIC_QA_ESCENARIOS_HABILITADOS=true`, reconstruir configuración y reiniciar workers. Elegir servicio y escenario; el positivo viene preseleccionado. Los casos internos se identifican y no consultan CDC. Para acreditar el recorrido QA se requiere además `SIC_QA_APROBACION_SINTETICA_HABILITADA=true`. Véase [contrato y catálogo](../reference/sic-escenarios-qa.md).
+Con `APP_ENV=qa` o `APP_ENV=local`, los escenarios QA (catálogo oficial CDC sandbox y simulaciones internas) y su aceptación en aprobación QA quedan activos automáticamente sin banderas adicionales. Elegir servicio y escenario; el positivo viene preseleccionado. Los casos internos se identifican y no consultan CDC. Véase [contrato y catálogo](../reference/sic-escenarios-qa.md).
 
 La guía siguiente describe la modalidad anterior con datos del cliente, aplicable cuando escenarios está desactivado.
 

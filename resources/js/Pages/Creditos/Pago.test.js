@@ -28,7 +28,7 @@ const previa = { previa_hash: "abc", asignaciones: [], despues: { capital_insolu
 describe("Revisión de pagos QA", () => {
     it("explica bloqueos sin permitir revisión con configuración cerrada", () => {
         const wrapper = render({ habilitado: false });
-        expect(wrapper.text()).toContain("ORIGINACION_PAGOS_QA_HABILITADOS");
+        expect(wrapper.text()).toContain("El registro manual de pagos QA solo está disponible en entornos de desarrollo o QA.");
         expect(wrapper.get('button').attributes('disabled')).toBeDefined();
         wrapper.unmount();
     });

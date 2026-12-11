@@ -42,10 +42,9 @@ final class E2eSicResumenSeeder extends Seeder
 
         config([
             'originacion.aprobaciones_habilitadas' => true,
+            'originacion.qa_habilitado' => true,
             'sic.qa_habilitado' => true,
             'sic.sandbox' => true,
-            'sic.escenarios_qa_habilitados' => true,
-            'sic.aprobacion_sintetica_habilitada' => true,
         ]);
 
         $admin = User::where('email', 'test@example.com')->firstOrFail();

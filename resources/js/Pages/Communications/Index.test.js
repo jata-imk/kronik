@@ -157,6 +157,7 @@ function render(changes = {}) {
             canManage: true,
             canTest: true,
             sendingEnabled: false,
+            controlledTestsEnabled: false,
             contextoOperativo: { team_id: 1, sucursal_id: 1 },
             ...changes,
         },
@@ -718,7 +719,8 @@ it("usa el destinatario autorizado al actualizar permisos y descarta una confirm
     const wrapper = render({
         activeTab: "tests",
         canTest: false,
-        sendingEnabled: true,
+        sendingEnabled: false,
+        controlledTestsEnabled: true,
         channels: [
             { channel: "email", enabled: true, eligibility: "approved" },
         ],

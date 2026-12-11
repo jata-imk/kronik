@@ -17,7 +17,7 @@ Se aplica el [roadmap del core](https://app.notion.com/p/40961db7db7f819a8af1d7c
 
 Los controladores y Form Requests autorizan/validan; la UI consume capacidades del servidor. El motor no depende de Vue, documentos, canales ni equipo. Los equipos siguen siendo contextos de permisos de una financiera por instalación, no tenants.
 
-Se conservan las puertas existentes de aprobaciones, paquetes, firmas, desembolsos, pagos y anticipos. Vigencia pasada exige ORIGINACION_DESEMBOLSOS_QA_HABILITADOS y confirmación histórica al activar un borrador; activada_en conserva el instante real. Una versión congelada no se edita. Activarla retira la activa anterior ahora; no reconstruye un catálogo temporal ni modifica créditos anteriores.
+Los flujos QA de aprobaciones, paquetes, firmas, desembolsos, pagos y anticipos se gobiernan desde `APP_ENV` (`local`/`qa`, bloqueados siempre en `production`, ver [ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md)). Vigencia pasada exige entorno QA habilitado y confirmación histórica al activar un borrador; activada_en conserva el instante real. Una versión congelada no se edita. Activarla retira la activa anterior ahora; no reconstruye un catálogo temporal ni modifica créditos anteriores.
 
 La solicitud selecciona ID exacto de versión activa/disponible; su fecha efectiva debe respetar vigente_desde. Fecha pasada requiere habilitación QA. La simulación es informativa y no acredita autorización para originar. Aprobación, política y expediente se revalidan en el momento real. No antedatar firmas ni generación del PDF.
 

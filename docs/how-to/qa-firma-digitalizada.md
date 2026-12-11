@@ -25,10 +25,9 @@ solicitudes` a quien revisa. Ambos necesitan lectura de clientes, solicitudes y
 documentos; descarga requiere `download documentos`. No se asignan automáticamente.
 Mantener los permisos de preparación para quien genera el original.
 
-Habilitar `ORIGINACION_FIRMAS_QA_HABILITADAS=true` solo en QA, reconstruir caché
-de configuración y reiniciar workers conforme al despliegue. Mantener las puertas
-de aprobación/documentos necesarias. Límite PDF: `DOCUMENTOS_MAX_UPLOAD_KB`,
-por defecto 10240 KB. Usar solo datos y firmas sintéticos; no modificar el escenario
+Confirmar `APP_ENV=qa` (o `APP_ENV=local`), reconstruir caché de configuración y
+reiniciar workers conforme al despliegue ([ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md)).
+Límite PDF: `DOCUMENTOS_MAX_UPLOAD_KB`, por defecto 10240 KB. Usar solo datos y firmas sintéticos; no modificar el escenario
 manual que el usuario ya revisó.
 
 ## Recorrido y resultados esperados

@@ -157,16 +157,20 @@ it('refuses missing confirmation and invalid administrator selection', function 
     $this->assertDatabaseCount('development_data_resets', 0);
 })->with(['confirmation', 'missing', 'not-global', 'inactive', 'unverified', 'incompatible']);
 
-it('requires maintenance outside local and testing and forbids demo accounts in production', function () {
+it('requires maintenance in qa, forbids demo accounts in qa, and blocks production completely', function () {
     $admin = User::factory()->create(['is_super_admin' => true]);
-    app()->detectEnvironment(fn () => 'production');
+    app()->detectEnvironment(fn () => 'qa');
     $maintenance = Mockery::mock(Illuminate\Contracts\Foundation\MaintenanceMode::class);
-    $maintenance->shouldReceive('active')->andReturn(false, true);
+    $maintenance->shouldReceive('active')->andReturn(false, true, true);
     app()->instance(Illuminate\Contracts\Foundation\MaintenanceMode::class, $maintenance);
     $this->artisan('dev:reset-data', minimalResetOptions($admin))
         ->expectsOutputToContain('Activa el modo mantenimiento')->assertFailed();
     $this->artisan('dev:reset-data', ['--confirm-qa' => true])
-        ->expectsOutputToContain('solo se admite --minimal')->assertFailed();
+        ->expectsOutputToContain('En APP_ENV=qa solo se admite --minimal')->assertFailed();
+
+    app()->detectEnvironment(fn () => 'production');
+    $this->artisan('dev:reset-data', minimalResetOptions($admin))
+        ->expectsOutputToContain('No se admite ejecutar dev:reset-data en producción')->assertFailed();
     $this->assertDatabaseCount('users', 1);
 });
 
@@ -255,9 +259,9 @@ it('refuses external session queue or activity stores before resetting users', f
     'external activity' => [['activitylog.database_connection' => 'external']],
 ]);
 
-it('permits the minimal reset in a production configured instance explicitly declared QA under maintenance', function () {
+it('permits the minimal reset in qa under maintenance', function () {
     $admin = User::factory()->create(['is_super_admin' => true]);
-    app()->detectEnvironment(fn () => 'production');
+    app()->detectEnvironment(fn () => 'qa');
     $maintenance = Mockery::mock(Illuminate\Contracts\Foundation\MaintenanceMode::class);
     $maintenance->shouldReceive('active')->andReturn(true);
     app()->instance(Illuminate\Contracts\Foundation\MaintenanceMode::class, $maintenance);
@@ -271,7 +275,7 @@ it('removes a full credit cycle with prepayment reversal SIC evidence templates 
     [$admin, $solicitud, $paquete, , $desembolso] = prepararDesembolsoQa($this, pagos: true);
     $this->post(route('solicitudes.desembolso.store', $solicitud), $desembolso)->assertSessionHasNoErrors();
     $credito = Credito::firstOrFail();
-    config(['originacion.anticipos_qa_habilitados' => true, 'originacion.pagos_qa_habilitados' => true]);
+    config(['originacion.qa_habilitado' => true]);
     $data = ['operacion' => 'prepago', 'fecha_pago' => $desembolso['fecha_desembolso'], 'importe' => '2500.00',
         'referencia' => 'ANTICIPO-'.Str::uuid(), 'idempotency_key' => (string) Str::uuid(), 'confirmacion_qa' => true];
     $data['previa_hash'] = $this->postJson(route('creditos.anticipos.preview', $credito), $data)->assertOk()->json('previa_hash');

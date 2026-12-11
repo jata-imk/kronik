@@ -32,7 +32,7 @@ function creditoBulletSintetico($test, string $base, string $politica = 'periodi
             ['numero' => 1, 'fecha' => '2027-02-01', 'capital' => '0.00'], ['numero' => 2, 'fecha' => '2027-03-01', 'capital' => '12000.00']]];
     $credito->cronogramas()->create(['version' => 1, 'snapshot' => $tabla, 'snapshot_hash' => hash('sha256', json_encode($tabla, JSON_THROW_ON_ERROR))]);
     $test->travelTo(CarbonImmutable::parse('2027-02-01 12:00:00', 'America/Mexico_City'));
-    config(['originacion.pagos_qa_habilitados' => true]);
+    config(['originacion.qa_habilitado' => true]);
 
     return [$actor, $credito];
 }
@@ -83,7 +83,7 @@ test('obligaciones Bullet persisten pago y reverso una vez con actor contexto e 
 
 test('anticipo y liquidación Bullet conservan devengado contadores contexto e historia al reabrir', function (string $politica, string $base) {
     [$actor, $credito] = creditoBulletSintetico($this, $base, $politica);
-    config(['originacion.anticipos_qa_habilitados' => true]);
+    config(['originacion.qa_habilitado' => true]);
     $this->travelTo(CarbonImmutable::parse('2027-01-16 12:00:00', 'America/Mexico_City'));
     $service = app(PagoService::class);
     $original = $credito->cronogramas()->sole()->getRawOriginal();
@@ -166,7 +166,7 @@ test('anticipo y liquidación Bullet conservan devengado contadores contexto e h
 
 test('reverso de anticipo Bullet restaura principal y vuelve a devengar sin perder su interés anterior', function (string $politica) {
     [, $credito] = creditoBulletSintetico($this, 'capital_inicial', $politica);
-    config(['originacion.anticipos_qa_habilitados' => true]);
+    config(['originacion.qa_habilitado' => true]);
     $this->travelTo(CarbonImmutable::parse('2027-01-16 12:00:00', 'America/Mexico_City'));
     $data = ['operacion' => 'prepago', 'fecha_pago' => '2027-01-16', 'importe' => '3120', 'referencia' => 'ANTICIPO-'.Str::uuid(),
         'idempotency_key' => (string) Str::uuid(), 'confirmacion_qa' => true];
@@ -185,7 +185,7 @@ test('reverso de anticipo Bullet restaura principal y vuelve a devengar sin perd
 
 test('operaciones internas Bullet respetan permisos separados lectura y sucursal incluso para Super Admin', function () {
     [$actor, $credito] = creditoBulletSintetico($this, 'obligacion_vencida');
-    config(['originacion.anticipos_qa_habilitados' => true]);
+    config(['originacion.qa_habilitado' => true]);
     $this->seed(\Database\Seeders\ModulesAndPermissionsSeeder::class);
     $actor->forceFill(['is_super_admin' => false])->save();
     $actor->givePermissionTo(['read creditos', 'read solicitudes', 'read clientes', 'pay creditos']);

@@ -26,11 +26,13 @@ class CirculoCreditoController extends Controller
         // Preselect only a latest revision of this client (link from the request stepper); otherwise ignore it.
         $revisionInicial = $revisiones->firstWhere('id', $request->integer('solicitud_revision_id'))?->id;
 
+        $qaHabilitado = ! app()->isProduction() && config('sic.qa_habilitado') === true && config('sic.sandbox') === true;
+
         return Inertia::render('HistorialCrediticio/CirculoDeCredito/Create', [
             'cliente' => $selected?->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']),
             'motivoNoDisponible' => ConsultaSicNoDisponible::MENSAJE,
-            'habilitado' => config('sic.qa_habilitado') === true && config('sic.sandbox') === true,
-            'escenariosQa' => config('sic.escenarios_qa_habilitados') === true
+            'habilitado' => $qaHabilitado,
+            'escenariosQa' => $qaHabilitado
                 ? collect(array_keys(config('sic.servicios')))->mapWithKeys(fn ($api) => [$api => app(\App\Services\SICs\SicEscenariosQa::class)->opciones($api)]) : [],
             'servicios' => collect(config('sic.servicios'))->map(fn ($v, $key) => ['clave' => $key, 'nombre' => $v['nombre']])->values(),
             'consentimientos' => $selected?->consentimientosSic()->whereNull('revocado_en')->get(['id', 'otorgado_en', 'vence_en']) ?? [],
@@ -53,7 +55,7 @@ class CirculoCreditoController extends Controller
         $selected = Cliente::findOrFail($cliente ?: $data['cliente']);
         Gate::authorize('update', $selected);
 
-        if (config('sic.qa_habilitado') !== true) {
+        if (app()->isProduction() || config('sic.qa_habilitado') !== true || config('sic.sandbox') !== true) {
             ConsultaSicNoDisponible::rechazar();
         }
         $validated = app(\App\Http\Requests\ConsultarSicRequest::class)->validated();

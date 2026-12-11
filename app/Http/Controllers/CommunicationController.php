@@ -105,7 +105,8 @@ class CommunicationController extends Controller
             'canGrantConsent' => Inertia::always(fn () => $request->user()->can('manage comunicaciones') && $request->user()->can('update clientes')),
             'canTest' => Inertia::always(fn () => $request->user()->can('send test comunicaciones')),
             'sendingEnabled' => config('comunicaciones.send_enabled') === true,
-            'testRecipient' => Inertia::always(fn () => $request->user()->can('send test comunicaciones') ? config('comunicaciones.test_recipient') : null),
+            'controlledTestsEnabled' => ! app()->isProduction() && config('comunicaciones.controlled_tests_enabled') === true,
+            'testRecipient' => Inertia::always(fn () => $request->user()->can('send test comunicaciones') && ! app()->isProduction() && config('comunicaciones.controlled_tests_enabled') === true ? config('comunicaciones.test_recipient') : null),
             'smsTest' => Inertia::always(fn () => app(SmsTestService::class)->stateForTeam($teamId, $request->user()->can('send test comunicaciones'))),
             'smsTestResult' => function () use ($request, $teamId) {
                 if (! $request->user()->can('send test comunicaciones')) {
@@ -172,7 +173,10 @@ class CommunicationController extends Controller
     {
         Gate::authorize('send test comunicaciones');
         $data = $request->validate(['channel' => ['required', 'in:email'], 'recipient' => ['required', 'email']]);
-        if (config('comunicaciones.send_enabled') !== true || ! config('comunicaciones.test_recipient')
+        if (app()->isProduction() || config('comunicaciones.controlled_tests_enabled') !== true) {
+            throw ValidationException::withMessages(['recipient' => 'Las pruebas de correo están desactivadas en el sistema.']);
+        }
+        if (! config('comunicaciones.test_recipient')
             || ! hash_equals(mb_strtolower(config('comunicaciones.test_recipient')), mb_strtolower($data['recipient']))
             || ! app(EmailTransport::class)->configured()) {
             throw ValidationException::withMessages(['recipient' => 'Falta configurar el servicio de correo y el destinatario de prueba autorizado antes de enviar.']);

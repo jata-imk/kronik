@@ -48,7 +48,7 @@ test('desembolso QA crea un crédito calendario y movimiento inmutables sin dupl
 test('desembolso bloquea condiciones inválidas sin efectos parciales', function (string $caso) {
     [$user, $solicitud, , $firma, $data] = prepararDesembolsoQa($this);
     match ($caso) {
-        'gate' => config(['originacion.desembolsos_qa_habilitados' => false]),
+        'gate' => config(['originacion.qa_habilitado' => false]),
         'importe' => $data['importe'] = '1.00',
         'fecha' => $data['fecha_desembolso'] = app(FechaEmpresa::class)->hoy()->subDay()->toDateString(),
         'lock' => $data['lock_version'] = 0,
@@ -134,7 +134,7 @@ test('firma bloquea cambios de evidencia aprobación obsoleta archivos alterados
         'vencida' => $this->travel(16)->days(),
         'original' => \Illuminate\Support\Facades\Storage::disk('local')->put('qa/original.pdf', 'alterado'),
         'copia' => \Illuminate\Support\Facades\Storage::disk($firma->disk)->put($firma->path, 'alterado'),
-        'gate' => config(['originacion.firmas_qa_habilitadas' => false]),
+        'gate' => config(['originacion.qa_habilitado' => false]),
     };
     $this->post(route('solicitudes.firmas.review', [$solicitud, $firma]), datosRevisionFirma())->assertSessionHasErrors('firma');
     $this->assertDatabaseCount('solicitud_formalizaciones', 0);
@@ -328,7 +328,7 @@ test('paquete anterior a impuestos conserva snapshot y reintenta sin promover su
 test('paquete revalida aprobación evidencia sucursal y habilitación en servidor', function (string $caso) {
     [$user, $solicitud, $cliente, $producto, $doc, , $data] = prepararSolicitudConContrato($this);
     match ($caso) {
-        'qa' => config(['originacion.paquetes_qa_habilitados' => false]),
+        'qa' => config(['originacion.qa_habilitado' => false]),
         'sucursal' => $user->update(['current_sucursal_id' => null]),
         'vencida' => $this->travel(16)->days(),
         'identidad' => $cliente->update(['primer_nombre' => 'Nombre cambiado']),
@@ -1209,7 +1209,7 @@ test('firma admite fecha anterior a hoy dentro del rango conserva recepción rea
 test('desembolso de tabla firmada día 10 registrado el día 15 conserva fecha efectiva confirmación histórica registro real y auditoría', function () {
     $this->travelTo(\Carbon\CarbonImmutable::parse('2026-11-10 10:00:00', 'America/Mexico_City'));
     [$user, $solicitud, , , , , $paqueteData] = prepararSolicitudConContrato($this, pagos: true, datos: ['fecha_estimada' => '2026-11-10']);
-    config(['originacion.firmas_qa_habilitadas' => true, 'originacion.desembolsos_qa_habilitados' => true, 'documentos.disk' => 'local']);
+    config(['originacion.qa_habilitado' => true, 'documentos.disk' => 'local']);
     $this->actingAs($user)->post(route('solicitudes.paquete.store', $solicitud), $paqueteData)->assertSessionHasNoErrors();
     $paquete = \App\Models\SolicitudPaquete::latest('id')->firstOrFail();
     $original = "%PDF-1.4\nOriginal día 10 QA\n%%EOF";

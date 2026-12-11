@@ -19,7 +19,7 @@ beforeEach(function () {
     Http::preventStrayRequests();
     Http::fake(fn () => null);
     Queue::fake();
-    config(['comunicaciones.send_enabled' => false, 'comunicaciones.sms_send_enabled' => false,
+    config(['comunicaciones.send_enabled' => false,
         'comunicaciones.sms.username' => 'synthetic@example.test', 'comunicaciones.sms.token' => 'SYNTHETIC-API-TOKEN',
         'comunicaciones.sms.sender' => 'KronikQA', 'comunicaciones.sms.rate_cache_store' => 'array']);
 });
@@ -146,7 +146,7 @@ test('un fallo de auditoría revierte acuse estado y aplicación y permite reint
 test('acuse durante HTTP conserva evidencia ante aceptación o respuesta incierta sin reenviar', function ($response) {
     [, , , $delivery] = labsAckFixture($this);
     $delivery->update(['status' => 'prepared', 'attempted_at' => null]);
-    config(['comunicaciones.send_enabled' => true, 'comunicaciones.sms_send_enabled' => true]);
+    config(['comunicaciones.send_enabled' => true]);
     $calls = 0;
     Http::fake(function ($request) use ($delivery, $response, &$calls) {
         $calls++;
@@ -182,7 +182,7 @@ test('la recepción pública permanece cerrada y las capacidades no prometen seg
     }
     expect(app(LabsMobileSmsTransport::class)->capabilities()['delivery_receipts'])->toBeFalse()
         ->and(app(LabsMobileSmsTransport::class)->capabilities()['read_receipts'])->toBeFalse()
-        ->and(config('comunicaciones.send_enabled'))->toBeFalse()->and(config('comunicaciones.sms_send_enabled'))->toBeFalse()
+        ->and(config('comunicaciones.send_enabled'))->toBeFalse()
         ->and($delivery->fresh()->status)->toBe('sending');
     $this->assertDatabaseCount('communication_webhook_events', 0);
     Http::assertNothingSent();
@@ -255,7 +255,7 @@ test('un acuse posterior al timeout resuelve por correlación sin inventar acept
 test('un rechazo HTTP definitivo supera un acuse intermedio sin degradar una entrega', function () {
     [, , , $delivery] = labsAckFixture($this);
     $delivery->update(['status' => 'prepared', 'attempted_at' => null]);
-    config(['comunicaciones.send_enabled' => true, 'comunicaciones.sms_send_enabled' => true]);
+    config(['comunicaciones.send_enabled' => true]);
     Http::fake(function () use ($delivery) {
         app(LabsMobileAcknowledgementService::class)->record(labsAckEvidence($delivery, ['acklevel' => 'operator', 'desc' => null]));
 

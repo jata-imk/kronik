@@ -71,16 +71,16 @@ Un resultado de correo incierto aparece como advertencia. La confirmación
 positiva corresponde a la aceptación por el transporte.
 Para SMS, la pestaña Pruebas añade un **modo de prueba aislado**
 (`POST /comunicaciones/prueba-sms`, ver
-[ADR 0056](../explanation/adr-0056-modo-prueba-sms-aislado.md)) completamente
-separado de las barreras automáticas (`COMMUNICATIONS_SEND_ENABLED` y
-`COMMUNICATIONS_SMS_SEND_ENABLED`), del programador y de las reglas:
+[ADR 0056](../explanation/adr-0056-modo-prueba-sms-aislado.md) y
+[ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md)) completamente
+separado de la barrera automática (`COMMUNICATIONS_SEND_ENABLED`), del programador y de las reglas:
 
 - **Simular envío (`mode=simulated`):** valida permisos, canal SMS sin
   configuración heredada y medición de segmentos (`SmsText`) sin realizar
-  llamadas HTTP a LabsMobile ni consumir saldo; funciona con las barreras
-  cerradas.
+  llamadas HTTP a LabsMobile ni consumir saldo; funciona con la barrera
+  cerrada.
 - **Envío real de prueba (`mode=real`):** requiere `send test comunicaciones`,
-  `COMMUNICATIONS_SMS_TEST_ENABLED=true`, lista blanca E.164 en
+  entorno `local` o `qa` (`APP_ENV`, bloqueado siempre en `production`), lista blanca E.164 en
   `COMMUNICATIONS_SMS_TEST_RECIPIENTS`, credenciales y remitente LabsMobile
   válidos y canal SMS del equipo en `testing` o `approved` (sin exigir activarlo
   ni crear clientes, créditos o consentimientos). La interfaz recibe solo claves
@@ -141,7 +141,7 @@ no expone hashes/evidencia y no añade eventos de auditoría por calcular el est
 | `payment_received` | `operational` | Pago QA confirmado y no reversado | Cliente titular del crédito | Correo, SMS, WhatsApp |
 | `upcoming_due` | `preventive` | Obligación programada positiva, con anticipación configurada por canal, sin atraso y con lectura financiera vigente | Cliente titular del crédito | Correo, SMS, WhatsApp |
 
-No existen reglas activas por defecto. El comando `comunicaciones:preparar-vencimientos` prepara candidatos horarios. `comunicaciones:despachar` corre cada cinco minutos, prepara una salida única por evento y canal, y encola un job después del commit. El job revalida todo antes de contactar al proveedor dentro de la ventana configurada. Si `COMMUNICATIONS_SEND_ENABLED=false`, no encola ni contacta a ningún proveedor. SMS exige además `COMMUNICATIONS_SMS_SEND_ENABLED=true`; ambas barreras están desactivadas por defecto y se comprueban de nuevo en el job. Ambos comandos requieren que el programador Laravel esté ejecutándose realmente en el entorno y el transporte `database` requiere un worker activo; `schedule:list` solo comprueba el registro de tareas.
+No existen reglas activas por defecto. El comando `comunicaciones:preparar-vencimientos` prepara candidatos horarios. `comunicaciones:despachar` corre cada cinco minutos, prepara una salida única por evento y canal, y encola un job después del commit. El job revalida todo antes de contactar al proveedor dentro de la ventana configurada. Si `COMMUNICATIONS_SEND_ENABLED=false`, no encola ni contacta a ningún proveedor (único freno global de tráfico automático para Correo, SMS y WhatsApp; cada canal exige además credenciales, elegibilidad aprobada, canal/regla activos y consentimiento). Ambos comandos requieren que el programador Laravel esté ejecutándose realmente en el entorno y el transporte `database` requiere un worker activo; `schedule:list` solo comprueba el registro de tareas.
 
 Cada regla incluye anticipación en días para vencimientos, zona horaria, ventana diaria, límite por cliente compartido entre canales, selección de plantilla global y versión. El valor inicial de anticipación es tres días y el operador autorizado puede elegir de 1 a 30 días por canal; el máximo es configurable. El candidato se crea en cada día correspondiente y el job confirma de nuevo la regla vigente. Variables locales permitidas: `{nombre}` y `{fecha_vencimiento}`. Se usa texto sin enlaces a un portal de cliente. En SMS/correo, el texto se administra en el catálogo global y cada salida referencia su versión exacta. Sustituir o retirar redacción cancela pendientes sin recrearlos. WhatsApp conserva su texto local y contador de versión. Cambiar la anticipación también impide el envío fuera del nuevo día elegido. No hay reintento automático de una salida incierta. `communication_deliveries` conserva preparado, en proceso, aceptado por proveedor, entregado, leído, fallido, cancelado o incierto. Solo un recibo autenticado del proveedor eleva el estado a entregado o leído. Los webhooks Meta duplicados se deduplican y los adelantados se concilian al conocer el identificador del mensaje. SMS conserva aceptación o resultado fallido/incierto en su flujo externo; no recibe callbacks. I2 añade conciliación interna de evidencia sintética, con niveles separados y sin lectura SMS. Correo admite texto o HTML saneado según la versión seleccionada. Correo SMTP solo acredita aceptación del servidor; no incorpora rebotes ni lectura sin un proveedor de eventos de correo adicional.
 

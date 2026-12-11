@@ -7,13 +7,13 @@ use Illuminate\Support\Facades\Http;
 
 test('escenarios QA conservan el cliente y envían el cuerpo oficial exacto sin exigir ciudad original', function (string $api, int $cantidad) {
     [$actor, $cliente, $data] = sicQaFixture();
-    config(['sic.escenarios_qa_habilitados' => true]);
     $cliente->direcciones->first()->codigoPostal->update(['datos_adicionales' => []]);
     $data['api'] = $api;
     $original = $cliente->fresh()->toArray();
     $catalogo = app(SicEscenariosQa::class);
     expect(collect($catalogo->catalogo($api))->where('procedencia', 'cdc_sandbox'))->toHaveCount($cantidad);
     $expected = $catalogo->resolver($api, null);
+    $data['escenario_qa'] = $expected['clave'];
     Http::fake(['*' => Http::response(['score' => ['valor' => 404]])]);
     $service = app(SicOperacionService::class);
     $query = $service->preparar($cliente, $data, $actor);
@@ -31,7 +31,6 @@ test('escenarios QA conservan el cliente y envían el cuerpo oficial exacto sin 
 
 test('simulaciones internas no envían HTTP y distinguen todos los resultados', function (string $caso, string $estado) {
     [$actor, $cliente, $data] = sicQaFixture();
-    config(['sic.escenarios_qa_habilitados' => true]);
     Http::preventStrayRequests();
     $service = app(SicOperacionService::class);
     $q = $service->preparar($cliente, [...$data, 'escenario_qa' => 'interno_'.$caso], $actor);
@@ -52,32 +51,30 @@ test('guardas y selección inválida rechazan sin intentos y con mensaje españo
     [$actor, $cliente, $data] = sicQaFixture();
     Http::fake();
     $service = app(SicOperacionService::class);
+    config(['sic.qa_habilitado' => false]);
     expect(fn () => $service->preparar($cliente, [...$data, 'escenario_qa' => 'interno_con_score'], $actor))
-        ->toThrow(\Illuminate\Validation\ValidationException::class, 'desactivados');
-    config(['sic.escenarios_qa_habilitados' => true]);
+        ->toThrow(\Illuminate\Validation\ValidationException::class, 'desarrollo o QA');
+    config(['sic.qa_habilitado' => true]);
     $this->actingAs($actor)->post(route('circulo-credito.store', $cliente), [...$data, 'escenario_qa' => 'cdc_fintech_07'])
         ->assertSessionHasErrors(['escenario_qa' => 'Selecciona un escenario disponible para este servicio SIC.']);
     expect(SicQuery::count())->toBe(0);
-    $q = $service->preparar($cliente, $data, $actor);
-    config(['sic.escenarios_qa_habilitados' => false]);
+    $q = $service->preparar($cliente, [...$data, 'escenario_qa' => 'interno_con_score'], $actor);
+    config(['sic.qa_habilitado' => false]);
     $service->ejecutar($q->id);
     expect($q->fresh()->estado_operacion)->toBe('cancelada');
     Http::assertNothingSent();
 });
 
-test('aprobación QA exige autorización sintética y congela su procedencia sin admitir E2', function (string $caso, bool $admitido) {
+test('aprobación QA exige entorno QA y congela su procedencia sin admitir E2', function (string $caso, bool $admitido) {
     [$actor, $solicitud, $cliente] = prepararSolicitudAprobable($this, sic: 'requerido', prepararCliente: function ($cliente, $actor) use (&$data) {
         [, , $data] = sicQaFixture($cliente, $actor);
     });
-    config(['sic.escenarios_qa_habilitados' => true]);
     $revision = $solicitud->revisiones()->latest('numero')->firstOrFail();
     $service = app(SicOperacionService::class);
     $q = $service->preparar($cliente, [...$data, 'escenario_qa' => 'interno_'.$caso, 'solicitud_revision_id' => $revision->id], $actor);
     $service->ejecutar($q->id);
     $requisito = app(\App\Services\SICs\SicRequisito::class);
     $reglas = ['sic_apis' => ['fico_score_v2'], 'sic_sin_score' => 'evaluacion_manual'];
-    expect($requisito->evaluar($revision->id, $cliente, $reglas))->toBeNull();
-    config(['sic.aprobacion_sintetica_habilitada' => true]);
     $e = $requisito->evaluar($revision->id, $cliente, $reglas);
     if ($admitido) {
         expect($e['uso'])->toBe('qa')->and($e['procedencia'])->toBe('simulacion_interna');
@@ -85,18 +82,17 @@ test('aprobación QA exige autorización sintética y congela su procedencia sin
         if ($caso === 'sin_score') {
             expect($requisito->evaluar($revision->id, $cliente, [...$reglas, 'sic_sin_score' => 'bloquear']))->toBeNull();
         }
-        config(['sic.aprobacion_sintetica_habilitada' => false]);
+        config(['sic.qa_habilitado' => false]);
         expect($requisito->evaluar($revision->id, $cliente, $reglas, $e))->toBeNull();
     } else {
         expect($e)->toBeNull();
     }
 })->with([['con_score', true], ['sin_score', true], ['bloqueado', false], ['fallo', false]]);
 
-test('activar escenarios conserva repetición idempotente del intento anterior', function () {
+test('repetición idempotente conserva ausencia de escenario en el intento anterior', function () {
     [$actor, $cliente, $data] = sicQaFixture();
     $service = app(SicOperacionService::class);
     $q = $service->preparar($cliente, $data, $actor);
-    config(['sic.escenarios_qa_habilitados' => true]);
     expect($service->preparar($cliente, $data, $actor)->id)->toBe($q->id);
     expect($service->leer($q, 'escenario'))->toBeNull();
     expect(SicQuery::count())->toBe(1);
@@ -120,7 +116,6 @@ test('selecciones independientes conservan contexto y auditoría sin cuerpos ni 
     $consentimiento->cliente_id = $otroCliente->id;
     $consentimiento->save();
     $otrosDatos = [...$data, 'consentimiento_id' => $consentimiento->id, 'idempotency_key' => (string) \Illuminate\Support\Str::uuid()];
-    config(['sic.escenarios_qa_habilitados' => true]);
     $service = app(SicOperacionService::class);
     $a = $service->preparar($cliente, [...$data, 'escenario_qa' => 'interno_con_score'], $actor);
     $b = $service->preparar($otroCliente, [...$otrosDatos, 'escenario_qa' => 'interno_sin_score'], $otroActor);

@@ -9,10 +9,11 @@ y [variables](../reference/variables-entorno.md#sms-labsmobile-i1).
 
 1. Confirmar instalación, BD, conexiones de cola y naturaleza exclusivamente QA.
    En VPS ejecuta los comandos el usuario; el agente no accede por SSH.
-2. Mantener `COMMUNICATIONS_SEND_ENABLED=false` y
-   `COMMUNICATIONS_SMS_SEND_ENABLED=false` en la configuración efectiva, incluido
-   su caché. Detener workers y programador. Fuera de `local/testing`, mantener la
-   aplicación en mantenimiento durante la aplicación de la limpieza.
+2. Confirmar que el entorno es `local`, `testing` o `qa` (el comando rechaza
+   `--apply` en `APP_ENV=production`) y mantener `COMMUNICATIONS_SEND_ENABLED=false`
+   en la configuración efectiva, incluido su caché. Detener workers y programador.
+   En `APP_ENV=qa`, mantener la aplicación en mantenimiento durante la aplicación
+   de la limpieza.
 3. Aplicar previamente la migración aditiva I1 en ese entorno confirmado. En la
    entrega automatizada solo se migran bases aisladas de prueba.
 4. Obtener el diagnóstico, que no cambia datos ni contacta proveedores:

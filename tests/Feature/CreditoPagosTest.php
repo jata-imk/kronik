@@ -111,7 +111,7 @@ test('pago QA rechaza entradas inválidas sin mutación', function (string $caso
     [$actor, $credito, $data] = creditoPagableQa($this);
     $data['previa_hash'] = $this->postJson(route('creditos.pagos.preview', $credito), $data)->assertOk()->json('previa_hash');
     match ($caso) {
-        'cerrado' => config(['originacion.pagos_qa_habilitados' => false]),
+        'cerrado' => config(['originacion.qa_habilitado' => false]),
         'excedente' => $data['importe'] = '9999999.00',
         'cambio' => $data['importe'] = '400.00',
         'futuro' => $data['fecha_pago'] = app(FechaEmpresa::class)->hoy()->addDay()->toDateString(),

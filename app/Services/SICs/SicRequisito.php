@@ -25,7 +25,8 @@ final class SicRequisito
                 $escenario = $q->escenario_clave ? $service->leer($q, 'escenario') : null;
                 if ($escenario) {
                     app(SicEscenariosQa::class)->habilitado();
-                    if (config('sic.aprobacion_sintetica_habilitada') !== true
+                    if (app()->isProduction()
+                        || config('sic.qa_habilitado') !== true
                         || config('originacion.aprobaciones_habilitadas') !== true
                         || $q->procedencia !== $escenario['procedencia'] || $q->escenario_clave !== $escenario['clave']
                         || (int) $q->escenario_version !== $escenario['version']) {

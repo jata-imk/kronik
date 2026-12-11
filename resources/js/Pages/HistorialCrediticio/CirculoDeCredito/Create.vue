@@ -79,8 +79,9 @@ function enviar() {
                     </p>
                 </section>
                 <Message v-if="!habilitado" severity="warn" :closable="false"
-                    >Las nuevas consultas requieren habilitar SIC_QA_HABILITADO y credenciales
-                    sandbox. Puedes revisar el historial conservado.</Message
+                    >Las nuevas consultas SIC de prueba solo están disponibles en entornos de
+                    desarrollo o QA con credenciales sandbox configuradas. Puedes revisar el
+                    historial conservado.</Message
                 >
                 <section v-if="!cliente" class="k-surface space-y-4 p-5">
                     <h2 class="text-lg font-semibold">Seleccionar cliente de tu sucursal</h2>

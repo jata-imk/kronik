@@ -142,8 +142,8 @@ function guardar() {
                     </p>
                 </section>
                 <Message v-if="!habilitado" severity="warn" :closable="false"
-                    >Se requiere habilitar pagos y ORIGINACION_ANTICIPOS_QA_HABILITADOS
-                    exclusivamente en QA.</Message
+                    >Los anticipos y liquidaciones manuales QA solo están disponibles en
+                    entornos de desarrollo o QA.</Message
                 >
                 <Message v-if="situacion.error" severity="error" :closable="false">{{
                     situacion.error

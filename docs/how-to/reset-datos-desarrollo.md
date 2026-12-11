@@ -58,7 +58,7 @@ El modo demo crea `test@example.com`, `consulta.clientes@example.test`, `editor.
 
 8. Inicia sesión de nuevo, verifica el equipo y Matriz, revisa la configuración conservada de empresa y crea los productos/plantillas que se usarán en la nueva ronda. Crea cuentas individuales para los colaboradores y asigna sus roles y sucursales. El superadministrador conserva el acceso global.
 
-Con `APP_ENV=production`, el comando solo permite el modo mínimo, con mantenimiento activo y `--confirm-qa`. Esto permite limpiar una VPS configurada técnicamente como producción que **solo contiene datos QA**; la bandera no autoriza eliminar operaciones reales. No cambies `APP_ENV` para sortear esta restricción.
+El comando solo permite mutaciones con `APP_ENV=local`, `APP_ENV=testing` o `APP_ENV=qa` ([ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md)). Bajo `APP_ENV=production` cualquier borrado queda bloqueado incluso con `--minimal` o modo mantenimiento. En `APP_ENV=qa`, el comando exige mantenimiento activo, `--confirm-qa` y restringe el modo a `--minimal` o `--resume-cleanup` para no crear cuentas demo con contraseñas conocidas. No cambies `APP_ENV` para sortear esta restricción.
 
 ## Qué elimina
 

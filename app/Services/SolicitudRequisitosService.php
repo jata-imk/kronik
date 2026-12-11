@@ -32,7 +32,7 @@ class SolicitudRequisitosService
         $revision = $solicitud->revisiones()->latest('numero')->first();
         $politica = $revision?->snapshot['politica_originacion'] ?? null;
         $aprobacion = $paraPaquete ? $solicitud->resoluciones()->latest('id')->first() : null;
-        $add('habilitacion', config('originacion.aprobaciones_habilitadas') === true, 'La aprobación está desactivada para toda la instalación. No se resuelve modificando documentos o dictámenes. Solicita al administrador técnico revisar ORIGINACION_APROBACIONES_HABILITADAS y reconstruir la caché de configuración. En QA puede habilitarla para pruebas; en operación real requiere validación del operador.');
+        $add('habilitacion', config('originacion.aprobaciones_habilitadas') === true, 'La aprobación está desactivada para toda la instalación. No se resuelve modificando documentos o dictámenes. En QA queda activa automáticamente con APP_ENV=qa; en operación real requiere validación del operador y habilitar ORIGINACION_APROBACIONES_HABILITADAS.');
         $add('estado', $solicitud->estado === ($estadoEsperado ?? ($paraPaquete ? SolicitudEstado::Aprobada : SolicitudEstado::EnRevision)) && $revision !== null,
             $paraPaquete ? 'Se necesita una solicitud aprobada. Regresa a la solicitud para completar su revisión.' : 'La solicitud debe estar en revisión.');
         $add('permiso', Gate::forUser($actor)->allows($paraPaquete ? $permisoPaquete : 'approve', $solicitud),

@@ -38,9 +38,9 @@ final class CapturaHistoricaService
         DB::transaction(function () use ($credito, $actor) {
             $credito = Credito::lockForUpdate()->findOrFail($credito->id);
             Gate::forUser($actor)->authorize('pay', $credito);
-            if ($credito->modo !== 'qa' || config('originacion.pagos_qa_habilitados') !== true
+            if ($credito->modo !== 'qa' || app()->isProduction() || config('originacion.qa_habilitado') !== true
                 || ! $actor->operaEnSucursal($credito->sucursal_id)) {
-                throw ValidationException::withMessages(['captura_historica' => 'Habilita pagos QA y selecciona la sucursal activa responsable para completar la captura.']);
+                throw ValidationException::withMessages(['captura_historica' => 'La captura histórica QA solo está disponible en entornos de desarrollo o QA con la sucursal activa responsable seleccionada.']);
             }
             $captura = $credito->capturaHistorica()->lockForUpdate()->first();
             if (! $captura) {

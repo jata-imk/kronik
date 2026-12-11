@@ -157,7 +157,7 @@ test('la gestión valida elegibilidad y plantillas; la prueba real queda bloquea
     $this->post(route('comunicaciones.test'), ['channel' => 'email', 'recipient' => 'destinatario@example.test'])
         ->assertSessionHasErrors('recipient');
     Mail::assertNothingSent();
-    config(['comunicaciones.send_enabled' => true, 'comunicaciones.test_recipient' => 'destinatario@example.test', 'mail.default' => 'smtp']);
+    config(['comunicaciones.controlled_tests_enabled' => true, 'comunicaciones.send_enabled' => false, 'comunicaciones.test_recipient' => 'destinatario@example.test', 'mail.default' => 'smtp']);
     $this->post(route('comunicaciones.test'), ['channel' => 'email', 'recipient' => 'destinatario@example.test'])
         ->assertSessionHasNoErrors();
     Mail::assertSentCount(1);
@@ -167,7 +167,7 @@ test('la gestión valida elegibilidad y plantillas; la prueba real queda bloquea
 test('la prueba de correo distingue aceptación por transporte de un fallo incierto', function (bool $accepted) {
     $admin = actingAsSuperAdmin();
     $recipient = 'destinatario@example.test';
-    config(['comunicaciones.send_enabled' => true, 'comunicaciones.test_recipient' => $recipient, 'mail.default' => 'smtp']);
+    config(['comunicaciones.controlled_tests_enabled' => true, 'comunicaciones.send_enabled' => false, 'comunicaciones.test_recipient' => $recipient, 'mail.default' => 'smtp']);
     CommunicationChannel::create([
         'team_id' => $admin->current_team_id, 'channel' => 'email', 'provider' => 'smtp',
         'sender' => 'remitente@example.test', 'eligibility' => 'approved', 'enabled' => true,
@@ -186,7 +186,7 @@ test('la prueba de correo distingue aceptación por transporte de un fallo incie
 test('un transporte efectivo local o indefinido bloquea la prueba de correo', function (string $mailer, ?string $url) {
     $actor = actingAsSuperAdmin();
     $recipient = 'destinatario@example.test';
-    config(['comunicaciones.send_enabled' => true, 'comunicaciones.test_recipient' => $recipient, 'mail.default' => $mailer]);
+    config(['comunicaciones.controlled_tests_enabled' => true, 'comunicaciones.send_enabled' => false, 'comunicaciones.test_recipient' => $recipient, 'mail.default' => $mailer]);
     config(['mail.mailers.smtp.url' => $url]);
     CommunicationChannel::create([
         'team_id' => $actor->current_team_id, 'channel' => 'email', 'provider' => 'smtp',

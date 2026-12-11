@@ -189,11 +189,8 @@ final class PagoService
         if (! $actor->currentSucursal?->activa || (int) $actor->current_sucursal_id !== (int) $credito->sucursal_id) {
             $this->error('Selecciona la sucursal activa responsable del crédito.');
         }
-        if ($credito->modo !== 'qa' || config('originacion.pagos_qa_habilitados') !== true) {
-            $this->error('El administrador técnico debe habilitar ORIGINACION_PAGOS_QA_HABILITADOS y reconstruir la caché de configuración exclusivamente en QA. No autoriza dinero real.');
-        }
-        if (in_array($accion, ['prepay', 'settle'], true) && config('originacion.anticipos_qa_habilitados') !== true) {
-            $this->error('El administrador técnico debe habilitar ORIGINACION_ANTICIPOS_QA_HABILITADOS exclusivamente en QA.');
+        if ($credito->modo !== 'qa' || app()->isProduction() || config('originacion.qa_habilitado') !== true) {
+            $this->error('Los pagos, anticipos y liquidaciones manuales QA solo están disponibles en entornos de desarrollo o QA. No autorizan dinero real.');
         }
     }
 

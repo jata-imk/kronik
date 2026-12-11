@@ -18,8 +18,11 @@ final class SmsTestDataCleanup
     /** The only retained legacy rows are inert deliveries: they also neutralize unidentified queued jobs. */
     public function run(bool $apply = false): array
     {
-        if ($apply && (config('comunicaciones.send_enabled') !== false || config('comunicaciones.sms_send_enabled') !== false)) {
-            throw new RuntimeException('Desactiva las dos barreras de envío antes de limpiar SMS de prueba.');
+        if ($apply && ! app()->environment(['local', 'testing', 'qa'])) {
+            throw new RuntimeException('La limpieza de SMS de prueba solo está permitida en entornos local, testing o qa.');
+        }
+        if ($apply && config('comunicaciones.send_enabled') !== false) {
+            throw new RuntimeException('Desactiva los envíos automáticos externos antes de limpiar SMS de prueba.');
         }
 
         return DB::transaction(function () use ($apply) {
