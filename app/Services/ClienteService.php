@@ -15,6 +15,7 @@ class ClienteService
         private readonly ClienteDocumentoService $documentoService,
         private readonly ClienteConsentimientoSicService $consentimientoService,
         private readonly ActivityLogService $activityLog,
+        private readonly ClienteIdentidadService $identidadService,
     ) {}
 
     public function readAll(?int $sucursalId = null)
@@ -77,6 +78,10 @@ class ClienteService
                 $cliente->direcciones()->create($direccion);
             }
 
+            if (config('identidad-clientes.escritura_habilitada')) {
+                $this->identidadService->sincronizar($cliente);
+            }
+
             $this->activityLog->log(
                 event: ActivityEvent::ClientCreated,
                 description: 'Cliente creado',
@@ -128,6 +133,10 @@ class ClienteService
                 }
             }
 
+            if (config('identidad-clientes.escritura_habilitada')) {
+                $this->identidadService->sincronizar($cliente);
+            }
+
             if ($changed) {
                 $this->activityLog->log(
                     event: ActivityEvent::ClientUpdated,
@@ -164,6 +173,7 @@ class ClienteService
             $cliente->direcciones()->delete();
             $cliente->datosFiscales()->delete();
             $cliente->delete();
+            $this->identidadService->retirarCopia($cliente);
 
             $this->activityLog->log(
                 event: ActivityEvent::ClientDeleted,

@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Cliente;
+use App\Models\Persona;
+
+class ClienteIdentidadService
+{
+    private const ORIGEN_CONTACTO = 'expediente_cliente';
+
+    /** El cliente debe estar bloqueado o haberse creado en la transacción actual. */
+    public function sincronizar(Cliente $cliente): ?bool
+    {
+        $persona = Persona::where('cliente_origen_id', $cliente->id)->first();
+        if ($cliente->persona_id !== null && $cliente->persona_id != $persona?->id) {
+            return null;
+        }
+        if ($persona && Cliente::where('persona_id', $persona->id)->whereKeyNot($cliente->id)->exists()) {
+            return null;
+        }
+
+        $persona ??= new Persona;
+        $persona->forceFill(['cliente_origen_id' => $cliente->id])->fill($this->identidad($cliente));
+        $cambio = $persona->isDirty();
+        if ($cambio) {
+            $persona->save();
+        }
+
+        $contactos = $this->contactos($cliente);
+        foreach ($this->contactosLegados($persona) as $actual) {
+            if (! isset($contactos[$actual->tipo])) {
+                $actual->delete();
+                $cambio = true;
+            }
+        }
+        foreach ($contactos as $tipo => $datos) {
+            $contacto = $persona->contactos()->firstOrNew(['origen' => self::ORIGEN_CONTACTO, 'tipo' => $tipo]);
+            $contacto->fill($datos);
+            if ($contacto->isDirty()) {
+                $contacto->save();
+                $cambio = true;
+            }
+        }
+
+        if ($cliente->persona_id === null) {
+            Cliente::withoutTimestamps(fn () => $cliente->forceFill(['persona_id' => $persona->id])->saveQuietly());
+
+            return true;
+        }
+
+        return $cambio;
+    }
+
+    public function coincide(Cliente $cliente): bool
+    {
+        $persona = $cliente->persona;
+        if (! $persona || $persona->cliente_origen_id != $cliente->id
+            || $persona->only(['tipo_persona', 'nombre']) !== $this->identidad($cliente)) {
+            return false;
+        }
+
+        return $this->contactosLegados($persona)->mapWithKeys(fn ($contacto) => [
+            $contacto->tipo => $contacto->only(['valor', 'codigo_pais']),
+        ])->all() === $this->contactos($cliente);
+    }
+
+    public function retirarCopia(Cliente $cliente): void
+    {
+        if ($cliente->persona_id !== null) {
+            Persona::whereKey($cliente->persona_id)->where('cliente_origen_id', $cliente->id)->delete();
+        }
+    }
+
+    private function identidad(Cliente $cliente): array
+    {
+        // El esquema legado admite más de una fila fiscal. Una clasificación contradictoria queda indeterminada.
+        $fiscales = $cliente->datosFiscales()->get(['tipo_persona', 'razon_social']);
+        $tipos = $fiscales->pluck('tipo_persona')->unique();
+        $tipo = $tipos->count() === 1 && in_array($tipos->first(), ['fisica', 'moral'], true) ? $tipos->first() : null;
+
+        $partes = $cliente->only(['primer_nombre', 'segundo_nombre', 'apellido_paterno', 'apellido_materno']);
+        $nombre = implode(' ', array_filter(array_map(fn ($parte) => trim((string) $parte), $partes)));
+        if ($tipo === 'moral') {
+            $razones = $fiscales->pluck('razon_social')->filter(fn ($valor) => filled($valor))->unique();
+            $nombre = $razones->count() === 1 ? trim($razones->first()) : '';
+        }
+
+        return ['tipo_persona' => $tipo, 'nombre' => $nombre !== '' ? $nombre : null];
+    }
+
+    private function contactos(Cliente $cliente): array
+    {
+        $contactos = [];
+        if (filled($cliente->email)) {
+            $contactos['email'] = ['valor' => $cliente->email, 'codigo_pais' => null];
+        }
+        if (filled($cliente->telefono)) {
+            $contactos['telefono'] = ['valor' => $cliente->telefono, 'codigo_pais' => $cliente->telefono_codigo_pais];
+        }
+
+        return $contactos;
+    }
+
+    private function contactosLegados(Persona $persona)
+    {
+        return $persona->contactos()->where('origen', self::ORIGEN_CONTACTO)->orderBy('tipo')->get();
+    }
+}

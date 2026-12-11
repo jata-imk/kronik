@@ -25,8 +25,18 @@
 | Datos y auditoría | Entrega documental. Sin migraciones, seeders, variables, cambios de aplicación ni eventos nuevos. |
 | Despliegue y QA | No aplica despliegue funcional a 01. Sin ejecución de migración, consulta al sandbox o desembolso atribuible a la iniciativa. |
 
-## Siguiente sesión
+## Incremento 02 · 10/12/2026
 
-El incremento 01 está integrado. Abrir el ítem 02 en una sesión nueva, comprobar el SHA remoto de `feat/comunicaciones-notificaciones` y crear la rama de identidad desde ese SHA. Inventariar por clave las referencias de cliente, propietario, vínculos y evidencias que se van a conciliar antes del relleno. La primera sesión de implementación se limita al incremento 02.
+| Campo | Registro |
+| --- | --- |
+| Rama y base | `feat/cotizacion-identidad-02` desde `71698ca1e6ee9d25cce87926da66de07cb18eb54`, remoto de `feat/comunicaciones-notificaciones`. La rama local avanzó 12 commits por fast-forward antes de iniciar. |
+| Implementación | Identidad por expediente, contactos con procedencia, sincronización optativa durante las escrituras actuales, relleno reanudable y cotejo por clave, titular y huella de archivo. La categoría se acredita mediante una solicitud propia legada. |
+| Migración y operación | Migración aditiva `2026_12_10_120000_create_personas_for_clientes`. Bandera `CLIENTES_IDENTIDAD_ESCRITURA_HABILITADA=false` por defecto. El relleno y la conciliación son comandos operativos auditados. [Guía](../how-to/migrar-identidad-clientes.md). |
+| Validación | Concurrencia local en MariaDB 11.4.10 aislada con alta, edición y dos ejecuciones de relleno. La evidencia de PR, CI y revisión se registra al integrar. |
+| Despliegue | Pendiente de aplicar y validar en la instalación QA por el operador. |
+
+## Siguiente paso
+
+Completar la revisión y CI del 02 e integrar solo con la conciliación y la evidencia de las pruebas registradas.
 
 Al terminar cada incremento registrar aquí fecha, decisiones, rama, SHA base, commits, PR y merge, migraciones/configuración, pruebas y entorno, revisión medium y resolución de hallazgos, estado de despliegue y QA, pendientes y una sola acción siguiente. Actualizar también el ítem de Notion y la casilla de integración. Al finalizar el 13 ejecutar y registrar el barrido acumulado descrito en el roadmap.

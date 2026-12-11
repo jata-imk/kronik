@@ -107,6 +107,8 @@ enum ActivityEvent: string
     case ClientUpdated = 'cliente.updated';
     case ClientDeleted = 'cliente.deleted';
     case ClientTransferred = 'cliente.sucursal.transferred';
+    case ClientIdentityBatch = 'cliente.identidad.lote';
+    case ClientIdentityReconciled = 'cliente.identidad.conciliada';
     case ClientKycUpdated = 'cliente.kyc.updated';
     case ClientReferenceCreated = 'cliente.referencia.created';
     case ClientReferenceUpdated = 'cliente.referencia.updated';
@@ -259,6 +261,8 @@ enum ActivityEvent: string
             self::ClientUpdated => 'Cliente actualizado',
             self::ClientDeleted => 'Cliente eliminado',
             self::ClientTransferred => 'Cliente trasladado de sucursal',
+            self::ClientIdentityBatch => 'Lote de identidad de clientes procesado',
+            self::ClientIdentityReconciled => 'Conciliación de identidad de clientes',
             self::ClientKycUpdated => 'Perfil KYC actualizado',
             self::ClientReferenceCreated => 'Referencia de cliente creada',
             self::ClientReferenceUpdated => 'Referencia de cliente actualizada',

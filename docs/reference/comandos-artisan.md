@@ -19,6 +19,14 @@ Ver [contrato de canales](canales-comunicacion.md) y [pruebas](../how-to/probar-
 
 ## Desarrollo
 
+### Identidad legada de clientes
+
+- `php artisan clientes:identidad-rellenar`: recorre todos los expedientes hasta el último ID al empezar. `--lote=100` admite de 1 a 500 filas por transacción. `--desde-id` es exclusivo y `--hasta-id` inclusivo.
+- `php artisan clientes:identidad-conciliar --capturar`: crea una referencia privada e imprime su UUID.
+- `php artisan clientes:identidad-conciliar --comparar=UUID`: compara la referencia y valida los enlaces, contactos y archivos. Un código distinto de cero indica incidencias, diferencias o fallo.
+
+[Procedimiento de migración y recuperación](../how-to/migrar-identidad-clientes.md).
+
 ```bash
 php artisan serve
 php artisan migrate
