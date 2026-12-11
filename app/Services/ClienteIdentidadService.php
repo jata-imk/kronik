@@ -80,7 +80,8 @@ class ClienteIdentidadService
         $tipo = $tipos->count() === 1 && in_array($tipos->first(), ['fisica', 'moral'], true) ? $tipos->first() : null;
 
         $partes = $cliente->only(['primer_nombre', 'segundo_nombre', 'apellido_paterno', 'apellido_materno']);
-        $nombre = implode(' ', array_filter(array_map(fn ($parte) => trim((string) $parte), $partes)));
+        $nombres = array_map(fn ($parte) => trim((string) $parte), $partes);
+        $nombre = implode(' ', array_filter($nombres, fn ($parte) => $parte !== ''));
         if ($tipo === 'moral') {
             $razones = $fiscales->pluck('razon_social')->filter(fn ($valor) => filled($valor))->unique();
             $nombre = $razones->count() === 1 ? trim($razones->first()) : '';

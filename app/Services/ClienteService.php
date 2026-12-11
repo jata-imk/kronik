@@ -133,16 +133,19 @@ class ClienteService
                 }
             }
 
-            if (config('identidad-clientes.escritura_habilitada')) {
-                $this->identidadService->sincronizar($cliente);
-            }
+            $identidadCambiada = config('identidad-clientes.escritura_habilitada')
+                && $this->identidadService->sincronizar($cliente) === true;
 
-            if ($changed) {
+            if ($changed || $identidadCambiada) {
+                $evento = $changed ? ActivityEvent::ClientUpdated : ActivityEvent::ClientIdentityRepaired;
                 $this->activityLog->log(
-                    event: ActivityEvent::ClientUpdated,
-                    description: 'Cliente actualizado',
+                    event: $evento,
+                    description: $evento->label(),
                     subject: $cliente,
-                    metadata: ['changed_fields' => $this->activityLog->fieldNames($data)],
+                    metadata: $changed ? ['changed_fields' => $this->activityLog->fieldNames($data)] : [
+                        'related' => ['type' => 'persona', 'id' => $cliente->persona_id],
+                        'result' => 'aplicado',
+                    ],
                     causer: Auth::user(),
                     teamId: Auth::user()?->current_team_id,
                     sucursalId: $cliente->sucursal_id,

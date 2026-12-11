@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ActivityEvent;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Activity;
 use App\Models\Cliente;
 use App\Models\CommunicationConsent;
@@ -37,13 +38,33 @@ test('el expediente web y API conserva sus contratos al sincronizar la identidad
         ->and($persona->contactos()->where('tipo', 'email')->sole()->valor)->toBe('nuevo@example.test');
 
     $this->getJson(route('api.clientes.show', $cliente))->assertOk()->assertJsonMissingPath('data.persona_id');
-    $this->getJson(route('clientes.show', $cliente), ['X-Inertia' => 'true'])
+    $versionInertia = app(HandleInertiaRequests::class)->version(request()) ?? '';
+    $this->getJson(route('clientes.show', $cliente), ['X-Inertia' => 'true', 'X-Inertia-Version' => $versionInertia])
         ->assertOk()->assertJsonPath('props.cliente.id', $cliente->id)->assertJsonMissingPath('props.cliente.persona_id');
     $actor->forceFill(['is_super_admin' => false])->save();
     $this->patchJson(route($canal.'clientes.update', $cliente), ['email' => 'denegado@example.test'])->assertForbidden();
     expect($persona->contactos()->where('tipo', 'email')->sole()->valor)->toBe('nuevo@example.test');
     assertDomainAudit(['cliente.created', 'cliente.updated'], $actor, $cliente->sucursal_id, ['nuevo@example.test']);
 })->with([['', false], ['api.', true]]);
+
+test('una edición sin cambios legados audita la sincronización de identidad una sola vez', function () {
+    $catalogos = clienteFiscalCatalogs();
+    $actor = actingAsSuperAdmin();
+    $this->actingAs($actor)->postJson(route('api.clientes.store'), clientePayload($catalogos))->assertCreated();
+    $cliente = Cliente::sole();
+    expect($cliente->persona_id)->toBeNull();
+    config(['identidad-clientes.escritura_habilitada' => true]);
+
+    foreach (range(1, 2) as $intento) {
+        $this->patchJson(route('api.clientes.update', $cliente), ['email' => $cliente->email])->assertOk();
+    }
+    $evento = ActivityEvent::ClientIdentityRepaired->value;
+    $actividad = Activity::where('event', $evento)->sole();
+    assertDomainAudit([$evento], $actor, $cliente->sucursal_id, [$cliente->email]);
+    expect($actividad->subject_id)->toBe($cliente->id)
+        ->and($actividad->properties['related']['id'])->toBe($cliente->fresh()->persona_id)
+        ->and(Activity::where('event', ActivityEvent::ClientUpdated->value)->exists())->toBeFalse();
+});
 
 test('el relleno conserva claves, archivos y propietarios en un inventario histórico', function () {
     Storage::fake('local');
@@ -89,9 +110,10 @@ test('el relleno conserva claves, archivos y propietarios en un inventario hist�
         ->and($consentimientoComunicacion->fresh()->cliente_id)->toBe($titular->id);
 
     $garantia->update(['propietario_cliente_id' => $titular->id]);
+    $consentimientoComunicacion->update(['contact_hash' => str_repeat('c', 64)]);
     Storage::disk('local')->put('evidencia.pdf', 'Otros bytes');
     $this->artisan('clientes:identidad-conciliar', ['--comparar' => $referencia])
-        ->expectsOutput('Inventario con diferencias en cliente_garantias, cliente_documentos.')->assertFailed();
+        ->expectsOutput('Inventario con diferencias en cliente_garantias, cliente_documentos, communication_consents.')->assertFailed();
 
     $actividad = Activity::where('event', ActivityEvent::ClientIdentityBatch->value)->firstOrFail();
     expect($actividad->causer_id)->toBeNull()->and($actividad->team_id)->toBeNull()->and($actividad->sucursal_id)->toBeNull()

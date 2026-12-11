@@ -36,7 +36,9 @@ vínculos de aval y los propietarios de garantías conservan sus IDs y roles.
 Los datos fiscales, el expediente, sus permisos y las evidencias se consultan
 mediante los contratos de Clientes existentes. Las altas, ediciones y bajas
 permitidas conservan sus eventos; la copia interna forma parte de la operación.
-Los lotes y la conciliación tienen [sus propios eventos](auditoria-eventos.md).
+Si una edición sincroniza la identidad y el expediente queda igual, se audita
+la sincronización por separado. Los lotes y la conciliación tienen
+[sus propios eventos](auditoria-eventos.md).
 [Preparar, conciliar y activar la migración](../how-to/migrar-identidad-clientes.md).
 
 ## Perfil economico

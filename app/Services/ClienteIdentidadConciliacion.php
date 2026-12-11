@@ -29,8 +29,8 @@ class ClienteIdentidadConciliacion
         'solicitud_firmas' => ['solicitud_paquete_id', 'disk', 'path', 'archivo_hash', 'original_hash'],
         'creditos' => ['cliente_id', 'solicitud_id', 'sucursal_id', 'team_id'],
         'communication_events' => ['cliente_id', 'credito_id', 'sucursal_id', 'team_id'],
-        'communication_consents' => ['cliente_id', 'team_id', 'channel', 'purpose', 'evidence_reference', 'granted_at', 'revoked_at'],
-        'communication_deliveries' => ['cliente_id', 'credito_id', 'team_id', 'communication_event_id'],
+        'communication_consents' => ['cliente_id', 'team_id', 'channel', 'purpose', 'contact_hash', 'evidence_reference', 'granted_at', 'revoked_at'],
+        'communication_deliveries' => ['cliente_id', 'credito_id', 'team_id', 'communication_event_id', 'channel', 'recipient_hash'],
     ];
 
     private const ARCHIVOS = [
