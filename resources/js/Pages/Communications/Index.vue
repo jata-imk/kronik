@@ -4,6 +4,12 @@ import ConsentPanel from "@/Components/Communications/ConsentPanel.vue";
 import HistoryPanel from "@/Components/Communications/HistoryPanel.vue";
 import RulePanel from "@/Components/Communications/RulePanel.vue";
 import TestPanel from "@/Components/Communications/TestPanel.vue";
+import {
+    buildChannelFormDefaults,
+    buildChannelSubmitPayload,
+    canCheckChannelConnection,
+    isEmailTestReady,
+} from "@/Components/Communications/channelFormConfig";
 import { useGuardedForm } from "@/Composables/useGuardedForm";
 import CommunicationsLayout from "@/Layouts/CommunicationsLayout.vue";
 import { confirmFormDiscard } from "@/Utils/unsavedChanges";
@@ -30,6 +36,7 @@ const props = defineProps({
     canTest: Boolean,
     sendingEnabled: Boolean,
     controlledTestsEnabled: { type: Boolean, default: false },
+    emailConfiguration: { type: Object, default: () => ({}) },
     smsConfiguration: { type: Object, required: true },
     testRecipient: String,
     smsTest: { type: Object, default: null },
@@ -92,18 +99,16 @@ const selectedChannelData = computed(() =>
 const selectedChannelState = computed(() =>
     props.channelStates.find((item) => item.channel === selectedChannel.value),
 );
-const emailTestReady = computed(() => {
-    const email = props.channels.find((item) => item.channel === "email");
-    return (
-        props.controlledTestsEnabled &&
-        !!props.testRecipient &&
-        email?.enabled &&
-        email?.eligibility === "approved" &&
-        props.channelStates.some(
-            (item) => item.channel === "email" && item.configured,
-        )
-    );
-});
+const emailTestReady = computed(() =>
+    isEmailTestReady({
+        controlledTestsEnabled: props.controlledTestsEnabled,
+        testRecipient: props.testRecipient,
+        channelRecord: props.channels.find((item) => item.channel === "email"),
+        channelState: props.channelStates.find(
+            (item) => item.channel === "email",
+        ),
+    }),
+);
 const selectedRuleData = computed(() =>
     props.rules.find(
         (item) =>
@@ -111,13 +116,7 @@ const selectedRuleData = computed(() =>
             item.channel === selectedRuleChannel.value,
     ),
 );
-const channelForm = useGuardedForm({
-    channel: "email",
-    sender: "",
-    secret: "",
-    eligibility: "unverified",
-    eligibility_reference: "",
-});
+const channelForm = useGuardedForm(buildChannelFormDefaults("email"));
 const ruleForm = useGuardedForm({
     notification_template_id: null,
     event_type: "payment_received",
@@ -164,14 +163,12 @@ function loadChannel() {
     channelEditing.value = false;
     channelForm.cancel();
     checkForm.cancel();
-    const item = selectedChannelData.value;
-    channelForm.defaults({
-        channel: selectedChannel.value,
-        sender: item?.sender || "",
-        secret: "",
-        eligibility: item?.eligibility || "unverified",
-        eligibility_reference: item?.eligibility_reference || "",
-    });
+    channelForm.defaults(
+        buildChannelFormDefaults(
+            selectedChannel.value,
+            selectedChannelData.value,
+        ),
+    );
     channelForm.reset();
     channelForm.clearErrors();
     checkForm.clearErrors();
@@ -360,13 +357,7 @@ function saveChannel() {
     const originalScope = scope();
     channelForm
         .transform((data) =>
-            selectedChannel.value === "sms"
-                ? {
-                      channel: data.channel,
-                      eligibility: data.eligibility,
-                      eligibility_reference: data.eligibility_reference,
-                  }
-                : data,
+            buildChannelSubmitPayload(selectedChannel.value, data),
         )
         .put(route("comunicaciones.channels.update"), {
             preserveScroll: true,
@@ -462,10 +453,10 @@ function checkConnection() {
         !props.canTest ||
         checkForm.processing ||
         smsTestForm.processing ||
-        selectedChannel.value === "email" ||
-        !selectedChannelData.value?.has_secret ||
-        (selectedChannel.value === "sms" &&
-            selectedChannelData.value?.provider !== "labsmobile")
+        !canCheckChannelConnection(
+            selectedChannel.value,
+            selectedChannelData.value,
+        )
     )
         return;
     checkForm.channel = selectedChannel.value;
@@ -800,6 +791,7 @@ function clearConsentFilter() {
                 v-if="tab === 'channels'"
                 :channels="channels"
                 :states="channelStates"
+                :emailConfiguration="emailConfiguration"
                 :selected="selectedChannel"
                 :form="channelForm"
                 :editing="channelEditing"

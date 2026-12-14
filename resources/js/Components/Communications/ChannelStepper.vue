@@ -11,7 +11,6 @@ const props = defineProps({
     canTest: Boolean,
     canEnable: Boolean,
     canCheck: Boolean,
-    hasSender: Boolean,
     processing: Boolean,
 });
 
@@ -48,7 +47,8 @@ const fallbackSteps = computed(() => {
             icon: "pi pi-link",
             status: configured
                 ? "completed"
-                : props.state.channel === "sms"
+                : props.state.channel === "sms" ||
+                    props.state.channel === "email"
                   ? "blocked"
                   : "current",
             current: currentKey === "connection",
@@ -135,7 +135,6 @@ const primaryAction = computed(() =>
         canTest: props.canTest,
         canEnable: props.canEnable,
         canCheck: props.canCheck,
-        hasSender: props.hasSender,
         processing: props.processing,
         steps: steps.value,
     }),

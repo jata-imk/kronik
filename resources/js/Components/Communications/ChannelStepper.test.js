@@ -200,41 +200,32 @@ describe("ChannelStepper", () => {
         expect(editing.find(".k-canal-accion").exists()).toBe(false);
     });
 
-    it("permite activar Correo cuando falta servicio pero ya tiene remitente y aprobación, y omite CTA si ya está activo", async () => {
+    it("en Correo con conexión pendiente permite configurar aprobación y omite CTA cuando ya está aprobado", async () => {
         const emailWaitingService = makeState({
             channel: "email",
             label: "Correo",
             configured: false,
-            approved: true,
+            approved: false,
             team_enabled: false,
             current_step: "connection",
             headline: "Falta conectar el servicio de correo",
         });
 
-        const canActivate = render({
+        const pendingApproval = render({
             state: emailWaitingService,
-            hasSender: true,
-            canEnable: true,
-        });
-        const activateBtn = canActivate.get(".k-canal-accion button");
-        expect(activateBtn.text()).toBe("Activar canal en este equipo");
-        await activateBtn.trigger("click");
-        expect(canActivate.emitted("toggle")).toHaveLength(1);
-
-        const alreadyEnabled = render({
-            state: { ...emailWaitingService, team_enabled: true },
-            hasSender: true,
             canEnable: false,
         });
-        expect(alreadyEnabled.find(".k-canal-accion").exists()).toBe(false);
+        const configureBtn = pendingApproval.get(".k-canal-accion button");
+        expect(configureBtn.text()).toBe("Configurar canal");
+        await configureBtn.trigger("click");
+        expect(pendingApproval.emitted("edit")).toHaveLength(1);
 
-        const missingSender = render({
-            state: emailWaitingService,
-            hasSender: false,
+        const approvedWaitingService = render({
+            state: { ...emailWaitingService, approved: true },
             canEnable: false,
         });
-        expect(missingSender.get(".k-canal-accion button").text()).toBe(
-            "Configurar canal",
+        expect(approvedWaitingService.find(".k-canal-accion").exists()).toBe(
+            false,
         );
     });
 

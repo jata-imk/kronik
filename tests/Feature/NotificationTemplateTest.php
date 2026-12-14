@@ -287,7 +287,9 @@ test('correo de texto conserva entidades y etiquetas literales iguales a su prev
     $preview = $this->postJson(route('notificaciones.preview-draft'), ['channel' => 'email', 'format' => 'text', 'subject' => 'Aviso', 'body' => $body])->assertOk();
     $mail = new App\Mail\CommunicationMail('Aviso', $preview->json('body'), 'qa@example.test');
     expect($mail->render())->toBe($preview->json('body')."\n");
-    expect($mail->build()->textView)->toBe('emails.communication')->and($mail->messageFormat)->toBe('text');
+    expect($mail->content()->text)->toBe('emails.communication')
+        ->and($mail->content()->htmlString)->toBeNull()
+        ->and($mail->messageFormat)->toBe('text');
     Http::assertNothingSent();
     Mail::assertNothingSent();
 });

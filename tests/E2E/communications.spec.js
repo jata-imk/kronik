@@ -543,3 +543,102 @@ test("el operador simula un SMS desde Pruebas sin habilitar envío real ni regla
     );
     assertConsole();
 });
+
+test("Canales Correo reemplaza remitente libre por nombre visible y correo para respuestas sin jerga técnica", async ({
+    page,
+}, testInfo) => {
+    const assertConsole = await failOnConsoleErrors(page);
+    await login(page);
+    await page.goto("/comunicaciones?tab=channels&channel=email");
+
+    await expect(
+        page.getByRole("heading", { name: "Correo", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText("Correo remitente", { exact: true })).toHaveCount(0);
+    await expect(
+        page.getByRole("list", { name: "Pasos de preparación para Correo" }),
+    ).toBeVisible();
+
+    await page
+        .getByRole("button", { name: "Configurar canal", exact: true })
+        .click();
+
+    await expect(page.getByTestId("email-environment")).toContainText(
+        "fuera de esta pantalla",
+    );
+    await expect(page.getByTestId("email-environment")).not.toContainText(
+        /SMTP|MAIL_FROM|responsable|entorno|técnic/i,
+    );
+
+    const fromName = page.getByLabel("Nombre visible del remitente", {
+        exact: true,
+    });
+    const replyTo = page.getByLabel("Correo para respuestas", { exact: true });
+    await expect(fromName).toBeVisible();
+    await expect(replyTo).toBeVisible();
+
+    await replyTo.fill("correo-invalido");
+    await selectPrime(page, "Aprobación de uso", "En preparación para pruebas");
+    await page
+        .getByRole("button", { name: "Guardar canal", exact: true })
+        .click();
+    await expect(
+        page
+            .getByText(
+                "Indica un correo para respuestas válido o deja el campo vacío.",
+            )
+            .first(),
+    ).toBeVisible();
+
+    await fromName.fill("Financiera Aurora");
+    await replyTo.fill("atencion.aurora@gmail.com");
+    await page
+        .getByRole("button", { name: "Guardar canal", exact: true })
+        .click();
+    await expect(
+        page.getByText("Canal actualizado.", { exact: true }),
+    ).toBeVisible();
+
+    await page.reload();
+    await page
+        .getByRole("button", { name: "Configurar canal", exact: true })
+        .click();
+    await expect(fromName).toHaveValue("Financiera Aurora");
+    await expect(replyTo).toHaveValue("atencion.aurora@gmail.com");
+
+    for (const dark of [false, true]) {
+        await page.evaluate(
+            (value) => {
+                document.documentElement.classList.toggle("app-dark", value);
+                window.scrollTo(0, 0);
+            },
+            dark,
+        );
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    () => document.documentElement.scrollWidth <= innerWidth,
+                ),
+            )
+            .toBe(true);
+        await page.screenshot({
+            path: testInfo.outputPath(
+                `canales-correo-desktop-${dark ? "dark" : "light"}.png`,
+            ),
+            fullPage: true,
+        });
+    }
+    await page.evaluate(() =>
+        document.documentElement.classList.remove("app-dark"),
+    );
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect
+        .poll(() =>
+            page.evaluate(
+                () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+        )
+        .toBe(true);
+    assertConsole();
+});

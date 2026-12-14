@@ -15,9 +15,10 @@ beforeEach(fn () => $this->withoutVite());
 test('activar o desactivar un canal o una regla solo modifica su estado actual', function () {
     $actor = actingAsSuperAdmin();
     $this->actingAs($actor);
+    config(['mail.default' => 'smtp', 'mail.from.address' => 'avisos@example.test']);
     $channel = CommunicationChannel::create([
         'team_id' => $actor->current_team_id, 'channel' => 'email', 'provider' => 'smtp',
-        'sender' => 'actual@example.test', 'eligibility' => 'approved',
+        'from_name' => 'Financiera Actual', 'reply_to' => 'respuestas@example.test', 'eligibility' => 'approved',
         'eligibility_reference' => 'aprobación actual', 'enabled' => true,
     ]);
     $rule = CommunicationRule::create([
@@ -42,13 +43,14 @@ test('activar o desactivar un canal o una regla solo modifica su estado actual',
     ])->assertSessionHasNoErrors();
 
     expect($channel->refresh()->enabled)->toBeFalse()
-        ->and($channel->sender)->toBe('actual@example.test')
+        ->and($channel->from_name)->toBe('Financiera Actual')
+        ->and($channel->reply_to)->toBe('respuestas@example.test')
         ->and($channel->eligibility_reference)->toBe('aprobación actual')
         ->and($rule->refresh()->enabled)->toBeFalse()
         ->and($rule->daily_limit)->toBe(2)
         ->and($rule->template_version)->toBe(7);
     $this->put(route('comunicaciones.channels.update'), [
-        'channel' => 'email', 'sender' => 'actual@example.test',
+        'channel' => 'email', 'from_name' => 'Financiera Actual', 'reply_to' => 'respuestas@example.test',
         'eligibility' => 'approved', 'eligibility_reference' => 'referencia revisada',
     ])->assertSessionHasNoErrors();
     $this->put(route('comunicaciones.rules.update'), [
@@ -127,12 +129,13 @@ test('solo permisos del equipo activo permiten configurar y consultar sin expone
 test('la gestión valida elegibilidad y plantillas; la prueba real queda bloqueada en transporte log', function () {
     $admin = actingAsSuperAdmin();
     $this->actingAs($admin);
-    $this->put(route('comunicaciones.channels.update'), ['channel' => 'email', 'sender' => 'avisos@example.test',
+    config(['mail.default' => 'smtp', 'mail.from.address' => 'avisos@example.test']);
+    $this->put(route('comunicaciones.channels.update'), ['channel' => 'email',
         'eligibility' => 'testing', 'enabled' => true])->assertSessionHasErrors('enabled');
-    $this->put(route('comunicaciones.channels.update'), ['channel' => 'email', 'sender' => 'avisos@example.test',
+    $this->put(route('comunicaciones.channels.update'), ['channel' => 'email',
         'eligibility' => 'approved', 'eligibility_reference' => ''])
         ->assertSessionHasErrors(['eligibility_reference' => 'Indica la referencia de aprobación para marcar este canal como aprobado.']);
-    $this->put(route('comunicaciones.channels.update'), ['channel' => 'email', 'sender' => 'avisos@example.test',
+    $this->put(route('comunicaciones.channels.update'), ['channel' => 'email',
         'eligibility' => 'approved', 'eligibility_reference' => 'QA-EMAIL', 'enabled' => true])->assertSessionHasNoErrors();
     $data = ['event_type' => 'payment_received', 'channel' => 'email', 'enabled' => true,
         'timezone' => 'America/Mexico_City', 'window_start' => '09:00', 'window_end' => '20:00',
@@ -157,7 +160,7 @@ test('la gestión valida elegibilidad y plantillas; la prueba real queda bloquea
     $this->post(route('comunicaciones.test'), ['channel' => 'email', 'recipient' => 'destinatario@example.test'])
         ->assertSessionHasErrors('recipient');
     Mail::assertNothingSent();
-    config(['comunicaciones.controlled_tests_enabled' => true, 'comunicaciones.send_enabled' => false, 'comunicaciones.test_recipient' => 'destinatario@example.test', 'mail.default' => 'smtp']);
+    config(['comunicaciones.controlled_tests_enabled' => true, 'comunicaciones.send_enabled' => false, 'comunicaciones.test_recipient' => 'destinatario@example.test', 'mail.default' => 'smtp', 'mail.from.address' => 'avisos@example.test']);
     $this->post(route('comunicaciones.test'), ['channel' => 'email', 'recipient' => 'destinatario@example.test'])
         ->assertSessionHasNoErrors();
     Mail::assertSentCount(1);
@@ -167,10 +170,10 @@ test('la gestión valida elegibilidad y plantillas; la prueba real queda bloquea
 test('la prueba de correo distingue aceptación por transporte de un fallo incierto', function (bool $accepted) {
     $admin = actingAsSuperAdmin();
     $recipient = 'destinatario@example.test';
-    config(['comunicaciones.controlled_tests_enabled' => true, 'comunicaciones.send_enabled' => false, 'comunicaciones.test_recipient' => $recipient, 'mail.default' => 'smtp']);
+    config(['comunicaciones.controlled_tests_enabled' => true, 'comunicaciones.send_enabled' => false, 'comunicaciones.test_recipient' => $recipient, 'mail.default' => 'smtp', 'mail.from.address' => 'remitente@example.test']);
     CommunicationChannel::create([
         'team_id' => $admin->current_team_id, 'channel' => 'email', 'provider' => 'smtp',
-        'sender' => 'remitente@example.test', 'eligibility' => 'approved', 'enabled' => true,
+        'eligibility' => 'approved', 'enabled' => true,
     ]);
     if ($accepted) {
         Mail::fake();
@@ -186,11 +189,11 @@ test('la prueba de correo distingue aceptación por transporte de un fallo incie
 test('un transporte efectivo local o indefinido bloquea la prueba de correo', function (string $mailer, ?string $url) {
     $actor = actingAsSuperAdmin();
     $recipient = 'destinatario@example.test';
-    config(['comunicaciones.controlled_tests_enabled' => true, 'comunicaciones.send_enabled' => false, 'comunicaciones.test_recipient' => $recipient, 'mail.default' => $mailer]);
+    config(['comunicaciones.controlled_tests_enabled' => true, 'comunicaciones.send_enabled' => false, 'comunicaciones.test_recipient' => $recipient, 'mail.default' => $mailer, 'mail.from.address' => 'remitente@example.test']);
     config(['mail.mailers.smtp.url' => $url]);
     CommunicationChannel::create([
         'team_id' => $actor->current_team_id, 'channel' => 'email', 'provider' => 'smtp',
-        'sender' => 'remitente@example.test', 'eligibility' => 'approved', 'enabled' => true,
+        'eligibility' => 'approved', 'enabled' => true,
     ]);
     Mail::fake();
     $this->actingAs($actor)->get(route('comunicaciones.index'))

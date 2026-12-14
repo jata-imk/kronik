@@ -17,11 +17,25 @@ final class CommunicationChannelService
     {
         $teamId = $actor->current_team_id;
         $this->validateSender($data['channel'], $data['sender'] ?? null);
-        if ($data['channel'] === 'email' && ($data['secret'] ?? null) !== null) {
-            throw ValidationException::withMessages(['secret' => 'La conexión del servicio de correo no se modifica desde este formulario.']);
+        if ($data['channel'] === 'email') {
+            if (($data['sender'] ?? null) !== null) {
+                throw ValidationException::withMessages(['sender' => 'La dirección de envío de correo se configura fuera de este formulario.']);
+            }
+            if (($data['secret'] ?? null) !== null) {
+                throw ValidationException::withMessages(['secret' => 'La conexión del servicio de correo no se modifica desde este formulario.']);
+            }
         }
+        if ($data['channel'] === 'sms') {
+            if (($data['sender'] ?? null) !== null) {
+                throw ValidationException::withMessages(['sender' => 'El remitente SMS no se modifica desde este formulario.']);
+            }
+            if (($data['secret'] ?? null) !== null) {
+                throw ValidationException::withMessages(['secret' => 'La conexión SMS no se modifica desde este formulario.']);
+            }
+        }
+        [$fromName, $replyTo] = $this->normalizeEmailIdentity($data['channel'], $data);
 
-        return DB::transaction(function () use ($data, $teamId, $actor) {
+        return DB::transaction(function () use ($data, $teamId, $actor, $fromName, $replyTo) {
             $key = ['team_id' => $teamId, 'channel' => $data['channel']];
             $item = CommunicationChannel::where($key)->lockForUpdate()->first() ?? new CommunicationChannel($key);
             $enabled = $data['enabled'] ?? $item->enabled ?? false;
@@ -35,7 +49,9 @@ final class CommunicationChannelService
             $item->provider = match ($data['channel']) {
                 'email' => 'smtp', 'sms' => 'labsmobile', 'whatsapp' => 'meta_cloud'
             };
-            $item->sender = $data['channel'] === 'sms' ? null : $data['sender'];
+            $item->sender = $data['channel'] === 'whatsapp' ? $data['sender'] : null;
+            $item->from_name = $fromName;
+            $item->reply_to = $replyTo;
             $item->eligibility = $data['eligibility'];
             $item->eligibility_reference = $data['eligibility_reference'] ?? null;
             $item->enabled = $enabled;
@@ -54,8 +70,8 @@ final class CommunicationChannelService
                 $item->secret = $data['secret'];
                 $item->checked_at = null;
             }
-            if ($previousSender !== $item->sender) {
-                if ($item->channel === 'whatsapp' && filled($item->secret)) {
+            if ($previousSender !== $item->sender && $item->channel === 'whatsapp') {
+                if (filled($item->secret)) {
                     $this->validateMetaSender($item);
                 }
                 $item->checked_at = null;
@@ -94,16 +110,53 @@ final class CommunicationChannelService
 
     private function validateSender(string $channel, ?string $sender): void
     {
-        if ($channel === 'email' && ! filter_var($sender, FILTER_VALIDATE_EMAIL)) {
-            throw ValidationException::withMessages(['sender' => 'Indica un correo remitente válido.']);
-        }
         if ($channel === 'whatsapp' && ! ctype_digit($sender ?? '')) {
             throw ValidationException::withMessages(['sender' => 'Indica el ID numérico del teléfono de WhatsApp Business.']);
         }
     }
 
+    /** @return array{0: ?string, 1: ?string} */
+    private function normalizeEmailIdentity(string $channel, array $data): array
+    {
+        if ($channel !== 'email') {
+            if (($data['from_name'] ?? null) !== null && $data['from_name'] !== '') {
+                throw ValidationException::withMessages(['from_name' => 'El nombre visible del remitente solo aplica al canal de correo.']);
+            }
+            if (($data['reply_to'] ?? null) !== null && $data['reply_to'] !== '') {
+                throw ValidationException::withMessages(['reply_to' => 'El correo para respuestas solo aplica al canal de correo.']);
+            }
+
+            return [null, null];
+        }
+
+        $rawFromName = $data['from_name'] ?? null;
+        if ($rawFromName !== null && ! is_string($rawFromName)) {
+            throw ValidationException::withMessages(['from_name' => 'El campo nombre visible del remitente debe ser texto.']);
+        }
+        $fromName = is_string($rawFromName) ? trim($rawFromName) : null;
+        $fromName = $fromName === '' ? null : $fromName;
+        if ($fromName !== null && (preg_match('/[\p{Cc}\p{Zl}\p{Zp}]/u', $fromName) === 1 || mb_strlen($fromName) > 120)) {
+            throw ValidationException::withMessages(['from_name' => 'El nombre visible del remitente no puede contener saltos de línea, caracteres de control ni exceder 120 caracteres.']);
+        }
+
+        $rawReplyTo = $data['reply_to'] ?? null;
+        if ($rawReplyTo !== null && ! is_string($rawReplyTo)) {
+            throw ValidationException::withMessages(['reply_to' => 'El campo correo para respuestas debe ser texto.']);
+        }
+        $replyTo = is_string($rawReplyTo) ? mb_strtolower(trim($rawReplyTo)) : null;
+        $replyTo = $replyTo === '' ? null : $replyTo;
+        if ($replyTo !== null && (mb_strlen($replyTo) > 255 || preg_match('/[\p{Cc}\p{Zl}\p{Zp}]/u', $replyTo) === 1 || filter_var($replyTo, FILTER_VALIDATE_EMAIL) === false)) {
+            throw ValidationException::withMessages(['reply_to' => 'Indica un correo para respuestas válido o deja el campo vacío.']);
+        }
+
+        return [$fromName, $replyTo];
+    }
+
     private function validateActivation(CommunicationChannel $item): void
     {
+        if ($item->channel === 'email' && ! app(EmailConfiguration::class)->configured()) {
+            throw ValidationException::withMessages(['channel' => 'Completa la conexión y la dirección de envío del servicio de correo antes de activar el canal.']);
+        }
         if ($item->channel === 'whatsapp') {
             if (! $item->secret) {
                 throw ValidationException::withMessages(['secret' => 'Faltan las credenciales del proveedor.']);
@@ -126,9 +179,21 @@ final class CommunicationChannelService
 
     private function persist(CommunicationChannel $item, User $actor): void
     {
+        $isNew = ! $item->exists;
+        $changedFields = array_values(array_diff(array_keys($item->getDirty()), ['created_at', 'updated_at']));
+        if (! $isNew && $changedFields === []) {
+            return;
+        }
         $item->save();
+        $metadata = [
+            'state' => $item->enabled ? 'enabled' : 'disabled',
+            'provider' => $item->provider,
+        ];
+        if ($changedFields !== []) {
+            $metadata['changed_fields'] = $changedFields;
+        }
         $this->activity->log(ActivityEvent::CommunicationChannelConfigured, 'Canal de comunicación configurado', $item,
-            ['state' => $item->enabled ? 'enabled' : 'disabled', 'provider' => $item->provider],
+            $metadata,
             causer: $actor, teamId: $item->team_id, sucursalId: $actor->current_sucursal_id, inheritActorContext: false);
     }
 }

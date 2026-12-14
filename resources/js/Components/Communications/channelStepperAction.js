@@ -28,7 +28,6 @@ export function resolveChannelAction({
     canTest = false,
     canEnable = false,
     canCheck = false,
-    hasSender = false,
     processing = false,
     steps = null,
 }) {
@@ -51,7 +50,7 @@ export function resolveChannelAction({
 
     if (currentStepKey === "connection") {
         if (!canManage) return null;
-        if (state.channel === "sms") {
+        if (state.channel === "sms" || state.channel === "email") {
             return state.approved
                 ? null
                 : {
@@ -62,18 +61,6 @@ export function resolveChannelAction({
                       outlined: false,
                       loading: false,
                   };
-        }
-        if (state.channel === "email" && hasSender && state.approved) {
-            return canEnable
-                ? {
-                      label: "Activar canal en este equipo",
-                      icon: "pi pi-power-off",
-                      event: "toggle",
-                      severity: undefined,
-                      outlined: false,
-                      loading: processing,
-                  }
-                : null;
         }
         return {
             label: "Configurar canal",

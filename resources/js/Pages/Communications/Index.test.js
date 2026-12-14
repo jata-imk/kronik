@@ -84,7 +84,9 @@ beforeEach(() => {
     vi.stubGlobal("route", (name) => name);
 });
 afterEach(() => {
-    wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
+    for (const wrapper of wrappers.splice(0)) {
+        wrapper.unmount();
+    }
     vi.restoreAllMocks();
 });
 function render(changes = {}) {
@@ -128,6 +130,12 @@ function render(changes = {}) {
                 windowEnd: "20:00",
                 dailyLimit: 1,
                 maxDailyLimit: 5,
+            },
+            emailConfiguration: {
+                configured: false,
+                service: false,
+                sender: false,
+                default_from_name: "Financiera Kronik",
             },
             smsConfiguration: {
                 configured: true,
@@ -327,6 +335,53 @@ it("consulta una regla Meta histórica con el estado original ausente", () => {
     expect(wrapper.vm.ruleForm.external_template_status).toBeNull();
     expect(wrapper.vm.ruleForm.external_template_locale).toBe("");
     expect(wrapper.vm.ruleForm.body).toBe("");
+});
+
+it("Correo muestra nombre visible y correo para respuestas opcionales, sin campo remitente ni jerga técnica", async () => {
+    const wrapper = render({
+        channels: [
+            {
+                id: 2,
+                channel: "email",
+                provider: "smtp",
+                from_name: "",
+                reply_to: "",
+                enabled: false,
+                eligibility: "testing",
+                eligibility_reference: "",
+                has_secret: false,
+            },
+        ],
+    });
+
+    expect(wrapper.find("#channel-sender").exists()).toBe(false);
+    expect(wrapper.find("#channel-from-name").exists()).toBe(true);
+    expect(wrapper.find("#channel-reply-to").exists()).toBe(true);
+    expect(wrapper.text()).not.toContain("Correo remitente");
+    expect(wrapper.get('[data-testid="email-environment"]').text()).toContain(
+        "fuera de esta pantalla",
+    );
+    expect(wrapper.get('[data-testid="email-environment"]').text()).not.toMatch(
+        /responsable|entorno|técnic|SMTP|MAIL_FROM/i,
+    );
+
+    wrapper.vm.editChannel();
+    await wrapper.vm.$nextTick();
+    await wrapper.get("#channel-from-name").setValue("Cobranza Aurora");
+    await wrapper.get("#channel-reply-to").setValue("atencion@gmail.com");
+    wrapper.vm.saveChannel();
+
+    expect(state.sent).toHaveBeenCalledWith(
+        "comunicaciones.channels.update",
+        {
+            channel: "email",
+            from_name: "Cobranza Aurora",
+            reply_to: "atencion@gmail.com",
+            eligibility: "testing",
+            eligibility_reference: "",
+        },
+        expect.any(Object),
+    );
 });
 
 it("SMS guarda solo decisiones operativas y no se habilita al guardar", async () => {
@@ -798,8 +853,8 @@ it("muestra lista móvil de reglas configuradas y oculta limpiar plantilla en so
     expect(select?.props("showClear")).toBe(true);
 });
 
-it("Correo con remitente y aprobación puede activarse aunque falte el servicio, y si ya está activo ofrece editar y desactivar sin duplicar team_id", async () => {
-    const emailState = {
+it("Correo exige conexión lista para activarse y, una vez activo, ofrece editar y desactivar sin duplicar team_id", async () => {
+    const emailWaitingService = {
         channel: "email",
         label: "Correo",
         configured: false,
@@ -813,20 +868,35 @@ it("Correo con remitente y aprobación puede activarse aunque falte el servicio,
         summary: "Falta conectar el servicio de correo.",
         blockers: ["Falta conectar el servicio de correo."],
     };
+    const emailReadyToEnable = {
+        ...emailWaitingService,
+        configured: true,
+        current_step: "team",
+        status: "Desactivado en este equipo",
+        headline: "Listo para activar en este equipo",
+        summary:
+            "Activa el canal para que este equipo pueda utilizarlo en sus reglas.",
+        blockers: ["El canal está desactivado en este equipo."],
+    };
+    const emailChannel = {
+        id: 2,
+        channel: "email",
+        provider: "smtp",
+        from_name: "Financiera Aurora",
+        reply_to: "atencion@gmail.com",
+        eligibility: "approved",
+        eligibility_reference: "ACTA-1",
+        enabled: false,
+    };
     const wrapper = render({
         filters: { channel: "email" },
-        channels: [
-            {
-                id: 2,
-                channel: "email",
-                provider: "smtp",
-                sender: "avisos@example.test",
-                eligibility: "approved",
-                eligibility_reference: "ACTA-1",
-                enabled: false,
-            },
-        ],
-        channelStates: [emailState],
+        channels: [emailChannel],
+        channelStates: [emailWaitingService],
+    });
+    expect(wrapper.find(".k-canal-accion").exists()).toBe(false);
+
+    await wrapper.setProps({
+        channelStates: [emailReadyToEnable],
     });
     const activateButton = wrapper
         .findAll("button")
@@ -841,18 +911,14 @@ it("Correo con remitente y aprobación puede activarse aunque falte el servicio,
     );
 
     await wrapper.setProps({
-        channels: [
+        channels: [{ ...emailChannel, enabled: true }],
+        channelStates: [
             {
-                id: 2,
-                channel: "email",
-                provider: "smtp",
-                sender: "avisos@example.test",
-                eligibility: "approved",
-                eligibility_reference: "ACTA-1",
-                enabled: true,
+                ...emailReadyToEnable,
+                team_enabled: true,
+                current_step: "delivery",
             },
         ],
-        channelStates: [{ ...emailState, team_enabled: true }],
     });
     expect(wrapper.find(".k-canal-accion").exists()).toBe(false);
     expect(wrapper.text()).toContain("Editar configuración");
@@ -867,18 +933,14 @@ it("Correo con remitente y aprobación puede activarse aunque falte el servicio,
     state.pageErrors = { team_id: teamError };
     const withPageError = render({
         filters: { channel: "email" },
-        channels: [
+        channels: [{ ...emailChannel, enabled: true }],
+        channelStates: [
             {
-                id: 2,
-                channel: "email",
-                provider: "smtp",
-                sender: "avisos@example.test",
-                eligibility: "approved",
-                eligibility_reference: "ACTA-1",
-                enabled: true,
+                ...emailReadyToEnable,
+                team_enabled: true,
+                current_step: "delivery",
             },
         ],
-        channelStates: [{ ...emailState, team_enabled: true }],
     });
     withPageError.vm.channelForm.errors.team_id = teamError;
     await withPageError.vm.$nextTick();

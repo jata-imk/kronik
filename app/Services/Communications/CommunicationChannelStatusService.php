@@ -13,15 +13,14 @@ final class CommunicationChannelStatusService
 
         return collect(['email' => 'Correo', 'sms' => 'SMS', 'whatsapp' => 'WhatsApp'])->map(function ($label, $key) use ($channels) {
             $channel = $channels->get($key);
-            $emailService = $key === 'email' ? app(EmailTransport::class)->configured() : null;
-            $emailSender = $key === 'email' && filled($channel?->sender);
+            $email = $key === 'email' ? app(EmailConfiguration::class)->readiness() : null;
             $sms = $key === 'sms' ? app(LabsMobileConfiguration::class)->presence() : null;
             $legacySms = $key === 'sms' && $channel
                 && ($channel->provider !== 'labsmobile' || $channel->getRawOriginal('secret') !== null);
             $metaCredentials = $key === 'whatsapp' && filled($channel?->secret);
             $metaMismatch = $metaCredentials && ! $channel->metaSenderMatchesCredentials();
             $technical = match ($key) {
-                'email' => $emailService && $emailSender,
+                'email' => $email['configured'],
                 'sms' => $sms['configured'] && ! $legacySms,
                 'whatsapp' => $metaCredentials && ! $metaMismatch,
             };
@@ -32,11 +31,11 @@ final class CommunicationChannelStatusService
 
             $connectionBlockers = [];
             if ($key === 'email') {
-                if (! $emailService) {
+                if (! $email['service']) {
                     $connectionBlockers[] = 'Falta conectar el servicio de correo.';
                 }
-                if (! $emailSender) {
-                    $connectionBlockers[] = 'Falta registrar el correo remitente.';
+                if (! $email['sender']) {
+                    $connectionBlockers[] = 'Falta configurar una dirección de envío válida para el correo.';
                 }
             } elseif ($key === 'sms') {
                 if ($legacySms) {
@@ -74,12 +73,12 @@ final class CommunicationChannelStatusService
                 ? 'connection'
                 : (! $approved ? 'approval' : (! $enabled ? 'team' : 'delivery'));
 
-            $connectionBlocked = ($key === 'sms') || ($key === 'email' && ! $emailService);
+            $connectionBlocked = in_array($key, ['sms', 'email'], true);
             $connectionDetail = match (true) {
                 $technical => 'Servicio listo',
-                $key === 'email' && ! $emailService && ! $emailSender => 'Falta servicio y remitente',
-                $key === 'email' && ! $emailService => 'Falta conectar el servicio',
-                $key === 'email' => 'Falta correo remitente',
+                $key === 'email' && ! $email['service'] && ! $email['sender'] => 'Falta servicio y dirección de envío',
+                $key === 'email' && ! $email['service'] => 'Falta conectar el servicio',
+                $key === 'email' => 'Falta dirección de envío válida',
                 $key === 'sms' && $legacySms => 'Configuración anterior por retirar',
                 $key === 'sms' && ! $sms['credentials'] && ! $sms['sender'] => 'Falta conexión y remitente',
                 $key === 'sms' && ! $sms['credentials'] => 'Falta conectar el servicio',
@@ -142,8 +141,8 @@ final class CommunicationChannelStatusService
                         $key === 'sms' && $legacySms => 'Hay una configuración anterior pendiente de retirar',
                         $key === 'sms' && ! $sms['credentials'] => 'Falta conectar el servicio SMS',
                         $key === 'sms' => 'Falta un remitente SMS válido',
-                        $key === 'email' && ! $emailService => 'Falta conectar el servicio de correo',
-                        $key === 'email' => 'Falta registrar el correo remitente',
+                        $key === 'email' && ! $email['service'] => 'Falta conectar el servicio de correo',
+                        $key === 'email' => 'Falta una dirección de envío de correo válida',
                         $metaMismatch => 'El número remitente no coincide',
                         default => 'Falta conectar WhatsApp',
                     },

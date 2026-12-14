@@ -137,6 +137,7 @@ test('en production los atajos QA, SIC QA, pruebas controladas y comandos destru
         'comunicaciones.sms.sender' => 'KronikQA',
         'comunicaciones.sms.rate_cache_store' => 'array',
         'mail.default' => 'smtp',
+        'mail.from.address' => 'avisos@example.test',
     ]);
 
     CommunicationChannel::create([
@@ -229,6 +230,7 @@ test('en qa las pruebas controladas de Correo y SMS funcionan con tráfico autom
         'comunicaciones.sms.sender' => '22435',
         'comunicaciones.sms.rate_cache_store' => 'database',
         'mail.default' => 'smtp',
+        'mail.from.address' => 'avisos@example.test',
     ]);
 
     CommunicationChannel::create([
