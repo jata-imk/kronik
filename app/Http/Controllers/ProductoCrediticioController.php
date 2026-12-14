@@ -52,7 +52,7 @@ class ProductoCrediticioController extends Controller implements HasMiddleware
             'activacionDefaults' => fn () => [
                 'hoy' => $fechaEmpresa->hoy()->toDateString(),
                 'zona_horaria' => $fechaEmpresa->zonaHoraria(),
-                'permite_fecha_pasada' => config('originacion.desembolsos_qa_habilitados') === true,
+                'permite_fecha_pasada' => ! app()->isProduction() && config('originacion.qa_habilitado') === true,
             ],
         ]);
     }

@@ -25,8 +25,7 @@ final class CommunicationChannelStatusService
                 'sms' => $sms['configured'] && ! $legacySms,
                 'whatsapp' => $metaCredentials && ! $metaMismatch,
             };
-            $environment = config('comunicaciones.send_enabled') === true
-                && ($key !== 'sms' || config('comunicaciones.sms_send_enabled') === true);
+            $environment = config('comunicaciones.send_enabled') === true;
             $approved = $channel?->eligibility === 'approved';
             $rejected = $channel?->eligibility === 'rejected';
             $enabled = (bool) $channel?->enabled;
@@ -60,9 +59,7 @@ final class CommunicationChannelStatusService
                 : null;
             $teamBlocker = ! $enabled ? 'El canal está desactivado en este equipo.' : null;
             $deliveryBlocker = ! $environment
-                ? ($key === 'sms' && config('comunicaciones.send_enabled') === true
-                    ? 'El envío de mensajes SMS aún no está habilitado en el sistema.'
-                    : 'Los envíos a clientes están desactivados en el sistema.')
+                ? 'Los envíos a clientes están desactivados en el sistema.'
                 : null;
 
             $blockers = array_values(array_filter([
@@ -98,11 +95,7 @@ final class CommunicationChannelStatusService
                 default => 'Falta aprobación',
             };
 
-            $deliveryDetail = match (true) {
-                $environment => 'Envíos permitidos',
-                $key === 'sms' && config('comunicaciones.send_enabled') === true => 'SMS desactivados',
-                default => 'Envíos desactivados',
-            };
+            $deliveryDetail = $environment ? 'Envíos permitidos' : 'Envíos desactivados';
 
             $steps = [
                 [
@@ -167,9 +160,7 @@ final class CommunicationChannelStatusService
                     'Activa el canal para que este equipo pueda utilizarlo en sus reglas.',
                 ],
                 default => [
-                    $key === 'sms' && config('comunicaciones.send_enabled') === true
-                        ? 'Envíos SMS desactivados en el sistema'
-                        : 'Envíos desactivados en el sistema',
+                    'Envíos desactivados en el sistema',
                     $deliveryBlocker,
                 ],
             };

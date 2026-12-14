@@ -160,7 +160,7 @@ test('recorrido integrado de la solicitud enlaza el resultado SIC exacto y respe
 
 test('estados especiales sin_score, bloqueado e incierta se entregan diferenciados y sin medidor', function (string $caso, string $estadoOperacion, ?string $estadoResultado) {
     [$actor, $cliente, $data] = sicQaFixture();
-    config(['sic.escenarios_qa_habilitados' => true]);
+    config(['sic.qa_habilitado' => true]);
     Http::preventStrayRequests();
     $service = app(SicOperacionService::class);
     $q = $service->preparar($cliente, [...$data, 'escenario_qa' => 'interno_'.$caso], $actor);

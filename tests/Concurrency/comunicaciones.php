@@ -50,7 +50,7 @@ Http::preventStrayRequests();
 Http::fake(fn ($request) => Http::response(['code' => '0', 'subid' => $request['subid']]));
 Mail::fake();
 Queue::fake();
-config(['comunicaciones.send_enabled' => true, 'comunicaciones.sms_send_enabled' => true,
+config(['comunicaciones.send_enabled' => true,
     'comunicaciones.sms.username' => 'synthetic-i4', 'comunicaciones.sms.token' => 'synthetic-i4',
     'comunicaciones.sms.sender' => 'KRONIKQA', 'comunicaciones.sms.rate_cache_store' => 'array']);
 

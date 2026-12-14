@@ -199,7 +199,7 @@ test('la firma recibida y la aceptada distinguen formalización de desembolso', 
 
     $firma = \App\Models\SolicitudFirma::firstOrFail();
     $this->post(route('solicitudes.firmas.review', [$solicitud, $firma]), datosRevisionFirma())->assertSessionHasNoErrors();
-    config(['originacion.desembolsos_qa_habilitados' => true]);
+    config(['originacion.qa_habilitado' => true]);
     $recorrido = recorridoDe($this, route('solicitudes.show', $solicitud));
     expect(estadosRecorrido($recorrido))->toMatchArray(['formalizacion' => 'completada', 'desembolso' => 'en_curso'])
         ->and(etapasRecorrido($recorrido)['formalizacion']['detalle'])->toBe('Firma aceptada')

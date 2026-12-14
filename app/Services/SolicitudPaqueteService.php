@@ -32,8 +32,8 @@ class SolicitudPaqueteService
         $items = $result['requisitos'];
         $empresa = app(EmpresaOperacionService::class)->compartir();
         $items[] = ['clave' => 'empresa', 'cumplido' => $empresa['capacidades']['documentar'], 'mensaje' => $empresa['motivo'] ?? 'Empresa activa.'];
-        $items[] = ['clave' => 'qa', 'cumplido' => config('originacion.paquetes_qa_habilitados') === true,
-            'mensaje' => 'El administrador técnico debe habilitar ORIGINACION_PAQUETES_QA_HABILITADOS y reconstruir la caché de configuración en QA. Esta entrega no genera contratos válidos para operación real.'];
+        $items[] = ['clave' => 'qa', 'cumplido' => ! app()->isProduction() && config('originacion.qa_habilitado') === true,
+            'mensaje' => 'Los paquetes contractuales QA solo están disponibles en entornos de desarrollo o QA. Esta entrega no genera contratos válidos para operación real.'];
         $items[] = ['clave' => 'sucursal', 'cumplido' => $actor->current_sucursal_id !== null
             && (int) $actor->current_sucursal_id === (int) $solicitud->sucursal_id && (bool) $actor->currentSucursal?->activa,
             'mensaje' => 'Selecciona la sucursal activa responsable de la solicitud antes de preparar o reintentar el paquete.'];

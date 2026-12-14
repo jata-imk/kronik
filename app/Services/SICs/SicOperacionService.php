@@ -41,16 +41,14 @@ final class SicOperacionService
             $escenarios = app(SicEscenariosQa::class);
             $existing = SicQuery::where('idempotency_key', $data['idempotency_key'])->first();
             $escenario = null;
-            if (config('sic.escenarios_qa_habilitados') === true) {
+            if (filled($data['escenario_qa'] ?? null) || $existing?->escenario_clave) {
                 $escenarios->habilitado();
                 $escenario = $existing
-                    ? ($existing->escenario_clave ? $this->leer($existing, 'escenario') : null)
-                    : $escenarios->resolver($data['api'], $data['escenario_qa'] ?? null);
-                if (isset($data['escenario_qa']) && ($escenario['clave'] ?? null) !== $data['escenario_qa']) {
+                    ? ($existing->escenario_clave ? $this->leer($existing, 'escenario') : $escenarios->resolver($data['api'], $data['escenario_qa']))
+                    : $escenarios->resolver($data['api'], $data['escenario_qa']);
+                if ($existing?->escenario_clave && ($data['escenario_qa'] ?? null) !== $escenario['clave']) {
                     $this->error('Este envío ya fue utilizado con otro escenario.');
                 }
-            } elseif (! empty($data['escenario_qa']) || $existing?->escenario_clave) {
-                $escenarios->habilitado();
             }
             $hash = self::hash([$cliente->id, $data['api'], $actor->id, $actor->current_team_id, $actor->current_sucursal_id,
                 $consentimiento->id, $consentimientoHash, $revision?->id, $identidadHash, ...($escenario ? [self::hash($escenario)] : [])]);

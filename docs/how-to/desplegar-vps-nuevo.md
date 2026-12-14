@@ -424,7 +424,6 @@ MAIL_FROM_NAME="${APP_NAME}"
 
 CIRCULO_CREDITO_HOST=
 CIRCULO_CREDITO_API_KEY=
-CIRCULO_CREDITO_SANDBOX=true
 ```
 
 Configure SMTP antes de enviar correos reales; `MAIL_MAILER=log` solo escribe

@@ -43,9 +43,9 @@ test('la lectura explica todos los requisitos pendientes sin crear canales ni co
     Mail::assertNothingSent();
 });
 
-test('una conexión previa y el canal habilitado no abren la barrera SMS ni acreditan entrega', function () {
+test('una conexión previa y el canal habilitado no abren la barrera global ni acreditan entrega', function () {
     $actor = actingAsSuperAdmin();
-    config(['comunicaciones.send_enabled' => true, 'comunicaciones.sms_send_enabled' => false,
+    config(['comunicaciones.send_enabled' => false,
         'comunicaciones.sms.username' => 'synthetic-user', 'comunicaciones.sms.token' => 'synthetic-secret',
         'comunicaciones.sms.sender' => 'Kronik']);
     CommunicationChannel::create(['team_id' => $actor->current_team_id, 'channel' => 'sms', 'provider' => 'labsmobile',
@@ -132,7 +132,6 @@ test('el stepper de canales calcula una sola etapa actual y textos no técnicos 
     config([
         'mail.default' => 'smtp',
         'comunicaciones.send_enabled' => true,
-        'comunicaciones.sms_send_enabled' => true,
         'comunicaciones.sms.username' => 'qa@example.test',
         'comunicaciones.sms.token' => 'sintetico',
         'comunicaciones.sms.sender' => 'Kronik',
@@ -222,7 +221,7 @@ test('la búsqueda de clientes valida en español sin mostrar claves internas', 
 
 test('una recarga parcial conserva capacidades actuales y el contexto del conjunto leído', function () {
     $actor = actingAsSuperAdmin();
-    config(['comunicaciones.test_recipient' => 'permitido@example.test']);
+    config(['comunicaciones.controlled_tests_enabled' => true, 'comunicaciones.test_recipient' => 'permitido@example.test']);
     $initial = $this->actingAs($actor)->get(route('comunicaciones.index'));
     $headers = ['X-Inertia' => 'true', 'X-Inertia-Partial-Component' => 'Communications/Index', 'X-Inertia-Partial-Data' => 'channelStates'];
     if ($version = $initial->viewData('page')['version']) {

@@ -145,9 +145,7 @@ final class BulletScenario
     public static function habilitar(): void
     {
         self::aislado();
-        foreach (['aprobaciones_habilitadas', 'paquetes_qa_habilitados', 'firmas_qa_habilitadas', 'desembolsos_qa_habilitados', 'pagos_qa_habilitados', 'anticipos_qa_habilitados'] as $bandera) {
-            config(['originacion.'.$bandera => true]);
-        }
+        config(['originacion.aprobaciones_habilitadas' => true, 'originacion.qa_habilitado' => true]);
     }
 
     public static function pdfSintetico(): void

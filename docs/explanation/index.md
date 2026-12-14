@@ -1,5 +1,6 @@
 # Explicación
 
+- [ADR 0057: Estandarización de entornos con `APP_ENV` y modelo en 2 capas](adr-0057-estandarizacion-entornos-app-env.md).
 - [ADR 0056: Modo de prueba SMS aislado para pruebas simuladas y reales desde la interfaz](adr-0056-modo-prueba-sms-aislado.md).
 - [ADR 0055: CI por cambios, E2E híbrido fail-safe y particiones aisladas](adr-0055-ci-por-cambios-y-aislamiento.md).
 - [Experiencia unificada de Comunicaciones: referencias y propuesta visual](comunicaciones-experiencia-unificada.md).

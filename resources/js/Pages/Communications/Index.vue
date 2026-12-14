@@ -29,6 +29,7 @@ const props = defineProps({
     notificationTemplates: { type: Array, default: () => [] },
     canTest: Boolean,
     sendingEnabled: Boolean,
+    controlledTestsEnabled: { type: Boolean, default: false },
     smsConfiguration: { type: Object, required: true },
     testRecipient: String,
     smsTest: { type: Object, default: null },
@@ -94,7 +95,7 @@ const selectedChannelState = computed(() =>
 const emailTestReady = computed(() => {
     const email = props.channels.find((item) => item.channel === "email");
     return (
-        props.sendingEnabled &&
+        props.controlledTestsEnabled &&
         !!props.testRecipient &&
         email?.enabled &&
         email?.eligibility === "approved" &&
@@ -862,7 +863,7 @@ function clearConsentFilter() {
                 :form="testForm"
                 :checkForm="checkForm"
                 :smsTestForm="smsTestForm"
-                :sendingEnabled="sendingEnabled"
+                :controlledTestsEnabled="controlledTestsEnabled"
                 :testRecipient="testRecipient"
                 :smsTest="smsTest"
                 :smsTestResult="currentSmsTestResult"

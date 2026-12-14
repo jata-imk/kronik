@@ -16,9 +16,9 @@ class CleanSmsTestData extends Command
 
     public function handle(SmsTestDataCleanup $service): int
     {
-        if ($this->option('apply') && (! $this->option('confirm-qa')
+        if ($this->option('apply') && (! app()->environment(['local', 'testing', 'qa']) || ! $this->option('confirm-qa')
             || (! app()->environment(['local', 'testing']) && ! app()->isDownForMaintenance()))) {
-            $this->error('Confirma el uso exclusivo de datos de prueba con --confirm-qa. Fuera de local/testing, activa mantenimiento y detén workers y programador.');
+            $this->error('La limpieza solo se permite en local, testing o qa con --confirm-qa. En qa, activa mantenimiento y detén workers y programador.');
 
             return self::FAILURE;
         }

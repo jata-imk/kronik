@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
     $this->withoutVite();
-    config(['comunicaciones.send_enabled' => false, 'comunicaciones.sms_send_enabled' => false,
+    config(['comunicaciones.send_enabled' => false,
         'comunicaciones.sms.username' => 'synthetic@example.test', 'comunicaciones.sms.token' => 'SYNTHETIC-API-TOKEN',
         'comunicaciones.sms.sender' => 'KronikQA', 'comunicaciones.sms.rate_cache_store' => 'array']);
     Http::preventStrayRequests();
@@ -54,7 +54,7 @@ test('LabsMobile envía JSON Basic Auth y correlación persistida una sola vez s
 
         return Http::response(['code' => '0', 'subid' => $request['subid']], 200);
     });
-    config(['comunicaciones.send_enabled' => true, 'comunicaciones.sms_send_enabled' => true]);
+    config(['comunicaciones.send_enabled' => true]);
     $service = app(CommunicationOrchestrator::class);
     expect($service->process())->toBe(1)->and($service->send($delivery->id))->toBeTrue();
     $this->travel(1)->seconds();
@@ -74,21 +74,21 @@ test('LabsMobile envía JSON Basic Auth y correlación persistida una sola vez s
         ->not->toContain('SYNTHETIC-API-TOKEN', '525512345678', 'registramos tu pago');
 });
 
-test('cada barrera SMS bloquea cola y jobs existentes sin afectar las otras barreras', function ($global, $sms) {
+test('la barrera global bloquea cola y jobs SMS existentes sin emitir peticiones', function () {
     [, , , , , $delivery] = labsMobileReadyPayment($this);
-    config(['comunicaciones.send_enabled' => $global, 'comunicaciones.sms_send_enabled' => $sms]);
+    config(['comunicaciones.send_enabled' => false]);
     $service = app(CommunicationOrchestrator::class);
     expect($service->process())->toBe(0);
     $delivery->update(['status' => 'queued']);
     (new SendCommunicationDelivery($delivery->id))->handle($service);
     expect($delivery->fresh()->status)->toBe('queued')->and($delivery->fresh()->attempted_at)->toBeNull();
     Http::assertNothingSent();
-})->with([[false, false], [true, false], [false, true]]);
+});
 
 test('texto expandido excesivo se cancela sin HTTP ni truncamiento', function () {
     [, $credit, , , $rule, $delivery] = labsMobileReadyPayment($this, '{nombre}{nombre}{nombre}');
     $credit->cliente->update(['primer_nombre' => str_repeat('á', 60)]);
-    config(['comunicaciones.send_enabled' => true, 'comunicaciones.sms_send_enabled' => true]);
+    config(['comunicaciones.send_enabled' => true]);
     $service = app(CommunicationOrchestrator::class);
     $service->process();
     expect($service->send($delivery->id))->toBeFalse()->and($delivery->fresh()->reason)->toBe('sms_content_invalid')
@@ -99,7 +99,7 @@ test('texto expandido excesivo se cancela sin HTTP ni truncamiento', function ()
 test('salidas sin proveedor propio no se reinterpretan al cambiar la cuenta del canal', function () {
     [, , , , , $delivery] = labsMobileReadyPayment($this);
     $delivery->update(['provider' => null, 'provider_correlation_id' => null, 'status' => 'queued']);
-    config(['comunicaciones.send_enabled' => true, 'comunicaciones.sms_send_enabled' => true]);
+    config(['comunicaciones.send_enabled' => true]);
     expect(app(CommunicationOrchestrator::class)->send($delivery->id))->toBeFalse()
         ->and($delivery->fresh()->status)->toBe('cancelled');
     Http::assertNothingSent();
@@ -110,7 +110,7 @@ test('el límite compartido pospone antes del intento y conserva correlación', 
     $correlation = $delivery->provider_correlation_id;
     Http::fake(['api.labsmobile.com/json/balance' => Http::response([], 200)]);
     expect(app(LabsMobileSmsTransport::class)->checkConnection())->toBeFalse(); // A fake without valid balance still consumes a request slot.
-    config(['comunicaciones.send_enabled' => true, 'comunicaciones.sms_send_enabled' => true]);
+    config(['comunicaciones.send_enabled' => true]);
     $service = app(CommunicationOrchestrator::class);
     $service->process();
     expect($service->send($delivery->id))->toBeFalse()->and($delivery->fresh()->status)->toBe('prepared')
@@ -128,7 +128,7 @@ test('HTTP ambiguo queda incierto y rechazo explícito queda fallido sin reenví
     $channel = CommunicationChannel::create(['team_id' => $actor->current_team_id, 'channel' => 'sms',
         'provider' => 'labsmobile', 'enabled' => true, 'eligibility' => 'approved']);
     $rule = new CommunicationRule;
-    config(['comunicaciones.send_enabled' => true, 'comunicaciones.sms_send_enabled' => true]);
+    config(['comunicaciones.send_enabled' => true]);
     Http::fake(['api.labsmobile.com/*' => Http::response($body, $http)]);
     $receipt = app(LabsMobileSmsTransport::class)->send($channel, $rule, '+525512345678', '', 'Pago recibido.', [], str_repeat('a', 20));
     expect($receipt['status'])->toBe($expected);
@@ -150,7 +150,7 @@ test('HTTP ambiguo queda incierto y rechazo explícito queda fallido sin reenví
 
 test('timeout de red conserva proveedor y correlación sin repetir el intento', function () {
     [, , , , , $delivery] = labsMobileReadyPayment($this);
-    config(['comunicaciones.send_enabled' => true, 'comunicaciones.sms_send_enabled' => true]);
+    config(['comunicaciones.send_enabled' => true]);
     Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('synthetic-timeout'));
     $service = app(CommunicationOrchestrator::class);
     $service->process();

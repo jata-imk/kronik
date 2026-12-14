@@ -5,7 +5,7 @@ use Illuminate\Support\Str;
 
 test('anticipo previews become stale and archive fees stay unchanged on a later regular payment', function () {
     [$actor, $credito, $data] = creditoPagableQa($this);
-    config(['originacion.anticipos_qa_habilitados' => true]);
+    config(['originacion.qa_habilitado' => true]);
     $data = [...$data, 'operacion' => 'prepago', 'importe' => '2500.00'];
     $data['previa_hash'] = $this->postJson(route('creditos.anticipos.preview', $credito), $data)->assertOk()->json('previa_hash');
     $stale = [...$data, 'idempotency_key' => (string) Str::uuid(), 'referencia' => 'OTRO-'.Str::uuid()];
@@ -29,7 +29,7 @@ test('anticipo previews become stale and archive fees stay unchanged on a later 
 
 test('anticipo permissions are independent and cannot be injected into the regular payment route', function () {
     [$actor, $credito, $data] = creditoPagableQa($this);
-    config(['originacion.anticipos_qa_habilitados' => true]);
+    config(['originacion.qa_habilitado' => true]);
     $this->seed(\Database\Seeders\ModulesAndPermissionsSeeder::class);
     $actor->forceFill(['is_super_admin' => false])->save();
     $actor->givePermissionTo(['read creditos', 'read solicitudes', 'read clientes', 'pay creditos']);
@@ -46,7 +46,7 @@ test('anticipo permissions are independent and cannot be injected into the regul
 
 test('QA anticipo and liquidation conserve schedule history and reversal reopens loan', function () {
     [$actor,$credito,$data] = creditoPagableQa($this);
-    config(['originacion.anticipos_qa_habilitados' => true]);
+    config(['originacion.qa_habilitado' => true]);
     $data['operacion'] = 'prepago';
     $data['importe'] = '2500.00';
     $previa = $this->postJson(route('creditos.anticipos.preview', $credito), $data)->assertOk()->json();

@@ -210,7 +210,7 @@ test('lectura y cierre respetan permisos contexto de equipo sucursal y puerta QA
     $actor->forceFill(['current_sucursal_id' => null])->save();
     $this->post($ruta, $data)->assertSessionHasErrors('captura_historica');
     $actor->forceFill(['current_sucursal_id' => $credito->sucursal_id])->save();
-    config(['originacion.pagos_qa_habilitados' => false]);
+    config(['originacion.qa_habilitado' => false]);
     $this->post($ruta, $data)->assertSessionHasErrors('captura_historica');
     expect($credito->capturaHistorica()->sole()->completada_en)->toBeNull();
 });
@@ -222,9 +222,9 @@ test('vigencia histórica exige confirmación habilitación y no permite editar 
     $ruta = route('productos-crediticios.activar', $version);
     $this->post($ruta, ['vigente_desde' => '2027-01-01'])->assertSessionHasErrors('confirmacion_historica');
     expect(fn () => app(ProductoVersionService::class)->activar($version, '2027-01-01'))->toThrow(ValidationException::class);
-    config(['originacion.desembolsos_qa_habilitados' => false]);
+    config(['originacion.qa_habilitado' => false]);
     expect(fn () => app(ProductoVersionService::class)->activar($version, '2027-01-01', true))->toThrow(ValidationException::class);
-    config(['originacion.desembolsos_qa_habilitados' => true]);
+    config(['originacion.qa_habilitado' => true]);
     app(ProductoVersionService::class)->activar($version, '2027-01-01', true);
     expect(fn () => $version->fresh()->update(['vigente_desde' => '2026-01-01']))->toThrow(ValidationException::class);
     expect(app(FechaOriginacion::class)->problema('2026-12-31', $version->fresh()))->toContain('vigencia')

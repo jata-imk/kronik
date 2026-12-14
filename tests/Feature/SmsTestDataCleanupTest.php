@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
     $this->withoutVite();
-    config(['comunicaciones.send_enabled' => false, 'comunicaciones.sms_send_enabled' => false,
+    config(['comunicaciones.send_enabled' => false,
         'queue.connections.database.connection' => null, 'queue.failed.database' => DB::getDefaultConnection()]);
     Http::preventStrayRequests();
     Http::fake();
@@ -86,19 +86,22 @@ test('diagnóstico no escribe y limpieza selectiva conserva correo Meta eventos 
     expect($service->run(true)['jobs'])->toBe(0)->and(Activity::count())->toBe($count);
     expect(CommunicationRule::where('channel', 'sms')->sole()->enabled)->toBeTrue();
     // Even unidentified stale jobs cannot reinterpret a cancelled delivery as a LabsMobile attempt.
-    config(['comunicaciones.send_enabled' => true, 'comunicaciones.sms_send_enabled' => true]);
+    config(['comunicaciones.send_enabled' => true]);
     (new SendCommunicationDelivery($deliveries['sms']->id))->handle(app(CommunicationOrchestrator::class));
     Http::assertNothingSent();
 });
 
-test('la limpieza exige declaración QA y barreras cerradas', function () {
+test('la limpieza exige entorno permitido, declaración QA, mantenimiento en qa y barrera cerrada', function () {
     $this->artisan('comunicaciones:limpiar-sms-prueba', ['--apply' => true])->assertFailed();
     config(['comunicaciones.send_enabled' => true]);
     $this->artisan('comunicaciones:limpiar-sms-prueba', ['--apply' => true, '--confirm-qa' => true])->assertFailed();
-    config(['comunicaciones.send_enabled' => false, 'comunicaciones.sms_send_enabled' => true]);
-    $this->artisan('comunicaciones:limpiar-sms-prueba', ['--apply' => true, '--confirm-qa' => true])->assertFailed();
+    config(['comunicaciones.send_enabled' => false]);
     $this->app->instance('env', 'qa');
-    config(['comunicaciones.sms_send_enabled' => false]);
+    $this->artisan('comunicaciones:limpiar-sms-prueba', ['--apply' => true, '--confirm-qa' => true])->assertFailed();
+    $this->app->instance('env', 'production');
+    $maintenance = Mockery::mock(Illuminate\Contracts\Foundation\MaintenanceMode::class);
+    $maintenance->shouldReceive('active')->andReturn(true);
+    app()->instance(Illuminate\Contracts\Foundation\MaintenanceMode::class, $maintenance);
     $this->artisan('comunicaciones:limpiar-sms-prueba', ['--apply' => true, '--confirm-qa' => true])->assertFailed();
 });
 

@@ -258,29 +258,24 @@ Antes de habilitar acciones o capturar información:
   y que existe respaldo recuperable antes de probar. No uses `migrate:fresh`,
   seeders de desarrollo/E2E ni limpiezas masivas en una instalación persistente.
 
-### Banderas de QA
+### Configuración de entorno QA
 
-Para recorrer todas las etapas en una instalación estrictamente QA, las puertas
-correspondientes deben estar habilitadas y la caché de configuración reconstruida:
+Desde el [ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md), todas las etapas sintéticas QA (aprobaciones, paquetes contractuales, firmas digitalizadas, desembolsos, pagos, anticipos/liquidación y SIC sandbox con escenarios) quedan **activas automáticamente con `APP_ENV=qa`** (o `APP_ENV=local`), sin banderas `*_QA_*` adicionales en `.env`. En `APP_ENV=production` permanecen bloqueadas en código.
 
-| Variable | Habilita | Límite |
+| Variable requerida en QA | Propósito | Límite |
 | --- | --- | --- |
-| `ORIGINACION_APROBACIONES_HABILITADAS=true` | Confirmar aprobación de solicitudes | No sustituye requisitos, permisos ni separación dual. No es una bandera de QA. |
-| `ORIGINACION_PAQUETES_QA_HABILITADOS=true` | Preparar el paquete contractual marcado QA | El PDF no tiene validez contractual. |
-| `ORIGINACION_FIRMAS_QA_HABILITADAS=true` | Recibir y revisar copia de firma en QA | No valida firma criptográfica ni identidad legal. |
-| `ORIGINACION_DESEMBOLSOS_QA_HABILITADOS=true` | Registrar desembolso ficticio | No ordena ni confirma transferencia bancaria. |
-| `ORIGINACION_PAGOS_QA_HABILITADOS=true` | Registrar/revertir pagos de créditos QA | No habilita pagos productivos ni movimiento de dinero real. |
-| `ORIGINACION_ANTICIPOS_QA_HABILITADOS=true` | Anticipos y liquidación de créditos QA | Requiere también pagos QA habilitados y reglas contractuales compatibles. |
-| `SIC_QA_HABILITADO=true` y `CIRCULO_CREDITO_SANDBOX=true` | FICO v2, Fintech y RC + FICO en simulación | Requiere API key QA y host `https://services.circulodecredito.com.mx`; no habilita transporte productivo. |
+| `APP_ENV=qa` | Activa los flujos sintéticos QA de Originación, Cartera y SIC sandbox | No autoriza dinero real, contratos válidos ni consultas SIC productivas. |
+| `CIRCULO_CREDITO_API_KEY` | Autentica FICO v2, Fintech y RC + FICO contra sandbox (`https://services.circulodecredito.com.mx`) | Sandbox obligatorio; no habilita transporte productivo. |
 
 Para SIC, mantener cola y scheduler activos; reiniciar workers después de cambiar
 configuración. Si PHP necesita un archivo de autoridades confiables, configurar
 `SIC_CA_BUNDLE` sin desactivar TLS. Antes de actualizar una instalación existente,
 respaldar base/archivos privados y aplicar migraciones aditivas; no reseedearla.
 
-No pongas estas banderas en una instalación que atienda operaciones reales para
+No configures `APP_ENV=qa` en una instalación que atienda operaciones reales para
 completar la guía. Si la VPS hoy contiene solamente datos y operaciones sintéticos,
-puedes seguir tras comprobar también correo, colas e integraciones. Si comparte
+puedes seguir tras comprobar también correo, colas e integraciones (ver
+[guía de migración del `.env` en VPS QA](migrar-env-qa-app-env.md)). Si comparte
 alguno de esos recursos con operaciones reales, aísla la prueba antes de continuar.
 
 Las banderas no otorgan permisos. Un administrador debe asignar permisos mínimos y

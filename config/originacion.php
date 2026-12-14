@@ -1,12 +1,15 @@
 <?php
 
+$env = strtolower(trim((string) env('APP_ENV', 'production')));
+$qa = in_array($env, ['local', 'qa', 'e2e'], true);
+
 return [
-    // Explicit deployment gate. Do not enable before validating operator policies.
-    'aprobaciones_habilitadas' => env('ORIGINACION_APROBACIONES_HABILITADAS', false),
-    // QA documents and manual signature review never authorize real-money operation.
-    'paquetes_qa_habilitados' => env('ORIGINACION_PAQUETES_QA_HABILITADOS', false),
-    'firmas_qa_habilitadas' => env('ORIGINACION_FIRMAS_QA_HABILITADAS', false),
-    'desembolsos_qa_habilitados' => env('ORIGINACION_DESEMBOLSOS_QA_HABILITADOS', false),
-    'pagos_qa_habilitados' => env('ORIGINACION_PAGOS_QA_HABILITADOS', false),
-    'anticipos_qa_habilitados' => env('ORIGINACION_ANTICIPOS_QA_HABILITADOS', false),
+    // Flujos sintéticos QA (paquetes, firmas, desembolsos, fechas históricas, pagos y anticipos).
+    // Se derivan exclusivamente de APP_ENV y permanecen bloqueados en production.
+    'qa_habilitado' => $qa,
+
+    // En local/qa/e2e queda activo por APP_ENV; en production permanece cerrado hasta validar políticas.
+    'aprobaciones_habilitadas' => $qa
+        ? true
+        : ($env === 'production' && filter_var(env('ORIGINACION_APROBACIONES_HABILITADAS', false), FILTER_VALIDATE_BOOLEAN)),
 ];

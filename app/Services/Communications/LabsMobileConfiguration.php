@@ -26,12 +26,12 @@ final class LabsMobileConfiguration
 
     public function sendingEnabled(): bool
     {
-        return config('comunicaciones.send_enabled') === true && config('comunicaciones.sms_send_enabled') === true;
+        return config('comunicaciones.send_enabled') === true;
     }
 
     public function testModeEnabled(): bool
     {
-        return config('comunicaciones.sms_test.enabled') === true;
+        return ! app()->isProduction() && config('comunicaciones.controlled_tests_enabled') === true;
     }
 
     /**

@@ -1,7 +1,7 @@
 # Probar anticipos y liquidación QA
 
 Crédito desembolsado QA, fiscalidad/mora definidas, sucursal actual y lectura de
-cliente/solicitud/crédito. Habilitar pagos y `ORIGINACION_ANTICIPOS_QA_HABILITADOS=true`.
+cliente/solicitud/crédito, en un entorno `APP_ENV=qa` o `APP_ENV=local` ([ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md)).
 Permisos: `prepay creditos`, `settle creditos`, `reverse payments creditos`.
 
 1. Abrir **Anticipos y liquidación**: operación, fecha efectiva, total recibido y

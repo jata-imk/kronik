@@ -10,7 +10,7 @@ const props = defineProps({
     form: Object,
     checkForm: Object,
     smsTestForm: { type: Object, default: null },
-    sendingEnabled: Boolean,
+    controlledTestsEnabled: { type: Boolean, default: false },
     testRecipient: String,
     smsTest: { type: Object, default: null },
     smsTestResult: { type: Object, default: null },
@@ -44,7 +44,7 @@ const canCheck = computed(
 );
 const emailReady = computed(
     () =>
-        props.sendingEnabled &&
+        props.controlledTestsEnabled &&
         !!props.testRecipient &&
         !!state.value?.configured &&
         !!current.value?.enabled &&
@@ -144,11 +144,11 @@ const smsResultMeta = computed(() => {
                         configuración general del sistema.</small
                     >
                 </div>
-                <Message v-if="!emailReady" severity="warn" :closable="false"
-                    >Para enviar esta prueba es necesario completar los pasos
-                    del canal de correo en Canales y contar con un destinatario
-                    de prueba autorizado.</Message
-                >
+                <Message v-if="!emailReady" severity="warn" :closable="false">{{
+                    controlledTestsEnabled
+                        ? "Para enviar esta prueba es necesario completar los pasos del canal de correo en Canales y contar con un destinatario de prueba autorizado."
+                        : "Las pruebas de correo están desactivadas en el sistema."
+                }}</Message>
                 <Message
                     v-if="Object.keys(form.errors).length"
                     severity="error"

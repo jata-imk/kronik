@@ -6,13 +6,10 @@ originales. El resultado describe el escenario sintético, no a ese cliente.
 
 ## Configuración y selección
 
-- `SIC_QA_ESCENARIOS_HABILITADOS=false` habilita la modalidad al cambiar a `true`.
-- `SIC_QA_APROBACION_SINTETICA_HABILITADA=false` controla por separado su aceptación
-  para aprobación QA. Requiere también aprobación habilitada y guardas SIC activas.
-- Las guardas de QA, sandbox, host, credenciales y rutas siguen siendo obligatorias.
-  No basta con `APP_ENV`. Reconstruir configuración y reiniciar workers al desplegar.
-- El POST existente acepta `escenario_qa`. Omitirlo selecciona el positivo del servicio:
-  FICO 720, Fintech 404 (folio 20210304), Reporte 546, según sus colecciones.
+- Con `APP_ENV=local` o `APP_ENV=qa` ([ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md)), las consultas SIC QA en sandbox, los escenarios sintéticos y su aceptación en aprobación QA quedan activos automáticamente sin banderas adicionales.
+- Con `APP_ENV=production` (o cualquier entorno desconocido), todas las consultas y escenarios SIC QA permanecen bloqueados en código.
+- Las guardas de sandbox obligatorio, host (`https://services.circulodecredito.com.mx`), credenciales (`CIRCULO_CREDITO_API_KEY`) y rutas siguen siendo obligatorias. Reconstruir configuración y reiniciar workers al desplegar.
+- El POST acepta `escenario_qa` (la interfaz preselecciona el caso positivo oficial del servicio: FICO 720, Fintech 404 con folio `20210304`, Reporte 546). Omitir `escenario_qa` en llamadas directas construye la petición con los datos del cliente.
 - Claves desconocidas o de otro servicio se rechazan. La selección es por intento.
   El navegador recibe nombres y claves, nunca cuerpos de petición ni credenciales.
 

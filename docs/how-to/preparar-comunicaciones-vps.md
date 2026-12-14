@@ -75,11 +75,11 @@ y de LabsMobile. Su disponibilidad no acredita conexión, saldo, ruta ni recepci
 no compartirlas en el chat, Git o capturas. El piloto SMS conserva las condiciones
 indicadas más abajo; esta confirmación no abre las barreras de envío.
 
-Mantener inicialmente:
+Mantener inicialmente (con `APP_ENV=qa` en la VPS QA, ver [ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md) y [migración del `.env`](migrar-env-qa-app-env.md)):
 
 ```dotenv
+APP_ENV=qa
 COMMUNICATIONS_SEND_ENABLED=false
-COMMUNICATIONS_SMS_SEND_ENABLED=false
 COMMUNICATIONS_TEST_RECIPIENT=correo-personal-autorizado@example.test
 ```
 
@@ -108,14 +108,12 @@ timestamps almacenados, sin convertir históricos.
 ### SMS: configuración preparada, piloto pendiente
 
 ```dotenv
-COMMUNICATIONS_SMS_SEND_ENABLED=false
 LABSMOBILE_BASE_URL=https://api.labsmobile.com/json
 LABSMOBILE_USERNAME=
 LABSMOBILE_TOKEN=
 LABSMOBILE_SENDER=
 LABSMOBILE_REQUESTS_PER_SECOND=5
 LABSMOBILE_RATE_CACHE_STORE=database
-COMMUNICATIONS_SMS_TEST_ENABLED=false
 COMMUNICATIONS_SMS_TEST_RECIPIENTS=
 COMMUNICATIONS_SMS_TEST_MAX_ATTEMPTS=5
 COMMUNICATIONS_SMS_TEST_WINDOW_MINUTES=60
@@ -124,19 +122,18 @@ COMMUNICATIONS_SMS_TEST_WINDOW_MINUTES=60
 Usuario/token/remitente deben venir de la cuenta y ruta autorizadas, no de valores
 inventados (usar el **token API** generado en LabsMobile, nunca la contraseña de
 acceso al panel). El almacén del limitador debe existir y compartir locks entre
-todos los workers; `array` solo sirve en pruebas. Con ambas barreras cerradas
+todos los workers; `array` solo sirve en pruebas. Con `COMMUNICATIONS_SEND_ENABLED=false`
 puede comprobarse la conexión consultando saldo, sin enviar SMS; saldo cero no
 demuestra capacidad de envío ni elegibilidad.
 
 Para ejecutar una **prueba SMS controlada desde la interfaz en QA** sin abrir
-reglas ni tráfico automático (ver [ADR 0056](../explanation/adr-0056-modo-prueba-sms-aislado.md)):
+reglas ni tráfico automático (ver [ADR 0056](../explanation/adr-0056-modo-prueba-sms-aislado.md) y [ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md)):
 
-1. Mantener `COMMUNICATIONS_SEND_ENABLED=false` y
-   `COMMUNICATIONS_SMS_SEND_ENABLED=false`.
-2. Configurar `LABSMOBILE_USERNAME`, `LABSMOBILE_TOKEN`, `LABSMOBILE_SENDER`,
-   `COMMUNICATIONS_SMS_TEST_ENABLED=true` y
+1. Confirmar `APP_ENV=qa` y mantener `COMMUNICATIONS_SEND_ENABLED=false`.
+2. Configurar `LABSMOBILE_USERNAME`, `LABSMOBILE_TOKEN`, `LABSMOBILE_SENDER` y
    `COMMUNICATIONS_SMS_TEST_RECIPIENTS=+52...` (solo teléfonos propios
-   autorizados en formato E.164, sin guardarlos en Git).
+   autorizados en formato E.164, sin guardarlos en Git). En `APP_ENV=qa` el modo
+   de pruebas controladas queda activo automáticamente (y siempre bloqueado en `production`).
 3. Regenerar cachés de configuración y rutas (indispensable para que Ziggy
    conozca las rutas nuevas) y recargar workers: `php artisan route:clear &&
    php artisan route:cache && php artisan config:cache && php artisan
@@ -152,11 +149,8 @@ reglas ni tráfico automático (ver [ADR 0056](../explanation/adr-0056-modo-prue
    físicamente al teléfono (la aceptación de LabsMobile no acredita entrega
    física). Ante resultado incierto, revisar el teléfono y el panel de
    LabsMobile antes de repetir.
-7. Al terminar, volver a `COMMUNICATIONS_SMS_TEST_ENABLED=false`, ejecutar
-   `php artisan config:cache` y `php artisan queue:restart`.
 
-**No habilitar `COMMUNICATIONS_SMS_SEND_ENABLED=true` para el piloto automático
-de esta entrega.** Falta confirmar el contrato de autenticidad y completar la
+**No habilitar `COMMUNICATIONS_SEND_ENABLED=true` con el canal SMS aprobado y activo para tráfico automático.** Falta confirmar el contrato de autenticidad y completar la
 recepción externa correspondiente (I2 externo). No configurar `ackurl`, un
 webhook permisivo o una consulta de estado supuesta. Cuenta, remitente, ruta
 mexicana/OMV, tarifas, presupuesto y números autorizados también requieren
@@ -192,23 +186,18 @@ del driver configurado. Los comandos registrados en `schedule:list` no prueban
 que cron esté ejecutándolos. Pedir/revisar la evidencia del programador y del
 worker antes de probar salidas automáticas. No purgar colas compartidas.
 
-## Prueba técnica inicial de correo
+## Prueba controlada inicial de correo
 
-1. Revisar todos los equipos/canales/reglas antes de abrir la barrera global;
-   dejar deshabilitadas las reglas automáticas ajenas a la prueba y mantener
-   cerrada la barrera SMS. No usar datos de acreditados reales.
+1. Confirmar `APP_ENV=qa` y mantener `COMMUNICATIONS_SEND_ENABLED=false` (ya no hace falta abrir tráfico automático para enviar un correo de prueba autorizado). No usar datos de acreditados reales.
 2. Con permisos `read/manage/send test comunicaciones`, configurar el canal de
-   correo del equipo, remitente autorizado y elegibilidad aprobada con su referencia.
-3. Configurar `COMMUNICATIONS_TEST_RECIPIENT` con el correo personal autorizado.
-   Para esta prueba posterior, activar temporalmente `COMMUNICATIONS_SEND_ENABLED=true`,
-   regenerar caché de configuración y recargar los workers existentes.
-4. Usar **Enviar prueba técnica** con ese mismo destinatario. El endpoint solo
-   admite correo y no requiere generar un pago ni contiene datos de clientes.
+   correo del equipo, remitente autorizado y elegibilidad aprobada con su referencia, y activarlo en el equipo.
+3. Configurar `COMMUNICATIONS_TEST_RECIPIENT` con el correo personal autorizado,
+   regenerar caché de configuración (`php artisan config:cache`) y recargar workers si aplica.
+4. En **Comunicaciones → Pruebas → Correo**, usar **Enviar correo de prueba** con ese mismo destinatario. El endpoint solo
+   admite correo hacia el destinatario autorizado y no contiene datos de clientes.
 5. Registrar aceptación técnica, hora y observación del buzón. Aceptación SMTP no
    equivale a entrega ni lectura. Ante resultado incierto, revisar el proveedor
    antes de repetir; no interpretar la falta de confirmación como permiso de reenvío.
-6. Volver a `COMMUNICATIONS_SEND_ENABLED=false`, regenerar configuración y recargar
-   workers al terminar, salvo autorización posterior de otro escenario concreto.
 
 Para probar el flujo automático, preparar después clientes/contactos sintéticos
 autorizados, consentimiento efectivo, plantilla global activa y regla compatible.

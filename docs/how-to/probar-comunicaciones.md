@@ -35,9 +35,7 @@ $env:E2E_FRESH_DATABASE='true'
 npm run test:e2e -- communications.spec.js
 ```
 
-El harness E2E y `phpunit.xml` fuerzan cerradas las barreras automáticas y
-`COMMUNICATIONS_SMS_TEST_ENABLED=false`, con credenciales LabsMobile y lista
-blanca SMS vacías. `LabsMobileSmsTestInterfaceTest` cubre permisos, simulación
+El harness E2E y `phpunit.xml` fuerzan cerrado el tráfico automático (`COMMUNICATIONS_SEND_ENABLED=false`) y mantienen cerradas las pruebas controladas (`APP_ENV=testing` / `APP_ENV=e2e`), con credenciales LabsMobile y lista blanca SMS/correo vacías. `LabsMobileSmsTestInterfaceTest` cubre permisos, simulación
 local sin HTTP, aislamiento total respecto al orquestador y jobs, lista blanca
 HMAC, límites por equipo y contención con `LabsMobileRequestLimiter`, resultados
 (`simulated`/`accepted`/`failed`/`uncertain`) y ausencia de datos sensibles.

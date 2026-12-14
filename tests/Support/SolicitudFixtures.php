@@ -14,7 +14,7 @@ function creditoPagableQa($test): array
     $credito = \App\Models\Credito::firstOrFail();
     $fecha = $credito->cronogramas()->first()->snapshot['tabla'][1]['fecha'];
     $test->travelTo(\Carbon\CarbonImmutable::parse($fecha.' 12:00:00', 'America/Mexico_City'));
-    config(['originacion.pagos_qa_habilitados' => true]);
+    config(['originacion.qa_habilitado' => true]);
     $data = ['fecha_pago' => $fecha, 'importe' => '500.00', 'referencia' => 'PAGO-'.Str::uuid(),
         'idempotency_key' => (string) Str::uuid(), 'confirmacion_qa' => true];
 
@@ -28,7 +28,7 @@ function prepararDesembolsoQa($test, bool $pagos = false): array
     $firma = \App\Models\SolicitudFirma::firstOrFail();
     $test->post(route('solicitudes.firmas.review', [$solicitud, $firma]), datosRevisionFirma())->assertSessionHasNoErrors();
     $test->travel(7)->days();
-    config(['originacion.desembolsos_qa_habilitados' => true]);
+    config(['originacion.qa_habilitado' => true]);
     $data = ['fecha_desembolso' => app(FechaEmpresa::class)->hoy()->toDateString(), 'importe' => $paquete->snapshot['tabla']['escenario']['efectivo_entregado'],
         'referencia' => 'QA-'.Str::uuid(), 'idempotency_key' => (string) Str::uuid(), 'lock_version' => 7, 'confirmacion_qa' => true];
 
@@ -38,7 +38,7 @@ function prepararDesembolsoQa($test, bool $pagos = false): array
 function prepararContratoParaFirma($test, bool $pagos = false): array
 {
     [$user, $solicitud, , , , , $data] = prepararSolicitudConContrato($test, pagos: $pagos);
-    config(['originacion.firmas_qa_habilitadas' => true, 'documentos.disk' => 'local']);
+    config(['originacion.qa_habilitado' => true, 'documentos.disk' => 'local']);
     $test->post(route('solicitudes.paquete.store', $solicitud), $data)->assertSessionHasNoErrors();
     $paquete = \App\Models\SolicitudPaquete::firstOrFail();
     $original = "%PDF-1.4\nOriginal QA\n%%EOF";
@@ -66,7 +66,7 @@ function prepararSolicitudConContrato($test, bool $fiscalidad = true, bool $pago
 {
     \Illuminate\Support\Facades\Queue::fake();
     [$user, $solicitud, $cliente, $producto, $doc] = prepararSolicitudAprobable($test, fiscalidad: $fiscalidad, pagos: $pagos, datos: $datos);
-    config(['originacion.paquetes_qa_habilitados' => true]);
+    config(['originacion.qa_habilitado' => true]);
     $test->post(route('solicitudes.aprobar', $solicitud), ['lock_version' => 3, 'motivo' => 'Aprobación para probar paquete contractual.'])->assertSessionHasNoErrors();
     $service = app(\App\Services\Documentos\DocumentoPlantillaVersionService::class);
     $plantilla = $service->create(['clave' => 'contrato-qa', 'nombre' => 'Contrato de prueba', 'tipo' => 'contrato',

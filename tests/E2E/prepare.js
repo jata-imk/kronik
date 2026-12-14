@@ -21,7 +21,6 @@ export function e2eEnvironment() {
         throw new Error("El recorrido histórico usa reloj real: desactiva E2E_BULLET_FIXTURES antes de iniciarlo.");
     }
     const fresh = process.env.E2E_DB_CONNECTION !== "mysql" || historical || checklistDocumental || recorrido || sicResumen || solicitudesCliente || menubarPantalla || process.env.E2E_POLITICA_ORIGINACION === "true" || process.env.E2E_FRESH_DATABASE === "true";
-    const cycle = historical || recorrido || sicResumen || process.env.E2E_ORIGINACION_DUAL === "true" || process.env.E2E_BULLET_FIXTURES === "true";
     const localDatabase = fileURLToPath(
         new URL(fresh ? `../../storage/framework/testing/kronik-e2e-${randomUUID()}.sqlite` : "../../storage/framework/testing/kronik-e2e.sqlite", import.meta.url),
     );
@@ -44,19 +43,9 @@ export function e2eEnvironment() {
         E2E_SIC_RESUMEN: sicResumen ? "true" : "false",
         E2E_SOLICITUDES_CLIENTE: solicitudesCliente ? "true" : "false",
         E2E_MENUBAR_PANTALLA: menubarPantalla ? "true" : "false",
-        ORIGINACION_APROBACIONES_HABILITADAS: cycle ? "true" : "false",
-        ORIGINACION_PAQUETES_QA_HABILITADOS: cycle ? "true" : "false",
-        ORIGINACION_FIRMAS_QA_HABILITADAS: cycle ? "true" : "false",
-        ORIGINACION_DESEMBOLSOS_QA_HABILITADOS: cycle ? "true" : "false",
-        ORIGINACION_PAGOS_QA_HABILITADOS: cycle ? "true" : "false",
-        ORIGINACION_ANTICIPOS_QA_HABILITADOS: cycle ? "true" : "false",
         E2E_SIC_FIXTURES: process.env.E2E_SIC_FIXTURES === "true" ? "true" : "false",
-        SIC_QA_ESCENARIOS_HABILITADOS: process.env.E2E_SIC_FIXTURES === "true" || sicResumen ? "true" : "false",
-        SIC_QA_APROBACION_SINTETICA_HABILITADA: sicResumen ? "true" : "false",
-        SIC_QA_HABILITADO: process.env.E2E_SIC_FIXTURES === "true" || sicResumen ? "true" : "false",
         SIC_CA_BUNDLE: "",
         CIRCULO_CREDITO_HOST: "https://services.circulodecredito.com.mx",
-        CIRCULO_CREDITO_SANDBOX: "true",
         CIRCULO_CREDITO_API_KEY: "E2E-NO-PROVIDER-CREDENTIAL",
         GEOCODING_ENABLED: "false",
         DB_CONNECTION: process.env.E2E_DB_CONNECTION ?? "sqlite",
@@ -68,7 +57,8 @@ export function e2eEnvironment() {
         CACHE_STORE: "array",
         MAIL_MAILER: "array",
         COMMUNICATIONS_SEND_ENABLED: "false",
-        COMMUNICATIONS_SMS_SEND_ENABLED: "false",
+        COMMUNICATIONS_TEST_RECIPIENT: "",
+        COMMUNICATIONS_SMS_TEST_RECIPIENTS: "",
         LABSMOBILE_USERNAME: "",
         LABSMOBILE_TOKEN: "",
         LABSMOBILE_SENDER: "",

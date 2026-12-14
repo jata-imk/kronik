@@ -52,7 +52,7 @@ function mountPanel(props = {}) {
             form: { errors: {}, processing: false },
             checkForm: { errors: {}, processing: false },
             smsTestForm: { errors: {}, processing: false, mode: "simulated" },
-            sendingEnabled: false,
+            controlledTestsEnabled: false,
             testRecipient: null,
             smsTest: makeSmsTest(),
             smsTestResult: null,
@@ -206,4 +206,55 @@ describe("TestPanel (SMS)", () => {
             );
         },
     );
+
+    it("habilita el correo de prueba con pruebas controladas activas aunque los envíos automáticos estén cerrados", () => {
+        const readyWrapper = mountPanel({
+            selected: "email",
+            controlledTestsEnabled: true,
+            testRecipient: "qa@example.test",
+            channels: [
+                {
+                    id: 2,
+                    channel: "email",
+                    provider: "smtp",
+                    enabled: true,
+                    eligibility: "approved",
+                    has_secret: true,
+                },
+            ],
+            states: [{ channel: "email", configured: true, blockers: [] }],
+        });
+
+        const sendBtn = readyWrapper
+            .findAll("button")
+            .find((b) => b.text() === "Enviar correo de prueba");
+        expect(sendBtn).toBeDefined();
+        expect(sendBtn.attributes("disabled")).toBeUndefined();
+
+        const blockedWrapper = mountPanel({
+            selected: "email",
+            controlledTestsEnabled: false,
+            testRecipient: "qa@example.test",
+            channels: [
+                {
+                    id: 2,
+                    channel: "email",
+                    provider: "smtp",
+                    enabled: true,
+                    eligibility: "approved",
+                    has_secret: true,
+                },
+            ],
+            states: [{ channel: "email", configured: true, blockers: [] }],
+        });
+
+        const blockedBtn = blockedWrapper
+            .findAll("button")
+            .find((b) => b.text() === "Enviar correo de prueba");
+        expect(blockedBtn).toBeDefined();
+        expect(blockedBtn.attributes("disabled")).toBeDefined();
+        expect(blockedWrapper.text()).toContain(
+            "Las pruebas de correo están desactivadas en el sistema.",
+        );
+    });
 });

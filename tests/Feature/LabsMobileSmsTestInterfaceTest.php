@@ -25,8 +25,7 @@ beforeEach(function () {
     $this->withoutVite();
     config([
         'comunicaciones.send_enabled' => false,
-        'comunicaciones.sms_send_enabled' => false,
-        'comunicaciones.sms_test.enabled' => false,
+        'comunicaciones.controlled_tests_enabled' => false,
         'comunicaciones.sms_test.recipients' => '',
         'comunicaciones.sms_test.max_attempts' => 5,
         'comunicaciones.sms_test.window_minutes' => 60,
@@ -57,7 +56,7 @@ test('sin permiso send test comunicaciones se rechaza la prueba SMS y no se expo
     $admin = actingAsSuperAdmin();
     createSmsChannelFor($admin);
     config([
-        'comunicaciones.sms_test.enabled' => true,
+        'comunicaciones.controlled_tests_enabled' => true,
         'comunicaciones.sms_test.recipients' => '+525512345678, +525598765432',
     ]);
 
@@ -92,7 +91,7 @@ test('simular SMS funciona con barreras cerradas y sin credenciales, sin HTTP ni
         'comunicaciones.sms.username' => null,
         'comunicaciones.sms.token' => null,
         'comunicaciones.sms.sender' => null,
-        'comunicaciones.sms_test.enabled' => false,
+        'comunicaciones.controlled_tests_enabled' => false,
         'comunicaciones.sms_test.recipients' => '',
     ]);
 
@@ -160,8 +159,7 @@ test('el modo de prueba SMS real permanece aislado y nunca abre reglas automáti
 
     config([
         'comunicaciones.send_enabled' => false,
-        'comunicaciones.sms_send_enabled' => false,
-        'comunicaciones.sms_test.enabled' => true,
+        'comunicaciones.controlled_tests_enabled' => true,
         'comunicaciones.sms_test.recipients' => '+52 55 1234-5678',
     ]);
 
@@ -224,7 +222,7 @@ test('el envío real funciona con canal en preparación para pruebas sin activar
     $admin = actingAsSuperAdmin();
     $channel = createSmsChannelFor($admin, ['eligibility' => 'testing', 'enabled' => false]);
     config([
-        'comunicaciones.sms_test.enabled' => true,
+        'comunicaciones.controlled_tests_enabled' => true,
         'comunicaciones.sms_test.recipients' => '+525512345678, invalid-phone, 5512345678, +525512345678',
     ]);
 
@@ -282,7 +280,7 @@ test('el envío real funciona con canal en preparación para pruebas sin activar
 test('bloquea envío real ante requisitos faltantes, destinatario manipulado o equipo desactualizado sin HTTP', function (callable $setup, array $payloadOverrides, string $errorField) {
     $admin = actingAsSuperAdmin();
     config([
-        'comunicaciones.sms_test.enabled' => true,
+        'comunicaciones.controlled_tests_enabled' => true,
         'comunicaciones.sms_test.recipients' => '+525512345678',
     ]);
     $setup($admin);
@@ -302,7 +300,7 @@ test('bloquea envío real ante requisitos faltantes, destinatario manipulado o e
     expect(Activity::where('event', 'communication.sms_test_executed')->count())->toBe(0);
 })->with([
     'modo prueba desactivado' => [
-        fn (User $u) => [createSmsChannelFor($u), config(['comunicaciones.sms_test.enabled' => false])],
+        fn (User $u) => [createSmsChannelFor($u), config(['comunicaciones.controlled_tests_enabled' => false])],
         [],
         'mode',
     ],
@@ -367,7 +365,7 @@ test('diferencia aceptación, rechazo y resultado incierto sin reintento automá
     $admin = actingAsSuperAdmin();
     createSmsChannelFor($admin);
     config([
-        'comunicaciones.sms_test.enabled' => true,
+        'comunicaciones.controlled_tests_enabled' => true,
         'comunicaciones.sms_test.recipients' => '+525512345678',
     ]);
     $key = app(LabsMobileConfiguration::class)->authorizedTestRecipients()[0]['key'];
@@ -411,7 +409,7 @@ test('respeta el límite de intentos reales y la exclusión compartida de LabsMo
     $admin = actingAsSuperAdmin();
     createSmsChannelFor($admin);
     config([
-        'comunicaciones.sms_test.enabled' => true,
+        'comunicaciones.controlled_tests_enabled' => true,
         'comunicaciones.sms_test.recipients' => '+525512345678',
         'comunicaciones.sms_test.max_attempts' => 2,
         'comunicaciones.sms_test.window_minutes' => 60,
@@ -486,7 +484,7 @@ test('un fallo de auditoría en simulación revierte sin reportar éxito ni desc
 
 test('sendTest exige lista blanca en transporte y un APP_KEY vacío falla cerrado', function () {
     config([
-        'comunicaciones.sms_test.enabled' => true,
+        'comunicaciones.controlled_tests_enabled' => true,
         'comunicaciones.sms_test.recipients' => '+525512345678',
     ]);
 
@@ -506,7 +504,7 @@ test('un almacén de caché sin LockProvider falla cerrado para real y simulaci�
     $admin = actingAsSuperAdmin();
     createSmsChannelFor($admin);
     config([
-        'comunicaciones.sms_test.enabled' => true,
+        'comunicaciones.controlled_tests_enabled' => true,
         'comunicaciones.sms_test.recipients' => '+525512345678',
         'comunicaciones.sms.rate_cache_store' => 'null',
         'cache.stores.null' => ['driver' => 'null'],
