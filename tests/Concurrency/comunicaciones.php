@@ -120,8 +120,9 @@ try {
     $credit->cliente->update(['email' => 'concurrencia@example.test', 'telefono_codigo_pais' => '52', 'telefono' => '5512345678']);
     $service = app(CommunicationOrchestrator::class);
     foreach (['email' => 'smtp', 'sms' => 'labsmobile'] as $name => $provider) {
+        config(['mail.from.address' => 'avisos@example.test']);
         CommunicationChannel::create(['team_id' => $actor->current_team_id, 'channel' => $name, 'provider' => $provider,
-            'sender' => $name === 'email' ? 'avisos@example.test' : null, 'eligibility' => 'approved', 'enabled' => true]);
+            'sender' => null, 'eligibility' => 'approved', 'enabled' => true]);
         $template = app(NotificationTemplateService::class)->create(['key' => 'race-'.Str::uuid(), 'name' => 'Concurrencia sintética',
             'event_type' => 'payment_received', 'channel' => $name, 'format' => 'text', 'subject' => 'Pago recibido', 'body' => 'Hola {nombre}.']);
         app(NotificationTemplateService::class)->activate($template->versions()->sole());

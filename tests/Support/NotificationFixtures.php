@@ -27,8 +27,9 @@ function communicationReadyPayment($test): array
     $test->post(route('creditos.pagos.store', $credit), $data)->assertSessionHasNoErrors();
     $event = App\Models\CommunicationEvent::where('event_type', 'payment_received')->sole();
     $credit->cliente->update(['email' => 'acreditada@example.test']);
+    config(['mail.from.address' => 'avisos@example.test']);
     App\Models\CommunicationChannel::create(['team_id' => $credit->team_id, 'channel' => 'email', 'provider' => 'smtp',
-        'sender' => 'avisos@example.test', 'eligibility' => 'approved', 'eligibility_reference' => 'QA-1', 'enabled' => true]);
+        'eligibility' => 'approved', 'eligibility_reference' => 'QA-1', 'enabled' => true]);
     communicationRuleQa(['team_id' => $credit->team_id, 'event_type' => 'payment_received', 'channel' => 'email',
         'enabled' => true, 'timezone' => 'America/Mexico_City', 'window_start' => '09:00:00', 'window_end' => '20:00:00',
         'daily_limit' => 1, 'subject' => 'Pago recibido', 'body' => 'Hola {nombre}, registramos tu pago.', 'template_version' => 1]);

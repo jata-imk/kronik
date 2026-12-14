@@ -98,7 +98,7 @@ esas credenciales**; no crea otra cuenta ni otro almacenamiento de secretos.
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_SCHEME` | Los valores que ya funcionan con el proveedor. No sustituirlos por los de desarrollo. |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | Las credenciales actuales del SMTP, sin copiarlas a Git o a la UI. |
 | `MAIL_URL` | Si existe, revisar su precedencia en la configuración instalada antes de cambiar variables individuales. |
-| `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Remitente general de los correos existentes. Comunicaciones usa además el correo remitente configurado en su canal; debe estar autorizado por el mismo proveedor. |
+| `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Remitente institucional verificado para todos los correos de Kronik, incluido Comunicaciones (`From:` no editable desde la UI; `hello@example.com` se considera no configurado). `MAIL_FROM_NAME` sirve como respaldo del nombre visible cuando no hay nombre de empresa ni personalización en el canal. |
 
 No hace falta una variable `ZEPTOMAIL_*` nueva. No cambiar la configuración
 existente de sesiones o colas a partir de un ejemplo. Conservar también la zona
@@ -188,9 +188,8 @@ worker antes de probar salidas automáticas. No purgar colas compartidas.
 
 ## Prueba controlada inicial de correo
 
-1. Confirmar `APP_ENV=qa` y mantener `COMMUNICATIONS_SEND_ENABLED=false` (ya no hace falta abrir tráfico automático para enviar un correo de prueba autorizado). No usar datos de acreditados reales.
-2. Con permisos `read/manage/send test comunicaciones`, configurar el canal de
-   correo del equipo, remitente autorizado y elegibilidad aprobada con su referencia, y activarlo en el equipo.
+1. Confirmar `APP_ENV=qa`, `MAIL_MAILER=smtp`, una dirección verificada en `MAIL_FROM_ADDRESS` (distinta de `hello@example.com`) y mantener `COMMUNICATIONS_SEND_ENABLED=false` (ya no hace falta abrir tráfico automático para enviar un correo de prueba autorizado). No usar datos de acreditados reales.
+2. Con permisos `read/manage/send test comunicaciones`, abrir **Comunicaciones → Canales → Correo** y verificar que el Paso 1 (**Conexión**) aparezca completado automáticamente; opcionalmente personalizar **Nombre visible del remitente** y **Correo para respuestas (`Reply-To`)**, registrar elegibilidad aprobada con su referencia y activar el canal en el equipo.
 3. Configurar `COMMUNICATIONS_TEST_RECIPIENT` con el correo personal autorizado,
    regenerar caché de configuración (`php artisan config:cache`) y recargar workers si aplica.
 4. En **Comunicaciones → Pruebas → Correo**, usar **Enviar correo de prueba** con ese mismo destinatario. El endpoint solo

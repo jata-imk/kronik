@@ -308,6 +308,9 @@ final class CommunicationOrchestrator
 
                 return null;
             }
+            if ($delivery->channel === 'email' && ! app(EmailConfiguration::class)->senderConfigured()) {
+                return null;
+            }
             if ($delivery->channel === 'sms') {
                 $measure = app(SmsText::class)->measure($message['body']);
                 if ($measure['segments'] < 1 || $measure['segments'] > 2 || ! preg_match('/\A\+[1-9][0-9]{7,14}\z/', $contact)) {

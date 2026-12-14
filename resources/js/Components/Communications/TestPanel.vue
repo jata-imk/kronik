@@ -1,5 +1,9 @@
 <script setup>
 import { computed } from "vue";
+import {
+    canCheckChannelConnection,
+    isEmailTestReady,
+} from "./channelFormConfig";
 
 const props = defineProps({
     selected: String,
@@ -37,18 +41,16 @@ const current = computed(() =>
 const state = computed(() =>
     props.states.find((item) => item.channel === props.selected),
 );
-const canCheck = computed(
-    () =>
-        !!current.value?.has_secret &&
-        (props.selected !== "sms" || current.value?.provider === "labsmobile"),
+const canCheck = computed(() =>
+    canCheckChannelConnection(props.selected, current.value),
 );
-const emailReady = computed(
-    () =>
-        props.controlledTestsEnabled &&
-        !!props.testRecipient &&
-        !!state.value?.configured &&
-        !!current.value?.enabled &&
-        current.value?.eligibility === "approved",
+const emailReady = computed(() =>
+    isEmailTestReady({
+        controlledTestsEnabled: props.controlledTestsEnabled,
+        testRecipient: props.testRecipient,
+        channelRecord: current.value,
+        channelState: state.value,
+    }),
 );
 const smsBusy = computed(
     () => !!props.smsTestForm?.processing || !!props.checkForm?.processing,

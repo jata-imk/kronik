@@ -16,6 +16,7 @@ use App\Models\CommunicationRule;
 use App\Services\ActivityLogService;
 use App\Services\Communications\CommunicationChannelService;
 use App\Services\Communications\CommunicationOrchestrator;
+use App\Services\Communications\EmailConfiguration;
 use App\Services\Communications\EmailTransport;
 use App\Services\Communications\LabsMobileConfiguration;
 use App\Services\Communications\LabsMobileSmsTransport;
@@ -65,13 +66,18 @@ class CommunicationController extends Controller
             'channels' => CommunicationChannel::where('team_id', $teamId)->get()
                 ->map(function ($item) {
                     $fields = ['id', 'channel', 'provider', 'enabled', 'eligibility', 'eligibility_reference', 'checked_at'];
-                    if ($item->channel !== 'sms') {
+                    if ($item->channel === 'whatsapp') {
                         $fields[] = 'sender';
+                    }
+                    if ($item->channel === 'email') {
+                        $fields[] = 'from_name';
+                        $fields[] = 'reply_to';
                     }
 
                     return $item->only($fields) + ['has_secret' => $item->channel === 'sms'
                         ? app(LabsMobileConfiguration::class)->credentialsConfigured() : filled($item->secret)];
                 }),
+            'emailConfiguration' => Inertia::always(fn () => app(EmailConfiguration::class)->presence()),
             'smsConfiguration' => app(LabsMobileConfiguration::class)->presence(),
             'capabilities' => ['email' => app(EmailTransport::class)->capabilities(),
                 'sms' => app(LabsMobileSmsTransport::class)->capabilities(),
@@ -176,16 +182,23 @@ class CommunicationController extends Controller
         if (app()->isProduction() || config('comunicaciones.controlled_tests_enabled') !== true) {
             throw ValidationException::withMessages(['recipient' => 'Las pruebas de correo están desactivadas en el sistema.']);
         }
+        $emailConfig = app(EmailConfiguration::class);
         if (! config('comunicaciones.test_recipient')
             || ! hash_equals(mb_strtolower(config('comunicaciones.test_recipient')), mb_strtolower($data['recipient']))
-            || ! app(EmailTransport::class)->configured()) {
+            || ! $emailConfig->configured()) {
             throw ValidationException::withMessages(['recipient' => 'Falta configurar el servicio de correo y el destinatario de prueba autorizado antes de enviar.']);
         }
         $channel = CommunicationChannel::where('team_id', $request->user()->current_team_id)->where('channel', 'email')
             ->where('enabled', true)->where('eligibility', 'approved')->firstOrFail();
         try {
-            Mail::to($data['recipient'])->send(new CommunicationMail('Correo de prueba de Kronik',
-                'Este es un correo de prueba enviado desde Kronik. No contiene datos de clientes.', $channel->sender));
+            Mail::to($data['recipient'])->send(new CommunicationMail(
+                'Correo de prueba de Kronik',
+                'Este es un correo de prueba enviado desde Kronik. No contiene datos de clientes.',
+                $emailConfig->fromAddress(),
+                'text',
+                $emailConfig->resolveFromName($channel),
+                $emailConfig->resolveReplyTo($channel),
+            ));
             $result = 'accepted';
         } catch (\Throwable $exception) {
             $result = 'uncertain';

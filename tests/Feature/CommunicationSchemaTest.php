@@ -27,6 +27,7 @@ test('el esquema acumulado SMS y Notificaciones admite rollback y reinstalación
             '2026_11_25_170000_add_sms_provider_correlation_to_communication_deliveries.php',
             '2026_11_25_180000_add_labsmobile_acknowledgements_to_webhook_events.php',
             '2026_11_26_100000_create_notification_templates.php',
+            '2026_12_14_100000_add_email_identity_fields_to_communication_channels.php',
         ];
         foreach (array_reverse($files) as $file) {
             (require database_path('migrations/'.$file))->down();
@@ -34,6 +35,8 @@ test('el esquema acumulado SMS y Notificaciones admite rollback y reinstalación
         expect(Schema::hasTable('notification_templates'))->toBeFalse()
             ->and(Schema::hasColumn('communication_deliveries', 'provider_correlation_id'))->toBeFalse()
             ->and(Schema::hasColumn('communication_webhook_events', 'ack_level'))->toBeFalse()
+            ->and(Schema::hasColumn('communication_channels', 'from_name'))->toBeFalse()
+            ->and(Schema::hasColumn('communication_channels', 'reply_to'))->toBeFalse()
             ->and(CommunicationChannel::count())->toBe(2)
             ->and(DB::table('communication_webhook_events')->where('event_key', 'schema-meta')->value('provider'))->toBe('meta_cloud');
         $modules = DB::table('modules')->count();
@@ -45,6 +48,10 @@ test('el esquema acumulado SMS y Notificaciones admite rollback y reinstalación
             ->and(Schema::hasColumn('communication_deliveries', 'message_snapshot'))->toBeTrue()
             ->and(Schema::hasColumn('communication_deliveries', 'provider_correlation_id'))->toBeTrue()
             ->and(Schema::hasColumn('communication_webhook_events', 'ack_level'))->toBeTrue()
+            ->and(Schema::hasColumn('communication_channels', 'from_name'))->toBeTrue()
+            ->and(Schema::hasColumn('communication_channels', 'reply_to'))->toBeTrue()
+            ->and(DB::table('communication_channels')->where('channel', 'email')->value('sender'))->toBeNull()
+            ->and(DB::table('communication_channels')->where('channel', 'whatsapp')->value('sender'))->toBe('synthetic')
             ->and(CommunicationChannel::count())->toBe(2)
             ->and(DB::table('communication_webhook_events')->where('event_key', 'schema-meta')->value('status'))->toBe('delivered')
             ->and(DB::table('modules')->count())->toBe($modules)

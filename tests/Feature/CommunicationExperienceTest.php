@@ -131,6 +131,7 @@ test('el stepper de canales calcula una sola etapa actual y textos no técnicos 
     $actor = actingAsSuperAdmin();
     config([
         'mail.default' => 'smtp',
+        'mail.from.address' => 'avisos@example.test',
         'comunicaciones.send_enabled' => true,
         'comunicaciones.sms.username' => 'qa@example.test',
         'comunicaciones.sms.token' => 'sintetico',
@@ -138,7 +139,7 @@ test('el stepper de canales calcula una sola etapa actual y textos no técnicos 
     ]);
     CommunicationChannel::create([
         'team_id' => $actor->current_team_id, 'channel' => 'email', 'provider' => 'smtp',
-        'sender' => 'avisos@example.test', 'eligibility' => 'approved', 'enabled' => true,
+        'eligibility' => 'approved', 'enabled' => true,
     ]);
     CommunicationChannel::create([
         'team_id' => $actor->current_team_id, 'channel' => 'sms', 'provider' => 'labsmobile',

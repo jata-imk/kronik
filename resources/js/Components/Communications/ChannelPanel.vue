@@ -1,11 +1,17 @@
 <script setup>
 import { computed } from "vue";
+import ChannelEmailFields from "./ChannelEmailFields.vue";
 import ChannelStepper from "./ChannelStepper.vue";
+import {
+    canCheckChannelConnection,
+    canEnableChannel,
+} from "./channelFormConfig";
 import { resolveChannelAction } from "./channelStepperAction";
 
 const props = defineProps({
     channels: Array,
     states: Array,
+    emailConfiguration: { type: Object, default: () => ({}) },
     selected: String,
     form: Object,
     editing: Boolean,
@@ -19,23 +25,14 @@ const current = computed(() =>
 const channelRecord = computed(() =>
     props.channels.find((item) => item.channel === props.selected),
 );
-const hasSender = computed(() => !!channelRecord.value?.sender);
-const canEnable = computed(
-    () =>
-        !!current.value &&
-        !current.value.team_enabled &&
-        !!current.value.approved &&
-        !!channelRecord.value &&
-        (props.selected === "email"
-            ? hasSender.value
-            : !!current.value.configured),
+const defaultEmailFromName = computed(
+    () => props.emailConfiguration?.default_from_name || "Kronik",
 );
-const canCheck = computed(
-    () =>
-        props.selected !== "email" &&
-        !!channelRecord.value?.has_secret &&
-        (props.selected !== "sms" ||
-            channelRecord.value?.provider === "labsmobile"),
+const canEnable = computed(() =>
+    canEnableChannel(current.value, channelRecord.value),
+);
+const canCheck = computed(() =>
+    canCheckChannelConnection(props.selected, channelRecord.value),
 );
 const primaryAction = computed(() =>
     resolveChannelAction({
@@ -45,7 +42,6 @@ const primaryAction = computed(() =>
         canTest: props.canTest,
         canEnable: canEnable.value,
         canCheck: canCheck.value,
-        hasSender: hasSender.value,
         processing: props.form.processing,
     }),
 );
@@ -140,7 +136,6 @@ const date = (value) =>
                     :canTest="canTest"
                     :canEnable="canEnable"
                     :canCheck="canCheck"
-                    :hasSender="hasSender"
                     :processing="form.processing"
                     @edit="$emit('edit')"
                     @toggle="$emit('toggle')"
@@ -161,7 +156,11 @@ const date = (value) =>
                     :toggleable="!editing"
                     :collapsed="!editing"
                 >
-                    <form class="space-y-4" @submit.prevent="$emit('save')">
+                    <form
+                        class="space-y-4"
+                        novalidate
+                        @submit.prevent="$emit('save')"
+                    >
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <h4 class="font-semibold">
                                 {{
@@ -194,12 +193,20 @@ const date = (value) =>
                             </div>
                         </div>
                         <div class="grid min-w-0 gap-4 sm:grid-cols-2">
-                            <div v-if="selected !== 'sms'" class="grid gap-2">
-                                <label for="channel-sender">{{
-                                    selected === "email"
-                                        ? "Correo remitente"
-                                        : "Identificador del número de WhatsApp"
-                                }}</label
+                            <ChannelEmailFields
+                                v-if="selected === 'email'"
+                                v-model:fromName="form.from_name"
+                                v-model:replyTo="form.reply_to"
+                                :defaultFromName="defaultEmailFromName"
+                                :errors="form.errors"
+                                :editing="editing"
+                            />
+                            <div
+                                v-if="selected === 'whatsapp'"
+                                class="grid gap-2"
+                            >
+                                <label for="channel-sender"
+                                    >Identificador del número de WhatsApp</label
                                 ><InputText
                                     id="channel-sender"
                                     v-model="form.sender"
@@ -257,9 +264,12 @@ const date = (value) =>
                             v-if="selected === 'email'"
                             severity="info"
                             :closable="false"
-                            >Este canal usa el servicio de correo configurado
-                            para la financiera. Aquí defines el correo remitente
-                            y la aprobación de este equipo.</Message
+                            data-testid="email-environment"
+                            >La conexión y la dirección institucional de envío
+                            se configuran fuera de esta pantalla. Aquí puedes
+                            personalizar opcionalmente el nombre visible, el
+                            correo para respuestas y la aprobación de este
+                            equipo.</Message
                         >
                         <Fieldset
                             v-if="selected === 'whatsapp' && editing"
