@@ -1,11 +1,11 @@
-import { shallowMount } from "@vue/test-utils";
-import { reactive, nextTick } from "vue";
-import { beforeEach, expect, it, vi } from "vitest";
-import { router } from "@inertiajs/vue3";
 import {
     forgetUnsavedChanges,
     hasUnsavedChanges,
 } from "@/Utils/unsavedChanges";
+import { router } from "@inertiajs/vue3";
+import { shallowMount } from "@vue/test-utils";
+import { beforeEach, expect, it, vi } from "vitest";
+import { nextTick, reactive } from "vue";
 import Notifications from "./Notifications.vue";
 const state = vi.hoisted(() => ({ page: null, submit: vi.fn() }));
 vi.mock("primevue/useconfirm", () => ({
@@ -182,12 +182,23 @@ it("muestra avisos y errores del formulario con Message de PrimeVue", async () =
         },
     });
     const version = {
-        id: 1, number: 1, state: "draft", format: "text", body: "Hola", can_edit: true,
+        id: 1,
+        number: 1,
+        state: "draft",
+        format: "text",
+        body: "Hola",
+        can_edit: true,
     };
     const w = shallowMount(Notifications, {
         props: {
             templates: { data: [], total: 0, per_page: 20, current_page: 1 },
-            selected: { id: 2, key: "qa", name: "QA", channel: "sms", event_type: "payment_received" },
+            selected: {
+                id: 2,
+                key: "qa",
+                name: "QA",
+                channel: "sms",
+                event_type: "payment_received",
+            },
             version,
             versions: { data: [version] },
             filters: {},
@@ -198,14 +209,122 @@ it("muestra avisos y errores del formulario con Message de PrimeVue", async () =
             mocks: { route: globalThis.route },
             stubs: {
                 Link: false,
-                CommunicationsLayout: { template: "<main><slot /><slot name='actions' /></main>" },
-                Message: { name: "Message", props: ["severity"], template: "<div data-test-message :data-severity='severity'><slot /></div>" },
+                CommunicationsLayout: {
+                    template: "<main><slot /><slot name='actions' /></main>",
+                },
+                Message: {
+                    name: "Message",
+                    props: ["severity"],
+                    template:
+                        "<div data-test-message :data-severity='severity'><slot /></div>",
+                },
             },
         },
     });
     w.vm.form.errors = { body: "Variable no permitida" };
     await nextTick();
-    expect(w.get('[data-test-message][data-severity="success"]').text()).toBe("Borrador guardado.");
-    expect(w.get('[data-test-message][data-severity="error"]').text()).toBe("Variable no permitida");
+    expect(w.get('[data-test-message][data-severity="success"]').text()).toBe(
+        "Borrador guardado.",
+    );
+    expect(w.get('[data-test-message][data-severity="error"]').text()).toBe(
+        "Variable no permitida",
+    );
+    w.unmount();
+});
+
+it("permite alternar a Correos del sistema en solo lectura ocultando Nueva plantilla y protegiendo borradores", async () => {
+    globalThis.route = () => "/";
+    state.page = reactive({
+        props: {
+            contextoOperativo: { team_id: 1, sucursal_id: 1 },
+        },
+    });
+    const version = {
+        id: 1,
+        number: 1,
+        state: "draft",
+        format: "text",
+        body: "Original",
+        can_edit: true,
+    };
+    const systemMails = [
+        {
+            key: "invitacion",
+            name: "Invitación de cuenta",
+            category: "Acceso y seguridad",
+            trigger: "Al invitar usuario",
+            description: "Desc",
+            subject: "Te invitaron a Kronik",
+            note: "Automático",
+        },
+    ];
+    const w = shallowMount(Notifications, {
+        props: {
+            templates: { data: [], total: 0, per_page: 20, current_page: 1 },
+            selected: {
+                id: 2,
+                key: "qa",
+                name: "QA",
+                channel: "sms",
+                event_type: "payment_received",
+            },
+            version,
+            versions: { data: [version] },
+            filters: {},
+            mode: "edicion",
+            origin: "plantillas",
+            selectedSystemMail: "invitacion",
+            systemMails,
+            permissions: { read: true, update: true, create: true },
+        },
+        global: {
+            mocks: { route: globalThis.route },
+            stubs: {
+                Link: false,
+                CommunicationsLayout: {
+                    template: "<main><slot /><slot name='actions' /></main>",
+                },
+            },
+        },
+    });
+
+    // Borrador sucio: cancelar switchOrigin conserva edición y no navega
+    w.vm.form.body = "Editado sin guardar";
+    w.vm.form.errors = { body: "Error pendiente" };
+    window.confirm.mockReturnValue(false);
+    router.get.mockClear();
+    w.vm.switchOrigin("sistema");
+    expect(router.get).not.toHaveBeenCalled();
+    expect(w.vm.form.body).toBe("Editado sin guardar");
+
+    // Confirmar switchOrigin navega a origen=sistema
+    window.confirm.mockReturnValue(true);
+    w.vm.switchOrigin("sistema");
+    expect(router.get).toHaveBeenCalledWith(
+        "/",
+        { origen: "sistema", correo_sistema: "invitacion" },
+        { preserveScroll: true },
+    );
+
+    // Al cambiar a origin=sistema (incluso con mode=edicion), limpia borrador/errores y bloquea editable/create
+    await w.setProps({ origin: "sistema", mode: "edicion" });
+    expect(w.vm.editable).toBe(false);
+    expect(hasUnsavedChanges()).toBe(false);
+    expect(w.vm.form.errors).toEqual({});
+    w.vm.create();
+    expect(w.vm.creating).toBe(false);
+    expect(w.text()).toContain("Correos del sistema");
+    expect(w.text()).not.toContain("Nueva plantilla");
+    expect(w.findComponent({ name: "SystemMailCatalogPanel" }).exists()).toBe(
+        true,
+    );
+
+    router.get.mockClear();
+    w.vm.selectSystemMail("recuperacion");
+    expect(router.get).toHaveBeenCalledWith(
+        "/",
+        { origen: "sistema", correo_sistema: "recuperacion" },
+        { preserveScroll: true },
+    );
     w.unmount();
 });

@@ -92,6 +92,14 @@ la consulta no concede acceso adicional a la biblioteca. Las respuestas no se
 almacenan en caché. Cambiar contenido, selección, modo, permisos o contexto limpia
 la previa, aborta peticiones y descarta respuestas tardías.
 
+### Correos del sistema (solo lectura)
+
+Dentro de **Comunicaciones → Plantillas**, el selector secundario **Correos del sistema** (`?origen=sistema&correo_sistema=invitacion|recuperacion|verificacion`) permite consultar en modo estrictamente solo lectura los correos transaccionales fijos de acceso y seguridad activos en Kronik (`SystemMailCatalog` sobre `AccountMailFactory`): **Invitación de cuenta**, **Recuperación de contraseña** y **Verificación de correo**.
+
+- Exige únicamente `read plantillas-notificaciones` y nunca ofrece controles de creación, edición o envío.
+- Sirve su vista previa mediante `GET /comunicaciones/notificaciones/sistema/{key}/previsualizar` (`Cache-Control: private, no-store`), alternando **Diseño visual (HTML)** en `iframe` sandboxed con la misma CSP estricta (`TemplateHtmlView::withStrictCsp`) y **Texto plano**, con datos ficticios y enlaces no utilizables (`preview.example.invalid`, `SOLO-VISTA-PREVIA`) sin consultar usuarios ni emitir tokens reales.
+- Estos correos conservan su motor transaccional independiente (exentos de `COMMUNICATIONS_SEND_ENABLED` y de consentimientos de clientes). El código heredado inactivo de invitaciones de equipo de Jetstream (`team-invitation.blade.php` y `InviteTeamMember`) fue retirado; las rutas históricas `team-invitations/*` conservan su bloqueo `404`.
+
 ## Migración y límites
 
 `2026_11_26_100000` añade catálogo/versiones y referencias nullable a reglas/salidas.

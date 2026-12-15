@@ -66,10 +66,12 @@ sucursal no coincide con el contexto compartido, se ocultan los datos anteriores
 mientras se actualiza la página. Se cancelan peticiones y descartan respuestas o
 confirmaciones anteriores, incluso al volver al contexto inicial.
 
-Pruebas conserva el envío técnico de correo y las consultas de conexión SMS/Meta.
-Un resultado de correo incierto aparece como advertencia. La confirmación
-positiva corresponde a la aceptación por el transporte.
-Para SMS, la pestaña Pruebas añade un **modo de prueba aislado**
+Pruebas ofrece una **vista previa del mensaje por canal** (`POST /comunicaciones/prueba/previsualizar`, accesible también en solo lectura con `read comunicaciones`) antes de simular o enviar:
+- **Correo y SMS:** permiten elegir entre el **mensaje fijo de prueba** (por defecto) o una **plantilla activa** compatible del canal, renderizada con **datos de ejemplo ficticios** o **marcadores sin sustituir** (nunca consulta clientes reales ni genera envíos). En Correo HTML la vista previa se aísla en `iframe` sandboxed con CSP restrictiva y muestra el remitente visible y `Reply-To` efectivos; en SMS mide segmentos con `SmsText` y bloquea tanto la simulación como el envío real si el resultado excede 2 segmentos.
+- **WhatsApp:** muestra vista previa de solo lectura de la regla local del equipo (y estado registrado en Meta) junto a la consulta de conexión existente, sin contactar a Meta ni enviar mensajes.
+
+La **prueba controlada de Correo** (`POST /comunicaciones/prueba`, `EmailTestService`) queda alineada en paridad con SMS (`ADR 0056` / `ADR 0057`): funciona en `local`/`qa` hacia `COMMUNICATIONS_TEST_RECIPIENT` cuando el canal Correo del equipo está en estado `En preparación para pruebas` (`testing`) o `Aprobado` (`approved`) sin exigir activarlo (`enabled = true`), expone los bloqueos exactos faltantes y admite enviar tanto el mensaje fijo como una plantilla activa texto o HTML con `MAIL_FROM_ADDRESS`, nombre visible y `Reply-To`. Un resultado de correo incierto aparece como advertencia; la confirmación positiva corresponde solo a la aceptación por el transporte.
+Para SMS, la pestaña Pruebas conserva el **modo de prueba aislado**
 (`POST /comunicaciones/prueba-sms`, ver
 [ADR 0056](../explanation/adr-0056-modo-prueba-sms-aislado.md) y
 [ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md)) completamente

@@ -230,5 +230,9 @@ return [
         'version.comisiones.*.fiscalidad.tratamiento' => 'tratamiento fiscal de la comisión',
         'version.comisiones.*.fiscalidad.tasa' => 'tasa de impuesto de la comisión',
         'version.comisiones.*.fiscalidad.base' => 'base de impuesto de la comisión',
+        'render_mode' => 'modo de vista previa',
+        'source_mode' => 'origen del contenido',
+        'origen' => 'sección de plantillas',
+        'correo_sistema' => 'correo del sistema',
     ],
 ];

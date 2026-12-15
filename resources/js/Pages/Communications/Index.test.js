@@ -701,6 +701,8 @@ it("Pruebas SMS separa conexión, simulación sin costo y envío real con confir
             team_id: 1,
             mode: "simulated",
             recipient_key: null,
+            notification_template_id: null,
+            render_mode: "sample",
         },
         expect.any(Object),
     );
@@ -765,6 +767,8 @@ it("Pruebas SMS separa conexión, simulación sin costo y envío real con confir
             team_id: 1,
             mode: "real",
             recipient_key: "2222222222222222",
+            notification_template_id: null,
+            render_mode: "sample",
         },
         expect.any(Object),
     );
@@ -802,7 +806,13 @@ it("usa el destinatario autorizado al actualizar permisos y descarta una confirm
     state.require.mock.lastCall[0].accept();
     expect(state.sent).toHaveBeenCalledWith(
         "comunicaciones.test",
-        { channel: "email", recipient: "vigente@example.test" },
+        {
+            team_id: 1,
+            channel: "email",
+            recipient: "vigente@example.test",
+            notification_template_id: null,
+            render_mode: "sample",
+        },
         expect.any(Object),
     );
 });

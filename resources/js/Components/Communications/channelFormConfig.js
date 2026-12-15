@@ -59,12 +59,16 @@ export function isEmailTestReady({
     testRecipient = null,
     channelRecord = null,
     channelState = null,
+    emailTest = null,
 }) {
+    if (emailTest && typeof emailTest.can_send === "boolean") {
+        return emailTest.can_send;
+    }
+
     return (
         !!controlledTestsEnabled &&
         !!testRecipient &&
         !!channelState?.configured &&
-        !!channelRecord?.enabled &&
-        channelRecord?.eligibility === "approved"
+        ["testing", "approved"].includes(channelRecord?.eligibility)
     );
 }

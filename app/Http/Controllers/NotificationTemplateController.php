@@ -7,6 +7,7 @@ use App\Models\NotificationTemplate;
 use App\Models\NotificationTemplateVersion;
 use App\Services\Communications\NotificationContent;
 use App\Services\Communications\NotificationTemplateService;
+use App\Services\Mail\SystemMailCatalog;
 use App\Services\TemplateHtmlView;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -24,6 +25,8 @@ class NotificationTemplateController extends Controller
             'event_type' => ['nullable', Rule::in(['payment_received', 'upcoming_due'])],
             'page' => 'nullable|integer|min:1', 'versiones_page' => 'nullable|integer|min:1',
             'modo' => ['nullable', Rule::in(['consulta', 'edicion'])],
+            'origen' => ['nullable', Rule::in(['plantillas', 'sistema'])],
+            'correo_sistema' => ['nullable', Rule::in(SystemMailCatalog::KEYS)],
         ]);
         $page = NotificationTemplate::with('activeVersion')->withCount('versions')
             ->when($data['buscar'] ?? null, fn ($q, $search) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$search.'%')->orWhere('key', 'like', '%'.$search.'%')))
@@ -46,6 +49,9 @@ class NotificationTemplateController extends Controller
             'canReadCommunications' => Inertia::always(fn () => $request->user()->can('read comunicaciones')),
             'templates' => $page, 'selected' => $selected, 'versions' => $versions, 'version' => $version,
             'filters' => $data, 'mode' => $data['modo'] ?? 'consulta',
+            'origin' => $data['origen'] ?? 'plantillas',
+            'selectedSystemMail' => $data['correo_sistema'] ?? SystemMailCatalog::KEYS[0],
+            'systemMails' => app(SystemMailCatalog::class)->catalog(),
             'permissions' => Inertia::always(fn () => collect(['read', 'create', 'update', 'version', 'activate', 'retire'])->mapWithKeys(fn ($action) => [$action => $request->user()->can($action.' plantillas-notificaciones')])),
         ]);
     }
@@ -118,6 +124,15 @@ class NotificationTemplateController extends Controller
         }
 
         return $this->previewResponse($content->preview($data['channel'], $data), $view);
+    }
+
+    public function previewSystemMail(string $key, SystemMailCatalog $catalog)
+    {
+        Gate::authorize('read plantillas-notificaciones');
+        $preview = $catalog->renderForWeb($key);
+        abort_if($preview === null, 404);
+
+        return response()->json($preview, 200, ['Cache-Control' => 'private, no-store']);
     }
 
     private function previewResponse(array $data, TemplateHtmlView $view)

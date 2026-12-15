@@ -1,5 +1,7 @@
 <script setup>
-import { computed } from "vue";
+import { Link } from "@inertiajs/vue3";
+import { computed, ref, watch } from "vue";
+import TestPreviewCard from "./TestPreviewCard.vue";
 import {
     canCheckChannelConnection,
     isEmailTestReady,
@@ -9,23 +11,37 @@ const props = defineProps({
     selected: String,
     channels: Array,
     states: Array,
+    rules: { type: Array, default: () => [] },
+    templates: { type: Array, default: () => [] },
     canManage: Boolean,
     canTest: Boolean,
+    canReadTemplates: { type: Boolean, default: false },
     form: Object,
     checkForm: Object,
     smsTestForm: { type: Object, default: null },
     controlledTestsEnabled: { type: Boolean, default: false },
     testRecipient: String,
+    emailTest: { type: Object, default: null },
     smsTest: { type: Object, default: null },
     smsTestResult: { type: Object, default: null },
     smsRecipientKey: { type: String, default: "" },
+    sourceMode: { type: String, default: "default" },
+    templateId: { type: [Number, null], default: null },
+    renderMode: { type: String, default: "sample" },
+    whatsappEventType: { type: String, default: "" },
+    previewIdentity: { type: [String, Number], default: "" },
 });
 
-defineEmits([
+const emit = defineEmits([
     "select",
     "send",
     "check",
     "update:smsRecipientKey",
+    "update:sourceMode",
+    "update:templateId",
+    "update:renderMode",
+    "update:whatsappEventType",
+    "previewState",
     "runSmsTest",
     "goToChannels",
 ]);
@@ -35,6 +51,43 @@ const options = [
     { label: "SMS", value: "sms" },
     { label: "WhatsApp", value: "whatsapp" },
 ];
+const sourceOptions = [
+    { label: "Mensaje fijo de prueba", value: "default" },
+    { label: "Plantilla activa", value: "template" },
+];
+const renderModeOptions = [
+    { label: "Datos de ejemplo", value: "sample" },
+    { label: "Marcadores sin sustituir", value: "placeholders" },
+];
+const eventLabels = {
+    payment_received: "Pago recibido",
+    upcoming_due: "Próximo vencimiento",
+};
+
+const previewState = ref({
+    loading: false,
+    error: "",
+    exceedsSmsLimit: false,
+    available: true,
+});
+
+function handlePreviewState(state) {
+    previewState.value = state;
+    emit("previewState", state);
+}
+
+watch(
+    () => props.selected,
+    () => {
+        previewState.value = {
+            loading: false,
+            error: "",
+            exceedsSmsLimit: false,
+            available: true,
+        };
+    },
+);
+
 const current = computed(() =>
     props.channels.find((item) => item.channel === props.selected),
 );
@@ -44,19 +97,135 @@ const state = computed(() =>
 const canCheck = computed(() =>
     canCheckChannelConnection(props.selected, current.value),
 );
+const compatibleTemplates = computed(() =>
+    (props.templates || [])
+        .filter((item) => item.channel === props.selected)
+        .map((item) => ({
+            label: `${item.name} · V${item.active_version?.number}`,
+            value: item.id,
+        })),
+);
+const whatsappEventOptions = computed(() =>
+    (props.rules || [])
+        .filter((item) => item.channel === "whatsapp")
+        .map((item) => ({
+            label: eventLabels[item.event_type] ?? item.event_type,
+            value: item.event_type,
+        })),
+);
+const effectiveWhatsappEvent = computed(() => {
+    const valid = whatsappEventOptions.value.some(
+        (item) => item.value === props.whatsappEventType,
+    );
+    return valid
+        ? props.whatsappEventType
+        : whatsappEventOptions.value[0]?.value || "";
+});
+const effectiveEmailRecipient = computed(
+    () => props.emailTest?.recipient ?? props.testRecipient,
+);
 const emailReady = computed(() =>
     isEmailTestReady({
         controlledTestsEnabled: props.controlledTestsEnabled,
-        testRecipient: props.testRecipient,
+        testRecipient: effectiveEmailRecipient.value,
         channelRecord: current.value,
         channelState: state.value,
+        emailTest: props.emailTest,
     }),
+);
+const emailBlockers = computed(() => {
+    if (Array.isArray(props.emailTest?.blockers)) {
+        return props.emailTest.blockers;
+    }
+    if (emailReady.value) return [];
+    return [
+        props.controlledTestsEnabled
+            ? "Para enviar esta prueba es necesario completar los pasos del canal de correo en Canales y contar con un destinatario de prueba autorizado."
+            : "Las pruebas de correo están desactivadas en el sistema.",
+    ];
+});
+const defaultInitialPreview = computed(() => {
+    if (props.selected === "email") {
+        return {
+            channel: "email",
+            available: true,
+            source: "default",
+            format: "text",
+            subject:
+                props.emailTest?.default_subject ??
+                "Correo de prueba de Kronik",
+            body:
+                props.emailTest?.default_body ??
+                "Este es un correo de prueba enviado desde Kronik. No contiene datos de clientes.",
+            envelope: props.emailTest
+                ? {
+                      from_name: props.emailTest.from_name,
+                      reply_to: props.emailTest.reply_to,
+                  }
+                : null,
+            notice: "Vista previa del mensaje fijo de prueba. No contiene datos de clientes ni activa envíos automáticos.",
+        };
+    }
+
+    if (props.selected === "sms" && props.smsTest) {
+        return {
+            channel: "sms",
+            available: true,
+            source: "default",
+            format: "text",
+            body: props.smsTest.message,
+            measurement: {
+                encoding: props.smsTest.encoding ?? "GSM-7",
+                units:
+                    props.smsTest.units ?? props.smsTest.message?.length ?? 0,
+                segments: props.smsTest.segments,
+                max_segments: props.smsTest.max_segments,
+                exceeds_limit:
+                    props.smsTest.segments < 1 ||
+                    props.smsTest.segments > props.smsTest.max_segments,
+            },
+            notice: "Vista previa del mensaje fijo de prueba SMS. No contiene datos de clientes ni consume saldo.",
+        };
+    }
+
+    return null;
+});
+const templateSelectionBlocked = computed(
+    () =>
+        props.selected !== "whatsapp" &&
+        props.sourceMode === "template" &&
+        (!props.templateId ||
+            previewState.value.loading ||
+            !!previewState.value.error),
+);
+const smsExceedsLimit = computed(
+    () => props.selected === "sms" && previewState.value.exceedsSmsLimit,
+);
+const emailCanSend = computed(
+    () => emailReady.value && !templateSelectionBlocked.value,
+);
+const smsCanSimulate = computed(
+    () =>
+        !!props.smsTest?.can_simulate &&
+        !templateSelectionBlocked.value &&
+        !smsExceedsLimit.value,
+);
+const smsCanSendReal = computed(
+    () =>
+        !!props.smsTest?.can_send_real &&
+        !templateSelectionBlocked.value &&
+        !smsExceedsLimit.value,
 );
 const smsBusy = computed(
     () => !!props.smsTestForm?.processing || !!props.checkForm?.processing,
 );
 const smsFormErrors = computed(() =>
     Object.entries(props.smsTestForm?.errors || {})
+        .filter(([key]) => key !== "team_id")
+        .map(([, value]) => value),
+);
+const emailFormErrors = computed(() =>
+    Object.entries(props.form?.errors || {})
         .filter(([key]) => key !== "team_id")
         .map(([, value]) => value),
 );
@@ -106,8 +275,8 @@ const smsResultMeta = computed(() => {
             </p>
         </div>
         <div class="grid max-w-sm gap-2">
-            <label for="test-channel">Canal de prueba</label
-            ><Select
+            <label for="test-channel">Canal de prueba</label>
+            <Select
                 inputId="test-channel"
                 aria-label="Canal de prueba"
                 :modelValue="selected"
@@ -118,52 +287,195 @@ const smsResultMeta = computed(() => {
             />
         </div>
         <Message v-if="!canTest" severity="info" :closable="false"
-            >Puedes consultar las pruebas disponibles, pero no tienes permiso
-            para ejecutarlas en este equipo.</Message
+            >Puedes consultar las pruebas disponibles y la vista previa del
+            contenido, pero no tienes permiso para ejecutarlas en este
+            equipo.</Message
         >
-        <template v-if="selected === 'email'">
-            <h3 class="font-semibold">Correo de prueba</h3>
-            <p class="text-sm">
-                Envía un mensaje de prueba sin datos de clientes al destinatario
-                autorizado. Que el servicio acepte el correo no confirma que
-                haya llegado a la bandeja de entrada.
-            </p>
-            <form
-                v-if="canTest"
-                class="space-y-4"
-                @submit.prevent="$emit('send')"
-            >
+
+        <div
+            v-if="selected === 'email' || selected === 'sms'"
+            class="space-y-4 rounded-lg border border-surface-200 p-4 dark:border-surface-700"
+        >
+            <div class="space-y-1">
+                <h3 class="font-semibold">Contenido de la prueba</h3>
+                <p class="text-sm text-surface-600 dark:text-surface-300">
+                    Elige el mensaje fijo de prueba o una plantilla activa del
+                    canal para previsualizar exactamente lo que se enviará, sin
+                    datos reales de clientes.
+                </p>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
                 <div class="grid gap-2">
-                    <label for="test-recipient">Destinatario autorizado</label
-                    ><InputText
-                        id="test-recipient"
-                        :modelValue="testRecipient"
-                        type="email"
-                        :invalid="!!form.errors.recipient"
-                        readonly
-                    /><small
-                        >Este destinatario autorizado se define en la
-                        configuración general del sistema.</small
-                    >
+                    <label for="test-source-mode">Tipo de contenido</label>
+                    <Select
+                        inputId="test-source-mode"
+                        aria-label="Tipo de contenido"
+                        :modelValue="sourceMode"
+                        :options="sourceOptions"
+                        optionLabel="label"
+                        optionValue="value"
+                        @update:modelValue="$emit('update:sourceMode', $event)"
+                    />
                 </div>
-                <Message v-if="!emailReady" severity="warn" :closable="false">{{
-                    controlledTestsEnabled
-                        ? "Para enviar esta prueba es necesario completar los pasos del canal de correo en Canales y contar con un destinatario de prueba autorizado."
-                        : "Las pruebas de correo están desactivadas en el sistema."
-                }}</Message>
-                <Message
-                    v-if="Object.keys(form.errors).length"
-                    severity="error"
-                    :closable="false"
-                    >{{ Object.values(form.errors).join(" ") }}</Message
-                >
-                <Button
-                    type="submit"
-                    label="Enviar correo de prueba"
-                    :disabled="!emailReady"
-                    :loading="form.processing"
+                <div v-if="sourceMode === 'template'" class="grid gap-2">
+                    <label for="test-render-mode">Campos de ejemplo</label>
+                    <Select
+                        inputId="test-render-mode"
+                        aria-label="Campos de ejemplo"
+                        :modelValue="renderMode"
+                        :options="renderModeOptions"
+                        optionLabel="label"
+                        optionValue="value"
+                        @update:modelValue="$emit('update:renderMode', $event)"
+                    />
+                </div>
+            </div>
+            <div v-if="sourceMode === 'template'" class="grid gap-2">
+                <template v-if="compatibleTemplates.length">
+                    <label for="test-template-id">Plantilla activa</label>
+                    <Select
+                        inputId="test-template-id"
+                        aria-label="Plantilla activa"
+                        :modelValue="templateId"
+                        :options="compatibleTemplates"
+                        optionLabel="label"
+                        optionValue="value"
+                        placeholder="Selecciona una plantilla activa"
+                        @update:modelValue="$emit('update:templateId', $event)"
+                    />
+                </template>
+                <Message v-else severity="info" :closable="false">
+                    <span>No hay plantillas activas para este canal.</span>
+                    <Link
+                        v-if="canReadTemplates"
+                        :href="
+                            route('notificaciones.index', {
+                                channel: selected,
+                            })
+                        "
+                        class="ml-1 font-medium underline"
+                        >Ir a Plantillas</Link
+                    >
+                </Message>
+            </div>
+        </div>
+
+        <div
+            v-if="selected === 'whatsapp' && whatsappEventOptions.length"
+            class="grid gap-4 rounded-lg border border-surface-200 p-4 dark:border-surface-700 sm:grid-cols-2"
+        >
+            <div class="grid gap-2">
+                <label for="test-whatsapp-event">Regla a previsualizar</label>
+                <Select
+                    inputId="test-whatsapp-event"
+                    aria-label="Regla a previsualizar"
+                    :modelValue="effectiveWhatsappEvent"
+                    :options="whatsappEventOptions"
+                    optionLabel="label"
+                    optionValue="value"
+                    @update:modelValue="
+                        $emit('update:whatsappEventType', $event)
+                    "
                 />
-            </form>
+            </div>
+            <div class="grid gap-2">
+                <label for="test-whatsapp-render-mode">Campos de ejemplo</label>
+                <Select
+                    inputId="test-whatsapp-render-mode"
+                    aria-label="Campos de ejemplo"
+                    :modelValue="renderMode"
+                    :options="renderModeOptions"
+                    optionLabel="label"
+                    optionValue="value"
+                    @update:modelValue="$emit('update:renderMode', $event)"
+                />
+            </div>
+        </div>
+
+        <TestPreviewCard
+            :channel="selected"
+            :sourceMode="sourceMode"
+            :templateId="templateId"
+            :renderMode="renderMode"
+            :eventType="effectiveWhatsappEvent"
+            :identity="previewIdentity"
+            :initialPreview="defaultInitialPreview"
+            @preview-state="handlePreviewState"
+        />
+
+        <template v-if="selected === 'email'">
+            <div class="space-y-4">
+                <div class="space-y-1">
+                    <h3 class="font-semibold">Correo de prueba</h3>
+                    <p class="text-sm text-surface-600 dark:text-surface-300">
+                        Envía un mensaje de prueba sin datos de clientes al
+                        destinatario autorizado. Que el servicio acepte el
+                        correo no confirma que haya llegado a la bandeja de
+                        entrada.
+                    </p>
+                </div>
+                <Message
+                    v-if="!emailReady && emailBlockers.length"
+                    severity="warn"
+                    :closable="false"
+                >
+                    <ul
+                        v-if="emailBlockers.length > 1"
+                        class="m-0 list-disc space-y-1 pl-4 text-sm"
+                    >
+                        <li v-for="reason in emailBlockers" :key="reason">
+                            {{ reason }}
+                        </li>
+                    </ul>
+                    <span v-else>{{ emailBlockers[0] }}</span>
+                </Message>
+                <div v-if="canManage && emailTest?.channel_setup_required">
+                    <Button
+                        type="button"
+                        label="Ir a Canales"
+                        icon="pi pi-sliders-h"
+                        severity="secondary"
+                        outlined
+                        size="small"
+                        @click="$emit('goToChannels', 'email')"
+                    />
+                </div>
+                <form
+                    v-if="canTest"
+                    class="space-y-4"
+                    @submit.prevent="$emit('send')"
+                >
+                    <div class="grid gap-2">
+                        <label for="test-recipient"
+                            >Destinatario autorizado</label
+                        >
+                        <InputText
+                            id="test-recipient"
+                            :modelValue="effectiveEmailRecipient"
+                            type="email"
+                            :invalid="!!form.errors.recipient"
+                            readonly
+                        />
+                        <small
+                            >Este destinatario autorizado se define en la
+                            configuración general del sistema.</small
+                        >
+                    </div>
+                    <Message
+                        v-if="emailFormErrors.length"
+                        severity="error"
+                        :closable="false"
+                        >{{ emailFormErrors.join(" ") }}</Message
+                    >
+                    <Button
+                        type="submit"
+                        label="Enviar correo de prueba"
+                        icon="pi pi-send"
+                        :disabled="!emailCanSend"
+                        :loading="form.processing"
+                    />
+                </form>
+            </div>
         </template>
         <template v-else>
             <div class="space-y-3">
@@ -209,35 +521,9 @@ const smsResultMeta = computed(() => {
                 <div class="space-y-1">
                     <h3 class="font-semibold">Prueba de envío SMS</h3>
                     <p class="text-sm text-surface-600 dark:text-surface-300">
-                        Comprueba el mensaje de prueba antes de activar avisos.
-                        Puedes simular el envío sin costo o enviar un SMS real a
-                        un teléfono autorizado.
-                    </p>
-                </div>
-
-                <div
-                    class="rounded-lg border border-surface-200 bg-surface-50 p-4 dark:border-surface-700 dark:bg-surface-900"
-                >
-                    <div
-                        class="flex flex-wrap items-center justify-between gap-2"
-                    >
-                        <span
-                            class="text-xs font-medium uppercase tracking-wide text-surface-500 dark:text-surface-400"
-                        >
-                            Mensaje de prueba
-                        </span>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <Tag value="Canal: SMS" severity="secondary" />
-                            <Tag
-                                :value="`${smsTest.segments} ${smsTest.segments === 1 ? 'segmento estimado' : 'segmentos estimados'} (máximo ${smsTest.max_segments})`"
-                                severity="secondary"
-                            />
-                        </div>
-                    </div>
-                    <p
-                        class="mt-2 text-sm text-surface-800 dark:text-surface-100"
-                    >
-                        {{ smsTest.message }}
+                        Comprueba el mensaje antes de activar avisos. Puedes
+                        simular el envío sin costo o enviar un SMS real a un
+                        teléfono autorizado.
                     </p>
                 </div>
 
@@ -262,6 +548,12 @@ const smsResultMeta = computed(() => {
                             class="text-xs text-surface-500 dark:text-surface-400"
                         >
                             Referencia: {{ smsTestResult.correlation_id }}
+                        </span>
+                        <span
+                            v-if="smsTestResult.template_name"
+                            class="text-xs text-surface-500 dark:text-surface-400"
+                        >
+                            · Plantilla: {{ smsTestResult.template_name }}
                         </span>
                         <span
                             v-if="smsTestResult.recipient_mask"
@@ -318,7 +610,7 @@ const smsResultMeta = computed(() => {
                                 label="Simular envío"
                                 icon="pi pi-play"
                                 severity="secondary"
-                                :disabled="!smsTest.can_simulate || smsBusy"
+                                :disabled="!smsCanSimulate || smsBusy"
                                 :loading="
                                     smsTestForm?.processing &&
                                     smsTestForm?.mode === 'simulated'
@@ -340,14 +632,12 @@ const smsResultMeta = computed(() => {
                                 </h4>
                                 <Tag
                                     :value="
-                                        smsTest.can_send_real
+                                        smsCanSendReal
                                             ? 'Disponible'
                                             : 'Requiere preparación'
                                     "
                                     :severity="
-                                        smsTest.can_send_real
-                                            ? 'success'
-                                            : 'secondary'
+                                        smsCanSendReal ? 'success' : 'secondary'
                                     "
                                 />
                             </div>
@@ -449,7 +739,7 @@ const smsResultMeta = computed(() => {
                                     severity="secondary"
                                     outlined
                                     size="small"
-                                    @click="$emit('goToChannels')"
+                                    @click="$emit('goToChannels', 'sms')"
                                 />
                             </div>
                         </div>
@@ -460,7 +750,7 @@ const smsResultMeta = computed(() => {
                                 label="Enviar SMS a mi teléfono de prueba"
                                 icon="pi pi-send"
                                 :disabled="
-                                    !smsTest.can_send_real ||
+                                    !smsCanSendReal ||
                                     !smsRecipientKey ||
                                     smsBusy
                                 "

@@ -29,6 +29,7 @@ final class SmsTestService
         private LabsMobileRequestLimiter $limiter,
         private SmsText $text,
         private ActivityLogService $activity,
+        private CommunicationTestPreviewService $previewService,
     ) {}
 
     /**
@@ -38,7 +39,7 @@ final class SmsTestService
     {
         $channel = CommunicationChannel::where('team_id', $teamId)->where('channel', 'sms')->first();
         $legacy = $channel !== null && ($channel->provider !== 'labsmobile' || $channel->getRawOriginal('secret') !== null);
-        $measure = $this->text->measure(self::TEST_MESSAGE);
+        $measure = $this->text->measure(self::TEST_MESSAGE, true);
 
         $simulateBlockers = [];
         if ($legacy) {
@@ -95,6 +96,8 @@ final class SmsTestService
 
         return [
             'message' => self::TEST_MESSAGE,
+            'encoding' => $measure['encoding'],
+            'units' => $measure['units'],
             'segments' => $measure['segments'],
             'max_segments' => self::MAX_SEGMENTS,
             'real_mode_enabled' => $realModeEnabled,
@@ -120,9 +123,9 @@ final class SmsTestService
     /**
      * Execute a simulated (zero HTTP) or real (whitelisted LabsMobile HTTP) SMS test.
      *
-     * @return array{mode: string, status: string, correlation_id: string, recipient_mask: ?string, recipient_last4: ?string, segments: int, tested_at: string, team_id: int}
+     * @return array{mode: string, status: string, correlation_id: string, recipient_mask: ?string, recipient_last4: ?string, segments: int, source: string, template_name: ?string, tested_at: string, team_id: int}
      */
-    public function execute(User $actor, string $mode, ?string $recipientKey = null): array
+    public function execute(User $actor, string $mode, ?string $recipientKey = null, ?int $templateId = null, string $renderMode = 'sample'): array
     {
         $teamId = $actor->current_team_id;
         $channel = CommunicationChannel::where('team_id', $teamId)->where('channel', 'sms')->first();
@@ -139,10 +142,13 @@ final class SmsTestService
             ]);
         }
 
-        $measure = $this->text->measure(self::TEST_MESSAGE);
-        if ($measure['segments'] < 1 || $measure['segments'] > self::MAX_SEGMENTS) {
+        $resolved = $this->previewService->resolveForSms($templateId, $renderMode);
+        $measure = $resolved['measurement'];
+        if ($measure['exceeds_limit']) {
             throw ValidationException::withMessages([
-                'mode' => 'El mensaje de prueba supera el máximo permitido de dos segmentos.',
+                $templateId !== null ? 'notification_template_id' : 'mode' => $templateId !== null
+                    ? 'La plantilla seleccionada supera el máximo permitido de dos segmentos SMS.'
+                    : 'El mensaje de prueba supera el máximo permitido de dos segmentos.',
             ]);
         }
 
@@ -157,14 +163,15 @@ final class SmsTestService
         }
 
         if ($mode === 'simulated') {
-            return $this->executeSimulated($actor, $channel, $recipient, $measure);
+            return $this->executeSimulated($actor, $channel, $recipient, $resolved);
         }
 
-        return $this->executeReal($actor, $channel, $recipient, $measure);
+        return $this->executeReal($actor, $channel, $recipient, $resolved);
     }
 
-    private function executeSimulated(User $actor, CommunicationChannel $channel, ?array $recipient, array $measure): array
+    private function executeSimulated(User $actor, CommunicationChannel $channel, ?array $recipient, array $resolved): array
     {
+        $measure = $resolved['measurement'];
         $cache = $this->quotaCache('simulated');
         if ($cache === null) {
             $this->auditRateLimited($actor, $channel, 'simulated');
@@ -180,7 +187,7 @@ final class SmsTestService
         $auditFailed = false;
 
         try {
-            $result = $cache->lock($key.':lock', 15)->get(function () use ($cache, $key, $max, $windowSeconds, $actor, $channel, $correlationId, &$auditFailed) {
+            $result = $cache->lock($key.':lock', 15)->get(function () use ($cache, $key, $max, $windowSeconds, $actor, $channel, $correlationId, $resolved, &$auditFailed) {
                 $now = now()->timestamp;
                 $timestamps = $this->pruneTimestamps($cache->get($key, []), $now - $windowSeconds);
                 if (count($timestamps) >= $max) {
@@ -188,17 +195,18 @@ final class SmsTestService
                 }
 
                 try {
-                    DB::transaction(function () use ($actor, $channel, $correlationId): void {
+                    DB::transaction(function () use ($actor, $channel, $correlationId, $resolved): void {
+                        $metadata = [
+                            'state' => $resolved['source'] === 'template' ? 'simulated_template' : 'simulated',
+                            'provider' => 'labsmobile',
+                            'result' => 'simulated',
+                            'related' => ['type' => 'sms_test', 'id' => $correlationId],
+                        ];
                         $this->activity->log(
                             ActivityEvent::CommunicationSmsTestExecuted,
                             'Prueba SMS simulada ejecutada',
                             $channel,
-                            [
-                                'state' => 'simulated',
-                                'provider' => 'labsmobile',
-                                'result' => 'simulated',
-                                'related' => ['type' => 'sms_test', 'id' => $correlationId],
-                            ],
+                            $metadata,
                             causer: $actor,
                             teamId: $channel->team_id,
                             sucursalId: $actor->current_sucursal_id,
@@ -252,13 +260,16 @@ final class SmsTestService
             'recipient_mask' => $recipient['mask'] ?? null,
             'recipient_last4' => $recipient['last4'] ?? null,
             'segments' => $measure['segments'],
+            'source' => $resolved['source'],
+            'template_name' => $resolved['template_name'],
             'tested_at' => now()->toIso8601String(),
             'team_id' => $channel->team_id,
         ];
     }
 
-    private function executeReal(User $actor, CommunicationChannel $channel, ?array $recipient, array $measure): array
+    private function executeReal(User $actor, CommunicationChannel $channel, ?array $recipient, array $resolved): array
     {
+        $measure = $resolved['measurement'];
         if ($channel->eligibility === 'rejected') {
             throw ValidationException::withMessages([
                 'channel' => 'El uso del canal SMS está rechazado; no se permiten envíos de prueba reales.',
@@ -334,7 +345,7 @@ final class SmsTestService
         }
 
         $key = $this->quotaKey($channel->team_id, 'real');
-        $outcome = $this->limiter->run(function () use ($cache, $key, $max, $windowSeconds, $recipient) {
+        $outcome = $this->limiter->run(function () use ($cache, $key, $max, $windowSeconds, $recipient, $resolved) {
             $reserved = $cache->lock($key.':lock', 15)->get(function () use ($cache, $key, $max, $windowSeconds) {
                 $now = now()->timestamp;
                 $timestamps = $this->pruneTimestamps($cache->get($key, []), $now - $windowSeconds);
@@ -357,7 +368,7 @@ final class SmsTestService
             }
 
             $correlationId = bin2hex(random_bytes(10));
-            $receipt = $this->transport->sendTest($recipient['e164'], self::TEST_MESSAGE, $correlationId);
+            $receipt = $this->transport->sendTest($recipient['e164'], $resolved['body'], $correlationId);
 
             return [
                 'outcome' => 'sent',
@@ -387,16 +398,18 @@ final class SmsTestService
             ]);
         }
 
+        $metadata = [
+            'state' => $resolved['source'] === 'template' ? 'real_template' : 'real',
+            'provider' => 'labsmobile',
+            'result' => $outcome['status'],
+            'related' => ['type' => 'sms_test', 'id' => $outcome['correlation_id']],
+        ];
+
         $this->activity->log(
             ActivityEvent::CommunicationSmsTestExecuted,
             'Prueba SMS real ejecutada',
             $channel,
-            [
-                'state' => 'real',
-                'provider' => 'labsmobile',
-                'result' => $outcome['status'],
-                'related' => ['type' => 'sms_test', 'id' => $outcome['correlation_id']],
-            ],
+            $metadata,
             causer: $actor,
             teamId: $channel->team_id,
             sucursalId: $actor->current_sucursal_id,
@@ -410,6 +423,8 @@ final class SmsTestService
             'recipient_mask' => $recipient['mask'],
             'recipient_last4' => $recipient['last4'],
             'segments' => $measure['segments'],
+            'source' => $resolved['source'],
+            'template_name' => $resolved['template_name'],
             'tested_at' => now()->toIso8601String(),
             'team_id' => $channel->team_id,
         ];

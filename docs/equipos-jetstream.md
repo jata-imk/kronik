@@ -51,7 +51,7 @@ Los usuarios se agregan a equipos y reciben **roles Spatie acotados a ese equipo
 | `app/Models/User.php` | Usa el trait `HasTeams` de Jetstream + `HasRoles` de Spatie |
 | `app/Actions/Jetstream/CreateTeam.php` | Lógica al crear un equipo |
 | `app/Actions/Jetstream/AddTeamMember.php` | Agrega miembro; verifica permiso `add members teams` vía Gate |
-| `app/Actions/Jetstream/InviteTeamMember.php` | Envía invitación por correo |
+| `app/Notifications/UserInvitation.php` | Invitación activa de usuarios vía `AccountMailFactory` (las invitaciones de equipo heredadas de Jetstream están desactivadas en `404`) |
 | `app/Actions/Jetstream/RemoveTeamMember.php` | Elimina miembro del equipo |
 | `app/Actions/Jetstream/DeleteTeam.php` | Elimina equipo completo |
 | `app/Actions/Jetstream/UpdateTeamName.php` | Renombra equipo |

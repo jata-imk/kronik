@@ -140,8 +140,25 @@ describe("channelFormConfig", () => {
             isEmailTestReady({
                 controlledTestsEnabled: true,
                 testRecipient: "qa@example.test",
+                channelRecord: { enabled: false, eligibility: "testing" },
+                channelState: { configured: true },
+            }),
+        ).toBe(true);
+        expect(
+            isEmailTestReady({
+                controlledTestsEnabled: true,
+                testRecipient: "qa@example.test",
                 channelRecord: { enabled: true, eligibility: "approved" },
                 channelState: { configured: false },
+            }),
+        ).toBe(false);
+        expect(
+            isEmailTestReady({
+                emailTest: { can_send: false },
+                controlledTestsEnabled: true,
+                testRecipient: "qa@example.test",
+                channelRecord: { enabled: true, eligibility: "approved" },
+                channelState: { configured: true },
             }),
         ).toBe(false);
     });
