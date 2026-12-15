@@ -2,8 +2,10 @@
 
 ## Entrega 1 — Previsualización unificada (pruebas por canal y correos del sistema) — 14/12/2026
 
-- **Tarea en Notion:** [43261db7db7f813fb5cbecd16528678a](https://app.notion.com/p/43261db7db7f813fb5cbecd16528678a) (subtarea de [3fe61db7db7f81e4af50c4f0f3ab7e41](https://app.notion.com/p/3fe61db7db7f81e4af50c4f0f3ab7e41)).
-- **Rama base y trabajo:** `feat/comunicaciones-previsualizacion-unificada` creada desde `feat/comunicaciones-notificaciones` (`8e16462`).
+- **Tarea en Notion:** [43261db7db7f813fb5cbecd16528678a](https://app.notion.com/p/43261db7db7f813fb5cbecd16528678a) (subtarea de [3fe61db7db7f81e4af50c4f0f3ab7e41](https://app.notion.com/p/3fe61db7db7f81e4af50c4f0f3ab7e41), pendiente de despliegue y validación manual en VPS QA).
+- **Rama y commits:** `feat/comunicaciones-previsualizacion-unificada` creada desde `feat/comunicaciones-notificaciones` (`8e16462`); código en `922cd42e0dfde97d668fea7d358469d950ac0e43`.
+- **Integración (15/12/2026):** [PR #126](https://github.com/jata-imk/kronik/pull/126) aprobó el CI remoto a la primera (**15/15 checks** en [CI #49589056791](https://github.com/jata-imk/kronik/actions/runs/49589056791), incluidos `backend (1)`–`(2)`, `concurrency`, `frontend`, `build`, `documentation`, `pdf` y `e2e (1)`–`(6)`) y quedó integrada en `feat/comunicaciones-notificaciones` mediante el merge `26a582a9f9b31d695b3d34d0d1da98b3d8f4d0dc` (árbol idéntico bit a bit a `922cd42`, conservando ramas).
+- **Suite backend completa (`pre-push` sobre `922cd42`):** **1,448 aprobadas, 2 omitidas optativas, 53,814 aserciones** + `vite build`.
 - **Cambios principales:**
   - **Correos del sistema en solo lectura (`SystemMailCatalog` + `SystemMailCatalogPanel.vue`):** nueva sección secundaria **Correos del sistema** dentro de **Comunicaciones → Plantillas** (`?origen=sistema&correo_sistema=invitacion|recuperacion|verificacion`, protegida por `read plantillas-notificaciones`) que previsualiza en HTML seguro (`TemplateHtmlView::withStrictCsp` + `<iframe sandbox="" referrerpolicy="no-referrer">`) y texto plano los **3 correos transaccionales activos reales** de `AccountMailFactory` (**Invitación de cuenta**, **Recuperación de contraseña** y **Verificación de correo**) con datos ficticios (`Andrea Martínez`, `preview.example.invalid`, `SOLO-VISTA-PREVIA`), sin consultar usuarios ni emitir tokens reales. `PreviewAccountMail` (`mail:preview`) reutiliza la misma fuente `SystemMailCatalog`.
   - **Retiro de código muerto de Jetstream:** retirados `resources/views/emails/team-invitation.blade.php`, `app/Actions/Jetstream/InviteTeamMember.php` y el registro `inviteTeamMembersUsing` en `JetstreamServiceProvider`, manteniendo intactos los bloqueos `404` de `team-invitations/*`, `InviteTeamMemberTest` y `UserInvitationTest`.
@@ -19,7 +21,7 @@
   - **Lint y build:** Pint (`--dirty`) **PASS (16/16 archivos)**, Biome **0 errores** y `npm run build` aprobado (46.5 s).
   - **E2E Playwright aislado (`E2E_FRESH_DATABASE=true`, barreras cerradas):** **15/15 escenarios aprobados** (`communications.spec.js` **10/10** previos + **2/2** nuevos de Correos del sistema y Pruebas con plantilla activa + `notificaciones.spec.js` **3/3**; 0 errores de consola y 0 desbordamiento horizontal en escritorio y móvil 390 px, claro y oscuro).
 - **Documentación viva actualizada:** [canales-comunicacion.md](../reference/canales-comunicacion.md), [plantillas-notificaciones.md](../reference/plantillas-notificaciones.md), [auditoria-eventos.md](../reference/auditoria-eventos.md), [probar-comunicaciones.md](../how-to/probar-comunicaciones.md), [equipos-jetstream.md](../equipos-jetstream.md) y esta Agent Note.
-- **Pendiente real:** CI remoto de la PR hacia `feat/comunicaciones-notificaciones`, integración y validación manual en VPS QA.
+- **Pendiente real:** despliegue en VPS QA (sin migraciones nuevas; ejecutar `php artisan route:clear && php artisan route:cache` si aplica) y validación manual de Correo en estado `testing` con plantilla HTML activa + sección «Correos del sistema». Siguiente entrega: [Entrega 2 — Base extensible (`ADR 0058`, `ChannelDriver`, `CommunicationEventCatalog` y 4 finalidades)](https://app.notion.com/p/43661db7db7f8181a422f1030995d27e).
 
 ## Correo remitente institucional / ZeptoMail (`From:` verificado + Nombre visible + `Reply-To`) — 14/12/2026
 
