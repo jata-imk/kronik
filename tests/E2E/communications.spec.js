@@ -642,3 +642,153 @@ test("Canales Correo reemplaza remitente libre por nombre visible y correo para 
         .toBe(true);
     assertConsole();
 });
+
+test("Plantillas muestra Correos del sistema en solo lectura con vista HTML y texto plano en escritorio y móvil", async ({
+    page,
+}, testInfo) => {
+    const assertConsole = await failOnConsoleErrors(page, {
+        sandboxedHtml: true,
+    });
+    await login(page);
+    await page.goto("/comunicaciones/notificaciones");
+
+    await page
+        .getByRole("button", { name: "Correos del sistema", exact: true })
+        .click();
+
+    await expect(
+        page.getByRole("heading", { name: "Correos del sistema", exact: true }),
+    ).toBeVisible();
+    await expect(
+        page.getByRole("button", { name: "Nueva plantilla", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+        page.getByText("Solo lectura · Correo del sistema", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByTestId("system-mail-html-iframe")).toBeVisible();
+
+    await page
+        .getByRole("button", { name: "Texto plano", exact: true })
+        .click();
+    await expect(page.getByTestId("system-mail-text-preview")).toContainText(
+        "Andrea Martínez",
+    );
+    await expect(page.getByTestId("system-mail-text-preview")).toContainText(
+        "preview.example.invalid",
+    );
+
+    await page
+        .getByRole("button", { name: /Recuperación de contraseña/ })
+        .click();
+    await expect(
+        page.getByRole("heading", {
+            name: "Recuperación de contraseña",
+            exact: true,
+        }),
+    ).toBeVisible();
+    await expect(page.getByTestId("system-mail-html-iframe")).toBeVisible();
+
+    for (const dark of [false, true]) {
+        await page.evaluate(
+            (value) => {
+                document.documentElement.classList.toggle("app-dark", value);
+                window.scrollTo(0, 0);
+            },
+            dark,
+        );
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    () => document.documentElement.scrollWidth <= innerWidth,
+                ),
+            )
+            .toBe(true);
+        await page.screenshot({
+            path: testInfo.outputPath(
+                `correos-sistema-desktop-${dark ? "dark" : "light"}.png`,
+            ),
+            fullPage: true,
+        });
+    }
+    await page.evaluate(() =>
+        document.documentElement.classList.remove("app-dark"),
+    );
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect
+        .poll(() =>
+            page.evaluate(
+                () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+        )
+        .toBe(true);
+    assertConsole();
+});
+
+test("Pruebas muestra vista previa por canal y permite elegir plantilla activa con datos de ejemplo o marcadores", async ({
+    page,
+}) => {
+    const assertConsole = await failOnConsoleErrors(page);
+    await login(page);
+
+    // 1. Crear y activar una plantilla SMS para probar el selector en Pruebas
+    await page.goto("/comunicaciones/notificaciones");
+    await page
+        .getByRole("button", { name: "Nueva plantilla", exact: true })
+        .click();
+    await page.getByLabel("Nombre", { exact: true }).fill("Pago SMS E2E");
+    await page
+        .getByLabel("Clave", { exact: true })
+        .fill(`pago-sms-e2e-${Date.now()}`);
+    await page
+        .getByLabel("Contenido", { exact: true })
+        .fill("Hola {nombre}, confirmamos tu pago del {fecha_vencimiento}.");
+    await page
+        .getByLabel("Resumen de cambios", { exact: true })
+        .fill("Prueba E2E");
+    await page
+        .getByRole("button", { name: "Guardar borrador", exact: true })
+        .click();
+    await expect(
+        page.getByRole("heading", {
+            name: "Consultar versión 1 · Borrador",
+            exact: true,
+        }),
+    ).toBeVisible();
+    await page
+        .getByRole("button", { name: "Activar versión", exact: true })
+        .click();
+    await page
+        .getByRole("button", { name: "Confirmar", exact: true })
+        .click();
+    await expect(
+        page.getByRole("heading", {
+            name: "Consultar versión 1 · Activa",
+            exact: true,
+        }),
+    ).toBeVisible();
+
+    // 2. Verificar vista previa de Correo y cambio a plantilla SMS (datos de ejemplo y marcadores)
+    await page.goto("/comunicaciones?tab=tests&channel=email");
+    await expect(page.getByTestId("test-preview-card")).toContainText(
+        "Correo de prueba de Kronik",
+    );
+
+    await page.goto("/comunicaciones?tab=tests&channel=sms");
+    await expect(page.getByTestId("test-preview-card")).toContainText(
+        "Kronik: mensaje de prueba SMS. No contiene datos de clientes.",
+    );
+
+    await selectPrime(page, "Tipo de contenido", "Plantilla activa");
+    await selectPrime(page, "Plantilla activa", "Pago SMS E2E · V1");
+    await expect(page.getByTestId("test-preview-text")).toContainText(
+        "Hola María, confirmamos tu pago del 30/11/2026.",
+    );
+
+    await selectPrime(page, "Campos de ejemplo", "Marcadores sin sustituir");
+    await expect(page.getByTestId("test-preview-text")).toContainText(
+        "Hola {nombre}, confirmamos tu pago del {fecha_vencimiento}.",
+    );
+
+    assertConsole();
+});

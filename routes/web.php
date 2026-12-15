@@ -69,6 +69,7 @@ Route::middleware([
     Route::put('comunicaciones/reglas', [\App\Http\Controllers\CommunicationController::class, 'configureRule'])->name('comunicaciones.rules.update');
     Route::patch('comunicaciones/reglas', [\App\Http\Controllers\CommunicationController::class, 'setRuleEnabled'])->name('comunicaciones.rules.enabled');
     Route::post('comunicaciones/prueba', [\App\Http\Controllers\CommunicationController::class, 'sendTest'])->name('comunicaciones.test');
+    Route::post('comunicaciones/prueba/previsualizar', [\App\Http\Controllers\CommunicationController::class, 'previewTest'])->middleware('throttle:document-preview')->name('comunicaciones.test.preview');
     Route::post('comunicaciones/prueba-sms', [\App\Http\Controllers\CommunicationController::class, 'sendSmsTest'])->name('comunicaciones.test.sms');
     Route::post('comunicaciones/comprobar-conexion', [\App\Http\Controllers\CommunicationController::class, 'checkConnection'])->name('comunicaciones.connection.check');
     Route::post('clientes/{cliente}/comunicaciones/consentimientos', [\App\Http\Controllers\CommunicationController::class, 'grantConsent'])->name('comunicaciones.consents.store');
@@ -197,6 +198,7 @@ Route::middleware([
     Route::post('comunicaciones/notificaciones/versiones/{version}/retirar', [\App\Http\Controllers\NotificationTemplateController::class, 'retire'])->name('notificaciones.retire');
     Route::get('comunicaciones/notificaciones/versiones/{version}/previsualizar', [\App\Http\Controllers\NotificationTemplateController::class, 'preview'])->middleware('throttle:document-preview')->name('notificaciones.preview');
     Route::post('comunicaciones/notificaciones/previsualizar', [\App\Http\Controllers\NotificationTemplateController::class, 'previewDraft'])->middleware('throttle:document-preview')->name('notificaciones.preview-draft');
+    Route::get('comunicaciones/notificaciones/sistema/{key}/previsualizar', [\App\Http\Controllers\NotificationTemplateController::class, 'previewSystemMail'])->middleware('throttle:document-preview')->name('notificaciones.system.preview');
     Route::post('plantillas-documentos/previsualizar-html', [DocumentoPlantillaController::class, 'previewDraft'])->middleware('throttle:document-preview')->name('plantillas-documentos.preview-html-draft');
     Route::get('plantilla-documento-versiones/{version}/previsualizar', [DocumentoPlantillaController::class, 'preview'])->name('plantillas-documentos.preview');
 

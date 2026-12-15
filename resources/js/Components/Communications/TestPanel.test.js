@@ -257,4 +257,145 @@ describe("TestPanel (SMS)", () => {
             "Las pruebas de correo están desactivadas en el sistema.",
         );
     });
+
+    it("habilita pruebas de Correo en estado testing sin exigir activación y muestra bloqueos exactos + botón Ir a Canales", async () => {
+        const testingReady = mountPanel({
+            selected: "email",
+            controlledTestsEnabled: true,
+            testRecipient: "qa@example.test",
+            channels: [
+                {
+                    id: 2,
+                    channel: "email",
+                    provider: "smtp",
+                    enabled: false,
+                    eligibility: "testing",
+                    has_secret: true,
+                },
+            ],
+            states: [{ channel: "email", configured: true, blockers: [] }],
+            emailTest: {
+                can_send: true,
+                blockers: [],
+                channel_setup_required: false,
+                default_subject: "Correo de prueba de Kronik",
+                default_body: "Texto fijo de correo",
+                from_name: "Financiera QA",
+                reply_to: "hola@qa.test",
+            },
+        });
+
+        expect(testingReady.text()).toContain("Correo de prueba de Kronik");
+        expect(testingReady.text()).toContain("Financiera QA");
+        const sendBtn = testingReady
+            .findAll("button")
+            .find((b) => b.text() === "Enviar correo de prueba");
+        expect(sendBtn.attributes("disabled")).toBeUndefined();
+
+        const missingChannel = mountPanel({
+            selected: "email",
+            canManage: true,
+            controlledTestsEnabled: true,
+            testRecipient: "qa@example.test",
+            channels: [],
+            states: [{ channel: "email", configured: true, blockers: [] }],
+            emailTest: {
+                can_send: false,
+                blockers: [
+                    "Primero guarda el canal de correo en la pestaña Canales.",
+                ],
+                channel_setup_required: true,
+                default_subject: "Correo de prueba de Kronik",
+                default_body: "Texto fijo de correo",
+            },
+        });
+
+        expect(missingChannel.text()).toContain(
+            "Primero guarda el canal de correo en la pestaña Canales.",
+        );
+        const goBtn = missingChannel
+            .findAll("button")
+            .find((b) => b.text() === "Ir a Canales");
+        expect(goBtn).toBeDefined();
+        await goBtn.trigger("click");
+        expect(missingChannel.emitted("goToChannels")).toEqual([["email"]]);
+
+        // En solo consulta sin permiso de prueba (canTest: false), siguen visibles bloqueos e Ir a Canales solo con canManage
+        const managerWithoutTest = mountPanel({
+            selected: "email",
+            canTest: false,
+            canManage: true,
+            channels: [],
+            states: [{ channel: "email", configured: true, blockers: [] }],
+            emailTest: {
+                can_send: false,
+                blockers: [
+                    "Primero guarda el canal de correo en la pestaña Canales.",
+                ],
+                channel_setup_required: true,
+                default_subject: "Correo de prueba de Kronik",
+                default_body: "Texto fijo de correo",
+            },
+        });
+        expect(managerWithoutTest.text()).toContain(
+            "Primero guarda el canal de correo en la pestaña Canales.",
+        );
+        expect(
+            managerWithoutTest
+                .findAll("button")
+                .some((b) => b.text() === "Ir a Canales"),
+        ).toBe(true);
+        expect(managerWithoutTest.find("#test-recipient").exists()).toBe(false);
+
+        const readerOnly = mountPanel({
+            selected: "email",
+            canTest: false,
+            canManage: false,
+            channels: [],
+            states: [{ channel: "email", configured: true, blockers: [] }],
+            emailTest: {
+                can_send: false,
+                blockers: [
+                    "Primero guarda el canal de correo en la pestaña Canales.",
+                ],
+                channel_setup_required: true,
+                default_subject: "Correo de prueba de Kronik",
+                default_body: "Texto fijo de correo",
+            },
+        });
+        expect(readerOnly.text()).toContain(
+            "Primero guarda el canal de correo en la pestaña Canales.",
+        );
+        expect(
+            readerOnly
+                .findAll("button")
+                .some((b) => b.text() === "Ir a Canales"),
+        ).toBe(false);
+    });
+
+    it("bloquea simulación y envío SMS cuando se elige plantilla activa sin seleccionar o cuando supera 2 segmentos", async () => {
+        const wrapper = mountPanel({
+            selected: "sms",
+            sourceMode: "template",
+            templateId: null,
+            templates: [
+                {
+                    id: 7,
+                    name: "Pago SMS",
+                    channel: "sms",
+                    active_version: { number: 1 },
+                },
+            ],
+        });
+
+        const simBtn = wrapper
+            .findAll("button")
+            .find((b) => b.text() === "Simular envío");
+        const realBtn = wrapper
+            .findAll("button")
+            .find((b) => b.text() === "Enviar SMS a mi teléfono de prueba");
+
+        expect(simBtn.attributes("disabled")).toBeDefined();
+        expect(realBtn.attributes("disabled")).toBeDefined();
+    });
 });

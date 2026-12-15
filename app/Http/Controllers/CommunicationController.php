@@ -6,8 +6,9 @@ use App\Enums\ActivityEvent;
 use App\Http\Requests\Communications\ConfigureChannelRequest;
 use App\Http\Requests\Communications\ConfigureRuleRequest;
 use App\Http\Requests\Communications\GrantConsentRequest;
+use App\Http\Requests\Communications\PreviewCommunicationTestRequest;
+use App\Http\Requests\Communications\SendEmailTestRequest;
 use App\Http\Requests\Communications\SendSmsTestRequest;
-use App\Mail\CommunicationMail;
 use App\Models\Cliente;
 use App\Models\CommunicationChannel;
 use App\Models\CommunicationConsent;
@@ -16,7 +17,9 @@ use App\Models\CommunicationRule;
 use App\Services\ActivityLogService;
 use App\Services\Communications\CommunicationChannelService;
 use App\Services\Communications\CommunicationOrchestrator;
+use App\Services\Communications\CommunicationTestPreviewService;
 use App\Services\Communications\EmailConfiguration;
+use App\Services\Communications\EmailTestService;
 use App\Services\Communications\EmailTransport;
 use App\Services\Communications\LabsMobileConfiguration;
 use App\Services\Communications\LabsMobileSmsTransport;
@@ -26,7 +29,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -112,7 +114,8 @@ class CommunicationController extends Controller
             'canTest' => Inertia::always(fn () => $request->user()->can('send test comunicaciones')),
             'sendingEnabled' => config('comunicaciones.send_enabled') === true,
             'controlledTestsEnabled' => ! app()->isProduction() && config('comunicaciones.controlled_tests_enabled') === true,
-            'testRecipient' => Inertia::always(fn () => $request->user()->can('send test comunicaciones') && ! app()->isProduction() && config('comunicaciones.controlled_tests_enabled') === true ? config('comunicaciones.test_recipient') : null),
+            'testRecipient' => Inertia::always(fn () => $request->user()->can('send test comunicaciones') && ! app()->isProduction() && config('comunicaciones.controlled_tests_enabled') === true ? app(EmailTestService::class)->authorizedRecipient() : null),
+            'emailTest' => Inertia::always(fn () => app(EmailTestService::class)->stateForTeam($teamId, $request->user()->can('send test comunicaciones'))),
             'smsTest' => Inertia::always(fn () => app(SmsTestService::class)->stateForTeam($teamId, $request->user()->can('send test comunicaciones'))),
             'smsTestResult' => function () use ($request, $teamId) {
                 if (! $request->user()->can('send test comunicaciones')) {
@@ -175,37 +178,24 @@ class CommunicationController extends Controller
         return back()->with('success', 'Consentimiento revocado.');
     }
 
-    public function sendTest(Request $request, ActivityLogService $activity)
+    public function previewTest(PreviewCommunicationTestRequest $request, CommunicationTestPreviewService $service)
     {
-        Gate::authorize('send test comunicaciones');
-        $data = $request->validate(['channel' => ['required', 'in:email'], 'recipient' => ['required', 'email']]);
-        if (app()->isProduction() || config('comunicaciones.controlled_tests_enabled') !== true) {
-            throw ValidationException::withMessages(['recipient' => 'Las pruebas de correo están desactivadas en el sistema.']);
-        }
-        $emailConfig = app(EmailConfiguration::class);
-        if (! config('comunicaciones.test_recipient')
-            || ! hash_equals(mb_strtolower(config('comunicaciones.test_recipient')), mb_strtolower($data['recipient']))
-            || ! $emailConfig->configured()) {
-            throw ValidationException::withMessages(['recipient' => 'Falta configurar el servicio de correo y el destinatario de prueba autorizado antes de enviar.']);
-        }
-        $channel = CommunicationChannel::where('team_id', $request->user()->current_team_id)->where('channel', 'email')
-            ->where('enabled', true)->where('eligibility', 'approved')->firstOrFail();
-        try {
-            Mail::to($data['recipient'])->send(new CommunicationMail(
-                'Correo de prueba de Kronik',
-                'Este es un correo de prueba enviado desde Kronik. No contiene datos de clientes.',
-                $emailConfig->fromAddress(),
-                'text',
-                $emailConfig->resolveFromName($channel),
-                $emailConfig->resolveReplyTo($channel),
-            ));
-            $result = 'accepted';
-        } catch (\Throwable $exception) {
-            $result = 'uncertain';
-        }
-        $activity->log(ActivityEvent::CommunicationTestSent, 'Prueba técnica de canal realizada', $channel,
-            ['state' => 'test', 'result' => $result], causer: $request->user(), teamId: $channel->team_id,
-            sucursalId: $request->user()->current_sucursal_id, inheritActorContext: false);
+        return response()->json(
+            $service->preview($request->user(), $request->validated()),
+            200,
+            ['Cache-Control' => 'private, no-store'],
+        );
+    }
+
+    public function sendTest(SendEmailTestRequest $request, EmailTestService $service)
+    {
+        $outcome = $service->execute(
+            $request->user(),
+            $request->validated('recipient'),
+            $request->validated('notification_template_id'),
+            $request->validated('render_mode') ?? 'sample',
+        );
+        $result = $outcome['result'];
 
         return back()->with('communication_notice_severity', $result === 'accepted' ? 'success' : 'warn')
             ->with('success', $result === 'accepted'
@@ -219,6 +209,8 @@ class CommunicationController extends Controller
             $request->user(),
             $request->validated('mode'),
             $request->validated('recipient_key'),
+            $request->validated('notification_template_id'),
+            $request->validated('render_mode') ?? 'sample',
         );
 
         [$severity, $message] = match ($result['status']) {
