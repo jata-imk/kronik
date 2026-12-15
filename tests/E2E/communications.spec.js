@@ -742,7 +742,7 @@ test("Pruebas muestra vista previa por canal y permite elegir plantilla activa c
         .fill(`pago-sms-e2e-${Date.now()}`);
     await page
         .getByLabel("Contenido", { exact: true })
-        .fill("Hola {nombre}, confirmamos tu pago del {fecha_vencimiento}.");
+        .fill("Hola {nombre}, confirmamos tu pago del {fecha_pago}.");
     await page
         .getByLabel("Resumen de cambios", { exact: true })
         .fill("Prueba E2E");
@@ -787,7 +787,7 @@ test("Pruebas muestra vista previa por canal y permite elegir plantilla activa c
 
     await selectPrime(page, "Campos de ejemplo", "Marcadores sin sustituir");
     await expect(page.getByTestId("test-preview-text")).toContainText(
-        "Hola {nombre}, confirmamos tu pago del {fecha_vencimiento}.",
+        "Hola {nombre}, confirmamos tu pago del {fecha_pago}.",
     );
 
     assertConsole();

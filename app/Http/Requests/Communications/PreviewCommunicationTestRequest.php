@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Communications;
 
+use App\Services\Communications\ChannelRegistry;
+use App\Services\Communications\CommunicationEventCatalog;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -15,11 +17,11 @@ class PreviewCommunicationTestRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'channel' => ['required', Rule::in(['email', 'sms', 'whatsapp'])],
+            'channel' => ['required', Rule::in(app(ChannelRegistry::class)->keys())],
             'source_mode' => ['nullable', Rule::in(['default', 'template'])],
             'notification_template_id' => ['nullable', 'integer', 'min:1'],
             'render_mode' => ['nullable', Rule::in(['sample', 'placeholders'])],
-            'event_type' => ['nullable', Rule::in(['payment_received', 'upcoming_due'])],
+            'event_type' => ['nullable', Rule::in(app(CommunicationEventCatalog::class)->values())],
         ];
     }
 

@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Communications;
 
+use App\Enums\CommunicationConsentPurpose;
 use App\Models\Cliente;
+use App\Services\Communications\ChannelRegistry;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -19,8 +21,8 @@ class GrantConsentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'channel' => ['required', Rule::in(['email', 'sms', 'whatsapp'])],
-            'purpose' => ['required', Rule::in(['operational', 'preventive'])],
+            'channel' => ['required', Rule::in(app(ChannelRegistry::class)->keys())],
+            'purpose' => ['required', Rule::in(CommunicationConsentPurpose::values())],
             'source' => ['required', 'string', 'max:80'],
             'evidence_reference' => ['required', 'string', 'max:255'],
         ];

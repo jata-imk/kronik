@@ -328,3 +328,62 @@ it("permite alternar a Correos del sistema en solo lectura ocultando Nueva plant
     );
     w.unmount();
 });
+
+it("actualiza el panel de variables según (evento, canal) desde templateCatalog", async () => {
+    globalThis.route = () => "/";
+    state.page = reactive({
+        props: {
+            auth: { permissions: { "read-comunicaciones": true } },
+            contextoOperativo: { team_id: 1, sucursal_id: 1 },
+        },
+    });
+    const w = shallowMount(Notifications, {
+        props: {
+            templates: { data: [], total: 0, per_page: 10, current_page: 1 },
+            selected: null,
+            version: null,
+            versions: null,
+            filters: {},
+            mode: "consulta",
+            permissions: { read: true, create: true, update: true },
+        },
+        global: {
+            mocks: { route: globalThis.route },
+            stubs: {
+                Link: false,
+                CommunicationsLayout: {
+                    template: "<main><slot /><slot name='actions' /></main>",
+                },
+            },
+        },
+    });
+
+    w.vm.create();
+    await nextTick();
+    // Default: payment_received + sms -> sin {monto}
+    expect(w.vm.variables.map((item) => item.clave)).toEqual([
+        "nombre",
+        "fecha_pago",
+        "folio_credito",
+    ]);
+
+    // Cambiar a email en payment_received -> aparece {monto}
+    w.vm.changeChannel("email");
+    await nextTick();
+    expect(w.vm.variables.map((item) => item.clave)).toEqual([
+        "nombre",
+        "fecha_pago",
+        "folio_credito",
+        "monto",
+    ]);
+
+    // Cambiar evento a upcoming_due en email -> {fecha_vencimiento}, sin {monto}
+    w.vm.form.event_type = "upcoming_due";
+    await nextTick();
+    expect(w.vm.variables.map((item) => item.clave)).toEqual([
+        "nombre",
+        "fecha_vencimiento",
+        "folio_credito",
+    ]);
+    w.unmount();
+});

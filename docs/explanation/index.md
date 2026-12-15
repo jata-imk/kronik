@@ -1,5 +1,6 @@
 # Explicación
 
+- [ADR 0058: Arquitectura extensible de Comunicaciones (`ChannelDriver`, catálogo de eventos y finalidades de consentimiento)](adr-0058-arquitectura-extensible-comunicaciones.md).
 - [ADR 0057: Estandarización de entornos con `APP_ENV` y modelo en 2 capas](adr-0057-estandarizacion-entornos-app-env.md).
 - [ADR 0056: Modo de prueba SMS aislado para pruebas simuladas y reales desde la interfaz](adr-0056-modo-prueba-sms-aislado.md).
 - [ADR 0055: CI por cambios, E2E híbrido fail-safe y particiones aisladas](adr-0055-ci-por-cambios-y-aislamiento.md).

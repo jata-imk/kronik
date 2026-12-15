@@ -1,7 +1,15 @@
 <script setup>
 import axios from "axios";
-import { onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+import {
+    DEFAULT_CHANNELS,
+    DEFAULT_PURPOSES,
+    findCatalogItem,
+    labelFromCatalog,
+    resolveCatalogList,
+} from "./communicationCatalogDefaults";
 const props = defineProps({
+    catalog: { type: Object, default: null },
     consents: Array,
     form: Object,
     canManage: Boolean,
@@ -28,7 +36,10 @@ async function searchClients(event) {
     cancelLookup();
     if (!props.canManage || !props.canGrant || !props.creating) return;
     const query = event.query.trim();
-    if (typeof props.form.client !== "string" || props.form.client.trim() !== query)
+    if (
+        typeof props.form.client !== "string" ||
+        props.form.client.trim() !== query
+    )
         return;
     if (query.length < 2 && !/^\d$/.test(query)) return;
     const current = revision;
@@ -52,27 +63,24 @@ function updateClient(value) {
     cancelLookup();
     props.form.client = value;
 }
-watch(
-    () => [props.creating, props.canManage, props.canGrant],
-    cancelLookup,
-);
+watch(() => [props.creating, props.canManage, props.canGrant], cancelLookup);
 onBeforeUnmount(cancelLookup);
-const channels = [
-    { label: "Correo", value: "email" },
-    { label: "SMS", value: "sms" },
-    { label: "WhatsApp", value: "whatsapp" },
-];
-const purposes = [
-    { label: "Avisos de pago", value: "operational" },
-    { label: "Recordatorios de vencimiento", value: "preventive" },
-];
+const channels = computed(() =>
+    resolveCatalogList(props.catalog?.channels, DEFAULT_CHANNELS),
+);
+const purposes = computed(() =>
+    resolveCatalogList(props.catalog?.purposes, DEFAULT_PURPOSES),
+);
+const selectedPurposeDescription = computed(
+    () =>
+        findCatalogItem(purposes.value, props.form.purpose)?.description || "",
+);
 const states = {
     revoked: "Revocado",
     current: "Vigente",
     contact_changed: "Contacto cambiado; requiere nueva autorización",
 };
-const label = (options, value) =>
-    options.find((item) => item.value === value)?.label || "Dato no disponible";
+const label = (options, value) => labelFromCatalog(options, value);
 const date = (value) =>
     value ? new Date(value).toLocaleString("es-MX") : "Sin fecha registrada";
 </script>
@@ -161,7 +169,11 @@ const date = (value) =>
                         optionLabel="label"
                         optionValue="value"
                         :invalid="!!form.errors.purpose"
-                    />
+                    /><small
+                        v-if="selectedPurposeDescription"
+                        class="text-surface-500 dark:text-surface-400"
+                        >{{ selectedPurposeDescription }}</small
+                    >
                 </div>
                 <div class="grid gap-2">
                     <label for="consent-source"

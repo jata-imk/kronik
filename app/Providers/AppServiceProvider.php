@@ -17,6 +17,11 @@ use App\Policies\DocumentoGeneradoPolicy;
 use App\Policies\DocumentoPlantillaPolicy;
 use App\Policies\ProductoCrediticioPolicy;
 use App\Policies\ProductoVersionPolicy;
+use App\Services\Communications\ChannelRegistry;
+use App\Services\Communications\CommunicationEventCatalog;
+use App\Services\Communications\Drivers\EmailChannelDriver;
+use App\Services\Communications\Drivers\LabsMobileSmsChannelDriver;
+use App\Services\Communications\Drivers\MetaWhatsAppChannelDriver;
 use App\Services\Documentos\BrowsershotDocumentoPdfRenderer;
 use App\Services\GeocodingService;
 use App\Services\Scrapers\BrowserClientService;
@@ -49,6 +54,12 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(BrowserClientInterface::class, BrowserClientService::class);
         $this->app->bind(GeocodingServiceInterface::class, GeocodingService::class);
         $this->app->bind(DocumentoPdfRenderer::class, BrowsershotDocumentoPdfRenderer::class);
+        $this->app->singleton(ChannelRegistry::class, fn ($app) => new ChannelRegistry([
+            $app->make(EmailChannelDriver::class),
+            $app->make(LabsMobileSmsChannelDriver::class),
+            $app->make(MetaWhatsAppChannelDriver::class),
+        ]));
+        $this->app->singleton(CommunicationEventCatalog::class);
     }
 
     /**

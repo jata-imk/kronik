@@ -2,8 +2,18 @@
 import PlainTextTemplateEditor from "@/Components/Templates/PlainTextTemplateEditor.vue";
 import { Link } from "@inertiajs/vue3";
 import { computed } from "vue";
+import {
+    DEFAULT_CHANNELS,
+    DEFAULT_EVENTS,
+    findCatalogItem,
+    findEventVariables,
+    formatVariableTokens,
+    labelFromCatalog,
+    resolveCatalogList,
+} from "./communicationCatalogDefaults";
 
 const props = defineProps({
+    catalog: { type: Object, default: null },
     rules: Array,
     form: Object,
     defaults: Object,
@@ -16,15 +26,36 @@ const props = defineProps({
     canReadTemplates: Boolean,
 });
 defineEmits(["select", "edit", "cancel", "save", "toggle"]);
-const channels = [
-    { label: "Correo", value: "email" },
-    { label: "SMS", value: "sms" },
-    { label: "WhatsApp", value: "whatsapp" },
-];
-const events = [
-    { label: "Pago recibido", value: "payment_received" },
-    { label: "Próximo vencimiento", value: "upcoming_due" },
-];
+const channels = computed(() =>
+    resolveCatalogList(props.catalog?.channels, DEFAULT_CHANNELS),
+);
+const events = computed(() =>
+    resolveCatalogList(props.catalog?.events, DEFAULT_EVENTS),
+);
+const selectedEventMeta = computed(() =>
+    findCatalogItem(events.value, props.selectedEvent),
+);
+const selectedChannelMeta = computed(() =>
+    findCatalogItem(channels.value, props.selectedChannel),
+);
+const usesGlobalTemplatesFor = (channel) =>
+    findCatalogItem(channels.value, channel)?.uses_global_templates ??
+    channel !== "whatsapp";
+const usesGlobalTemplates = computed(() =>
+    usesGlobalTemplatesFor(props.selectedChannel),
+);
+const supportsLeadDays = (eventType) =>
+    !!findCatalogItem(events.value, eventType)?.supports_lead_days;
+const localChannelVariables = computed(() =>
+    findEventVariables(
+        events.value,
+        props.selectedEvent,
+        props.selectedChannel,
+    ),
+);
+const localVariablesSummary = computed(() =>
+    formatVariableTokens(localChannelVariables.value),
+);
 const current = computed(() =>
     props.rules.find(
         (item) =>
@@ -55,8 +86,7 @@ const compatible = computed(() => {
         });
     return options;
 });
-const label = (options, value) =>
-    options.find((item) => item.value === value)?.label || "Dato no disponible";
+const label = (options, value) => labelFromCatalog(options, value);
 const metaStates = [
     { label: "Borrador", value: "draft" },
     { label: "Enviada a revisión", value: "submitted" },
@@ -90,9 +120,16 @@ const timezones = computed(() => {
 const preview = computed(() => {
     const due = new Date();
     due.setDate(due.getDate() + Number(props.form.lead_days || 0));
-    return props.form.body
-        .replaceAll("{nombre}", "María")
-        .replaceAll("{fecha_vencimiento}", due.toLocaleDateString("es-MX"));
+    const sampleDate = due.toLocaleDateString("es-MX");
+    let rendered = props.form.body || "";
+    for (const variable of localChannelVariables.value) {
+        const value =
+            variable.clave === "fecha_vencimiento"
+                ? sampleDate
+                : (variable.ejemplo ?? "");
+        rendered = rendered.replaceAll(`{${variable.clave}}`, value);
+    }
+    return rendered;
 });
 </script>
 
@@ -126,7 +163,7 @@ const preview = computed(() => {
                 >
                 <Column header="Plantilla"
                     ><template #body="{ data }">{{
-                        data.channel === "whatsapp"
+                        !usesGlobalTemplatesFor(data.channel)
                             ? "Plantilla Meta"
                             : data.notification_template?.name ||
                               "Sin plantilla seleccionada"
@@ -147,7 +184,7 @@ const preview = computed(() => {
                                 {{ data.window_start.slice(0, 5) }}–{{ data.window_end.slice(0, 5) }}
                             </p>
                             <p v-else>Sin horario registrado</p>
-                            <p v-if="data.event_type === 'upcoming_due'">
+                            <p v-if="supportsLeadDays(data.event_type)">
                                 {{ data.lead_days == null ? "Anticipación sin registro" : `${data.lead_days} días de anticipación` }}
                             </p>
                         </div>
@@ -182,7 +219,7 @@ const preview = computed(() => {
                     </div>
                     <p class="text-sm text-surface-600 dark:text-surface-300">
                         {{
-                            item.channel === "whatsapp"
+                            !usesGlobalTemplatesFor(item.channel)
                                 ? "Plantilla Meta"
                                 : item.notification_template?.name ||
                                   "Sin plantilla seleccionada"
@@ -195,7 +232,7 @@ const preview = computed(() => {
                             }}
                         </template>
                         <template v-else>Sin horario registrado</template>
-                        <template v-if="item.event_type === 'upcoming_due'">
+                        <template v-if="supportsLeadDays(item.event_type)">
                             ·
                             {{
                                 item.lead_days == null
@@ -264,12 +301,13 @@ const preview = computed(() => {
                 </p>
                 <p v-if="current" class="mt-2 text-sm">
                     {{
-                        selectedEvent === "upcoming_due"
+                        supportsLeadDays(selectedEvent)
                             ? current.lead_days != null
                                 ? current.lead_days +
                                   " días antes del vencimiento."
                                 : "Sin anticipación registrada."
-                            : "Al registrar el pago."
+                            : selectedEventMeta?.trigger_summary ||
+                              "Al registrar el pago."
                     }}
                     Horario
                     {{ current.window_start?.slice(0, 5) || "sin registro" }}–{{
@@ -300,7 +338,7 @@ const preview = computed(() => {
             class="space-y-5"
             @submit.prevent="$emit('save')"
         >
-            <div v-if="selectedChannel !== 'whatsapp'" class="grid gap-2">
+            <div v-if="usesGlobalTemplates" class="grid gap-2">
                 <label for="rule-template">Plantilla compartida</label
                 ><Select
                     inputId="rule-template"
@@ -331,7 +369,7 @@ const preview = computed(() => {
                 >
             </div>
             <div
-                v-if="selectedEvent === 'upcoming_due'"
+                v-if="supportsLeadDays(selectedEvent)"
                 class="grid max-w-sm gap-2"
             >
                 <label for="rule-days">Días antes del vencimiento</label
@@ -409,7 +447,7 @@ const preview = computed(() => {
                 </div>
             </Fieldset>
             <Fieldset
-                v-if="selectedChannel === 'whatsapp'"
+                v-if="!usesGlobalTemplates"
                 legend="Contenido de la plantilla Meta"
                 toggleable
                 :collapsed="!editing"
@@ -456,8 +494,7 @@ const preview = computed(() => {
                     />
                 </div>
                 <p class="mt-2 text-xs text-surface-500">
-                    Datos disponibles en el texto: {nombre} y
-                    {fecha_vencimiento}.
+                    Datos disponibles en el texto: {{ localVariablesSummary }}.
                 </p>
                 <div
                     class="mt-4 rounded border border-surface-200 p-3 dark:border-surface-700"

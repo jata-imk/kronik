@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ActivityEvent;
+use App\Enums\CommunicationEventType;
 use App\Models\CommunicationEvent;
 use App\Models\CommunicationRule;
 use App\Models\Credito;
@@ -19,7 +20,7 @@ final class CommunicationEventService
     {
         $event = CommunicationEvent::firstOrCreate(
             ['event_key' => 'payment:'.$pago->id],
-            ['event_type' => 'payment_received', 'team_id' => $credito->team_id, 'credito_id' => $credito->id,
+            ['event_type' => CommunicationEventType::PaymentReceived->value, 'team_id' => $credito->team_id, 'credito_id' => $credito->id,
                 'cliente_id' => $credito->cliente_id, 'sucursal_id' => $credito->sucursal_id,
                 'source_pago_id' => $pago->id],
         );
@@ -43,7 +44,7 @@ final class CommunicationEventService
     public function reconcileCreditReminders(Credito $credito): int
     {
         $today = $this->fecha->hoy()->toDateString();
-        foreach (CommunicationEvent::where('credito_id', $credito->id)->where('event_type', 'upcoming_due')
+        foreach (CommunicationEvent::where('credito_id', $credito->id)->where('event_type', CommunicationEventType::UpcomingDue->value)
             ->whereNull('cancelled_at')->get() as $pending) {
             if ($pending->due_date->toDateString() < $today
                 || $this->isEligible($credito, $today, $pending->due_date->toDateString()) === false) {
@@ -51,7 +52,7 @@ final class CommunicationEventService
             }
         }
         $leadDays = CommunicationRule::where('team_id', $credito->team_id)
-            ->where('event_type', 'upcoming_due')->where('enabled', true)
+            ->where('event_type', CommunicationEventType::UpcomingDue->value)->where('enabled', true)
             ->pluck('lead_days')->map(fn ($days) => (int) $days)->unique();
         if ($leadDays->isEmpty()) {
             $leadDays = collect([config('comunicaciones.default_lead_days')]);
@@ -63,7 +64,7 @@ final class CommunicationEventService
                 continue;
             }
             $event = CommunicationEvent::firstOrCreate(['event_key' => 'due:'.$credito->id.':'.$due], [
-                'event_type' => 'upcoming_due', 'team_id' => $credito->team_id, 'credito_id' => $credito->id,
+                'event_type' => CommunicationEventType::UpcomingDue->value, 'team_id' => $credito->team_id, 'credito_id' => $credito->id,
                 'cliente_id' => $credito->cliente_id, 'sucursal_id' => $credito->sucursal_id,
                 'due_date' => $due,
             ]);

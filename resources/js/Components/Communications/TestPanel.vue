@@ -6,8 +6,15 @@ import {
     canCheckChannelConnection,
     isEmailTestReady,
 } from "./channelFormConfig";
+import {
+    DEFAULT_CHANNELS,
+    DEFAULT_EVENTS,
+    labelFromCatalog,
+    resolveCatalogList,
+} from "./communicationCatalogDefaults";
 
 const props = defineProps({
+    catalog: { type: Object, default: null },
     selected: String,
     channels: Array,
     states: Array,
@@ -46,11 +53,12 @@ const emit = defineEmits([
     "goToChannels",
 ]);
 
-const options = [
-    { label: "Correo", value: "email" },
-    { label: "SMS", value: "sms" },
-    { label: "WhatsApp", value: "whatsapp" },
-];
+const options = computed(() =>
+    resolveCatalogList(props.catalog?.channels, DEFAULT_CHANNELS),
+);
+const eventsCatalog = computed(() =>
+    resolveCatalogList(props.catalog?.events, DEFAULT_EVENTS),
+);
 const sourceOptions = [
     { label: "Mensaje fijo de prueba", value: "default" },
     { label: "Plantilla activa", value: "template" },
@@ -59,10 +67,6 @@ const renderModeOptions = [
     { label: "Datos de ejemplo", value: "sample" },
     { label: "Marcadores sin sustituir", value: "placeholders" },
 ];
-const eventLabels = {
-    payment_received: "Pago recibido",
-    upcoming_due: "Próximo vencimiento",
-};
 
 const previewState = ref({
     loading: false,
@@ -109,7 +113,11 @@ const whatsappEventOptions = computed(() =>
     (props.rules || [])
         .filter((item) => item.channel === "whatsapp")
         .map((item) => ({
-            label: eventLabels[item.event_type] ?? item.event_type,
+            label: labelFromCatalog(
+                eventsCatalog.value,
+                item.event_type,
+                item.event_type,
+            ),
             value: item.event_type,
         })),
 );
