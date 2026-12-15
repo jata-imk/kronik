@@ -158,7 +158,7 @@ function etiqueta(opcion) {
                     :options="coincidencias.locales.filter((persona) => !persona.tipo_persona || persona.tipo_persona === form.tipo_persona)"
                     :option-label="etiqueta" option-value="id" show-clear placeholder="Selecciona solo si es la misma persona" />
             </div>
-            <label v-if="coincidencias.requiere_confirmar_distinta && !form.persona_id && !coincidencias.aviso_externo" class="flex items-center gap-2">
+            <label v-if="coincidencias.requiere_confirmar_distinta && !form.persona_id" class="flex items-center gap-2">
                 <Checkbox v-model="form.confirmar_distinta" binary />
                 Confirmo que se trata de otra persona
             </label>
@@ -170,7 +170,7 @@ function etiqueta(opcion) {
         <div class="flex flex-wrap gap-2">
             <Button type="button" label="Buscar coincidencias" severity="secondary" :loading="buscando" :disabled="form.processing" @click="buscar" />
             <Button type="submit" :label="coincidencias?.aviso_externo && !form.persona_id ? 'Guardar y solicitar revisión' : 'Guardar captura'"
-                :disabled="!coincidencias || buscando || (coincidencias.requiere_confirmar_distinta && !coincidencias.aviso_externo && !form.persona_id && !form.confirmar_distinta)" :loading="form.processing" />
+                :disabled="!coincidencias || buscando || (coincidencias.requiere_confirmar_distinta && !form.persona_id && !form.confirmar_distinta)" :loading="form.processing" />
         </div>
     </form>
 </template>

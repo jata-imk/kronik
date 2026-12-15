@@ -38,6 +38,7 @@ return new class extends Migration
             $table->foreignId('sucursal_resolucion_id')->nullable()->constrained('sucursales')->restrictOnDelete();
             $table->timestamp('resuelta_at')->nullable();
             $table->string('estado', 24);
+            $table->string('confirmacion_local', 64)->nullable();
             $table->string('tipo_persona', 7);
             $table->string('nombre', 511);
             $table->string('atendio')->nullable();

@@ -8,6 +8,14 @@ use Illuminate\Validation\Validator;
 
 class CapturaComercialRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $codigo = $this->input('codigo_pais');
+        if (is_string($codigo) && str_starts_with($codigo, '+')) {
+            $this->merge(['codigo_pais' => substr($codigo, 1)]);
+        }
+    }
+
     public function authorize(): bool
     {
         return $this->user()->can('create prospectos');
@@ -21,7 +29,7 @@ class CapturaComercialRequest extends FormRequest
             'atendio' => ['nullable', 'prohibited_unless:tipo_persona,moral', 'string', 'max:255'],
             'email' => ['nullable', 'required_without:telefono', 'email', 'max:255'],
             'telefono' => ['nullable', 'required_without:email', 'string', 'max:15'],
-            'codigo_pais' => ['nullable', 'required_with:telefono', 'regex:/^\+?[1-9]\d{0,3}$/'],
+            'codigo_pais' => ['nullable', 'required_with:telefono', 'regex:/^[1-9]\d{0,3}$/'],
             'persona_id' => ['nullable', 'integer', 'min:1'],
             'confirmar_distinta' => ['nullable', 'boolean'],
             'operacion' => [$this->routeIs('prospectos.store') ? 'required' : 'nullable', 'uuid'],
@@ -48,5 +56,14 @@ class CapturaComercialRequest extends FormRequest
     {
         return ['nombre' => 'nombre o razón social', 'email' => 'correo electrónico', 'codigo_pais' => 'código de país',
             'persona_id' => 'identidad seleccionada', 'atendio' => 'persona que atiende'];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'email.required_without' => 'Ingresa un correo electrónico o un teléfono.',
+            'telefono.required_without' => 'Ingresa un teléfono o un correo electrónico.',
+            'operacion.uuid' => 'La referencia de la captura es inválida. Abre el formulario de nuevo.',
+        ];
     }
 }

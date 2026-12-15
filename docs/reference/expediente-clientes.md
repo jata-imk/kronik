@@ -58,6 +58,10 @@ empresa. La captura y el alta completa tienen permisos propios.
   externo es genérico y la captura queda pendiente. La resolución conserva
   contexto, actor y resultado. La ficha solicitante muestra los datos aportados
   por su propia oficina.
+- Si también hay candidatos de la propia sucursal, el capturista confirma que
+  son personas distintas antes de solicitar la revisión externa. Si cambian
+  esos candidatos mientras la solicitud está pendiente, la vía institucional
+  permite revisar ambas procedencias.
 
 Para habilitar en QA, el operador aplica la migración aditiva del 03, ejecuta
 `ModulesAndPermissionsSeeder` y `MenubarItemsSeeder` y concede permisos en los

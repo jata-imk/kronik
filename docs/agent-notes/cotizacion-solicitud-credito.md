@@ -49,7 +49,8 @@ Al terminar cada incremento registrar aquí fecha, decisiones, rama, SHA base, c
 
 ## Incremento 03 · Captura comercial y coincidencias
 
-- Rama `feat/cotizacion-prospectos-03`, desde `8e16462`. El seguimiento del 02 se conserva en `fix/cotizacion-identidad-02-seguimiento`, commit `2b4a15c`.
+- Rama `feat/cotizacion-prospectos-03`, desde `8e16462`. [PR #125](https://github.com/jata-imk/kronik/pull/125) en borrador. El seguimiento del 02 se conserva en [PR #124](https://github.com/jata-imk/kronik/pull/124), commit `2b4a15c`.
 - Captura PF/PM y revisión entre sucursales según el [ADR 0058](../explanation/adr-0058-identidad-revision-comercial.md). La sucursal solicitante conserva los datos que capturó. El origen facultado resuelve y la vía institucional cubre excepciones.
 - Migración aditiva `2026_12_15_120000_create_capturas_comerciales`. Catálogo, permisos y páginas mediante los seeders aditivos habituales. [Contrato y despliegue](../reference/expediente-clientes.md#captura-comercial).
-- Estado: implementación local. La validación manual del 02 y el despliegue del 03 siguen pendientes en QA.
+- La revisión medium de `8e16462...0f2f78f` identificó ajustes de privacidad de categoría, contactos compartidos, reintentos, cambio de sucursal y validación. El siguiente commit agrupa sus correcciones para revisión incremental.
+- Estado: implementación en rama y PR en borrador. La validación manual del 02 y el despliegue del 03 siguen pendientes en QA.

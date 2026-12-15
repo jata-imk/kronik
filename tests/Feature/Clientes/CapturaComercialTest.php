@@ -46,6 +46,7 @@ test('la coincidencia externa es opaca y el origen resuelve una sola vez', funct
     $this->patch($ruta, $resolucion)->assertNotFound();
     $this->actingAs($origen)->patch($ruta, $resolucion)->assertRedirect();
     $this->patch($ruta, $resolucion)->assertRedirect();
+    $this->patchJson($ruta, ['accion' => 'distinta'])->assertJsonValidationErrors('resolucion');
     expect($captura->fresh()->persona_id)->toBe($persona->id);
     expect(Activity::where('event', ActivityEvent::CommercialLinkResolved->value)->count())->toBe(1);
     $actividad = Activity::where('event', ActivityEvent::CommercialLinkResolved->value)->sole();
@@ -86,4 +87,18 @@ test('rechaza un contexto obsoleto y revierte una captura sin auditoría', funct
     app(\Spatie\Activitylog\ActivityLogStatus::class)->disable();
     $this->postJson(route('prospectos.store'), $datos)->assertStatus(503);
     $this->assertDatabaseCount('capturas_comerciales', 0)->assertDatabaseCount('personas', 0);
+});
+
+test('valida el mínimo comercial en español y normaliza el prefijo antes de persistir', function () {
+    $actor = actorComercial(['create prospectos']);
+    $this->actingAs($actor)->postJson(route('prospectos.store'), [
+        'nombre' => 'Persona de prueba', 'tipo_persona' => 'fisica', 'operacion' => 'inválida',
+    ])->assertUnprocessable()
+        ->assertJsonPath('errors.telefono.0', 'Ingresa un teléfono o un correo electrónico.')
+        ->assertJsonPath('errors.operacion.0', 'La referencia de la captura es inválida. Abre el formulario de nuevo.');
+    $this->post(route('prospectos.store'), [
+        'nombre' => 'Persona de prueba', 'tipo_persona' => 'fisica', 'operacion' => (string) Str::uuid(),
+        'codigo_pais' => '+1234', 'telefono' => '0123456',
+    ])->assertRedirect();
+    expect(CapturaComercial::sole()->codigo_pais)->toBe('1234');
 });
