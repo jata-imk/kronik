@@ -8,8 +8,8 @@ pagos y reversos. No registra ni devuelve dinero real.
 ## Preparar el caso
 
 Necesitas un crédito en modo QA, sucursal activa correcta, fiscalidad explícita de
-interés ordinario y moratorio, política de mora conservada en su versión y la puerta
-`ORIGINACION_PAGOS_QA_HABILITADOS=true` en la instalación de prueba. El operador
+interés ordinario y moratorio, política de mora conservada en su versión y la instalación
+en `APP_ENV=qa` o `APP_ENV=local` ([ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md)). El operador
 requiere `read clientes`, `read solicitudes`, `read creditos` y `pay creditos`.
 Para el reverso, concede `reverse payments creditos` a la cuenta que lo probará.
 

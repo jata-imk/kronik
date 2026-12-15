@@ -8,7 +8,6 @@ const localDatabase = fileURLToPath(
     new URL("./storage/framework/testing/kronik-e2e.sqlite", import.meta.url),
 );
 
-const cycle = process.env.E2E_HISTORICO_FIXTURES === "true" || process.env.E2E_ORIGINACION_DUAL === "true" || process.env.E2E_BULLET_FIXTURES === "true";
 const e2eEnvironment = {
     APP_ENV: "e2e",
     APP_URL: baseURL,
@@ -18,17 +17,10 @@ const e2eEnvironment = {
     E2E_DATABASE: "true",
     E2E_BULLET_FIXTURES: process.env.E2E_BULLET_FIXTURES === "true" ? "true" : "false",
     E2E_ORIGINACION_DUAL: process.env.E2E_ORIGINACION_DUAL === "true" ? "true" : "false",
-    ORIGINACION_APROBACIONES_HABILITADAS: cycle ? "true" : "false",
-    ORIGINACION_PAQUETES_QA_HABILITADOS: cycle ? "true" : "false",
-    ORIGINACION_FIRMAS_QA_HABILITADAS: cycle ? "true" : "false",
-    ORIGINACION_DESEMBOLSOS_QA_HABILITADOS: cycle ? "true" : "false",
-    ORIGINACION_PAGOS_QA_HABILITADOS: cycle ? "true" : "false",
-    ORIGINACION_ANTICIPOS_QA_HABILITADOS: cycle ? "true" : "false",
     E2E_SIC_FIXTURES: process.env.E2E_SIC_FIXTURES === "true" ? "true" : "false",
-    SIC_QA_HABILITADO: process.env.E2E_SIC_FIXTURES === "true" ? "true" : "false",
+    E2E_SIC_RESUMEN: process.env.E2E_SIC_RESUMEN === "true" ? "true" : "false",
     SIC_CA_BUNDLE: "",
     CIRCULO_CREDITO_HOST: "https://services.circulodecredito.com.mx",
-    CIRCULO_CREDITO_SANDBOX: "true",
     CIRCULO_CREDITO_API_KEY: "E2E-NO-PROVIDER-CREDENTIAL",
     GEOCODING_ENABLED: "false",
     DB_CONNECTION: process.env.E2E_DB_CONNECTION ?? "sqlite",
@@ -39,6 +31,12 @@ const e2eEnvironment = {
     DB_PASSWORD: process.env.E2E_DB_PASSWORD ?? "",
     CACHE_STORE: "array",
     MAIL_MAILER: "array",
+    COMMUNICATIONS_SEND_ENABLED: "false",
+    COMMUNICATIONS_TEST_RECIPIENT: "",
+    COMMUNICATIONS_SMS_TEST_RECIPIENTS: "",
+    LABSMOBILE_USERNAME: "",
+    LABSMOBILE_TOKEN: "",
+    LABSMOBILE_SENDER: "",
     QUEUE_CONNECTION: "sync",
     SESSION_DRIVER: process.env.E2E_BULLET_FIXTURES === "true" ? "database" : "file",
     SESSION_LIFETIME: process.env.E2E_BULLET_FIXTURES === "true" ? "525600" : "120",
@@ -58,7 +56,7 @@ export default defineConfig({
     timeout: 90_000,
     expect: { timeout: 15_000 },
     retries: process.env.CI ? 1 : 0,
-    reporter: [["list"], ["html", { open: "never" }]],
+    reporter: [["list"], ...(process.env.PLAYWRIGHT_JSON_OUTPUT_NAME ? [["json"]] : []), ["html", { open: "never" }]],
     use: {
         baseURL,
         trace: "retain-on-failure",

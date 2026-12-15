@@ -7,8 +7,10 @@ consultas SIC se encuentran en el tema relacionado.
 ## Operación
 
 - [Alta y expediente dentro del flujo QA](../how-to/qa-credito-simple.md).
+- [Migrar y conciliar la identidad de los clientes](../how-to/migrar-identidad-clientes.md).
 - [Validar un RFC](../how-to/validar-rfc.md).
 - [Accesos contextuales del cliente](../how-to/accesos-contextuales-clientes.md).
+- [Solicitudes del cliente: bandeja filtrada por ID exacto](../reference/originacion-solicitudes.md#bandeja-de-solicitudes-del-cliente).
 
 ## Referencia
 
@@ -24,6 +26,10 @@ consultas SIC se encuentran en el tema relacionado.
 - [Fuente SAT sobre RFC](../fuentes/sat-rfc.md).
 
 ## Seguimiento y temas relacionados
+
+- [QA del recorrido: vigencia documental y presentación del expediente](../agent-notes/qa-recorrido-usabilidad.md).
+
+- [Entrega 7 del expediente y evidencia del tema oscuro](../agent-notes/expediente-tema-oscuro.md).
 
 - [ADR 0044: RFC genéricos en Clientes](../explanation/adr-0044-rfc-genericos-clientes.md).
 - [Entrega y evidencia de RFC genéricos](../agent-notes/clientes-rfc-genericos.md).

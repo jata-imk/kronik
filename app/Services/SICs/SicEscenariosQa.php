@@ -69,9 +69,6 @@ final class SicEscenariosQa
     public function habilitado(): void
     {
         CirculoSandboxGateway::habilitado();
-        if (config('sic.escenarios_qa_habilitados') !== true) {
-            throw ValidationException::withMessages(['escenario_qa' => 'Los escenarios SIC QA están desactivados.']);
-        }
     }
 
     public function simular(array $escenario): array

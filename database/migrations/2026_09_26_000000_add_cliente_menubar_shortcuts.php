@@ -7,7 +7,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        (new ClienteAccesosMenubarSeeder)->run();
+        // Pinned to its original shortcuts; later ones ship with their own migrations.
+        (new ClienteAccesosMenubarSeeder)->instalar(['clientes.expediente.show', 'solicitudes.create']);
     }
 
     public function down(): void

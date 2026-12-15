@@ -1,5 +1,6 @@
 <script setup>
-import { Link, useForm } from "@inertiajs/vue3";
+import { Link } from "@inertiajs/vue3";
+import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 import { computed, ref, watch } from "vue";
 import axios from "axios";
 import AppLayout from "@sakai-vue/layout/AppLayout.vue";
@@ -141,8 +142,8 @@ function guardar() {
                     </p>
                 </section>
                 <Message v-if="!habilitado" severity="warn" :closable="false"
-                    >Se requiere habilitar pagos y ORIGINACION_ANTICIPOS_QA_HABILITADOS
-                    exclusivamente en QA.</Message
+                    >Los anticipos y liquidaciones manuales QA solo están disponibles en
+                    entornos de desarrollo o QA.</Message
                 >
                 <Message v-if="situacion.error" severity="error" :closable="false">{{
                     situacion.error

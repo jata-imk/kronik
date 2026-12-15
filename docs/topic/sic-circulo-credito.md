@@ -31,3 +31,4 @@ El alcance productivo se rige por las validaciones pendientes documentadas.
 - [Escenarios por intento y aprobación sintética QA](../reference/sic-escenarios-qa.md).
 - [ADR 0043: escenarios SIC QA](../explanation/adr-0043-escenarios-sic-qa.md).
 - [Seguimiento de la entrega](../agent-notes/sic-escenarios-qa.md).
+- [Resumen y detalle del reporte SIC almacenado (Entrega 8)](../agent-notes/sic-resumen-detalle.md).

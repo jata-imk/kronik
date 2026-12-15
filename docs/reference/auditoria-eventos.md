@@ -2,13 +2,35 @@
 
 ## Estado y contrato
 
+Pruebas SMS desde la interfaz (07/12/2026): el modo de prueba SMS aislado
+añade `communication.sms_test_executed` para registrar pruebas simuladas (sin
+HTTP), envíos reales a teléfonos autorizados en lista blanca y bloqueos por
+límite de intentos/exclusión compartida. Conserva actor, canal SMS, equipo y
+sucursal originales con `inheritActorContext: false` y referencia de
+correlación en `related`, sin registrar teléfonos, texto del mensaje, usuario,
+token ni remitente técnico. La lectura del estado de pruebas no crea actividad
+ni expone teléfonos sin `send test comunicaciones`.
+`LabsMobileSmsTestInterfaceTest` verifica emisión, contexto, aislamiento,
+rollback y ausencia de datos sensibles.
+
+Rediseño de Comunicaciones (04/12/2026): las pestañas, estados explicativos y
+la búsqueda autorizada de clientes son consultas sin escritura, sin HTTP a
+proveedores ni eventos auditables adicionales. Configurar/habilitar canales,
+guardar/activar reglas, consentimientos, pruebas y versiones conservan sus
+eventos y emisores existentes, con actor y contexto original. No se registran
+doblemente acciones por mostrarlas en una pestaña nueva. La búsqueda devuelve
+solo nombre e identificador, sin registrar términos, contactos ni evidencias.
+`CommunicationExperienceTest` cubre consulta sin actividad, privacidad y permisos;
+las suites de gestión, plantillas, transportes y concurrencia conservan sus
+regresiones de emisión y rollback. La Agent Note identifica la evidencia por commit.
+
 Incremento de días de gracia de Empresa (10/11/2026): conserva `empresa.updated`
 y `producto_crediticio.*`; prellenar no es una acción auditable nueva.
 `ProductoDiasGraciaTest` verifica persistencia única, actor/contexto y preservación
 de condiciones e históricos. El parámetro no se copia como valor al log.
 
 Reconciliación técnica del 05/11/2026, continuidad `80b2f92`, base funcional
-`0707ce9`. Esta es la única matriz de eventos. El inventario parte de los 20
+`0707ce9`. Esta es la única matriz de eventos. El inventario parte del catálogo vigente de
 módulos de `ModulesAndPermissionsSeeder` y añade autenticación, perfil, API y
 procesos automáticos. No presupone el catálogo de una instalación desplegada.
 La [Agent Note](../agent-notes/auditoria-actividad.md) acredita pruebas, commit,
@@ -73,23 +95,31 @@ un solo código por acción, sin crear catálogos paralelos.
 
 | Módulo | Acción/disparador | Código | Actor/iniciador | Sujeto | Resultado | Equipo/sucursal | Metadatos permitidos | Consulta | Estado | Emisor | Prueba |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `Notificaciones internas` | Operador marca como leído un aviso propio | `operator_notification.read` | U | Aviso interno | Leído una vez | Contexto original del aviso | result | Q | Implementado localmente, pendiente PR/QA | OperatorNotificationService::markRead | OperatorNotificationsTest |
-| `comunicaciones` | Pago QA o vencimiento elegible prepara candidato | `communication.event_prepared` | S; pago iniciador acreditado por evento del crédito | Evento candidato | Preparado | Equipo estable del crédito o null histórico; sucursal del crédito | related, state | Q/G | Implementado localmente, pendiente PR/QA | CommunicationEventService::paymentRecorded/reconcileCreditReminders | CreditoPagosTest, CommunicationReadinessTest |
-| `comunicaciones` | Reverso o lectura desactualizada cancela candidato | `communication.event_cancelled` | S; pago iniciador acreditado por evento del crédito | Evento candidato | Cancelado | Equipo estable del crédito o null histórico; sucursal del crédito | related, state | Q/G | Implementado localmente, pendiente PR/QA | CommunicationEventService::paymentReversed/reconcileCreditReminders | CreditoPagosTest |
-| `comunicaciones` | Operador registra autorización de contacto | `communication.consent_granted` | U | Consentimiento | Registrado | Equipo seleccionado y sucursal del cliente | state | Q | Implementado localmente, pendiente PR/QA | CommunicationOrchestrator::grantConsent | CommunicationManagementTest |
-| `comunicaciones` | Operador revoca autorización | `communication.consent_revoked` | U | Consentimiento | Revocado | Equipo original y sucursal del cliente | state | Q | Implementado localmente, pendiente PR/QA | CommunicationOrchestrator::revokeConsent | CommunicationManagementTest |
-| `comunicaciones` | Operador configura o deshabilita canal | `communication.channel_configured` | U | Canal | Habilitado/deshabilitado | Equipo seleccionado y sucursal del actor | state, provider | Q | Implementado localmente, pendiente PR/QA | CommunicationController::configureChannel | CommunicationManagementTest |
-| `comunicaciones` | Operador configura regla y plantilla | `communication.rule_configured` | U | Regla | Habilitada/deshabilitada; versión conservada | Equipo seleccionado y sucursal del actor | state | Q | Implementado localmente, pendiente PR/QA | CommunicationController::configureRule | CommunicationManagementTest |
-| `comunicaciones` | Operador solicita prueba de correo, prueba WhatsApp a número permitido o consulta de conexión SMS/WhatsApp | `communication.test_sent` | U | Canal | Aceptado/incierto/fallido; aceptación de API no equivale a entrega | Equipo seleccionado y sucursal del actor | state, result, provider | Q | Implementado localmente, pendiente PR/QA | CommunicationController::sendTest/sendWhatsAppTest/checkConnection | CommunicationManagementTest |
-| `comunicaciones` | Regla, canal y consentimiento preparan salida | `communication.delivery_prepared` | S | Salida | Preparada | Equipo/sucursal del evento | state | Q | Implementado localmente, pendiente PR/QA | CommunicationOrchestrator::prepare | CommunicationDeliveryTest |
-| `comunicaciones` | Salida pasa a cola | `communication.delivery_queued` | S | Salida | En cola | Equipo/sucursal del evento | state | Q | Implementado localmente, pendiente PR/QA | CommunicationOrchestrator::process | CommunicationDeliveryTest |
-| `comunicaciones` | Trabajo retrasado vuelve a cola | `communication.delivery_requeued` | S | Salida | Preparada para nuevo intento de cola, sin reenviar si ya salió | Equipo/sucursal del evento | state | Q | Implementado localmente, pendiente PR/QA | CommunicationOrchestrator::requeueStale | CommunicationDeliveryTest |
-| `comunicaciones` | Worker inicia contacto | `communication.delivery_sending` | S | Salida | Intento iniciado | Equipo/sucursal del evento | state | Q | Implementado localmente, pendiente PR/QA | CommunicationOrchestrator::send | CommunicationDeliveryTest |
-| `comunicaciones` | Proveedor acepta solicitud | `communication.delivery_accepted` | S | Salida | Aceptado, no entregado | Equipo/sucursal del evento | state | Q | Implementado localmente, pendiente PR/QA | CommunicationOrchestrator::send | CommunicationDeliveryTest |
-| `comunicaciones` | Proveedor rechaza solicitud o falla prevalidación Meta sin POST | `communication.delivery_failed` | S | Salida | Fallido | Equipo/sucursal del evento | state | Q | Implementado localmente, pendiente PR/QA | CommunicationOrchestrator::send | CommunicationTransportTest |
-| `comunicaciones` | Timeout o interrupción | `communication.delivery_uncertain` | S | Salida | Incierto, sin reintento ciego | Equipo/sucursal del evento | state | Q | Implementado localmente, pendiente PR/QA | CommunicationOrchestrator::send/markInterruptedUncertain | CommunicationDeliveryTest |
-| `comunicaciones` | Cambió elegibilidad antes de enviar | `communication.delivery_cancelled` | S | Salida | Cancelada | Equipo/sucursal del evento | state | Q | Implementado localmente, pendiente PR/QA | CommunicationOrchestrator::send | CommunicationDeliveryTest |
-| `comunicaciones` | Webhook firmado confirma entrega/lectura/fallo | `communication.delivery_status_updated` | S | Salida | Estado nuevo sin retroceso; equipo y canal correctos | Equipo/sucursal del evento | state, provider | Q | Implementado localmente, pendiente PR/QA | CommunicationWebhookService::promote | CommunicationWebhookTest |
+| `plantillas-notificaciones` | Crear plantilla global | `notification_template.created` | U | Plantilla global; versión en related | Aplicado una vez | Equipo/sucursal originales del actor; recurso global | related, state, result | Q/G | Implementado I3; integración y QA por SHA en Agent Note | NotificationTemplateService::create | NotificationTemplateTest |
+| `plantillas-notificaciones` | Guardar cambios efectivos en borrador | `notification_template.updated` | U | Plantilla global; versión en related | Aplicado una vez | Equipo/sucursal originales del actor; recurso global | related, state, result | Q/G | Implementado I3; integración y QA por SHA en Agent Note | NotificationTemplateService::update | NotificationTemplateTest |
+| `plantillas-notificaciones` | Duplicar una versión exacta en borrador | `notification_template.versioned` | U | Plantilla global; versión en related | Aplicado una vez | Equipo/sucursal originales del actor; recurso global | related, state, result | Q/G | Implementado I3; integración y QA por SHA en Agent Note | NotificationTemplateService::duplicate | NotificationTemplateTest |
+| `plantillas-notificaciones` | Activar borrador y sustituir activa anterior | `notification_template.activated` | U | Plantilla global; versión en related | Aplicado una vez | Equipo/sucursal originales del actor; recurso global | related, state, result | Q/G | Implementado I3; integración y QA por SHA en Agent Note | NotificationTemplateService::activate | NotificationTemplateTest |
+| `plantillas-notificaciones` | Retirar versión activa explícita o sustituida | `notification_template.retired` | U | Plantilla global; versión en related | Aplicado una vez | Equipo/sucursal originales del actor; recurso global | related, state, result | Q/G | Implementado I3; integración y QA por SHA en Agent Note | NotificationTemplateService::retireLocked | NotificationTemplateTest |
+| `Notificaciones internas` | Operador marca como leído un aviso propio | `operator_notification.read` | U | Aviso interno | Leído una vez | Contexto original del aviso | result | Q | Implementado; integración y QA por SHA en Agent Note | OperatorNotificationService::markRead | OperatorNotificationsTest |
+| `comunicaciones` | Pago QA o vencimiento elegible prepara candidato | `communication.event_prepared` | S; pago iniciador acreditado por evento del crédito | Evento candidato | Preparado | Equipo estable del crédito o null histórico; sucursal del crédito | related, state | Q/G | Implementado; integración y QA por SHA en Agent Note | CommunicationEventService::paymentRecorded/reconcileCreditReminders | CreditoPagosTest, CommunicationReadinessTest |
+| `comunicaciones` | Reverso o lectura desactualizada cancela candidato | `communication.event_cancelled` | S; pago iniciador acreditado por evento del crédito | Evento candidato | Cancelado | Equipo estable del crédito o null histórico; sucursal del crédito | related, state | Q/G | Implementado; integración y QA por SHA en Agent Note | CommunicationEventService::paymentReversed/reconcileCreditReminders | CreditoPagosTest |
+| `comunicaciones` | Operador registra autorización de contacto | `communication.consent_granted` | U | Consentimiento | Registrado | Equipo seleccionado y sucursal del cliente | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::grantConsent | CommunicationManagementTest |
+| `comunicaciones` | Operador revoca autorización | `communication.consent_revoked` | U | Consentimiento | Revocado | Equipo original y sucursal del cliente | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::revokeConsent | CommunicationManagementTest |
+| `comunicaciones` | Operador configura un canal o cambia su estado | `communication.channel_configured` | U | Canal | Habilitado/deshabilitado; omite registro no-op sin cambios efectivos | Equipo seleccionado y sucursal del actor (`inheritActorContext: false`) | state, provider, changed_fields (solo nombres de campo, sin valores de correo, nombre ni secretos) | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationChannelService::configure/setEnabled | CommunicationManagementTest, LabsMobileConfigurationTest, CommunicationEmailIdentityTest |
+| `comunicaciones` | Operador configura regla y plantilla o cambia el estado de la regla | `communication.rule_configured` | U | Regla | Habilitada/deshabilitada; versión conservada para un cambio de estado | Equipo seleccionado y sucursal del actor | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationRuleService::save/setEnabled | CommunicationManagementTest |
+| `comunicaciones` | Operador solicita prueba de correo, prueba WhatsApp a número permitido o consulta de conexión SMS/WhatsApp | `communication.test_sent` | U | Canal | Aceptado/incierto/fallido; consulta o aceptación de API no equivale a entrega | Equipo seleccionado y sucursal del actor | state, result, provider | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationController::sendTest/sendWhatsAppTest/checkConnection | CommunicationManagementTest, LabsMobileConfigurationTest, CommunicationEmailIdentityTest |
+| `comunicaciones` | Operador ejecuta prueba SMS simulada o real a teléfono autorizado, o alcanza límite de intentos | `communication.sms_test_executed` | U | Canal SMS | Simulado, aceptado por proveedor, fallido, incierto o limitado por frecuencia; aceptación no equivale a entrega física | Equipo seleccionado y sucursal del actor (`inheritActorContext: false`) | state, provider, result, related | Q | Implementado Paso 2; integración y QA por SHA en Agent Note | SmsTestService::execute | LabsMobileSmsTestInterfaceTest |
+| `comunicaciones` | Regla, canal y consentimiento preparan salida | `communication.delivery_prepared` | S | Salida | Preparada | Equipo/sucursal del evento | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::prepare | CommunicationDeliveryTest, LabsMobileSmsTest |
+| `comunicaciones` | Salida pasa a cola | `communication.delivery_queued` | S | Salida | En cola | Equipo/sucursal del evento | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::process | CommunicationDeliveryTest, LabsMobileSmsTest |
+| `comunicaciones` | Trabajo retrasado vuelve a cola | `communication.delivery_requeued` | S | Salida | Preparada para nuevo intento de cola, sin reenviar si ya salió | Equipo/sucursal del evento | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::requeueStale/send | CommunicationDeliveryTest, LabsMobileSmsTest |
+| `comunicaciones` | Worker inicia contacto | `communication.delivery_sending` | S | Salida | Intento iniciado | Equipo/sucursal del evento | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::send | CommunicationDeliveryTest, LabsMobileSmsTest |
+| `comunicaciones` | Proveedor acepta solicitud | `communication.delivery_accepted` | S | Salida | Aceptado, no entregado | Equipo/sucursal del evento | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::send | CommunicationDeliveryTest, LabsMobileSmsTest |
+| `comunicaciones` | Proveedor rechaza solicitud o falla prevalidación Meta sin POST | `communication.delivery_failed` | S | Salida | Fallido | Equipo/sucursal del evento | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::send | CommunicationTransportTest, LabsMobileSmsTest |
+| `comunicaciones` | Timeout o interrupción | `communication.delivery_uncertain` | S | Salida | Incierto, sin reintento ciego | Equipo/sucursal del evento | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::send/markInterruptedUncertain | CommunicationDeliveryTest, LabsMobileSmsTest |
+| `comunicaciones` | Revalidación previa detecta un requisito de envío incumplido, incluido un remitente Meta distinto al de las credenciales | `communication.delivery_cancelled` | S | Salida | Cancelada | Equipo/sucursal del evento | state | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationOrchestrator::sendDelivery | CommunicationDeliveryTest, LabsMobileSmsTest |
+| `comunicaciones` | Webhook Meta firmado confirma entrega/lectura/fallo | `communication.delivery_status_updated` | S | Salida | Estado nuevo sin retroceso; equipo y canal correctos | Equipo/sucursal del evento | state, provider | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationWebhookService::promote | CommunicationWebhookTest |
+| `comunicaciones` | Núcleo interno concilia avance de acuse SMS sintético; sin recepción pública | `communication.delivery_status_updated` | S; sin atribuir al operador actual | Salida | Avance de estado o nivel, sin lectura SMS | Equipo/sucursal originales del evento | state, provider, result (nivel) | Q | Implementado I2 interno; autenticación externa pendiente | LabsMobileAcknowledgementService::reconcileLocked | LabsMobileAcknowledgementTest (Feature) |
+| `comunicaciones` | CLI retira configuración, jobs o callbacks SMS de prueba | `communication.sms_test_data_cleaned` | S; invocación CLI explícita, sin atribuir usuario de negocio | Canal, salida de job o contexto de callbacks | Retirado; idempotente | Equipo original; sucursal de salida/job o null para configuración/callbacks | state, result | Q | Implementado I1; integración y QA por SHA en Agent Note | SmsTestDataCleanup::run | SmsTestDataCleanupTest |
 | `creditos` | Reconstrucción administrativa de lecturas | `credito.projections_rebuilt` | S; iniciador CLI desconocido explícito | — | completada/incompleta | Equipo/sucursal null explícitos; no heredar sesión | result | G | Implementado, pendiente integración/QA | ProyectarCreditos | TableroFinancieroTest |
 | `teams` | Equipo creado | `team.created` | U | Equipo | Cambio aplicado | T | changed_fields, related, result | Q | Implementado; validar entrega en Agent Note | TeamManagementService::create | AuditCoverageTest |
 | `teams` | Equipo actualizado | `team.updated` | U | Equipo | Cambio aplicado | T | changed_fields, related, result | Q | Implementado; validar entrega en Agent Note | TeamManagementService::update | AuditCoverageTest |
@@ -150,7 +180,8 @@ un solo código por acción, sin crear catálogos paralelos.
 | `solicitudes` | Solicitud rechazada | `solicitud.rejected` | U | Solicitud | Cambio aplicado | R | state / related (política, firma) | Q | Implementado; validar entrega en Agent Note | SolicitudService::resolver | AuditDomainCoverageTest; SolicitudesTest |
 | `solicitudes` | Solicitud cancelada | `solicitud.cancelled` | U | Solicitud | Cambio aplicado | R | state / related (política, firma) | Q | Implementado; validar entrega en Agent Note | SolicitudService::resolver | AuditDomainCoverageTest; SolicitudesTest |
 | `evaluacion-solicitudes / cumplimiento` | Revisión especializada registrada | `solicitud.assessment_recorded` | U | Solicitud | Cambio aplicado | R | state / related (política, firma) | Q | Implementado; validar entrega en Agent Note | SolicitudService::dictaminar | AuditDomainCoverageTest; SolicitudesTest |
-| `productos-crediticios` | Política de originación versionada | `originacion.politica_created` | U | Producto | Cambio aplicado | C | related | Q | Implementado; validar entrega en Agent Note | OriginacionPoliticaService::crear | AuditDomainCoverageTest; SolicitudesTest |
+| `productos-crediticios` | Política de originación versionada (perfil, alta sin antecedente o nueva en la misma versión) | `originacion.politica_created` | U | Producto | Cambio aplicado | C | related (política creada) | Q | Implementado; validar entrega en Agent Note | OriginacionPoliticaService::crear | AuditDomainCoverageTest; SolicitudesTest; OriginacionPoliticaProductoTest |
+| `productos-crediticios` | Política de originación heredada de una versión anterior (Entrega 4) | `originacion.politica_inherited` | U | Producto | Cambio aplicado; se emite en lugar de `politica_created` | C | related (política creada; el origen queda en `origen_politica_id` del registro de dominio) | Q | Implementado; integración y QA en Agent Note 04 | OriginacionPoliticaService::crear | OriginacionPoliticaProductoTest |
 | `solicitudes` | Solicitud aprobada | `solicitud.approved` | U | Solicitud | Cambio aplicado | R | state / related (política, firma) | Q | Implementado; validar entrega en Agent Note | SolicitudService::aprobar | AuditDomainCoverageTest; SolicitudesTest |
 | `solicitudes` | Copia firmada recibida | `solicitud.signature_received` | U | Solicitud | Cambio aplicado | R | state / related (política, firma) | Q | Implementado; validar entrega en Agent Note | SolicitudFirmaService::recibir | AuditDomainCoverageTest; SolicitudesTest |
 | `solicitudes` | Firma revisada | `solicitud.signature_reviewed` | U | Solicitud | Cambio aplicado | R | state / related (política, firma) | Q | Implementado; validar entrega en Agent Note | SolicitudFirmaService::revisar | AuditDomainCoverageTest; SolicitudesTest |
@@ -160,9 +191,9 @@ un solo código por acción, sin crear catálogos paralelos.
 | `creditos` | Pago QA revertido | `credito.payment_reversed` | U | Crédito | Cambio aplicado | R | related | Q | Implementado; validar entrega en Agent Note | PagoService::reversar | AuditDomainCoverageTest; CreditoPagosTest; CreditoAnticiposTest; BulletPagosTest (evidencia sintética) |
 | `Autenticación` | Autenticación de dos factores completada | `login.2fa_completed` | U | Usuario | Autenticación completada | C | result | Q | Implementado; validar entrega en Agent Note | TwoFactorSessionController::store | AuditCoverageTest |
 | `Perfil` | Perfil de usuario actualizado | `user.profile.updated` | U | Usuario | Cambio aplicado | C | changed_fields | Q | Implementado; validar entrega en Agent Note | UpdateUserProfileInformation::update | AuditCoverageTest |
-| `menubar-items` | Elemento de menú creado | `menubar_item.created` | U | Elemento de menú | Cambio aplicado | C | changed_fields, result | Q | Implementado; validar entrega en Agent Note | MenubarItemService::guardar | Admin/ConsultaEmpresaMenuTest |
-| `menubar-items` | Elemento de menú actualizado | `menubar_item.updated` | U | Elemento de menú | Cambio aplicado | C | changed_fields, result | Q | Implementado; validar entrega en Agent Note | MenubarItemService::guardar | Admin/ConsultaEmpresaMenuTest |
-| `menubar-items` | Elemento de menú eliminado | `menubar_item.deleted` | U | Elemento de menú | Cambio aplicado | C | changed_fields, result | Q | Implementado; validar entrega en Agent Note | MenubarItemService::eliminar | Admin/ConsultaEmpresaMenuTest |
+| `menubar-items` | Elemento de menú creado | `menubar_item.created` | U | Elemento de menú | Cambio aplicado | C | changed_fields, result | Q | Implementado; validar entrega en Agent Note | MenubarItemService::guardar | Admin/ConsultaEmpresaMenuTest; Admin/MenubarConfiguracionTest |
+| `menubar-items` | Elemento de menú actualizado | `menubar_item.updated` | U | Elemento de menú | Cambio aplicado | C | changed_fields, result | Q | Implementado; validar entrega en Agent Note | MenubarItemService::guardar; MenubarItemService::quitarDePantalla (Quitar de esta pantalla) | Admin/ConsultaEmpresaMenuTest; Admin/MenubarConfiguracionTest; Admin/MenubarQuitarPantallaTest |
+| `menubar-items` | Elemento de menú eliminado | `menubar_item.deleted` | U | Elemento de menú | Cambio aplicado | C | changed_fields, result | Q | Implementado; validar entrega en Agent Note | MenubarItemService::eliminar | Admin/ConsultaEmpresaMenuTest; Admin/MenubarConfiguracionTest |
 | `configuracion-empresa` | Empresa actualizada | `empresa.updated` | U | Configuración | Cambio aplicado | C | changed_fields | Q | Implementado; validar entrega en Agent Note | EmpresaConfiguracionController::update | Admin/EmpresaConfiguracionTest; ProductoDiasGraciaTest |
 | `configuracion-empresa` | Operación bloqueada por el estado de la empresa | `empresa.operacion_bloqueada` | U / S/I | Recurso de la operación | blocked | C / J | state, product, result, related | Q | Implementado; validar entrega en Agent Note | OperacionEmpresaBloqueada::registrar | EmpresaOperacionTest; SicQaTest |
 | `sucursales` | Sucursal creada | `sucursal.created` | U | Sucursal | Cambio aplicado | Equipo iniciador / sucursal afectada | changed_fields | Q | Implementado; validar entrega en Agent Note | SucursalController::store | Admin/SucursalTest; Admin/ActivityLogTest |
@@ -174,6 +205,9 @@ un solo código por acción, sin crear catálogos paralelos.
 | `clientes` | Cliente actualizado | `cliente.updated` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteService::update | AuditDomainCoverageTest; Clientes/RfcGenericoTest |
 | `clientes` | Cliente eliminado | `cliente.deleted` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteService::destroy | AuditDomainCoverageTest |
 | `clientes` | Cliente trasladado de sucursal | `cliente.sucursal.transferred` | U | Cliente | Cambio aplicado | Equipo iniciador / sucursal origen | changed_fields, related, state | Q | Implementado; validar entrega en Agent Note | ClienteService::transferir | ConsultaSucursalTest |
+| `clientes` | Lote de enlace o sincronización de identidades | `cliente.identidad.lote` | S; ejecución Artisan | Ejecución en related | Aplicado, sin cambios, con incidencias o fallido | Global, sin equipo ni sucursal | related, state (rango de IDs), result | G | Implementado; evidencia en Agent Note | RellenarIdentidadClientes | Clientes/IdentidadClienteTest |
+| `clientes` | Captura o comparación de referencia privada | `cliente.identidad.conciliada` | S; ejecución Artisan | Ejecución en related | Capturada, coincide, con diferencias, referencia incompatible o fallida | Global, sin equipo ni sucursal | related, state (modalidad y UUID de referencia), result | G | Implementado; evidencia en Agent Note | ConciliarIdentidadClientes | Clientes/IdentidadClienteTest |
+| `clientes` | Edición que sincroniza una identidad con el expediente intacto | `cliente.identidad.reparada` | U | Cliente, persona en related | Cambio aplicado | R | related, result | Q | Implementado; evidencia en Agent Note | ClienteService::update | Clientes/IdentidadClienteTest |
 | `clientes` | Perfil KYC actualizado | `cliente.kyc.updated` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteExpedienteService::updateProfile | AuditDomainCoverageTest |
 | `clientes` | Referencia de cliente creada | `cliente.referencia.created` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteExpedienteService::storeReferencia | AuditDomainCoverageTest |
 | `clientes` | Referencia de cliente actualizada | `cliente.referencia.updated` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteExpedienteService::updateReferencia | AuditDomainCoverageTest |
@@ -183,8 +217,8 @@ un solo código por acción, sin crear catálogos paralelos.
 | `clientes` | Garantía creada | `cliente.garantia.created` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteExpedienteService::storeGarantia | AuditDomainCoverageTest |
 | `clientes` | Garantía actualizada | `cliente.garantia.updated` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteExpedienteService::updateGarantia | AuditDomainCoverageTest |
 | `clientes` | Garantía eliminada | `cliente.garantia.deleted` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteExpedienteService::deleteGarantia | AuditDomainCoverageTest |
-| `documentos` | Documento de cliente recibido | `cliente.documento.received` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteDocumentoService::upload | AuditDomainCoverageTest |
-| `documentos` | Estado documental actualizado | `cliente.documento.status_updated` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteDocumentoService::changeLockedStatus | AuditDomainCoverageTest |
+| `documentos` | Documento de cliente recibido desde el expediente o el checklist | `cliente.documento.received` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteDocumentoService::upload | AuditDomainCoverageTest; SolicitudChecklistDocumentalTest |
+| `documentos` | Estado documental actualizado desde el expediente o el checklist | `cliente.documento.status_updated` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteDocumentoService::changeLockedStatus | AuditDomainCoverageTest; SolicitudChecklistDocumentalTest |
 | `documentos` | Documento de cliente descargado | `cliente.documento.downloaded` | U | Cliente | Acceso autorizado | R | related | Q | Implementado; validar entrega en Agent Note | ClienteDocumentoController::download | AuditDomainCoverageTest |
 | `clientes` | Consentimiento SIC registrado | `cliente.consentimiento_sic.created` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteConsentimientoSicService::store | AuditDomainCoverageTest; Clientes/ClienteConsentimientoSicTest |
 | `clientes` | Consentimiento SIC revocado | `cliente.consentimiento_sic.revoked` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteConsentimientoSicService::revoke | AuditDomainCoverageTest; Clientes/ClienteConsentimientoSicTest |
@@ -193,6 +227,8 @@ un solo código por acción, sin crear catálogos paralelos.
 | `historial-crediticio` | Resultado SIC visualizado | `cliente.sic.evidence_viewed` | U | Cliente (conciliación) / intento SIC | Cambio aplicado | J | state, result, related; proveedor/producto si aplica | Q | Implementado; validar entrega en Agent Note | HistorialCrediticioController::detalle | SicQaTest; ConsultaSucursalTest (lectura) |
 | `circulo-credito` | Consulta SIC Fintech Score | `cliente.sic.fintech_score.queried` | S/I | Cliente (conciliación) / intento SIC | Cambio aplicado | J | state, result, related; proveedor/producto si aplica | Q | Implementado; validar entrega en Agent Note | SicOperacionService::ejecutar | SicQaTest; ConsultaSucursalTest (lectura) |
 | `circulo-credito` | Consulta de reporte de crédito con FICO Score | `cliente.sic.credit_report_fico.queried` | S/I | Cliente (conciliación) / intento SIC | Cambio aplicado | J | state, result, related; proveedor/producto si aplica | Q | Implementado; validar entrega en Agent Note | SicOperacionService::ejecutar | SicQaTest; ConsultaSucursalTest (lectura) |
+| `productos-crediticios` | Guardar un borrador de calendario nuevo o con cambios | `calendario_crediticio.draft_saved` | U con gestión de calendario | Versión del calendario | Cambio aplicado | C | changed_fields, result | Q | Implementado | CalendarioCrediticioService::guardar | CalendarioCrediticioTest |
+| `productos-crediticios` | Publicar una versión institucional | `calendario_crediticio.published` | Super Admin global | Versión del calendario | Publicación aplicada; reintento idéntico sin duplicar | C | changed_fields, result | Q | Implementado | CalendarioCrediticioService::publicar | CalendarioCrediticioTest |
 | `productos-crediticios` | Producto crediticio creado | `producto_crediticio.created` | U / S/I | Producto; versión en ejecución automática | Cambio aplicado | C / J | changed_fields, state, result, related | Q | Implementado; validar entrega en Agent Note | ProductoVersionService::crear | ProductosCrediticiosTest; VersionMotorCreditoTest |
 | `productos-crediticios` | Producto crediticio actualizado | `producto_crediticio.updated` | U / S/I | Producto; versión en ejecución automática | Cambio aplicado | C / J | changed_fields, state, result, related | Q | Implementado; validar entrega en Agent Note | ProductoVersionService::actualizar | ProductosCrediticiosTest; VersionMotorCreditoTest |
 | `productos-crediticios` | Producto crediticio versionado | `producto_crediticio.versioned` | U / S/I | Producto; versión en ejecución automática | Cambio aplicado | C / J | changed_fields, state, result, related | Q | Implementado; validar entrega en Agent Note | ProductoVersionService::nuevaVersion | ProductosCrediticiosTest; VersionMotorCreditoTest; ProductoDiasGraciaTest |
@@ -209,11 +245,55 @@ un solo código por acción, sin crear catálogos paralelos.
 | `documentos` | Generación de documento fallida | `documento.generacion.failed` | S/I | Cliente; UUID del documento en related | Fallido | J | related, state | Q | Implementado; validar entrega en Agent Note | GenerarDocumentoPdf::failed | Documentos/DocumentoPlantillaTest; SolicitudesTest (paquete) |
 | `documentos` | Documento visualizado | `documento.viewed` | U | Cliente; UUID del documento en related | Acceso autorizado | J | related | Q | Implementado; validar entrega en Agent Note | DocumentoGeneradoController::view; SolicitudFirmaController::file | Documentos/DocumentoPlantillaTest; SolicitudesTest (paquete) |
 | `documentos` | Documento descargado | `documento.downloaded` | U | Cliente; UUID del documento en related | Acceso autorizado | J | related | Q | Implementado; validar entrega en Agent Note | DocumentoGeneradoController::download; SolicitudFirmaController::file | Documentos/DocumentoPlantillaTest; SolicitudesTest (paquete) |
-| `documentos` | Documento de cliente visualizado | `cliente.documento.viewed` | U | Cliente | Acceso autorizado | R | related | Q | Implementado; validar entrega en Agent Note | ClienteDocumentoController::view | AuditDomainCoverageTest |
+| `documentos` | Documento de cliente visualizado desde el expediente o el checklist | `cliente.documento.viewed` | U | Cliente | Acceso autorizado | R | related | Q | Implementado; validar entrega en Agent Note | ClienteDocumentoController::view | AuditDomainCoverageTest; SolicitudChecklistDocumentalTest |
 | `clientes` | Evidencia SIC visualizada | `cliente.consentimiento_sic.evidence_viewed` | U | Cliente | Acceso autorizado | R | related | Q | Implementado; validar entrega en Agent Note | ClienteConsentimientoSicController::view | AuditDomainCoverageTest; Clientes/ClienteConsentimientoSicTest |
 
 
 ## Acciones sin evento adicional
+
+Claridad del recorrido tras QA (30/11/2026): explicar la devolución antes de editar,
+simplificar Evaluación, consultar el resumen autorizado de reglas del producto y
+ajustar superficies del expediente no agregan operaciones de negocio ni eventos.
+El ajuste posterior del 01/12 cambia el `title` nativo de Editar solicitud por
+Tooltip de PrimeVue; conserva botón deshabilitado, permisos y explicación visible,
+sin añadir acciones auditables.
+Se conservan los emisores de documentos, dictámenes y políticas de esta matriz.
+`OriginacionPoliticaProductoTest` comprueba consulta por lector sin actividad nueva;
+`SolicitudChecklistDocumentalTest` cubre recepción, validación y actor originales.
+El diagnóstico de fecha documental fue una lectura de estado, sin corrección de
+datos ni cambios de regla. [Evidencia y alcance](../agent-notes/qa-recorrido-usabilidad.md).
+
+El cierre de revisión de la PR #113 refresca permisos y evidencia al paginar,
+conserva la página en redirecciones y serializa la vigencia como fecha civil.
+Son consultas sin nuevas acciones auditables: `SolicitudChecklistDocumentalTest`
+comprueba ausencia de actividad y de escrituras documentales en las recargas,
+incluidas sustitución, devolución y retirada del permiso. Las operaciones que
+originan esos cambios conservan sus emisores existentes.
+
+La corrección del vencimiento al sustituir documentos (01/12/2026) normaliza la
+fecha de entrada, sin agregar una acción de negocio ni otro evento. La recepción
+conserva `cliente.documento.received` dentro de la misma transacción que la nueva
+versión y el retiro de la anterior. `SolicitudChecklistDocumentalTest` comprueba
+actor, cliente, un único evento y ausencia de fecha/nombre de archivo en sus
+metadatos desde ambas rutas; `Clientes/ClienteDocumentoTest` verifica que una
+fecha inválida no escribe datos, archivos ni actividad.
+
+Punto 4 autorizado el mismo día: el checklist abre el expediente completo con el
+documento destacado; vigencias, alineación y orientación de revisión son de
+presentación. Abrir el expediente no abre el archivo ni genera actividad de
+archivo. Ver/descargar, recibir y revisar conservan sus eventos y emisores
+existentes, sin duplicarlos. `SolicitudChecklistDocumentalTest` comprueba que la
+navegación no emite lecturas de archivo y mantiene la evidencia de recepción y
+revisión con su actor; concurrencia y revisiones archivadas siguen protegidas.
+
+Entrega 7 del expediente de clientes: los cambios de tema, foco, distribución y
+etiquetas de estado son de presentación. Estas interacciones no generan actividad.
+El guardado de perfil, la recepción y revisión de documentos, el acceso al visor
+y el registro, acceso a evidencia y revocación de consentimientos corresponden
+a los emisores existentes de la matriz. La regresión se cubre con
+`AuditDomainCoverageTest`, `SolicitudChecklistDocumentalTest` y
+`ClienteConsentimientoSicTest`.
+
 
 RFC genéricos en Clientes (10/11/2026): se conservan `cliente.created` y
 `cliente.updated`; el aviso derivado no es una acción auditable. La regresión
@@ -241,8 +321,12 @@ demuestra por sí sola ejecución ni despliegue.
 | Superficie | Decisión y justificación | Evidencia |
 | --- | --- | --- |
 | `dashboard`, `admin` y bandejas | Consulta, navegación, filtros, búsqueda y paginación no mutan negocio ni generan actividad adicional. | ConsultaSucursalTest, Admin/ActivityLogTest, SelectedTeamManagementTest |
+| Sidebar | Expandir/contraer solo modifica presentación en memoria del navegador. No cambia recursos, permisos ni evidencia reservada; no requiere ActivityEvent ni emisión mediante ActivityLogService. La navegación conserva los eventos propios de sus destinos. | AppMenuItem.test.js; E2E/sidebar.spec.js; [Agent Note](../agent-notes/sidebar-desplegables.md) |
 | `activity-log` listado | Se conserva lectura sin evento; el CSV sí registra generación. | AuditCoverageTest, Admin/ActivityLogTest, E2E auditoria-actividad |
 | Productos, plantillas, políticas, catálogos y simulación | Consulta histórica y cálculo puro no añaden eventos. Previews sintéticos no crean evidencia de negocio. | ConsultaProductosTest, ConsultaPlantillasTest, ConsultaPoliticasTest, CapacidadesCreditoTest |
+| Perfiles e instrucciones de política (Entrega 4) | Elegir «Individual · revisión manual» o «Dual · SIC integrado» solo prepara el formulario en el navegador y no persiste nada; el campo opcional «Instrucciones de evaluación» forma parte de las condiciones de la política creada. Ninguno es una acción nueva: el alta ya emite `politica_created` o `politica_inherited` y el texto no se copia a la actividad. | OriginacionPoliticaProductoTest, PoliticaOriginacion.test.js |
+| Recorrido de la solicitud (Entrega 5) | El encabezado se deriva en lectura de estados y evidencias existentes; preseleccionar la revisión SIC, abrir una pestaña del expediente o enfocar una sección no persiste nada. Cada destino conserva sus eventos (`solicitud.*`, documentos, `sic.requested`, `credito.disbursed`). | SolicitudRecorridoTest (consultar no crea actividad), SolicitudRecorrido.test.js, E2E recorrido-solicitud |
+| Resumen y detalle del reporte SIC almacenado (Entrega 8) | La lectura de `consultas-sic.show` conserva su evento existente `cliente.sic.evidence_viewed` (`SicEvidenceViewed`) con procedencia y sin payloads. Alternar entre modelos de score, abrir tarjetas de cuentas/domicilios/consultas, filtrar por moneda, paginar y volver al resumen operan en memoria sobre el resultado ya almacenado y no persisten ni emiten nuevas consultas al proveedor; el enlace contextual hacia y desde la solicitud es lectura pura. | SicResumenDetalleTest, SicEscalaScoreTest, HistorialCrediticio/Show.test.js, E2E sic-resumen-detalle |
 | Biblioteca de imágenes | Consultar recursos de configuración no equivale a acceder a evidencia privada de clientes; el alta tiene su evento. | Documentos/DocumentoEditorTest |
 | Autorregistro y eliminación física de cuenta | Deshabilitados en Fortify/Jetstream; no se habilitan para instrumentar auditoría. | AuditCoverageTest, RegistrationTest, DeleteAccountTest |
 | Métodos de permisos sin ruta | createPermission/assignPermission del controlador no están expuestos; no crear rutas nuevas. Las rutas CRUD y comandos operativos sí se auditan. | routes/web.php, AuditCoverageTest, RoleManagementTest |
@@ -295,6 +379,23 @@ con dinero real. Véase [ADR 0037](../explanation/adr-0037-cobertura-tecnica-aud
 
 ## Mantener la cobertura
 
+### Inventario técnico SMS — I0, 25/11/2026
+
+`InventariarSms` y `SmsMigrationInventory::collect` solo leen agregados de
+conexiones, salidas, callbacks y almacenamiento de colas. No consultan contenido
+documental ni descifran credenciales, ejecutan envíos o cambian estado de negocio.
+No requieren un evento nuevo ni agregan filas por observación; los emisores de
+comunicaciones anteriores permanecen vigentes. Acceso técnico CLI, sin sujeto,
+actor funcional ni permisos web nuevos. `SmsMigrationInventoryTest` comprueba
+ausencia de nuevas actividades y escrituras, privacidad, repetición y cero HTTP.
+
+La compatibilidad del reinicio QA clasifica las siete tablas de comunicaciones
+sin añadir otra acción de mantenimiento: conserva el registro existente en
+`development_data_resets` y sus conteos. El reinicio exige sus barreras previas y
+no contacta proveedores; `ResetDevelopmentDataMinimalTest` comprueba limpieza del
+ciclo y comunicaciones con claves foráneas habilitadas. No se audita el contenido
+de conexiones, mensajes o consentimientos eliminados.
+
 Toda nueva acción debe añadir/ajustar emisor y prueba en la misma entrega y actualizar
 esta matriz. Cubrir permisos, actor/sujeto, contexto original, resultado, privacidad,
 rechazos y rollback; añadir reintento/concurrencia cuando corresponda. Los cálculos
@@ -314,3 +415,91 @@ La modalidad por escenario conserva los emisores y eventos SIC de la matriz. `pr
 ## Captura histórica QA — ADR 0045
 
 El inicio se conserva en el evento existente credito.disbursed con state captura_historica_pendiente; no duplicar el desembolso con otro evento de inicio. La activación histórica conserva el evento existente de activación y producto como sujeto y versión en related. Fechas efectivas y referencias se consultan en evidencia protegida, sin ampliar la lista de metadatos permitidos. Consultas/cotizaciones no requieren eventos nuevos. Reintento y fallo de auditoría se prueban con persistencia real.
+
+### SMS I1: alcance de auditoría
+
+Configuración LabsMobile, comprobación técnica y transiciones reutilizan los eventos
+de comunicaciones existentes; no se duplica un evento por cambiar de proveedor.
+Proveedor/correlación quedan en la salida de dominio. `communication.test_sent`
+con `state=connection_check` describe consulta técnica, sin afirmar un SMS enviado.
+La limpieza utiliza el evento específico anterior, cancelaciones y desactivación
+de reglas, dentro de la misma transacción. Su diagnóstico no emite actividad.
+El inventario I0 sigue siendo consulta y no requiere eventos nuevos. La UI de
+presencia tampoco añade una acción auditable. No se persisten secretos, teléfono,
+texto, payloads de job ni respuestas crudas. El seguimiento autenticado SMS queda
+para I2; solo Meta emite actualización por webhook en I1.
+
+La configuración del canal de correo (nombre visible opcional `from_name`,
+correo de respuestas opcional `reply_to` y aprobación) reutiliza
+`communication.channel_configured` sin añadir códigos nuevos al enum; registra
+solo `state`, `provider` y nombres de columnas modificadas (`changed_fields`),
+omite registros duplicados cuando no hay cambios efectivos y nunca persiste
+valores de `from_name`, `reply_to`, `MAIL_FROM_ADDRESS` ni secretos.
+
+### Seguimiento interno SMS I2
+
+Reutiliza `CommunicationDeliveryStatusUpdated`; no necesita código adicional.
+Acuse, aplicación, salida y actividad comparten transacción. El actor es sistema,
+con contexto original e `inheritActorContext: false`. Solo avances efectivos
+emiten actividad; duplicados y desorden sin avance conservan evidencia sin
+actividad adicional. No hay evento de recepción externa porque no existe entrada
+pública autenticada. El [contrato](seguimiento-sms.md) y las pruebas cubren datos
+permitidos, cambios de preferencias, ausencia de teléfono/texto/secretos y rollback.
+
+## Notificaciones globales I3
+
+El módulo `plantillas-notificaciones` incorpora cinco eventos de gestión en la
+matriz anterior; leer catálogo/versiones y previsualizar texto/HTML no son lecturas
+expresamente auditables y no crean actividad adicional. La gestión usa actor y
+contexto capturados, sujeto plantilla global y versión por `related`.
+Las cancelaciones derivadas reutilizan `communication.delivery_cancelled` con
+contexto original de cada salida y el operador iniciador cuando corresponde.
+Los snapshots cifrados permanecen en dominio, nunca en metadatos.
+Estado, versión, cancelaciones y actividad se confirman o revierten juntos.
+Pruebas: NotificationTemplateTest y DocumentoEditorTest; no acredita integración
+ni cumplimiento legal. No se modifica la auditoría de correo, Meta o PDF.
+
+## Cierre conjunto I4
+
+La revisión acumulada incluye #91 y #93–#96 contra `ecb9d4a`, con el antecedente
+original `bfa0b87..ecb9d4a`. I4 mantiene los emisores de la matriz: serializar
+crédito/cliente antes del intento, corregir los límites horarios, coordinar
+lecturas de campana y resolver el estado efectivo de consentimiento no incorpora
+acciones de negocio nuevas. Consultar vigencia no revoca ni concede autorización
+y no necesita actividad adicional. Rollback/reinstalación de esquema y CI tampoco
+generan eventos de negocio nuevos.
+
+El harness `tests/Concurrency/comunicaciones.php` comprueba una sola transición
+`communication.delivery_sending` para el cupo diario compartido de dos créditos
+y canales, además de cancelar sin intento después de un reverso confirmado.
+También cruza preparación/envío, preservando una salida por evento/canal sin
+deadlock ni emisiones adicionales por disputar un bloqueo.
+`CommunicationManagementTest` comprueba que calcular `effective_status` no emite
+actividad ni devuelve contacto/hash/evidencia. La campana conserva la única
+emisión backend de `operator_notification.read`; su cola frontend no crea otro
+evento. Se mantienen las regresiones de rollback, actor/contexto originales y
+privacidad de las suites I0–I3. Evidencia final por SHA en la Agent Note.
+
+La previsualización, consulta y apertura de grupos del Menubar no generan eventos adicionales: no persisten configuración ni ejecutan destinos. Abrir «Solicitudes del cliente» (`clientes.solicitudes.index`) es una consulta filtrada sin mutación y tampoco genera eventos; la migración que instala ese acceso es un ajuste del sistema sin actor, como la de los accesos de cliente de 2026-09-26. La retirada de activaciones, incluida «Quitar de esta pantalla» desde la barra, usa el evento de actualización existente (`changed_fields: ["modules"]`, sin pantallas ni etiquetas); elegir un grupo se rechaza con el motivo (su visibilidad depende de sus descendientes) sin mutar ni auditar. Véase [el contrato del Menubar](../menubar-items.md).
+
+El ajuste visual y la confirmación de descarte no ejecutan operaciones de negocio
+ni persisten datos; no generan actividad adicional. Una navegación aceptada conserva
+los eventos de lectura o gestión que correspondan al destino.
+
+## Integración de main y Comunicaciones — 27/11/2026
+
+La integración reúne los eventos y emisores de calendario, menú, pagos y
+Comunicaciones; no crea acciones auditables nuevas. Los cambios de catálogo,
+renumeración ADR y guardas de captura no persisten operaciones de negocio ni
+duplican actividad. Pagos, reversos, proyecciones y candidatos conservan su
+transacción y contexto original. `ComunicacionesIntegracionMainTest` cubre
+cancelación tras cambiar equipo y rollback completo al fallar su auditoría;
+se conservan las regresiones de identidad, privacidad y concurrencia de I0–I4.
+El resolvedor contextual clasifica también ambos destinos nuevos con sus permisos
+independientes de lectura. Su regresión verifica el menú renderizado y su
+desaparición al cambiar a un equipo sin permisos, sin exigir gestión.
+La corrección del desafío de verificación Meta no añade una acción auditable:
+es una comprobación técnica GET sin persistencia; token y desafío no se registran.
+`CommunicationWebhookTest` cubre nombres normalizados/originales, rechazo del
+token incorrecto y ausencia de actividad/acuses. POST firmado mantiene sus eventos.
+El estado de revisión, PR y CI por SHA está en la Agent Note.

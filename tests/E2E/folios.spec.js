@@ -25,7 +25,7 @@ test("configura folios con ayuda y vista previa sin emitir registros", async ({ 
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath("folios-mobile.png"), fullPage: true });
-    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await dialog.getByRole("button", { name: "Cerrar", exact: true }).click();
     await page.getByRole("button", { name: "Crear sucursal", exact: true }).click();
     const nueva = page.getByRole("dialog", { name: "Crear sucursal", exact: true });
     await nueva.getByLabel("Nombre *", { exact: true }).fill("Otra sucursal E2E");

@@ -1,5 +1,14 @@
 # Explicación
 
+- [ADR 0057: Estandarización de entornos con `APP_ENV` y modelo en 2 capas](adr-0057-estandarizacion-entornos-app-env.md).
+- [ADR 0056: Modo de prueba SMS aislado para pruebas simuladas y reales desde la interfaz](adr-0056-modo-prueba-sms-aislado.md).
+- [ADR 0055: CI por cambios, E2E híbrido fail-safe y particiones aisladas](adr-0055-ci-por-cambios-y-aislamiento.md).
+- [Experiencia unificada de Comunicaciones: referencias y propuesta visual](comunicaciones-experiencia-unificada.md).
+- [Roadmap de cotización a crédito PF y PM](roadmap-cotizacion-solicitud-credito.md).
+- [ADR 0054 · Identidad compartida y condiciones comerciales conservadas](adr-0054-identidad-ofertas-condiciones.md).
+
+- [Plan por incrementos de SMS: decisiones, compatibilidad y traspasos](plan-incrementos-sms.md).
+
 - [Evaluación del editor para plantillas de notificaciones](editor-plantillas-notificaciones.md).
 
 - [Investigación de LabsMobile para SMS: estados, cobertura y piloto](integracion-sms-labsmobile.md).
@@ -7,7 +16,11 @@
 
 - [Evaluación de proveedores SMS para México](evaluacion-proveedores-sms-mexico.md).
 
-- [ADR 0047: bandeja interna contextual](adr-0047-bandeja-interna-contextual.md).
+- [ADR 0052: bandeja interna contextual](adr-0052-bandeja-interna-contextual.md).
+
+- [ADR 0049: política de originación dentro del producto, perfiles y herencia](adr-0049-politica-originacion-en-producto.md).
+
+- [ADR 0048 · Calendario crediticio y condiciones congeladas](adr-0048-calendario-crediticio.md)
 
 - [ADR 0046: lecturas financieras derivadas del core](adr-0046-lecturas-financieras-tablero.md).
 
@@ -80,5 +93,10 @@
 - [ADR 0043: escenarios SIC QA](adr-0043-escenarios-sic-qa.md).
 
 - [ADR 0045: fechas efectivas y captura histórica QA](adr-0045-fechas-efectivas-captura-historica.md).
-- [ADR 0048: eventos candidatos antes de seleccionar canal](adr-0048-eventos-candidatos-comunicacion.md).
+- [ADR 0053: eventos candidatos antes de seleccionar canal](adr-0053-eventos-candidatos-comunicacion.md).
 - [ADR 0049: orquestación de comunicaciones externas](adr-0049-orquestacion-comunicaciones-externas.md).
+
+- [ADR 0051: Notificaciones globales y previsualización HTML](adr-0051-notificaciones-globales-y-previas-html.md).
+
+
+- [ADR 0047: Menubar contextual compartido](adr-0047-menubar-contextual-compartido.md).

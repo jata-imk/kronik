@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
 /** Fixtures por servicios reales, sin injertar condiciones, tablas ni hashes. */
 final class BulletScenario
 {
-    public static function producto(User $actor, string $politica, string $base = 'obligacion_vencida', bool $activar = true): ProductoVersion
+    public static function producto(User $actor, string $politica, string $base = 'obligacion_vencida', bool $activar = true, string $ajuste = 'sin_ajuste'): ProductoVersion
     {
         self::aislado();
         $service = app(ProductoVersionService::class);
@@ -37,7 +37,7 @@ final class BulletScenario
                     'ordinario' => ['tratamiento' => 'no_causa'], 'moratorio' => ['tratamiento' => 'no_causa']],
                 'periodicidades' => [['periodicidad' => 'mensual', 'plazo_minimo' => 1, 'plazo_maximo' => 24, 'plazo_predeterminado' => 2]],
                 'reglas' => ['metodos_amortizacion' => ['bullet'], 'politica_interes_bullet' => $politica,
-                    'base_ordinaria' => 'saldo_insoluto', 'base_moratoria' => $base, 'convencion_interes' => 'dias_reales_360',
+                    'ajuste_dia_inhabil' => $ajuste, 'base_ordinaria' => 'saldo_insoluto', 'base_moratoria' => $base, 'convencion_interes' => 'dias_reales_360',
                     'permite_prepago_parcial' => true, 'permite_liquidacion_anticipada' => true,
                     'monto_minimo_prepago' => '100.00', 'aplicacion_prepago' => 'conservar_fecha'],
                 'comisiones' => [],
@@ -89,24 +89,24 @@ final class BulletScenario
         ], $actor)->fresh();
     }
 
-    public static function aprobar(Solicitud $solicitud, User $actor): Solicitud
+    public static function aprobar(Solicitud $solicitud, User $actor, ?\Closure $prepararRevision = null): Solicitud
     {
         $service = app(SolicitudService::class);
         $solicitud = $service->enviar($solicitud, $solicitud->lock_version, $actor);
+        $prepararRevision?->__invoke($solicitud->revisiones()->latest('numero')->firstOrFail());
         foreach (['evaluacion', 'pld'] as $tipo) {
             $solicitud = $service->dictaminar($solicitud, [
                 'lock_version' => $solicitud->lock_version, 'tipo_dictamen' => $tipo,
                 'resultado' => $tipo === 'pld' ? 'sin_observaciones' : 'favorable',
                 ...($tipo === 'pld' ? ['nivel_riesgo' => 'bajo'] : []),
-                'fundamento' => 'Revisión sintética del ciclo Bullet.', 'fuentes' => 'Expediente aislado de pruebas.',
-                'metodologia' => 'Fixture Bullet versión 1',
+                'fundamento' => 'Revisión sintética del ciclo Bullet.',
             ], $actor);
         }
 
         return $service->aprobar($solicitud, $solicitud->lock_version, 'Aprobación sintética para comprobar el ciclo Bullet.', $actor);
     }
 
-    public static function formalizar(Solicitud $solicitud, User $actor): SolicitudPaquete
+    public static function formalizar(Solicitud $solicitud, User $actor, bool $aceptar = true): SolicitudPaquete
     {
         $templates = app(DocumentoPlantillaVersionService::class);
         $template = $templates->create(['clave' => 'BUL-'.Str::random(10), 'nombre' => 'Contrato Bullet QA',
@@ -125,6 +125,9 @@ final class BulletScenario
             'lock_version' => $solicitud->fresh()->lock_version, 'fecha_firma' => app(FechaEmpresa::class)->hoy()->toDateString(),
             'idempotency_key' => (string) Str::uuid(), 'confirmacion_qa' => true,
         ], UploadedFile::fake()->createWithContent('firma.pdf', "%PDF-1.4\nFirma sintética ".Str::uuid()."\n%%EOF"), $actor);
+        if (! $aceptar) {
+            return $paquete->fresh();
+        }
         $firmaService->revisar($solicitud->fresh(), $firma, ['lock_version' => $solicitud->fresh()->lock_version,
             'estado_firma' => 'aceptada', 'confirmacion_revision' => true, 'confirmacion_qa' => true], $actor);
 
@@ -142,9 +145,7 @@ final class BulletScenario
     public static function habilitar(): void
     {
         self::aislado();
-        foreach (['aprobaciones_habilitadas', 'paquetes_qa_habilitados', 'firmas_qa_habilitadas', 'desembolsos_qa_habilitados', 'pagos_qa_habilitados', 'anticipos_qa_habilitados'] as $bandera) {
-            config(['originacion.'.$bandera => true]);
-        }
+        config(['originacion.aprobaciones_habilitadas' => true, 'originacion.qa_habilitado' => true]);
     }
 
     public static function pdfSintetico(): void

@@ -19,6 +19,14 @@ Ver [contrato de canales](canales-comunicacion.md) y [pruebas](../how-to/probar-
 
 ## Desarrollo
 
+### Identidad legada de clientes
+
+- `php artisan clientes:identidad-rellenar`: recorre todos los expedientes hasta el último ID al empezar. `--lote=100` admite de 1 a 500 filas por transacción. `--desde-id` es exclusivo y `--hasta-id` inclusivo.
+- `php artisan clientes:identidad-conciliar --capturar`: crea una referencia privada e imprime su UUID.
+- `php artisan clientes:identidad-conciliar --comparar=UUID`: compara la referencia y valida los enlaces, contactos y archivos. Un código distinto de cero indica incidencias, diferencias o fallo.
+
+[Procedimiento de migración y recuperación](../how-to/migrar-identidad-clientes.md).
+
 ```bash
 php artisan serve
 php artisan migrate
@@ -99,6 +107,14 @@ Consultar la [matriz de auditoría](auditoria-eventos.md).
 
 ## Colas
 
+### Inventario previo al corte SMS
+
+`php artisan comunicaciones:inventariar-sms` consulta conexiones SMS, salidas,
+callbacks y colas de comunicaciones sin escribir ni enviar. `--json` produce el
+informe procesable; retorna 1 si la observación está incompleta. No inspecciona
+Redis/SQS/Beanstalkd ni certifica preparación para el corte. Ver el
+[contrato del inventario](inventario-sms.md) antes de ejecutarlo en otro entorno.
+
 ```bash
 php artisan queue:work
 ```
@@ -128,3 +144,12 @@ instancia con datos reales.
 ## Completar folios históricos
 
 `php artisan folios:completar --dry-run` valida prefijos y cuenta pendientes sin escribir. `php artisan folios:completar` asigna los pendientes sin regenerar documentos. Confirmar entorno y respaldo, activar mantenimiento y detener workers. [Contrato y recuperación](folios.md).
+
+### Limpieza selectiva SMS de prueba
+
+`php artisan comunicaciones:limpiar-sms-prueba` muestra conteos sin escribir.
+`--apply --confirm-qa` aplica la retirada de configuración, callbacks y jobs
+anteriores inequívocamente identificados, invalida salidas y desactiva reglas SMS.
+Exige ambas barreras cerradas; fuera de local/testing exige mantenimiento.
+No purga colas compartidas ni modifica correo/Meta. Revisar el
+[procedimiento y sus límites](../how-to/limpiar-sms-prueba.md).

@@ -258,29 +258,24 @@ Antes de habilitar acciones o capturar información:
   y que existe respaldo recuperable antes de probar. No uses `migrate:fresh`,
   seeders de desarrollo/E2E ni limpiezas masivas en una instalación persistente.
 
-### Banderas de QA
+### Configuración de entorno QA
 
-Para recorrer todas las etapas en una instalación estrictamente QA, las puertas
-correspondientes deben estar habilitadas y la caché de configuración reconstruida:
+Desde el [ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md), todas las etapas sintéticas QA (aprobaciones, paquetes contractuales, firmas digitalizadas, desembolsos, pagos, anticipos/liquidación y SIC sandbox con escenarios) quedan **activas automáticamente con `APP_ENV=qa`** (o `APP_ENV=local`), sin banderas `*_QA_*` adicionales en `.env`. En `APP_ENV=production` permanecen bloqueadas en código.
 
-| Variable | Habilita | Límite |
+| Variable requerida en QA | Propósito | Límite |
 | --- | --- | --- |
-| `ORIGINACION_APROBACIONES_HABILITADAS=true` | Confirmar aprobación de solicitudes | No sustituye requisitos, permisos ni separación dual. No es una bandera de QA. |
-| `ORIGINACION_PAQUETES_QA_HABILITADOS=true` | Preparar el paquete contractual marcado QA | El PDF no tiene validez contractual. |
-| `ORIGINACION_FIRMAS_QA_HABILITADAS=true` | Recibir y revisar copia de firma en QA | No valida firma criptográfica ni identidad legal. |
-| `ORIGINACION_DESEMBOLSOS_QA_HABILITADOS=true` | Registrar desembolso ficticio | No ordena ni confirma transferencia bancaria. |
-| `ORIGINACION_PAGOS_QA_HABILITADOS=true` | Registrar/revertir pagos de créditos QA | No habilita pagos productivos ni movimiento de dinero real. |
-| `ORIGINACION_ANTICIPOS_QA_HABILITADOS=true` | Anticipos y liquidación de créditos QA | Requiere también pagos QA habilitados y reglas contractuales compatibles. |
-| `SIC_QA_HABILITADO=true` y `CIRCULO_CREDITO_SANDBOX=true` | FICO v2, Fintech y RC + FICO en simulación | Requiere API key QA y host `https://services.circulodecredito.com.mx`; no habilita transporte productivo. |
+| `APP_ENV=qa` | Activa los flujos sintéticos QA de Originación, Cartera y SIC sandbox | No autoriza dinero real, contratos válidos ni consultas SIC productivas. |
+| `CIRCULO_CREDITO_API_KEY` | Autentica FICO v2, Fintech y RC + FICO contra sandbox (`https://services.circulodecredito.com.mx`) | Sandbox obligatorio; no habilita transporte productivo. |
 
 Para SIC, mantener cola y scheduler activos; reiniciar workers después de cambiar
 configuración. Si PHP necesita un archivo de autoridades confiables, configurar
 `SIC_CA_BUNDLE` sin desactivar TLS. Antes de actualizar una instalación existente,
 respaldar base/archivos privados y aplicar migraciones aditivas; no reseedearla.
 
-No pongas estas banderas en una instalación que atienda operaciones reales para
+No configures `APP_ENV=qa` en una instalación que atienda operaciones reales para
 completar la guía. Si la VPS hoy contiene solamente datos y operaciones sintéticos,
-puedes seguir tras comprobar también correo, colas e integraciones. Si comparte
+puedes seguir tras comprobar también correo, colas e integraciones (ver
+[guía de migración del `.env` en VPS QA](migrar-env-qa-app-env.md)). Si comparte
 alguno de esos recursos con operaciones reales, aísla la prueba antes de continuar.
 
 Las banderas no otorgan permisos. Un administrador debe asignar permisos mínimos y
@@ -352,9 +347,11 @@ Configura y registra en la hoja de prueba:
 - Regla de mora: **ambos intereses** o **moratorio sustituye al ordinario**.
   Si pruebas B + sustitución, la aplicación bloquea ciertos pagos parciales durante
   la gracia; no fuerces el caso ni cambies fechas para evadir el bloqueo.
-- Política de originación: documentos requeridos, modalidad individual/dual,
-  límite y vigencia de aprobación, regla de capacidad de pago y SIC requerido o
-  revisión manual permitida. Usa la modalidad elegida en 0.1: individual para la
+- Política de originación (pestaña **Originación** del editor de la versión →
+  **Configurar política**): documentos requeridos, modalidad individual/dual,
+  límite y vigencia de aprobación y SIC requerido o revisión manual permitida.
+  Puedes empezar con un perfil o heredar la política anterior; las
+  **Instrucciones de evaluación** son opcionales (ver 1.3). Usa la modalidad elegida en 0.1: individual para la
   primera corrida de una sola persona; dual para comprobar separación con otra
   persona aprobadora. Si exige SIC,
   selecciona los servicios admitidos y la regla para resultados sin score:
@@ -408,7 +405,7 @@ Puedes usar otros valores, anotándolos antes de empezar.
 | Otras comisiones | Ninguna periódica, financiada, descontada, opcional o de evento en esta primera corrida. |
 | Fiscalidad | Uso **Prueba / QA**; ordinario, moratorio y apertura gravados con tasa de ejemplo 16 % sobre importe íntegro de cada concepto. |
 | Anticipo | Permitir parcial; mínimo de capital anticipado $500; reducir plazo. Permitir liquidación anticipada. |
-| Política | Individual, evaluación manual permitida, límite $20,000, vigencia 7 días; documentos y criterio de capacidad documentados. |
+| Política | Perfil **Individual · revisión manual**, límite $20,000, vigencia 7 días y documentos seleccionados; instrucciones de evaluación opcionales. |
 | Fecha | El día real de la prueba en la zona de la institución; completar hasta desembolso sin cambiar de día. |
 
 Activa producto y configura su política antes de enviar la solicitud. En el
@@ -437,6 +434,39 @@ Para **reducir pago**, crea una versión/caso separado desde el principio.
   retirar la versión que todavía necesita tu solicitud en evaluación.
 - Si cambias la política mientras una solicitud está en revisión, devuelve y
   reenvía para capturar la política actual y renovar sus evidencias.
+
+### 1.3 Política de originación dentro del producto
+
+En Originación, comprobar la tarjeta de reglas: pendiente explica para qué sirve
+la configuración; configurada muestra quién aprueba, límite, consulta crediticia,
+vigencia y documentos. No repite número de política, versión ni breadcrumb. Con
+un lector, el enlace sigue abriendo la política en consulta, sin confirmar ni
+guardar desde la tarjeta. Repetir a 390, 768 y 1440 px en ambos temas.
+
+Casos de aceptación de la Entrega 4 ([referencia](../reference/originacion-solicitudes.md#política-de-originación-dentro-del-producto-entrega-4)).
+Registra fecha, entorno, usuario y resultado de cada caso.
+
+1. **Perfiles.** En una versión sin política abre la pestaña **Originación** y
+   pulsa **Configurar política**. Elige **Individual · revisión manual**: solo se
+   preparan modalidad y SIC. Selecciona límite, vigencia y documentos, deja vacías
+   las instrucciones y confirma. Repite en otra versión con **Dual · SIC
+   integrado** seleccionando servicios y tratamiento sin score. Con un usuario que
+   solo tiene `read productos-crediticios` comprueba que no aparecen perfiles ni
+   confirmación.
+2. **Herencia.** Con v1 y dos políticas (P1, P2), crea v2 con un monto máximo
+   menor que el límite de P2. En la política de v2 elige **Heredar política
+   anterior**: debe identificar «v1 · Política 2», copiar condiciones y señalar el
+   límite fuera de rango antes de guardar. Ajusta y confirma; la consulta muestra
+   «Heredada de … v1 · Política 2». En v2 crea otra política: parte de la vigente.
+   P1 y P2 conservan sus condiciones y, si existía, su referencia interna histórica.
+3. **Envío sin política.** Captura y envía una solicitud de un producto sin
+   política: la captura y el detalle advierten que habrá que devolver y reenviar.
+   Configura la política, comprueba el requisito pendiente, devuelve, reenvía,
+   registra Evaluación y PLD y aprueba con instrucciones vacías.
+4. **Retirada.** Consulta la política de una versión retirada: no se ofrecen
+   altas y la historia sigue disponible.
+5. **Accesibilidad.** Repite con teclado (perfiles, «Opciones avanzadas», ayuda
+   «?» y Escape) y a 390, 768 y 1440 px en claro y oscuro.
 
 ## 2. Preparar plantilla documental y cliente sintético
 
@@ -517,6 +547,27 @@ autorizable. La evaluación debe documentar qué información revisó.
 
 ### Documentos y consentimiento
 
+Desde una solicitud en revisión:
+
+1. Usa el enlace documental del checklist. Debe abrir Documentos dentro del
+   expediente completo, con el requisito destacado y foco por teclado, sin abrir
+   el visor automáticamente. Comprueba que se ven los demás documentos y se puede
+   cambiar de sección.
+2. Carga un archivo sintético con vencimiento futuro. Debe mostrar el día, mes y
+   **año** guardados, «Falta revisar el archivo» y Revisar documento. Ver debe abrir
+   ese archivo; ciérralo y valida el documento.
+3. Vuelve a la solicitud. El requisito validado y vigente deja de estar pendiente.
+   En un caso separado, un documento con fecha pasada debe pedir sustitución y
+   mostrar «Venció el», incluso si su estado es Validado.
+4. Repite con lector: puede consultar archivos, pero no cargar ni revisar. Un
+   enlace a una versión sustituida conserva esa versión sin gestión; una revisión
+   archivada no adopta la evidencia nueva.
+5. Revisa claro/oscuro y móvil/escritorio: estado separado del título, fechas
+   legibles, acciones con texto y ausencia de desbordamiento horizontal.
+6. Usa Gestionar otros documentos del cliente: abre Documentos con sus acciones
+   habituales y conserva Volver a la solicitud. Una evidencia histórica conserva
+   su fecha y estado sin pedirte revisarla o sustituirla.
+
 Para el ejemplo, elige como requeridos INE, comprobante de domicilio, constancia
 fiscal y comprobante de ingresos; sube únicamente archivos sintéticos válidos para
 el formulario. La política puede exigir un subconjunto u otro tipo admitido;
@@ -529,15 +580,38 @@ ya no habilita consultas/aprobaciones que requieran ese consentimiento.
 
 ## 3. Crear y completar la solicitud
 
+**Cambiar monto o plazo después del envío:** el detalle sigue disponible para
+consulta. Con permiso de actualización, «Editar solicitud» aparece deshabilitado
+y explica que primero hay que devolverla. Comprueba la explicación con teclado,
+devuelve con el permiso de revisión y verifica que aparece «Corregir solicitud».
+Corrige y reenvía: debe crearse una nueva revisión, conservando la anterior. Un
+lector no recibe acción de edición. En rechazo, cancelación o desembolso no se
+sugiere devolver. «Actualizar información» solo recarga datos y requisitos.
+
 Como capturista, selecciona la sucursal QA y crea una solicitud para el cliente
 sintético. Puedes abrirla desde el detalle del cliente o buscarlo al crearla.
 Selecciona la versión de producto preparada y captura importe, periodicidad,
-número de pagos, método, fecha estimada de disposición y destino. Si planeas llegar
-al desembolso en esta misma sesión, selecciona **la fecha de hoy en la zona horaria
-de la institución** y termina aprobación, contrato y firma antes de que cambie el
-día. El desembolso exige coincidencia exacta con esa fecha firmada; no admite fecha
-retroactiva. Si el día cambió, devuelve y rehace la revisión, aprobación, contrato
-y firma con la nueva fecha.
+número de pagos, método y fecha estimada de disposición; el destino es opcional.
+Al abrir **Nueva solicitud**, el servidor propone **la fecha de hoy en la zona horaria
+de la Empresa** (`FechaEmpresa::hoy()`, independiente del navegador). Si editas la
+fecha, guardas un borrador o ocurre un error de validación, el formulario conserva tu
+selección sin volver a proponer hoy al editar. El desembolso exige coincidencia exacta
+con la fecha efectiva de la tabla firmada (para registrar escenarios con fecha efectiva
+pasada en QA, sigue [desembolsos pasados y pagos cronológicos](qa-desembolsos-historicos.md)).
+Si necesitas cambiar una fecha ya firmada, devuelve y rehace la revisión, aprobación,
+contrato y firma con la nueva fecha.
+
+Para el destino del crédito ([contrato](../reference/originacion-solicitudes.md#destino-del-crédito)):
+
+- Envía una solicitud sin destino: el detalle marca 6/6 datos obligatorios, no
+  muestra «Destino:» y la revisión 1 se genera. Devuélvela, corrige otro dato y
+  reenvía: la revisión 2 también queda sin destino.
+- En otra solicitud, captura el destino tras una devolución y reenvía. Comprueba
+  que el detalle lo muestra y que la revisión anterior conserva su valor original.
+- Intenta enviar con destino vacío y otro dato pendiente (por ejemplo, la fecha):
+  el mensaje señala ese dato, no el destino.
+- Abre la ayuda «?» con Enter y ciérrala con Escape; el foco vuelve al botón. En
+  un teléfono o a 390 px, tócala y confirma que no hay desplazamiento horizontal.
 
 Al guardar borrador, verifica que aún no aparezca como tarea de evaluación ni permita
 aprobar. Revisa el resumen de requisitos pendientes, asigna responsable activo y
@@ -601,14 +675,15 @@ crea evidencia para aprobar esta solicitud.
 ### Evaluación
 
 Con el analista asignado, revisa solicitud, expediente, ingreso/deuda declarados,
-capacidad y condiciones del producto. Registra el dictamen manual con resultado,
-fundamento, fuente/metodología y datos mínimos sintéticos. Confirma que el resumen
-muestre el último dictamen y que el formulario anterior no siga abierto como si
-pudiera editarse: un dictamen nuevo crea evidencia nueva.
+capacidad y condiciones del producto. Registra el dictamen con **Resultado** y,
+cuando haga falta, **Comentario** ([contrato de captura](../reference/originacion-solicitudes.md#captura-del-dictamen)).
+Confirma que el resumen muestre el último dictamen y que el formulario anterior
+no siga abierto como si pudiera editarse: un dictamen nuevo crea evidencia nueva.
 
-Para el recorrido positivo elige **Favorable**; completa fundamento, fuentes y
-metodología explicando el criterio de capacidad configurado. No existe un umbral
-automático que reemplace ese análisis humano.
+Para el recorrido positivo elige **Favorable**. El comentario es opcional; el
+criterio de capacidad de la política aparece como ayuda de lectura. Prueba también
+**Desfavorable** sin comentario o solo con espacios: debe pedir una explicación
+breve y aceptarla. No existe un umbral automático que reemplace el análisis humano.
 
 Prueba un escenario separado que se devuelva para corregir datos y reenviar. El
 dictamen de la revisión previa debe quedar histórico y no satisfacer automáticamente
@@ -617,19 +692,25 @@ la revisión nueva. No cargues reportes de crédito reales ni notas innecesarias
 ### Cumplimiento/PLD
 
 Con el responsable de cumplimiento, revisa las fuentes y evidencias que la instalación
-realmente tenga configuradas. Registra nivel de riesgo, resultado, fundamento y
-seguimiento manual. Si no existe proveedor/lista conectado, no interpretes la
+realmente tenga configuradas. Registra resultado, riesgo y
+comentario cuando aplique. Si no existe proveedor/lista conectado, no interpretes la
 ausencia de coincidencias como una búsqueda realizada: documenta que la comprobación
 fue manual y limitada a las fuentes revisadas.
 
 Para continuar al crédito, el resultado debe ser **Sin observaciones** con nivel
-de riesgo determinado y fundamentos/fuentes/metodología completos. “Pendiente”,
-“Bloqueada” o riesgo “Sin determinar” no habilitan la aprobación.
+de riesgo determinado; el comentario es opcional. **Bloqueada** exige comentario.
+“Pendiente”, “Bloqueada” o riesgo “Sin determinar” no habilitan la aprobación.
 
 Comprueba que:
 
 - Los campos requeridos impiden cerrar un dictamen incompleto y explican cómo
-  completarlo.
+  completarlo junto al control.
+- Al cambiar de resultado, la sugerencia del comentario cambia y el texto escrito
+  se conserva. La ayuda «?» abre con Enter, cierra con Escape y responde al toque
+  en móvil.
+- En una revisión posterior, el antecedente se consulta en lectura y el nuevo
+  dictamen parte sin resultado, riesgo ni comentario seleccionados.
+- Los dictámenes anteriores con metodología y fuentes siguen mostrando esos textos.
 - El usuario operativo sin permiso de cumplimiento no ve notas reservadas ni las
   obtiene alterando una URL o inspeccionando el detalle que recibe.
 - Un resultado pendiente/desfavorable o riesgo sin determinar no se presenta como
@@ -688,6 +769,33 @@ bandera `ORIGINACION_APROBACIONES_HABILITADAS` esté intencionalmente activa en 
 no intentes resolverla cambiando PLD o documentos. Apagarla debe bloquear nuevas
 aprobaciones, no borrar resoluciones anteriores.
 
+### 5.1 Comprobar el recorrido de la solicitud
+
+Cada pantalla de captura, detalle, contrato y desembolso muestra el recorrido
+**Solicitud → Revisión → Aprobación → Formalización y firma → Desembolso**
+([contrato](../reference/originacion-solicitudes.md#recorrido-de-la-solicitud-entrega-5)).
+Registra fecha, folio, perfil, ancho y tema de cada comprobación:
+
+1. **Revisión con documento faltante:** como operador, la acción principal abre el
+   documento exacto; «Volver a la solicitud» enfoca el checklist con requisitos
+   recalculados. «Registrar evaluación» y «Registrar PLD» enfocan su panel.
+2. **Perfil de consulta:** sin «Siguiente paso»; solo estado, íconos y enlaces de
+   consulta autorizados, sin nombres de puestos. Las etapas pendientes no responden.
+3. **Devolución tras aprobar:** el aviso indica «Devuelta desde Aprobación» y
+   «Consultar motivo» enfoca las resoluciones. En la corrección, salir con cambios
+   desde el recorrido pide confirmación.
+4. **Aprobación vencida:** el vencimiento aparece una vez y la etapa siguiente queda
+   bloqueada hasta devolver y reenviar.
+5. **Firma por revisar, firma aceptada y desembolso registrado:** cada estado se
+   distingue en el encabezado y su acción abre el contrato, el desembolso o el crédito.
+6. **Cierre:** rechazo y cancelación marcan la etapa donde se detuvo, sin acciones.
+7. **SIC requerido:** sin consentimiento vigente, el frente SIC abre la pestaña de
+   consentimientos del expediente; con consentimiento, abre la consulta QA con la
+   revisión vigente preseleccionada.
+8. Revisa 390, 768 y 1440 px (y una laptop con sidebar abierto) en claro y oscuro:
+   sin desplazamiento horizontal; en móvil la etapa actual y su acción aparecen
+   antes de «Ver las 5 etapas».
+
 ## 6. Preparar contrato y recibir/revisar firma QA
 
 En la solicitud aprobada, abre **Contrato y tabla de pagos** y genera el paquete con
@@ -706,7 +814,10 @@ exista un archivo completo. Cambiar la plantilla después no cambia ese paquete.
 Para probar la separación de permisos, usa dos cuentas diferentes si cuentas con
 un equipo. En operación individual puedes recibir y revisar con la misma cuenta
 autorizada; el sistema no bloquea por identidad a quien tenga ambos permisos.
-Comprueba la fecha de recepción: debe estar entre la generación del original y hoy.
+Al abrir **Recibir copia firmada**, la fecha de firma inicia vacía para capturar
+explícitamente la fecha que consta en el documento tras cotejarlo (entre la generación
+del original y hoy); la fecha real de recepción se conserva por separado y los errores
+de archivo, fecha o confirmación aparecen junto a cada campo.
 
 Luego:
 
@@ -725,7 +836,10 @@ detallados, consulta [firma digitalizada QA](qa-firma-digitalizada.md) y
 ## 7. Registrar desembolso ficticio y abrir el crédito
 
 Como operador con permiso de desembolso, abre el desembolso QA desde la solicitud o
-el contrato **el mismo día indicado en la tabla firmada**. Confirma cliente,
+el contrato. La fecha del desembolso se muestra en solo lectura tomada de la tabla
+firmada; si corresponde a una fecha pasada (por ejemplo, tabla del día 10 registrada el
+día 15), conserva esa fecha efectiva y exige confirmación histórica explícita mientras el
+registro y la auditoría conservan la fecha real. Confirma cliente,
 sucursal, fecha, efectivo entregado, capital financiado y retenciones contra el
 paquete. Usa una referencia sintética. La pantalla
 de confirmación debe dejar claro que es una captura QA: **no se ejecutó transferencia**.

@@ -8,33 +8,6 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-function sicQaFixture(?Cliente $cliente = null, ?\App\Models\User $actor = null): array
-{
-    activarEmpresaPrueba();
-    $actor ??= actingAsSuperAdmin();
-    $nuevoCliente = $cliente === null;
-    $cliente ??= Cliente::factory()->create(['sucursal_id' => $actor->current_sucursal_id, 'primer_nombre' => 'JUAN', 'apellido_paterno' => 'PRUEBA', 'fecha_nacimiento' => '1990-01-01']);
-    $pais = \App\Models\Pais::create(['nombre_es' => 'México', 'nombre_us' => 'Mexico', 'codigo_iso' => 'MX', 'codigo_iso3' => 'MEX']);
-    $estado = \App\Models\DivisionAdministrativa::create(['pais_id' => $pais->id, 'nombre' => 'Ciudad de México', 'nivel' => 1]);
-    $cp = \App\Models\CodigoPostal::create(['codigo' => '01000', 'pais_id' => $pais->id, 'division_admin_id' => $estado->id,
-        'datos_adicionales' => ['nombre_ciudad' => 'Ciudad de México']]);
-    $municipio = \App\Models\DivisionAdministrativa::create(['pais_id' => $pais->id, 'nombre' => 'Álvaro Obregón', 'nivel' => 2, 'division_padre_id' => $estado->id]);
-    $colonia = \App\Models\DivisionAdministrativa::create(['pais_id' => $pais->id, 'nombre' => 'Centro (Área 1)', 'nivel' => 3, 'division_padre_id' => $municipio->id]);
-    $cliente->direcciones()->create(['tipo' => 'personal', 'pais_id' => $pais->id, 'codigo_postal_id' => $cp->id, 'division_admin_uno_id' => $estado->id,
-        'division_admin_dos_id' => $municipio->id, 'division_admin_tres_id' => $colonia->id, 'linea_uno' => 'AV PRUEBA 1', 'coordenadas' => ['lat' => 19.35, 'lng' => -99.19]]);
-    if ($nuevoCliente) {
-        Storage::fake('local');
-    }
-    Storage::disk('local')->put('consentimiento.pdf', 'Autorización sintética');
-    $c = $cliente->consentimientosSic()->create(['registrado_por' => $actor->id, 'medio' => 'firma_autografa', 'otorgado_en' => now()->subDay(),
-        'evidencia_disk' => 'local', 'evidencia_path' => 'consentimiento.pdf', 'evidencia_nombre_original' => 'consentimiento.pdf', 'evidencia_mime_type' => 'application/pdf', 'evidencia_tamano_bytes' => 10]);
-    config(['sic.qa_habilitado' => true, 'sic.sandbox' => true, 'sic.api_key' => 'QA-FAKE', 'sic.host' => 'https://services.circulodecredito.com.mx']);
-    Queue::fake();
-    test()->seed(\Database\Seeders\SicsSeeder::class);
-
-    return [$actor, $cliente, ['api' => 'fico_score_v2', 'consentimiento_id' => $c->id, 'idempotency_key' => (string) Str::uuid(), 'confirmacion_qa' => true], $c];
-}
-
 test('SIC QA conserva el RFC genérico y sus requisitos usando transporte simulado', function (string $api, string $rfc) {
     [$actor, $cliente, $data] = sicQaFixture();
     $cliente->datosFiscales()->create(['tipo_persona' => 'fisica', 'rfc' => $rfc, 'curp' => 'GODE561231HDFRRN09']);

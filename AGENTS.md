@@ -93,7 +93,14 @@ Usar Pest con helpers de Laravel. Las pruebas HTTP, autenticación, equipos y fl
 
 Usar Conventional Commits, preferentemente en español: `feat(modulo): ...`, `fix(modulo): ...`, `refactor: ...`, `docs: ...`. La descripción de la PR debe explicar problema y comportamiento final, enlazar la tarea cuando exista, registrar validaciones y límites, indicar migraciones/seeders/configuración y aportar capturas si cambia la UI. Aplicar la [definición de terminado](docs/reference/definicion-terminado.md) y el [flujo de tareas, pruebas y PR](docs/reference/flujo-tareas-pruebas-pr.md).
 
-Cada PR requiere `/review medium` y resolución de hallazgos antes de integrarse.
+Cada PR requiere una revisión `/review medium` completa sobre `base...HEAD`
+cuando el cambio esté listo y resolución de hallazgos bloqueantes antes de
+integrarse. Agrupar las correcciones localmente con pruebas focales antes de
+hacer push (evitar un push/CI por cada micro-ajuste). Al corregir hallazgos,
+repetir una revisión **incremental** (`commit_revisado..HEAD` y archivos o
+contratos afectados), reservando una nueva revisión completa solo para cambios
+estructurales o nuevos incrementos grandes; los detalles cosméticos menores no
+bloqueantes pueden registrarse para una PR de seguimiento.
 Una funcionalidad puede abarcar varias PR y sesiones: antes de cerrarla, hacer un
 barrido conjunto de todas sus PR contra la base funcional y registrar la evidencia.
 Notion y la Agent Note mantienen el traspaso entre sesiones; no cerrar la tarea

@@ -44,13 +44,18 @@ class NavigationService
         if ($allowed(['read creditos', 'read solicitudes', 'read clientes'])) {
             $operacion[] = $item('Créditos y pagos', 'pi pi-wallet', 'creditos.index', ['creditos.show', 'creditos.pagos.*']);
         }
-        if ($allowed(['read comunicaciones'])) {
-            $operacion[] = $item('Comunicaciones', 'pi pi-envelope', 'comunicaciones.index');
+        if ($allowed(['read comunicaciones']) || $allowed(['read plantillas-notificaciones'])) {
+            $operacion[] = $item('Comunicaciones', 'pi pi-envelope',
+                $allowed(['read comunicaciones']) ? 'comunicaciones.index' : 'notificaciones.index',
+                ['comunicaciones.index', 'notificaciones.index']);
         }
 
         $configuracion = [];
         if ($allowed(['read productos-crediticios'])) {
             $configuracion[] = $item('Productos crediticios', 'pi pi-sliders-h', 'productos-crediticios.index', ['originacion-politicas.*']);
+        }
+        if ($allowed([\App\Services\Credito\CalendarioCrediticioService::CONSULTAR])) {
+            $configuracion[] = $item('Calendario crediticio', 'pi pi-calendar', 'productos-crediticios.calendario.index', ['productos-crediticios.calendario.*']);
         }
         if ($allowed(['read plantillas-documentos'])) {
             $configuracion[] = $item('Documentos y plantillas', 'pi pi-file-edit', 'plantillas-documentos.index');

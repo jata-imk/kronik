@@ -1,9 +1,23 @@
 <?php
 
 use App\Models\Cliente;
+use App\Models\ClienteDocumento;
 use App\Services\ClienteExpedienteService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+
+test('el vencimiento documental llega a SQL como fecha civil incluso con entrada ISO', function ($entrada, $esperado) {
+    $documento = new ClienteDocumento(['vence_en' => $entrada]);
+
+    expect($documento->getAttributes()['vence_en'])->toBe($esperado)
+        ->and($documento->toArray()['vence_en'])->toBe($esperado);
+})->with([
+    'fecha civil' => ['2027-03-01', '2027-03-01'],
+    'ISO de la VPS' => ['2027-03-01T06:00:00.000Z', '2027-03-01'],
+    'desplazamiento positivo' => ['2027-03-01T00:00:00+14:00', '2027-03-01'],
+    'desplazamiento negativo' => ['2027-03-01T23:30:00-12:00', '2027-03-01'],
+    'sin vencimiento' => [null, null],
+]);
 
 test('a private document can be received reviewed and versioned', function () {
     Storage::fake('local');
@@ -17,13 +31,14 @@ test('a private document can be received reviewed and versioned', function () {
             'tipo' => 'ine',
             'reemplaza_documento_id' => $pending->id,
             'archivo' => UploadedFile::fake()->createWithContent('ine.pdf', "%PDF-1.4\n% test\n%%EOF"),
-            'vence_en' => now()->addYear()->format('Y-m-d'),
+            'vence_en' => '2027-03-01T06:00:00.000Z',
         ])
         ->assertRedirect();
 
     $received = $pending->fresh();
     expect($received->estado->value)->toBe('recibido')
         ->and($received->version)->toBe(1)
+        ->and($received->getRawOriginal('vence_en'))->toBe('2027-03-01')
         ->and($received->path)->not->toBeNull();
     Storage::disk('local')->assertExists($received->path);
 
@@ -41,6 +56,7 @@ test('a private document can be received reviewed and versioned', function () {
             'tipo' => 'ine',
             'reemplaza_documento_id' => $received->id,
             'archivo' => UploadedFile::fake()->createWithContent('ine-nueva.pdf', "%PDF-1.4\n% nueva\n%%EOF"),
+            'vence_en' => '2028-03-01T06:00:00.000Z',
         ])
         ->assertRedirect();
 
@@ -48,6 +64,7 @@ test('a private document can be received reviewed and versioned', function () {
     expect($received->fresh()->es_actual)->toBeFalse()
         ->and($replacement->version)->toBe(2)
         ->and($replacement->reemplaza_documento_id)->toBe($received->id)
+        ->and($replacement->getRawOriginal('vence_en'))->toBe('2028-03-01')
         ->and($replacement->estado->value)->toBe('recibido');
 
     $this->actingAs($user)
@@ -104,6 +121,24 @@ test('document upload validates type and rejection reason', function () {
         ])
         ->assertSessionHasErrors('motivo_rechazo');
 });
+
+test('rechaza una fecha documental inválida en español sin alterar archivo ni auditoría', function ($fecha) {
+    Storage::fake('local');
+    $user = actingAsSuperAdmin();
+    $cliente = Cliente::factory()->create();
+    app(ClienteExpedienteService::class)->initializeChecklist($cliente);
+    $antes = $cliente->documentos()->get()->map->getAttributes()->all();
+    $actividades = \Spatie\Activitylog\Models\Activity::count();
+
+    $this->actingAs($user)->postJson(route('clientes.documentos.store', $cliente), [
+        'tipo' => 'ine', 'archivo' => UploadedFile::fake()->createWithContent('ine.pdf', "%PDF-1.4\n%%EOF"),
+        'vence_en' => $fecha,
+    ])->assertUnprocessable()->assertJsonPath('errors.vence_en.0', 'El campo fecha de vencimiento debe ser una fecha válida.');
+
+    expect($cliente->documentos()->get()->map->getAttributes()->all())->toBe($antes)
+        ->and(Storage::disk('local')->allFiles())->toBe([])
+        ->and(\Spatie\Activitylog\Models\Activity::count())->toBe($actividades);
+})->with(['2027-02-30', 'no-es-fecha', [['2027-03-01']]]);
 
 test('document download is private and scoped to its client', function () {
     Storage::fake('local');

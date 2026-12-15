@@ -1,5 +1,13 @@
 # Expediente de Clientes
 
+## Superficies del tema
+
+La cabecera y el lateral usan un tinte sutil del primario del tema (5 % y 3 %)
+sobre la superficie de tarjeta, separado del contenido por el borde semántico.
+El contenido conserva su padding y su superficie. Este ajuste funciona en claro
+y oscuro. La navegación documental desde solicitudes se describe abajo.
+[Evidencia y alcance](../agent-notes/qa-recorrido-usabilidad.md).
+
 ## Flujo
 
 1. Crear el cliente con identidad, datos fiscales y domicilio.
@@ -9,6 +17,29 @@
 El alta admite [RFC genéricos](validacion-rfc.md#genéricos-en-clientes) repetibles
 con aviso de identidad fiscal propia pendiente, para física y moral. Esto no
 amplía los tipos de persona que pueden aprobarse ni habilita integraciones.
+
+## Identidad compartida durante la migración
+
+`clientes.persona_id` enlaza internamente la persona del expediente. Cada
+expediente legado tiene su propia identidad, incluso si comparte teléfono,
+correo o RFC con otro. `personas.cliente_origen_id` conserva el ID de procedencia.
+El nombre PF proviene del expediente y el nombre PM de la razón social fiscal.
+El tipo queda indeterminado si falta evidencia o si es contradictoria. Una PM
+sin razón social inequívoca conserva el nombre de identidad vacío. Los contactos
+con origen `expediente_cliente` reflejan el teléfono y el correo registrados;
+conservar un contacto no autoriza comunicaciones ni consultas SIC.
+
+La categoría cliente de una identidad migrada se acredita por una solicitud
+propia legada, incluso en borrador o cerrada. Se consulta por `cliente_id` para
+seguir la evidencia vigente sin denormalizarla durante la convivencia. Los
+vínculos de aval y los propietarios de garantías conservan sus IDs y roles.
+Los datos fiscales, el expediente, sus permisos y las evidencias se consultan
+mediante los contratos de Clientes existentes. Las altas, ediciones y bajas
+permitidas conservan sus eventos; la copia interna forma parte de la operación.
+Si una edición sincroniza la identidad y el expediente queda igual, se audita
+la sincronización por separado. Los lotes y la conciliación tienen
+[sus propios eventos](auditoria-eventos.md).
+[Preparar, conciliar y activar la migración](../how-to/migrar-identidad-clientes.md).
 
 ## Perfil economico
 
@@ -32,6 +63,44 @@ Estados: `pendiente`, `recibido`, `validado`, `rechazado` y `vencido`.
 - Las rutas fisicas no se exponen en props Inertia ni recursos API.
 - Reemplazar un documento crea una nueva version y conserva la anterior.
 - Rechazar requiere motivo y registra fecha y usuario revisor.
+
+### Entrada desde una solicitud
+
+El checklist abre la ruta habitual `clientes/{cliente}/expediente` en Documentos,
+con `pestana=documentos`, `solicitud`, `revision`, `tipo` y, cuando existe,
+`documento`. El servidor verifica permisos y pertenencia entre todos esos recursos.
+La navegación lateral y el resto de documentos siguen disponibles. El requisito
+de origen se destaca y recibe foco; el visor solo se abre al elegir Ver. La
+paginación de documentos finales conserva esta selección en la URL, incluso al
+recargar. «Volver a la solicitud» está disponible en todas las secciones.
+
+La fila muestra estado en una columna estable, versión y fecha de vencimiento
+completa, sin convertir la fecha de calendario a otra zona. Si no se registró
+fecha, lo indica explícitamente. Un recibido vigente indica que falta revisarlo
+y ofrece Revisar documento al gestor; un vencido explica que debe sustituirse.
+Estado y vigencia son independientes: Validado no vuelve vigente un vencido.
+Si el archivo registrado falta, la fila lo indica y orienta a sustituirlo cuando
+la acción está autorizada en el contexto actual.
+
+Desde ese contexto solo se ofrecen cargas/revisiones para el requisito exacto
+que el servidor habilite. Las mutaciones conservan los endpoints de solicitud y
+verifican la revisión y el documento bajo bloqueo. Otros documentos se consultan;
+para gestionarlos libremente se usa Gestionar otros documentos del cliente,
+que conserva el regreso al folio sin fijar una revisión documental.
+El modo lector no ofrece ni ejecuta cargas o revisiones.
+
+La paginación y la actualización automática de documentos finales refrescan
+también el requisito, los documentos del cliente y sus permisos. Si otra persona
+sustituye la evidencia o devuelve la solicitud, desaparecen las acciones anteriores;
+la versión enlazada conserva su ID. Al perder autorización se cierran y limpian
+los formularios documentales abiertos. La redirección que fija el documento de
+un enlace al faltante conserva `documentos_page` cuando es un entero positivo.
+
+Una versión sustituida se muestra junto a las actuales y no se reemplaza por la
+última. Una revisión archivada conserva su versión o su faltante original, sin
+acciones de gestión. Los enlaces antiguos de `solicitudes/.../documentos/...`
+siguen siendo compatibles y muestran este mismo expediente completo.
+Volver a la solicitud recalcula los requisitos y enfoca su encabezado.
 
 ## Permisos
 
@@ -57,6 +126,21 @@ La interfaz oculta todas las acciones de escritura a quienes solo tienen `read c
 
 Los campos de fecha muestran `DD-MM-YYYY` y se envian al backend como `YYYY-MM-DD`, sin conversion UTC que cambie el dia. Los errores visibles deben cumplir [Validacion de formularios](validacion-formularios.md).
 
+El vencimiento documental `vence_en` también se devuelve como `YYYY-MM-DD` o
+`null`, tanto en el requisito seleccionado como en los documentos del cliente.
+Es una fecha civil: no se convierte a un instante UTC al serializarla. El día de
+vencimiento conserva su vigencia completa según la fecha empresarial.
+
+Al recibir o sustituir un documento, el formulario convierte el valor del
+calendario a `YYYY-MM-DD` con sus componentes locales antes de crear el multipart.
+El modelo normaliza la entrada antes de escribir la columna `date`, tanto al
+completar un faltante como al crear otra versión. También acepta entradas ISO
+válidas conservando el día expresado en ellas, sin convertirlas a la zona del
+servidor; un ISO heredado no permite reconstruir el día original del navegador
+si este ya lo convirtió a UTC. La entrada canónica evita esa pérdida. Ausencia
+de vencimiento sigue siendo `null`; las fechas inválidas producen un error de
+validación en español, sin modificar documentos ni archivos.
+
 ## Consentimiento SIC
 
 Registra fecha, usuario capturista, medio, evidencia, vencimiento opcional y revocacion.
@@ -71,6 +155,21 @@ no revocado, no vencido y con evidencia disponible; ver
 [acceso y evidencia SIC](sic-estado-integracion.md#acceso-y-evidencia).
 
 ## Evidencia visual
+
+Perfil económico, Documentos y Consentimientos SIC siguen el tema seleccionado
+en Kronik, incluidos los diálogos de carga y revisión. Los campos tienen bordes
+contrastados y los controles deshabilitados tienen una superficie diferenciada.
+La sección actual se indica visualmente y se anuncia al navegar con teclado.
+Los selectores de tipo documental y medio de consentimiento exponen su etiqueta.
+Los documentos muestran su estado con texto e icono en la lista y en la versión
+abierta desde una solicitud. Los consentimientos registrados y revocados tienen
+iconos distintos. Los nombres de archivo y motivos largos se ajustan al ancho.
+El motivo de rechazo y el foco por teclado se verifican también con Lara y Nora.
+
+La Entrega 7 se revisó localmente en claro y oscuro a 390, 768 y 1440 px con
+datos sintéticos. [Matriz de capturas y pruebas de la Entrega 7](../agent-notes/expediente-tema-oscuro.md#evidencia-local).
+
+Evidencia histórica del Backlog 02:
 
 - [Workspace de consentimiento en escritorio](../assets/backlog-02/expediente-consentimiento-desktop.png)
 - [Perfil economico en viewport movil](../assets/backlog-02/expediente-mobile.png)

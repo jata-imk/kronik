@@ -63,11 +63,15 @@ Route::middleware([
     Route::patch('notificaciones/{notification}/leer', [\App\Http\Controllers\OperatorNotificationController::class, 'markRead'])->whereNumber('notification')->name('notifications.read');
 
     Route::get('comunicaciones', [\App\Http\Controllers\CommunicationController::class, 'index'])->name('comunicaciones.index');
+    Route::get('comunicaciones/clientes-autorizados', [\App\Http\Controllers\CommunicationController::class, 'consentClients'])->name('comunicaciones.consents.clients');
     Route::put('comunicaciones/canales', [\App\Http\Controllers\CommunicationController::class, 'configureChannel'])->name('comunicaciones.channels.update');
+    Route::patch('comunicaciones/canales', [\App\Http\Controllers\CommunicationController::class, 'setChannelEnabled'])->name('comunicaciones.channels.enabled');
     Route::put('comunicaciones/reglas', [\App\Http\Controllers\CommunicationController::class, 'configureRule'])->name('comunicaciones.rules.update');
+    Route::patch('comunicaciones/reglas', [\App\Http\Controllers\CommunicationController::class, 'setRuleEnabled'])->name('comunicaciones.rules.enabled');
     Route::post('comunicaciones/prueba', [\App\Http\Controllers\CommunicationController::class, 'sendTest'])->name('comunicaciones.test');
     Route::post('comunicaciones/prueba-whatsapp', [\App\Http\Controllers\CommunicationController::class, 'sendWhatsAppTest'])
         ->middleware('throttle:2,60')->name('comunicaciones.whatsapp.test');
+    Route::post('comunicaciones/prueba-sms', [\App\Http\Controllers\CommunicationController::class, 'sendSmsTest'])->name('comunicaciones.test.sms');
     Route::post('comunicaciones/comprobar-conexion', [\App\Http\Controllers\CommunicationController::class, 'checkConnection'])->name('comunicaciones.connection.check');
     Route::post('clientes/{cliente}/comunicaciones/consentimientos', [\App\Http\Controllers\CommunicationController::class, 'grantConsent'])->name('comunicaciones.consents.store');
     Route::patch('clientes/{cliente}/comunicaciones/consentimientos/{consent}/revocar', [\App\Http\Controllers\CommunicationController::class, 'revokeConsent'])->name('comunicaciones.consents.revoke');
@@ -91,6 +95,9 @@ Route::middleware([
     Route::get('cumplimiento', [\App\Http\Controllers\SolicitudController::class, 'index'])->name('cumplimiento.index');
     Route::get('solicitudes/clientes', [\App\Http\Controllers\SolicitudController::class, 'clientes'])->name('solicitudes.clientes');
     Route::get('solicitudes/{solicitud}/responsables', [\App\Http\Controllers\SolicitudController::class, 'responsables'])->name('solicitudes.responsables.index');
+    Route::get('solicitudes/{solicitud}/revisiones/{revision}/clientes/{cliente}/documentos/{tipo}/{documento?}', [ClienteExpedienteController::class, 'documentoSolicitud'])->name('solicitudes.documentos.show');
+    Route::post('solicitudes/{solicitud}/revisiones/{revision}/clientes/{cliente}/documentos/{tipo}/{documento?}', [ClienteDocumentoController::class, 'storeParaSolicitud'])->name('solicitudes.documentos.store');
+    Route::patch('solicitudes/{solicitud}/revisiones/{revision}/clientes/{cliente}/documentos/{tipo}/{documento}', [ClienteDocumentoController::class, 'updateStatusParaSolicitud'])->name('solicitudes.documentos.estado.update');
     Route::get('solicitudes/{solicitud}/paquete', [\App\Http\Controllers\SolicitudPaqueteController::class, 'show'])->name('solicitudes.paquete.show');
     Route::post('solicitudes/{solicitud}/paquete', [\App\Http\Controllers\SolicitudPaqueteController::class, 'store'])->name('solicitudes.paquete.store');
     Route::post('solicitudes/{solicitud}/paquetes/{paquete}/reintentar', [\App\Http\Controllers\SolicitudPaqueteController::class, 'retry'])->name('solicitudes.paquete.retry');
@@ -125,6 +132,7 @@ Route::middleware([
 
     Route::get('clientes/{cliente}/expediente/clientes', [ClienteExpedienteController::class, 'clientes'])->name('clientes.expediente.clientes');
     Route::get('clientes/{cliente}/expediente', [ClienteExpedienteController::class, 'show'])->name('clientes.expediente.show');
+    Route::get('clientes/{cliente}/solicitudes', [\App\Http\Controllers\SolicitudController::class, 'index'])->whereNumber('cliente')->name('clientes.solicitudes.index');
     Route::patch('clientes/{cliente}/expediente/perfil', [ClienteExpedienteController::class, 'updateProfile'])->name('clientes.expediente.perfil.update');
 
     Route::post('clientes/{cliente}/documentos', [ClienteDocumentoController::class, 'store'])->name('clientes.documentos.store');
@@ -151,6 +159,16 @@ Route::middleware([
 
     Route::resource('clientes', ClienteController::class)->names('clientes');
 
+    Route::prefix('productos-crediticios/calendario')->name('productos-crediticios.calendario.')
+        ->controller(\App\Http\Controllers\CalendarioCrediticioController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{versionCalendario}', 'show')->whereNumber('versionCalendario')->name('show');
+            Route::post('/', 'store')->name('store');
+            Route::put('/{versionCalendario}', 'update')->whereNumber('versionCalendario')->name('update');
+            Route::post('/{versionCalendario}/previa', 'previa')->whereNumber('versionCalendario')->name('previa');
+            Route::post('/{versionCalendario}/publicar', 'publicar')->whereNumber('versionCalendario')->name('publicar');
+        });
+
     Route::get('productos-crediticios', [ProductoCrediticioController::class, 'index'])->name('productos-crediticios.index');
     Route::post('productos-crediticios', [ProductoCrediticioController::class, 'store'])->name('productos-crediticios.store');
     Route::put('productos-crediticios/{producto}/versiones/{version}', [ProductoCrediticioController::class, 'update'])->name('productos-crediticios.update');
@@ -173,6 +191,15 @@ Route::middleware([
     Route::post('plantillas-documentos/{plantilla}/versiones/{version}/duplicar', [DocumentoPlantillaController::class, 'versionar'])->name('plantillas-documentos.versionar');
     Route::post('plantilla-documento-versiones/{version}/activar', [DocumentoPlantillaController::class, 'activar'])->name('plantillas-documentos.activar');
     Route::post('plantilla-documento-versiones/{version}/retirar', [DocumentoPlantillaController::class, 'retirar'])->name('plantillas-documentos.retirar');
+    Route::get('comunicaciones/notificaciones', [\App\Http\Controllers\NotificationTemplateController::class, 'index'])->name('notificaciones.index');
+    Route::post('comunicaciones/notificaciones', [\App\Http\Controllers\NotificationTemplateController::class, 'store'])->name('notificaciones.store');
+    Route::put('comunicaciones/notificaciones/{template}/versiones/{version}', [\App\Http\Controllers\NotificationTemplateController::class, 'update'])->name('notificaciones.update');
+    Route::post('comunicaciones/notificaciones/{template}/versiones/{version}/duplicar', [\App\Http\Controllers\NotificationTemplateController::class, 'duplicate'])->name('notificaciones.duplicate');
+    Route::post('comunicaciones/notificaciones/versiones/{version}/activar', [\App\Http\Controllers\NotificationTemplateController::class, 'activate'])->name('notificaciones.activate');
+    Route::post('comunicaciones/notificaciones/versiones/{version}/retirar', [\App\Http\Controllers\NotificationTemplateController::class, 'retire'])->name('notificaciones.retire');
+    Route::get('comunicaciones/notificaciones/versiones/{version}/previsualizar', [\App\Http\Controllers\NotificationTemplateController::class, 'preview'])->middleware('throttle:document-preview')->name('notificaciones.preview');
+    Route::post('comunicaciones/notificaciones/previsualizar', [\App\Http\Controllers\NotificationTemplateController::class, 'previewDraft'])->middleware('throttle:document-preview')->name('notificaciones.preview-draft');
+    Route::post('plantillas-documentos/previsualizar-html', [DocumentoPlantillaController::class, 'previewDraft'])->middleware('throttle:document-preview')->name('plantillas-documentos.preview-html-draft');
     Route::get('plantilla-documento-versiones/{version}/previsualizar', [DocumentoPlantillaController::class, 'preview'])->name('plantillas-documentos.preview');
 
     Route::post('clientes/{cliente}/documentos-generados', [DocumentoGeneradoController::class, 'store'])->name('documentos-generados.store');
@@ -216,7 +243,10 @@ Route::middleware([
             ->parameters(['sucursales' => 'sucursal']);
         Route::put('sucursales/{sucursal}/folios', [\App\Http\Controllers\Admin\SucursalFolioController::class, 'update'])->name('sucursales.folios.update');
         Route::resource('teams', AdminTeamController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::get('menubar-items/catalogo', [MenubarItemController::class, 'catalogo'])->name('menubar-items.catalogo');
+        Route::post('menubar-items/previsualizacion', [MenubarItemController::class, 'previsualizacion'])->name('menubar-items.previsualizacion');
         Route::get('menubar-items/routes', [MenubarItemController::class, 'availableRoutes'])->name('menubar-items.available-routes');
+        Route::delete('menubar-items/{menubar_item}/pantalla', [MenubarItemController::class, 'quitarPantalla'])->name('menubar-items.quitar-pantalla');
         Route::resource('menubar-items', MenubarItemController::class);
         Route::resource('roles', RoleController::class);
     });

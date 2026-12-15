@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ClienteDocumentoEstado;
 use App\Enums\ClienteDocumentoTipo;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -38,10 +39,17 @@ class ClienteDocumento extends Model
         'es_actual' => 'boolean',
         'recibido_en' => 'datetime',
         'revisado_en' => 'datetime',
-        'vence_en' => 'date',
+        'vence_en' => 'date:Y-m-d',
     ];
 
     protected $hidden = ['disk', 'path'];
+
+    protected function venceEn(): Attribute
+    {
+        return Attribute::make(
+            set: fn ($value) => $value === null ? null : $this->asDateTime($value)->toDateString(),
+        );
+    }
 
     public function cliente()
     {

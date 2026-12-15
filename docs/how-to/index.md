@@ -1,5 +1,11 @@
 # How-to
 
+- [Migrar el `.env` de la VPS QA a `APP_ENV=qa` y retirar variables obsoletas](migrar-env-qa-app-env.md).
+- [Validar la experiencia unificada de Comunicaciones](validar-comunicaciones-unificadas.md).
+
+- [Validar expansión, selección y accesibilidad del sidebar](validar-sidebar.md).
+- [Validar el calendario crediticio en QA](qa-calendario-crediticio.md)
+
 - [Preparar y validar cifras, proyecciones y diseño del tablero](validar-tablero.md).
 
 [Buscar por tema](../topic/index.md) · [Índice general](../index.md)
@@ -9,11 +15,15 @@
 - [Configurar Empresa](configurar-empresa.md)
 - [Configurar y comprobar la fiscalidad de un producto](configurar-fiscalidad-productos.md)
 - [Cargar el catálogo del menú contextual](configurar-menu-contextual.md)
+- [Validar el menú contextual y la navegación](validar-menu-contextual.md)
 - [Desplegar Kronik en una VPS Debian 12](desplegar-vps-nuevo.md)
 - [Editar plantillas documentales](editar-plantillas-documentales.md)
 - [Migrar VPS](migrar-vps.md)
+- [Migrar y conciliar la identidad de los clientes](migrar-identidad-clientes.md)
 - [Probar correos de acceso y seguridad](probar-correos-acceso.md)
 - [Probar comunicaciones y notificaciones](probar-comunicaciones.md)
+- [Preparar variables y probar Comunicaciones en la VPS](preparar-comunicaciones-vps.md)
+- [Retirar SMS anteriores de desarrollo o QA](limpiar-sms-prueba.md)
 - [Probar anticipos y liquidación QA](qa-anticipos-liquidacion.md)
 - [Desplegar y comprobar ambas políticas Bullet en QA](qa-bullet.md)
 - [Guion QA manual — Backlog 03.5](qa-backlog-03-5-documentos-y-plantillas.md)
@@ -31,3 +41,5 @@
 - [Validar consulta de solo lectura](validar-consulta-solo-lectura.md).
 
 - [Desembolsos pasados y pagos cronológicos QA](qa-desembolsos-historicos.md).
+
+- [Editar Notificaciones y comprobar texto/HTML sin envíos](editar-notificaciones.md).

@@ -69,7 +69,7 @@ Las Agent Notes se condensan al entregar: referencias, estado final, evidencia, 
 - No se mantienen pendientes ya confirmados ni se presenta una validación parcial como certificación general.
 - La PR incluye documentación revisada y evidencia de las comprobaciones. Los cambios exclusivamente documentales requieren revisión de enlaces y contenido; no necesitan ejecutar pruebas funcionales nuevas.
 
-El hook local y CI exigen algún cambio documental cuando cambia código. **No verifican que se haya actualizado el documento correcto, que los enlaces funcionen ni que el contenido esté vigente.** Esa revisión forma parte de la entrega, aunque el control automático esté en verde.
+El hook local y CI exigen algún cambio documental cuando cambia código y verifican los enlaces locales afectados. **No verifican que se haya actualizado el documento correcto ni que el contenido esté vigente.** Esa revisión forma parte de la entrega, aunque el control automático esté en verde.
 
 ## Relacionado
 

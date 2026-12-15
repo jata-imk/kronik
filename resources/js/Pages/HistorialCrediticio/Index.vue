@@ -11,6 +11,7 @@ const props = defineProps({
     filters: { type: Object, default: () => ({}) },
     puedeConsultar: Boolean,
     sucursales: Array,
+    volverSolicitud: { type: Object, default: null },
 });
 const filters = reactive({
     scope: props.filters.scope ?? "current", sucursal_id: props.filters.sucursal_id ?? null, requiereSucursal: props.filters.requiereSucursal,
@@ -31,7 +32,7 @@ const estado = (value) => estados.find((item) => item.value === value)?.label ??
 const fecha = (value) => value ? new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "Sin fecha";
 function buscar(page = 1) {
     router.get(props.cliente ? route("clientes.historial-crediticio.show", props.cliente.id) : route("clientes.historial-crediticio.index"), {
-        ...filters, page,
+        ...filters, page, ...(props.volverSolicitud ? { solicitud: props.volverSolicitud.id } : {}),
     }, {
         preserveState: true,
         preserveScroll: true,
@@ -46,6 +47,7 @@ function buscar(page = 1) {
         <template #card-header>
             <PageHeader eyebrow="Operación · Clientes" title="Consultas SIC" :description="cliente ? nombre(cliente) : 'Historial de consultas y estado de cada registro.'">
                 <template #actions>
+                    <Link v-if="volverSolicitud" :href="volverSolicitud.url" class="text-primary underline">Volver a {{ volverSolicitud.folio }}</Link>
                     <Link v-if="cliente" :href="route('clientes.expediente.show', cliente.id)" class="text-primary underline">Volver al expediente</Link>
                     <Link v-if="cliente" :href="route('clientes.historial-crediticio.index')" class="text-primary underline">Todas las consultas</Link>
                     <Link v-if="puedeConsultar" :href="route('circulo-credito.create', cliente ? { cliente: cliente.id } : {})" class="k-action-link">Nueva consulta QA</Link>
@@ -70,7 +72,7 @@ function buscar(page = 1) {
                 <DataTable :value="consultas.data" :loading="loading" data-key="id" striped-rows scrollable>
                     <template #empty>No hay consultas con estos filtros. Revisa el expediente del cliente para preparar su autorización.</template>
                     <Column field="id" header="Consulta" />
-                    <Column header="Resultado"><template #body="{ data }"><Link :href="route('consultas-sic.show', data.id)" :aria-label="`Ver consulta #${data.id}`" class="k-action-link whitespace-nowrap">Ver</Link></template></Column>
+                    <Column header="Resultado"><template #body="{ data }"><Link :href="route('consultas-sic.show', volverSolicitud ? { consulta: data.id, solicitud: volverSolicitud.id } : data.id)" :aria-label="`Ver consulta #${data.id}`" class="k-action-link whitespace-nowrap">Ver</Link></template></Column>
                     <Column header="Cliente">
                         <template #body="{ data }"><Link :href="route('clientes.historial-crediticio.show', data.cliente_id)" class="text-primary underline">{{ nombre(data.cliente) }}</Link></template>
                     </Column>

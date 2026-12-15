@@ -43,8 +43,8 @@ class DesembolsoService
         $paquete = $this->contratoActual($solicitud);
         $formalizacion = $paquete?->formalizacion;
         $tabla = $paquete?->snapshot['tabla'] ?? [];
-        $items[] = ['clave' => 'qa_desembolso', 'cumplido' => config('originacion.desembolsos_qa_habilitados') === true,
-            'mensaje' => 'El administrador técnico debe habilitar ORIGINACION_DESEMBOLSOS_QA_HABILITADOS y reconstruir la caché en QA. No autoriza dinero real.'];
+        $items[] = ['clave' => 'qa_desembolso', 'cumplido' => ! app()->isProduction() && config('originacion.qa_habilitado') === true,
+            'mensaje' => 'Los desembolsos manuales QA solo están disponibles en entornos de desarrollo o QA. No autorizan dinero real.'];
         $items[] = ['clave' => 'sucursal', 'cumplido' => (bool) $actor->currentSucursal?->activa && (int) $actor->current_sucursal_id === (int) $solicitud->sucursal_id,
             'mensaje' => 'Selecciona la sucursal activa responsable antes de registrar el desembolso.'];
         $items[] = ['clave' => 'formalizacion', 'cumplido' => $formalizacion?->modo === 'qa' && ($paquete?->snapshot['formato'] ?? null) === 2,
@@ -76,9 +76,9 @@ class DesembolsoService
                 app(\App\Services\EmpresaOperacionService::class)->exigir(\App\Enums\OperacionEmpresa::Desembolsar, $actor, $solicitud);
                 $solicitud = Solicitud::lockForUpdate()->findOrFail($solicitud->id);
                 Gate::forUser($actor)->authorize('disburse', $solicitud);
-                if (config('originacion.desembolsos_qa_habilitados') !== true || ! $actor->currentSucursal?->activa
+                if (app()->isProduction() || config('originacion.qa_habilitado') !== true || ! $actor->currentSucursal?->activa
                     || (int) $actor->current_sucursal_id !== (int) $solicitud->sucursal_id) {
-                    $this->error('Habilita desembolsos QA y selecciona la sucursal activa responsable.');
+                    $this->error('Los desembolsos QA solo están disponibles en entornos de desarrollo o QA con la sucursal activa responsable seleccionada.');
                 }
                 $payload = ['solicitud_id' => $solicitud->id, 'actor_id' => $actor->id, 'fecha' => $data['fecha_desembolso'],
                     'importe' => Decimal::round((string) $data['importe']), 'referencia' => trim($data['referencia'])];

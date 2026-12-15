@@ -25,10 +25,9 @@ solicitudes` a quien revisa. Ambos necesitan lectura de clientes, solicitudes y
 documentos; descarga requiere `download documentos`. No se asignan automáticamente.
 Mantener los permisos de preparación para quien genera el original.
 
-Habilitar `ORIGINACION_FIRMAS_QA_HABILITADAS=true` solo en QA, reconstruir caché
-de configuración y reiniciar workers conforme al despliegue. Mantener las puertas
-de aprobación/documentos necesarias. Límite PDF: `DOCUMENTOS_MAX_UPLOAD_KB`,
-por defecto 10240 KB. Usar solo datos y firmas sintéticos; no modificar el escenario
+Confirmar `APP_ENV=qa` (o `APP_ENV=local`), reconstruir caché de configuración y
+reiniciar workers conforme al despliegue ([ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md)).
+Límite PDF: `DOCUMENTOS_MAX_UPLOAD_KB`, por defecto 10240 KB. Usar solo datos y firmas sintéticos; no modificar el escenario
 manual que el usuario ya revisó.
 
 ## Recorrido y resultados esperados
@@ -37,9 +36,14 @@ manual que el usuario ya revisó.
    de pagos**, preparar original con impuestos y esperar PDF disponible.
 2. Consultar y descargar original. Preparar una copia sintética digitalizada con
    todas las páginas y tabla. Adjuntar el mismo original debe rechazarse.
-3. **Recibir copia firmada**: PDF y fecha entre generación del original y hoy;
-   confirmar QA. Fecha futura/antigua, formato falso, falta de confirmación o
-   archivo demasiado grande muestran error español y conservan captura.
+3. **Recibir copia firmada**: la fecha de firma inicia vacía (nunca prellenada con hoy)
+   y muestra la indicación de cotejo y el rango válido entre generación del original y
+   hoy; la fecha real de recepción se conserva por separado. Selecciona el PDF (hasta el
+   límite del servidor), captura la fecha que consta en el documento y confirma QA.
+   Fecha futura/anterior a la generación, archivo ajeno a PDF, PDF igual al original,
+   exceso de tamaño o falta de confirmación muestran error en español junto a cada campo
+   y conservan la captura. Al abrir un nuevo intento tras un rechazo, la fecha vuelve a
+   iniciar vacía.
 4. Tras recibir, estado de solicitud sigue **Aprobada**. Aparece pendiente de
    revisión con fecha, actor y hash. Doble envío no crea otra copia; mientras
    esté pendiente no puede recibirse otra.

@@ -57,6 +57,7 @@ class CreditoController extends Controller
             'solicitud' => $solicitud->load(['cliente:id,primer_nombre,apellido_paterno', 'sucursal:id,nombre']),
             'preparacion' => $service->requisitos($solicitud, request()->user()),
             'puedeRegistrar' => request()->user()->operaEnSucursal($solicitud->sucursal_id) && Gate::allows('disburse', $solicitud),
+            'recorrido' => app(\App\Services\SolicitudRecorridoService::class)->construir($solicitud, request()->user(), 'desembolso'),
         ]);
     }
 
@@ -91,7 +92,7 @@ class CreditoController extends Controller
             'puedePagar' => request()->user()->operaEnSucursal($credito->sucursal_id) && Gate::allows('pay', $credito) && ($situacion['resumen']['estado_operativo'] ?? null) === 'activo',
             'puedeAnticipar' => request()->user()->operaEnSucursal($credito->sucursal_id) && (Gate::allows('prepay', $credito) || Gate::allows('settle', $credito)) && ($situacion['resumen']['estado_operativo'] ?? null) === 'activo',
             'capturaHistorica' => app(\App\Services\Credito\CapturaHistoricaService::class)->resumen($credito),
-            'puedeCompletarCaptura' => request()->user()->operaEnSucursal($credito->sucursal_id) && Gate::allows('pay', $credito) && config('originacion.pagos_qa_habilitados') === true && app(\App\Services\Credito\CapturaHistoricaService::class)->estado($credito) === \App\Enums\EstadoCapturaHistorica::Pendiente,
+            'puedeCompletarCaptura' => request()->user()->operaEnSucursal($credito->sucursal_id) && Gate::allows('pay', $credito) && ! app()->isProduction() && config('originacion.qa_habilitado') === true && app(\App\Services\Credito\CapturaHistoricaService::class)->estado($credito) === \App\Enums\EstadoCapturaHistorica::Pendiente,
             'puedeVerContrato' => Gate::allows('viewPackage', $credito->solicitud),
         ]);
     }

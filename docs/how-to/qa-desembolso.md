@@ -12,8 +12,8 @@ aditivo `ModulesAndPermissionsSeeder`, limpiar caché de permisos y asignar
 `read creditos` / `disburse creditos` según rol. Lectura requiere además lectura
 de solicitudes/clientes; desembolso requiere lectura documental.
 
-Habilitar `ORIGINACION_DESEMBOLSOS_QA_HABILITADOS=true` solo en QA y reconstruir
-la caché de configuración. No cambiar las demás puertas para eludir requisitos.
+Confirmar `APP_ENV=qa` (o `APP_ENV=local`) y reconstruir la caché de configuración
+([ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md)).
 No ejecutar `migrate:fresh` ni fixtures E2E sobre la VPS.
 
 ## Recorrido

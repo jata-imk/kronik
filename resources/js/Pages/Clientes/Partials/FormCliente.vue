@@ -1,5 +1,6 @@
 <script setup>
-import { useForm, usePage } from "@inertiajs/vue3";
+import { usePage } from "@inertiajs/vue3";
+import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 import { useToast } from "primevue/usetoast";
 import { computed, nextTick, reactive, ref, watch } from "vue";
 
@@ -235,7 +236,7 @@ const onSubmit = () => {
                 toast.add({
                     severity: "error",
                     summary: "No se pudo guardar el cliente",
-                    detail: `${Object.keys(errors).length} campo(s) requieren atención.`,
+                    detail: errors.cliente ?? `${Object.keys(errors).length} campo(s) requieren atención.`,
                     life: 5000,
                 });
             },

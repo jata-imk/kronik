@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Cliente;
 use App\Models\SicQuery;
+use App\Models\Solicitud;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -56,31 +57,43 @@ class HistorialCrediticioController extends Controller
             ->orderByDesc('fecha_consulta')->orderByDesc('id')
             ->paginate($filters['por_pagina'] ?? 25)->withQueryString();
 
+        $volverSolicitud = $cliente ? $this->resolverSolicitudContexto($request, $cliente->id) : null;
+
         return Inertia::render('HistorialCrediticio/Index', [
             'cliente' => $cliente?->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']),
             'consultas' => $queries,
             'filters' => [...$filters, ...$scope],
             'sucursales' => $consultaSucursal->opciones(),
+            'volverSolicitud' => $volverSolicitud,
             'puedeConsultar' => $request->user()->currentSucursal?->activa && Gate::allows('create circulo-credito')
                 && (! $cliente || ($request->user()->operaEnSucursal($cliente->sucursal_id) && Gate::allows('update', $cliente))),
         ]);
     }
 
-    public function detalle(SicQuery $consulta, \App\Services\SICs\SicOperacionService $service)
+    public function detalle(Request $request, SicQuery $consulta, \App\Services\SICs\SicOperacionService $service)
     {
         Gate::authorize('read historial-crediticio');
         Gate::authorize('view', $consulta->cliente);
+        $consulta->loadMissing([
+            'cliente:id,primer_nombre,apellido_paterno,apellido_materno',
+            'api:id,clave,nombre',
+            'sic:id,nombre',
+            'sucursal:id,nombre',
+            'solicitudRevision.solicitud:id,folio,cliente_id,sucursal_id',
+        ]);
         app(\App\Services\ActivityLogService::class)->log(\App\Enums\ActivityEvent::SicEvidenceViewed, 'Resultado SIC visualizado', $consulta->cliente,
-            ['provider' => $consulta->procedencia ?? ($consulta->ambiente === 'qa' && $consulta->estado_operacion ? 'cdc_sandbox' : 'desconocida'), 'related' => ['type' => 'sic_query', 'id' => $consulta->id]], request()->user(),
-            teamId: request()->user()->current_team_id, sucursalId: $consulta->sucursal_id, inheritActorContext: false);
+            ['provider' => $consulta->procedencia ?? ($consulta->ambiente === 'qa' && $consulta->estado_operacion ? 'cdc_sandbox' : 'desconocida'), 'related' => ['type' => 'sic_query', 'id' => $consulta->id]], $request->user(),
+            teamId: $request->user()->current_team_id, sucursalId: $consulta->sucursal_id, inheritActorContext: false);
         $resultado = $service->leer($consulta, 'resultado');
         if (! $resultado) {
             $resultado = app(\App\Services\SICs\SicResultado::class)->historico($consulta);
         }
 
         $evolucion = [];
+        $evolucionModelo = null;
         $modelo = $resultado['scores'][0]['modelo'] ?? null;
         if (! $consulta->escenario_clave && $consulta->ambiente === 'qa' && $modelo && ! in_array($modelo, ['Modelo no informado', 'Valor heredado sin modelo acreditado'], true)) {
+            $evolucionModelo = $modelo;
             foreach (SicQuery::where('cliente_id', $consulta->cliente_id)->where('sic_api_id', $consulta->sic_api_id)
                 ->whereNull('escenario_clave')->where('ambiente', 'qa')->where('estado_operacion', 'completada')->orderByDesc('fecha_consulta')->orderByDesc('id')->limit(20)->get()->reverse() as $q) {
                 foreach (($service->leer($q, 'resultado')['scores'] ?? []) as $s) {
@@ -92,13 +105,23 @@ class HistorialCrediticioController extends Controller
             }
         }
 
+        $volverSolicitud = $this->resolverSolicitudContexto($request, $consulta->cliente_id, $consulta->solicitudRevision?->solicitud);
+
         return Inertia::render('HistorialCrediticio/Show', [
-            'resumen' => $resultado ? app(\App\Services\SICs\SicResumen::class)->construir($resultado) : null,
+            'resumen' => $resultado ? app(\App\Services\SICs\SicResumen::class)->construir($resultado, $consulta->ambiente !== null) : null,
             'puedeConciliar' => $consulta->ambiente === 'qa' && $consulta->estado_operacion === 'incierta'
-                && Gate::allows('reconcile circulo-credito') && Gate::allows('create circulo-credito') && app(\App\Services\SICs\SicOperacionService::class)->puedeConciliar($consulta, request()->user()),
+                && Gate::allows('reconcile circulo-credito') && Gate::allows('create circulo-credito') && app(\App\Services\SICs\SicOperacionService::class)->puedeConciliar($consulta, $request->user()),
             'evolucion' => $evolucion,
-            'consulta' => [...$consulta->only(['id', 'fecha_consulta', 'status', 'ambiente', 'estado_operacion', 'http_status', 'solicitud_revision_id']),
-                'cliente' => $consulta->cliente->only(['id', 'primer_nombre', 'apellido_paterno']), 'servicio' => $consulta->api?->nombre],
+            'evolucionModelo' => $evolucionModelo,
+            'volverSolicitud' => $volverSolicitud,
+            'consulta' => [
+                ...$consulta->only(['id', 'fecha_consulta', 'status', 'ambiente', 'estado_operacion', 'http_status', 'solicitud_revision_id', 'procedencia', 'escenario_clave']),
+                'cliente' => $consulta->cliente->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']),
+                'servicio' => $consulta->api?->nombre,
+                'api_clave' => $consulta->api?->clave,
+                'proveedor' => $consulta->sic?->nombre,
+                'sucursal' => $consulta->sucursal?->only(['id', 'nombre']),
+            ],
             'escenarioQa' => $consulta->escenario_clave ? array_intersect_key($service->leer($consulta, 'escenario') ?? [], array_flip(['clave', 'nombre', 'version', 'procedencia'])) : null,
             'resultado' => $resultado,
             'eventos' => \App\Models\SicEvento::where('sic_query_id', $consulta->id)->with('actor:id,name')->orderBy('id')
@@ -107,7 +130,27 @@ class HistorialCrediticioController extends Controller
                     'actor' => $evento->actor?->only(['name']),
                     'automatico' => in_array($evento->estado, ['enviando', 'completada', 'error', 'cancelada', 'incierta', 'respuesta_tardia'], true),
                 ]),
-        ])->toResponse(request())->header('Cache-Control', 'private, no-store');
+        ])->toResponse($request)->header('Cache-Control', 'private, no-store');
+    }
+
+    private function resolverSolicitudContexto(Request $request, int $clienteId, ?Solicitud $asociada = null): ?array
+    {
+        $solicitada = $request->integer('solicitud')
+            ? Solicitud::find($request->integer('solicitud'), ['id', 'folio', 'cliente_id', 'sucursal_id'])
+            : null;
+        $candidata = $solicitada && $solicitada->cliente_id === $clienteId ? $solicitada : null;
+        if (! $candidata && $asociada && $asociada->cliente_id === $clienteId) {
+            $candidata = $asociada;
+        }
+        if (! $candidata || ! Gate::allows('view', $candidata)) {
+            return null;
+        }
+
+        return [
+            'id' => $candidata->id,
+            'folio' => $candidata->folio ?? 'SOL-'.$candidata->id,
+            'url' => route('solicitudes.show', ['solicitud' => $candidata, 'enfocar' => 'requisitos']),
+        ];
     }
 
     public function conciliar(Request $request, SicQuery $consulta, \App\Services\SICs\SicOperacionService $service)

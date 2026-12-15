@@ -216,11 +216,11 @@ const deleteCliente = () => {
             });
             deleteDialog.value = false;
         },
-        onError: () => {
+        onError: (errors) => {
             toast.add({
                 severity: "error",
                 summary: "No se pudo eliminar el cliente",
-                detail: "Verifique sus permisos e intente nuevamente.",
+                detail: errors.cliente ?? "Verifique sus permisos e intente nuevamente.",
                 life: 4000,
             });
         },

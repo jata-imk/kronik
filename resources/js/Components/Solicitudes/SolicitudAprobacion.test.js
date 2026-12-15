@@ -32,3 +32,17 @@ describe("Requisitos de aprobación", () => {
         } } } }).text()).toContain("El resultado corresponde al escenario y no describe al cliente.");
     });
 });
+
+describe("Instrucciones de evaluación de la política", () => {
+    const politica = (criterio) => ({ numero: 1, condiciones: { modalidad: "individual", criterio_capacidad: criterio } });
+    it("omite el renglón cuando la política no tiene instrucciones", () => {
+        const wrapper = render({ estado: { ...props.estado, politica: politica(null) } });
+        expect(wrapper.text()).toContain("Política 1 · Modalidad individual.");
+        expect(wrapper.text()).not.toContain("Instrucciones de evaluación");
+        expect(wrapper.text()).not.toContain("Capacidad de pago");
+    });
+    it("muestra las instrucciones como ayuda de lectura cuando existen", () => {
+        expect(render({ estado: { ...props.estado, politica: politica("Revisar estados de cuenta.") } }).text())
+            .toContain("Instrucciones de evaluación: Revisar estados de cuenta.");
+    });
+});

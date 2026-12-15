@@ -24,6 +24,14 @@ class RecibirSolicitudFirmaRequest extends FormRequest
     public function messages(): array
     {
         return ['archivo.mimetypes' => 'Adjunta un PDF con todas las páginas del contrato firmado y su tabla de pagos.',
+            'fecha_firma.date_format' => 'Indica una fecha de firma válida con formato AAAA-MM-DD.',
             'confirmacion_qa.accepted' => 'Confirma que esta firma es una prueba QA sin validez contractual.'];
+    }
+
+    public function attributes(): array
+    {
+        return ['archivo' => 'contrato firmado en PDF',
+            'fecha_firma' => 'fecha de firma',
+            'confirmacion_qa' => 'confirmación de uso exclusivo en QA'];
     }
 }

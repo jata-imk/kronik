@@ -56,4 +56,43 @@ describe("DocumentFileInput", () => {
         );
         expect(wrapper.emitted("update:modelValue").at(-1)).toEqual([null]);
     });
+    it("admite modo solo PDF con límite configurable y asociación por id", async () => {
+        const wrapper = create({
+            pdfOnly: true,
+            inputId: "firma-archivo",
+            maxKb: 2048,
+            errorId: "firma-archivo-error",
+            describedBy: "firma-archivo-ayuda",
+        });
+        const input = wrapper.get('input[type="file"]');
+        const button = wrapper.get("button");
+        expect(input.attributes("id")).toBe("firma-archivo");
+        expect(input.attributes("accept")).toBe(".pdf,application/pdf");
+        expect(input.attributes("aria-describedby")).toBe("firma-archivo-ayuda");
+        expect(button.attributes("aria-describedby")).toBe("firma-archivo-ayuda");
+        expect(button.attributes("aria-invalid")).toBeUndefined();
+        await select(wrapper, new File(["img"], "foto.png"));
+        expect(wrapper.get("#firma-archivo-error").text()).toBe(
+            "Selecciona un archivo PDF.",
+        );
+        expect(input.attributes("aria-invalid")).toBe("true");
+        expect(input.attributes("aria-describedby")).toBe(
+            "firma-archivo-ayuda firma-archivo-error",
+        );
+        expect(button.attributes("aria-invalid")).toBe("true");
+        expect(button.attributes("aria-describedby")).toBe(
+            "firma-archivo-ayuda firma-archivo-error",
+        );
+        const oversized = new File(["pdf"], "pesado.pdf");
+        Object.defineProperty(oversized, "size", { value: 2048 * 1024 + 1 });
+        await select(wrapper, oversized);
+        expect(wrapper.get("#firma-archivo-error").text()).toBe(
+            "El archivo no debe superar 2 MB.",
+        );
+        const valid = new File(["pdf"], "contrato.pdf");
+        await select(wrapper, valid);
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+        expect(button.attributes("aria-invalid")).toBeUndefined();
+        expect(wrapper.emitted("update:modelValue").at(-1)).toEqual([valid]);
+    });
 });

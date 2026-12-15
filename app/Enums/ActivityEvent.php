@@ -64,6 +64,7 @@ enum ActivityEvent: string
     case ApplicationCancelled = 'solicitud.cancelled';
     case ApplicationAssessmentRecorded = 'solicitud.assessment_recorded';
     case OriginationPolicyCreated = 'originacion.politica_created';
+    case OriginationPolicyInherited = 'originacion.politica_inherited';
     case ApplicationApproved = 'solicitud.approved';
     case ApplicationSignatureReceived = 'solicitud.signature_received';
     case ApplicationSignatureReviewed = 'solicitud.signature_reviewed';
@@ -88,6 +89,8 @@ enum ActivityEvent: string
     case CommunicationDeliveryCancelled = 'communication.delivery_cancelled';
     case CommunicationDeliveryStatusUpdated = 'communication.delivery_status_updated';
     case CommunicationTestSent = 'communication.test_sent';
+    case CommunicationSmsTestExecuted = 'communication.sms_test_executed';
+    case CommunicationSmsTestDataCleaned = 'communication.sms_test_data_cleaned';
     case TwoFactorCompleted = 'login.2fa_completed';
     case UserProfileUpdated = 'user.profile.updated';
     case MenubarItemCreated = 'menubar_item.created';
@@ -104,6 +107,9 @@ enum ActivityEvent: string
     case ClientUpdated = 'cliente.updated';
     case ClientDeleted = 'cliente.deleted';
     case ClientTransferred = 'cliente.sucursal.transferred';
+    case ClientIdentityBatch = 'cliente.identidad.lote';
+    case ClientIdentityReconciled = 'cliente.identidad.conciliada';
+    case ClientIdentityRepaired = 'cliente.identidad.reparada';
     case ClientKycUpdated = 'cliente.kyc.updated';
     case ClientReferenceCreated = 'cliente.referencia.created';
     case ClientReferenceUpdated = 'cliente.referencia.updated';
@@ -123,11 +129,19 @@ enum ActivityEvent: string
     case SicEvidenceViewed = 'cliente.sic.evidence_viewed';
     case ClientSicFintechScoreQueried = 'cliente.sic.fintech_score.queried';
     case ClientSicCreditReportFicoQueried = 'cliente.sic.credit_report_fico.queried';
+    case CreditCalendarDraftSaved = 'calendario_crediticio.draft_saved';
+    case CreditCalendarPublished = 'calendario_crediticio.published';
+
     case CreditProductCreated = 'producto_crediticio.created';
     case CreditProductUpdated = 'producto_crediticio.updated';
     case CreditProductVersioned = 'producto_crediticio.versioned';
     case CreditProductActivated = 'producto_crediticio.activated';
     case CreditProductRetired = 'producto_crediticio.retired';
+    case NotificationTemplateCreated = 'notification_template.created';
+    case NotificationTemplateUpdated = 'notification_template.updated';
+    case NotificationTemplateVersioned = 'notification_template.versioned';
+    case NotificationTemplateActivated = 'notification_template.activated';
+    case NotificationTemplateRetired = 'notification_template.retired';
     case DocumentTemplateCreated = 'documento_plantilla.created';
     case DocumentResourceCreated = 'documento_recurso.created';
     case DocumentTemplateUpdated = 'documento_plantilla.updated';
@@ -213,6 +227,8 @@ enum ActivityEvent: string
             self::CommunicationDeliveryCancelled => 'Envío de comunicación cancelado',
             self::CommunicationDeliveryStatusUpdated => 'Estado de envío actualizado',
             self::CommunicationTestSent => 'Prueba técnica de canal realizada',
+            self::CommunicationSmsTestExecuted => 'Prueba SMS ejecutada',
+            self::CommunicationSmsTestDataCleaned => 'Datos SMS de prueba retirados',
             self::ApplicationCreated => 'Solicitud creada',
             self::ApplicationUpdated => 'Borrador de solicitud actualizado',
             self::ApplicationSubmitted => 'Solicitud enviada a revisión',
@@ -222,6 +238,7 @@ enum ActivityEvent: string
             self::ApplicationCancelled => 'Solicitud cancelada',
             self::ApplicationAssessmentRecorded => 'Revisión especializada registrada',
             self::OriginationPolicyCreated => 'Política de originación versionada',
+            self::OriginationPolicyInherited => 'Política de originación heredada de otra versión',
             self::ApplicationApproved => 'Solicitud aprobada',
             self::ApplicationSignatureReceived => 'Copia firmada recibida',
             self::ApplicationSignatureReviewed => 'Firma revisada',
@@ -245,6 +262,9 @@ enum ActivityEvent: string
             self::ClientUpdated => 'Cliente actualizado',
             self::ClientDeleted => 'Cliente eliminado',
             self::ClientTransferred => 'Cliente trasladado de sucursal',
+            self::ClientIdentityBatch => 'Lote de identidad de clientes procesado',
+            self::ClientIdentityReconciled => 'Conciliación de identidad de clientes',
+            self::ClientIdentityRepaired => 'Identidad del expediente sincronizada',
             self::ClientKycUpdated => 'Perfil KYC actualizado',
             self::ClientReferenceCreated => 'Referencia de cliente creada',
             self::ClientReferenceUpdated => 'Referencia de cliente actualizada',
@@ -265,11 +285,18 @@ enum ActivityEvent: string
             self::SicAttemptReconciled => 'Intento SIC conciliado',
             self::ClientSicFintechScoreQueried => 'Consulta SIC Fintech Score',
             self::ClientSicCreditReportFicoQueried => 'Consulta de reporte de crédito con FICO Score',
+            self::CreditCalendarDraftSaved => 'Borrador de calendario crediticio guardado',
+            self::CreditCalendarPublished => 'Calendario crediticio publicado',
             self::CreditProductCreated => 'Producto crediticio creado',
             self::CreditProductUpdated => 'Producto crediticio actualizado',
             self::CreditProductVersioned => 'Producto crediticio versionado',
             self::CreditProductActivated => 'Versión de producto activada',
             self::CreditProductRetired => 'Versión de producto retirada',
+            self::NotificationTemplateCreated => 'Plantilla de notificación creada',
+            self::NotificationTemplateUpdated => 'Borrador de notificación actualizado',
+            self::NotificationTemplateVersioned => 'Plantilla de notificación versionada',
+            self::NotificationTemplateActivated => 'Versión de notificación activada',
+            self::NotificationTemplateRetired => 'Versión de notificación retirada',
             self::DocumentTemplateCreated => 'Plantilla documental creada',
             self::DocumentResourceCreated => 'Imagen documental incorporada',
             self::DocumentTemplateUpdated => 'Borrador de plantilla actualizado',
@@ -378,6 +405,7 @@ enum ActivityEvent: string
             self::ClientDocumentViewed,
             self::ClientSicConsentEvidenceViewed => 'pi-eye',
             self::DocumentDownloaded => 'pi-download',
+            self::CommunicationSmsTestExecuted => 'pi-mobile',
             default => 'pi-circle',
         };
     }

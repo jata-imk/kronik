@@ -1,0 +1,104 @@
+<?php
+
+require __DIR__.'/../../vendor/autoload.php';
+$app = require __DIR__.'/../../bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+
+use App\Models\Cliente;
+use App\Models\EmpresaConfiguracion;
+use App\Models\Persona;
+use App\Models\Sucursal;
+use App\Models\User;
+use App\Services\ClienteIdentidadService;
+use App\Services\ClienteService;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Symfony\Component\Process\Process;
+
+if (! app()->environment('testing') || DB::connection()->getDriverName() !== 'mysql'
+    || DB::connection()->getDatabaseName() !== 'kronik_test') {
+    fwrite(STDERR, "Concurrencia requiere MariaDB aislada kronik_test.\n");
+    exit(1);
+}
+
+if (($argv[1] ?? null) === 'worker') {
+    [, , $directorio, $accion, $clienteId, $actorId, $correo] = $argv;
+    config(['identidad-clientes.escritura_habilitada' => true]);
+    Auth::setUser(User::findOrFail($actorId));
+    $servicio = app(ClienteService::class);
+    touch($directorio.'/'.$accion);
+    if ($accion === 'relleno' || $accion === 'reintento') {
+        $codigo = Artisan::call('clientes:identidad-rellenar', ['--hasta-id' => $clienteId, '--lote' => 1]);
+        echo Artisan::output();
+        exit($codigo);
+    }
+    if ($accion === 'editar') {
+        $servicio->update(Cliente::findOrFail($clienteId), ['email' => $correo]);
+        exit(0);
+    }
+    $servicio->store([...Cliente::factory()->make()->getAttributes(), 'email' => $correo,
+        'datos_fiscales' => ['tipo_persona' => 'fisica', 'rfc' => 'XAXX010101000', 'curp' => 'PRUEBA'], 'direcciones' => []]);
+    exit(0);
+}
+
+$procesos = [];
+$directorio = storage_path('framework/testing/identidad-clientes-'.Str::uuid());
+try {
+    EmpresaConfiguracion::updateOrCreate(['singleton_key' => 'default'], [
+        'estatus' => 'activa', 'tipo_persona' => 'fisica', 'razon_social' => 'Financiera de prueba',
+        'rfc' => 'GODE561231GR8', 'email' => 'operacion@example.test', 'zona_horaria' => 'America/Mexico_City',
+    ]);
+    $sucursal = Sucursal::factory()->create(['activa' => true]);
+    $actor = User::factory()->create(['is_super_admin' => true, 'current_sucursal_id' => $sucursal->id]);
+    $cliente = Cliente::factory()->create(['sucursal_id' => $sucursal->id]);
+    $correo = Str::uuid().'@example.test';
+    mkdir($directorio, 0700, true);
+
+    DB::transaction(function () use (&$procesos, $directorio, $cliente, $actor, $correo) {
+        Cliente::whereKey($cliente->id)->lockForUpdate()->firstOrFail();
+        foreach (['relleno', 'reintento', 'editar', 'crear'] as $accion) {
+            $proceso = new Process([PHP_BINARY, __FILE__, 'worker', $directorio, $accion, (string) $cliente->id, (string) $actor->id, $correo], base_path());
+            $proceso->setTimeout(60);
+            $proceso->start();
+            $procesos[] = $proceso;
+        }
+        $limite = microtime(true) + 20;
+        while (count(glob($directorio.'/*')) < count($procesos)) {
+            if (microtime(true) >= $limite) {
+                throw new RuntimeException('Los procesos no alcanzaron la barrera de identidad.');
+            }
+            usleep(10000);
+        }
+    });
+
+    foreach ($procesos as $proceso) {
+        if ($proceso->wait() !== 0) {
+            throw new RuntimeException('Falló una operación concurrente de identidad: '.$proceso->getErrorOutput().$proceso->getOutput());
+        }
+    }
+
+    $expedientes = Cliente::where('email', $correo)->get();
+    if ($expedientes->count() !== 2 || $expedientes->pluck('persona_id')->unique()->count() !== 2
+        || Persona::whereIn('cliente_origen_id', $expedientes->modelKeys())->count() !== 2
+        || ! $expedientes->every(fn (Cliente $expediente) => app(ClienteIdentidadService::class)->coincide($expediente))) {
+        throw new RuntimeException('El alta, edición y relleno concurrentes deben conservar ambos expedientes y sus identidades.');
+    }
+    echo "Concurrencia de identidad aprobada: alta, edición y dos rellenos sobre MariaDB.\n";
+} catch (Throwable $error) {
+    fwrite(STDERR, $error->getMessage()."\n");
+    exit(1);
+} finally {
+    foreach ($procesos as $proceso) {
+        if ($proceso->isRunning()) {
+            $proceso->stop(1);
+        }
+    }
+    if (is_dir($directorio)) {
+        foreach (glob($directorio.'/*') as $marca) {
+            unlink($marca);
+        }
+        rmdir($directorio);
+    }
+}

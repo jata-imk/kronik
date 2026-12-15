@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Cliente;
 use App\Models\Credito;
 use App\Models\CreditoPago;
 use App\Models\EmpresaConfiguracion;
@@ -43,12 +44,18 @@ it('preserves one administrator with credentials company catalogs and usable con
     Storage::disk('local')->put('backups/conservar.sql', 'respaldo');
     $globals = DB::table('roles')->whereNull('team_id')->get()->toJson();
     $perms = DB::table('permissions')->get()->toJson();
+    Cliente::factory()->create(['sucursal_id' => $matriz->id, 'email' => 'identidad-qa@example.test']);
+    $this->artisan('clientes:identidad-rellenar')->assertSuccessful();
+    $this->assertDatabaseCount('personas', 1);
+    $this->assertDatabaseCount('persona_contactos', 2);
 
     $this->artisan('dev:reset-data', minimalResetOptions($admin))->assertSuccessful();
     $this->assertDatabaseCount('users', 1);
     $this->assertDatabaseCount('teams', 1);
     $this->assertDatabaseCount('sucursales', 1);
     $this->assertDatabaseCount('clientes', 0);
+    $this->assertDatabaseCount('personas', 0);
+    $this->assertDatabaseCount('persona_contactos', 0);
     $this->assertDatabaseCount('sic_queries', 0);
     $this->assertDatabaseCount('personal_access_tokens', 0);
     $this->assertDatabaseCount('user_invitation_tokens', 0);
@@ -157,16 +164,20 @@ it('refuses missing confirmation and invalid administrator selection', function 
     $this->assertDatabaseCount('development_data_resets', 0);
 })->with(['confirmation', 'missing', 'not-global', 'inactive', 'unverified', 'incompatible']);
 
-it('requires maintenance outside local and testing and forbids demo accounts in production', function () {
+it('requires maintenance in qa, forbids demo accounts in qa, and blocks production completely', function () {
     $admin = User::factory()->create(['is_super_admin' => true]);
-    app()->detectEnvironment(fn () => 'production');
+    app()->detectEnvironment(fn () => 'qa');
     $maintenance = Mockery::mock(Illuminate\Contracts\Foundation\MaintenanceMode::class);
-    $maintenance->shouldReceive('active')->andReturn(false, true);
+    $maintenance->shouldReceive('active')->andReturn(false, true, true);
     app()->instance(Illuminate\Contracts\Foundation\MaintenanceMode::class, $maintenance);
     $this->artisan('dev:reset-data', minimalResetOptions($admin))
         ->expectsOutputToContain('Activa el modo mantenimiento')->assertFailed();
     $this->artisan('dev:reset-data', ['--confirm-qa' => true])
-        ->expectsOutputToContain('solo se admite --minimal')->assertFailed();
+        ->expectsOutputToContain('En APP_ENV=qa solo se admite --minimal')->assertFailed();
+
+    app()->detectEnvironment(fn () => 'production');
+    $this->artisan('dev:reset-data', minimalResetOptions($admin))
+        ->expectsOutputToContain('No se admite ejecutar dev:reset-data en producción')->assertFailed();
     $this->assertDatabaseCount('users', 1);
 });
 
@@ -255,9 +266,9 @@ it('refuses external session queue or activity stores before resetting users', f
     'external activity' => [['activitylog.database_connection' => 'external']],
 ]);
 
-it('permits the minimal reset in a production configured instance explicitly declared QA under maintenance', function () {
+it('permits the minimal reset in qa under maintenance', function () {
     $admin = User::factory()->create(['is_super_admin' => true]);
-    app()->detectEnvironment(fn () => 'production');
+    app()->detectEnvironment(fn () => 'qa');
     $maintenance = Mockery::mock(Illuminate\Contracts\Foundation\MaintenanceMode::class);
     $maintenance->shouldReceive('active')->andReturn(true);
     app()->instance(Illuminate\Contracts\Foundation\MaintenanceMode::class, $maintenance);
@@ -271,7 +282,7 @@ it('removes a full credit cycle with prepayment reversal SIC evidence templates 
     [$admin, $solicitud, $paquete, , $desembolso] = prepararDesembolsoQa($this, pagos: true);
     $this->post(route('solicitudes.desembolso.store', $solicitud), $desembolso)->assertSessionHasNoErrors();
     $credito = Credito::firstOrFail();
-    config(['originacion.anticipos_qa_habilitados' => true, 'originacion.pagos_qa_habilitados' => true]);
+    config(['originacion.qa_habilitado' => true]);
     $data = ['operacion' => 'prepago', 'fecha_pago' => $desembolso['fecha_desembolso'], 'importe' => '2500.00',
         'referencia' => 'ANTICIPO-'.Str::uuid(), 'idempotency_key' => (string) Str::uuid(), 'confirmacion_qa' => true];
     $data['previa_hash'] = $this->postJson(route('creditos.anticipos.preview', $credito), $data)->assertOk()->json('previa_hash');
@@ -313,13 +324,36 @@ it('removes a full credit cycle with prepayment reversal SIC evidence templates 
     $firmaPath = DB::table('solicitud_firmas')->value('path');
     $regimen = DB::table('regimenes_fiscales')->first();
 
+    // Communications belong to the same disposable QA cycle; delete children before credits/teams.
+    $event = App\Models\CommunicationEvent::create(['event_key' => 'reset:communication', 'event_type' => 'payment_received',
+        'team_id' => $admin->current_team_id, 'credito_id' => $credito->id, 'cliente_id' => $credito->cliente_id,
+        'sucursal_id' => $credito->sucursal_id, 'source_pago_id' => $pago->id]);
+    $template = notificationTemplateQa();
+    $delivery = App\Models\CommunicationDelivery::create(['notification_template_version_id' => $template->versions()->sole()->id, 'team_id' => $event->team_id, 'communication_event_id' => $event->id,
+        'cliente_id' => $credito->cliente_id, 'credito_id' => $credito->id, 'channel' => 'sms',
+        'recipient_hash' => str_repeat('a', 64), 'template_version' => 1, 'status' => 'uncertain', 'provider_message_id' => 'qa-reset-id']);
+    App\Models\CommunicationChannel::create(['team_id' => $event->team_id, 'channel' => 'sms',
+        'provider' => 'labsmobile', 'secret' => null]);
+    App\Models\CommunicationRule::create(['notification_template_id' => $template->id, 'team_id' => $event->team_id, 'event_type' => 'payment_received',
+        'channel' => 'sms', 'body' => 'Texto sintético QA']);
+    App\Models\CommunicationConsent::create(['team_id' => $event->team_id, 'cliente_id' => $credito->cliente_id,
+        'channel' => 'sms', 'purpose' => 'operational', 'contact_hash' => str_repeat('b', 64),
+        'source' => 'QA', 'evidence_reference' => 'QA', 'recorded_by' => $admin->id, 'granted_at' => now()]);
+    DB::table('communication_webhook_events')->insert(['team_id' => $event->team_id, 'communication_delivery_id' => $delivery->id,
+        'provider' => 'labsmobile', 'provider_message_id' => 'qa-reset-id', 'event_key' => 'reset:callback',
+        'status' => 'delivered', 'received_at' => now(), 'provider_correlation_id' => str_repeat('a', 20),
+        'ack_level' => 'handset', 'provider_status' => 'ok', 'provider_code' => 'DELIVRD', 'occurred_at' => now(), 'applied_at' => now()]);
+    DB::table('operator_notifications')->insert(['user_id' => $admin->id, 'team_id' => $event->team_id,
+        'sucursal_id' => $credito->sucursal_id, 'event' => 'qa', 'title' => 'QA', 'body' => 'QA', 'dedup_key' => 'reset:notification']);
+
     $this->artisan('dev:reset-data', minimalResetOptions($admin))->assertSuccessful();
     foreach (['creditos', 'credito_pagos', 'credito_cronogramas', 'credito_desembolsos', 'credito_movimientos',
         'solicitud_formalizaciones', 'solicitud_firmas', 'solicitud_paquetes', 'solicitud_dictamenes', 'solicitud_revisiones',
         'solicitud_resoluciones', 'solicitud_eventos', 'solicitudes', 'sic_queries', 'sic_evidencias', 'sic_eventos', 'sic_query_results',
         'documentos_generados', 'documento_recursos', 'documento_version_recursos', 'documento_plantillas', 'documento_plantilla_versiones',
         'originacion_politicas', 'producto_version_usos', 'producto_versiones', 'productos_crediticios', 'clientes', 'cliente_documentos',
-        'cliente_consentimientos_sic', 'activity_log'] as $table) {
+        'cliente_consentimientos_sic', 'activity_log', 'communication_webhook_events', 'communication_deliveries',
+        'communication_consents', 'communication_rules', 'notification_template_versions', 'notification_templates', 'communication_channels', 'communication_events', 'operator_notifications'] as $table) {
         $this->assertDatabaseCount($table, 0);
     }
     Storage::disk('local')->assertMissing([$docPath, $pdfPath, $consentPath, $resourcePath, $firmaPath]);

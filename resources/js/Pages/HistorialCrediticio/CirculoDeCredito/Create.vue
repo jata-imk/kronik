@@ -1,5 +1,6 @@
 <script setup>
-import { Link, router, useForm } from "@inertiajs/vue3";
+import { Link, router } from "@inertiajs/vue3";
+import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 import { ref, computed, watch } from "vue";
 import axios from "axios";
 import AppLayout from "@sakai-vue/layout/AppLayout.vue";
@@ -11,13 +12,14 @@ const props = defineProps({
     servicios: Array,
     consentimientos: Array,
     revisiones: Array,
+    revisionInicial: { type: Number, default: null },
     motivoNoDisponible: String,
 });
 const form = useForm({
     api: "",
     escenario_qa: null,
     consentimiento_id: null,
-    solicitud_revision_id: null,
+    solicitud_revision_id: props.revisionInicial,
     idempotency_key: crypto.randomUUID(),
     confirmacion_qa: false,
 });
@@ -77,8 +79,9 @@ function enviar() {
                     </p>
                 </section>
                 <Message v-if="!habilitado" severity="warn" :closable="false"
-                    >Las nuevas consultas requieren habilitar SIC_QA_HABILITADO y credenciales
-                    sandbox. Puedes revisar el historial conservado.</Message
+                    >Las nuevas consultas SIC de prueba solo están disponibles en entornos de
+                    desarrollo o QA con credenciales sandbox configuradas. Puedes revisar el
+                    historial conservado.</Message
                 >
                 <section v-if="!cliente" class="k-surface space-y-4 p-5">
                     <h2 class="text-lg font-semibold">Seleccionar cliente de tu sucursal</h2>

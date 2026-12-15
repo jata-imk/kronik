@@ -23,8 +23,8 @@ class SolicitudFirmaService
     public function requisitos(Solicitud $solicitud, SolicitudPaquete $paquete, User $actor, string $ability): array
     {
         $items = app(SolicitudRequisitosService::class)->evaluar($solicitud, $actor, true, $ability)['requisitos'];
-        $items[] = ['clave' => 'firma_qa', 'cumplido' => config('originacion.firmas_qa_habilitadas') === true,
-            'mensaje' => 'El administrador técnico debe habilitar ORIGINACION_FIRMAS_QA_HABILITADAS en QA y reconstruir la caché de configuración.'];
+        $items[] = ['clave' => 'firma_qa', 'cumplido' => ! app()->isProduction() && config('originacion.qa_habilitado') === true,
+            'mensaje' => 'La recepción y revisión manual de firmas QA solo están disponibles en entornos de desarrollo o QA.'];
         $items[] = ['clave' => 'sucursal', 'cumplido' => (bool) $actor->currentSucursal?->activa
             && (int) $actor->current_sucursal_id === (int) $solicitud->sucursal_id,
             'mensaje' => 'Selecciona una sucursal activa responsable de la solicitud.'];
@@ -65,11 +65,11 @@ class SolicitudFirmaService
                 }
                 $this->originalIntacto($paquete);
                 if ($hash === $paquete->documento->archivo_hash) {
-                    $this->error('Adjuntaste el mismo PDF original. Recibe una copia digitalizada con las firmas; generar el contrato no equivale a firmarlo.');
+                    $this->error('Adjuntaste el mismo PDF original. Recibe una copia digitalizada con las firmas; generar el contrato no equivale a firmarlo.', 'archivo');
                 }
                 $generado = $paquete->documento->generado_en->timezone(app(FechaEmpresa::class)->zonaHoraria())->toDateString();
                 if ($data['fecha_firma'] < $generado || $data['fecha_firma'] > app(FechaEmpresa::class)->hoy()->toDateString()) {
-                    $this->error('La fecha de firma debe estar entre la generación del contrato y hoy.');
+                    $this->error('La fecha de firma debe estar entre la generación del contrato y hoy.', 'fecha_firma');
                 }
                 $path = $archivo->store('solicitudes/'.$solicitud->id.'/firmas', $disk);
                 if (! $path) {
@@ -186,9 +186,9 @@ class SolicitudFirmaService
         $solicitud = Solicitud::lockForUpdate()->findOrFail($solicitud->id);
         Gate::forUser($actor)->authorize($ability, $solicitud);
         abort_unless($paquete->solicitud_id === $solicitud->id, 404);
-        if (config('originacion.firmas_qa_habilitadas') !== true || ! $actor->currentSucursal?->activa
+        if (app()->isProduction() || config('originacion.qa_habilitado') !== true || ! $actor->currentSucursal?->activa
             || (int) $actor->current_sucursal_id !== (int) $solicitud->sucursal_id) {
-            $this->error('Habilita ORIGINACION_FIRMAS_QA_HABILITADAS en QA y selecciona la sucursal activa responsable.');
+            $this->error('La firma QA solo está disponible en entornos de desarrollo o QA con la sucursal activa responsable seleccionada.');
         }
         Cliente::lockForUpdate()->findOrFail($solicitud->cliente_id);
         ProductoVersion::lockForUpdate()->findOrFail($solicitud->producto_version_id);
@@ -214,8 +214,8 @@ class SolicitudFirmaService
             ['related' => ['type' => 'solicitud_firma', 'id' => $firma->id]], $actor, sucursalId: $solicitud->sucursal_id);
     }
 
-    private function error(string $message): never
+    private function error(string $message, string $field = 'firma'): never
     {
-        throw ValidationException::withMessages(['firma' => $message]);
+        throw ValidationException::withMessages([$field => $message]);
     }
 }

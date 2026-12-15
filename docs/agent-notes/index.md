@@ -1,6 +1,14 @@
 # Agent Notes
 
+- [Optimización de CI: mediciones, cobertura y aislamiento](optimizacion-ci.md).
+- [Cotización a crédito PF y PM · Traspaso entre incrementos](cotizacion-solicitud-credito.md).
+
+- [QA del recorrido: claridad, edición y revisión documental](qa-recorrido-usabilidad.md).
+
 - [Comunicaciones y notificaciones](comunicaciones-notificaciones.md)
+
+- [Sidebar: expansión manual, selección y validación](sidebar-desplegables.md).
+- [Calendario crediticio](calendario-crediticio.md)
 
 - [Tablero: implementación de diseño y proyecciones financieras](tablero-propuesta-visual.md)
 
@@ -62,6 +70,7 @@ Consulta el [índice temático](../topic/index.md) para encontrar material relac
 
 ## Notas
 
+- [Entrega 7 del expediente en tema oscuro](expediente-tema-oscuro.md).
 - [Clientes: admisión de RFC genéricos](clientes-rfc-genericos.md).
 
 - [Backlog 01.5 - Gestion de usuarios, equipos y sucursales](01.5-gestion-usuarios-equipos-sucursales.md)
@@ -75,5 +84,9 @@ Consulta el [índice temático](../topic/index.md) para encontrar material relac
 - [Consulta, edición e históricos](consulta-edicion-historicos.md).
 
 - [SIC QA por escenarios](sic-escenarios-qa.md).
+- [Resumen y detalle del reporte SIC almacenado (Entrega 8)](sic-resumen-detalle.md).
 
 - [Desembolsos históricos y captura cronológica](desembolsos-historicos.md).
+
+- [Usabilidad del Menubar](menubar-usabilidad.md).
+- [Accesos contextuales del menú (Entrega 9: solicitudes del cliente y quitar de esta pantalla)](menubar-accesos-contextuales.md).

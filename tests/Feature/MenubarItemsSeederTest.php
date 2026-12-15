@@ -14,6 +14,9 @@ beforeEach(function () {
 });
 
 it('loads all operational modules with real GET destinations and no activation routes', function () {
+    // Test a fresh catalogue independently of entries installed by additive migrations.
+    MenubarItemModule::query()->delete();
+    MenubarItem::query()->delete();
     $this->seed(MenubarItemsSeeder::class);
     $parents = MenubarItem::where('type', 'menu')->with('modules')->get();
     expect($parents->flatMap->modules->pluck('name')->sort()->values()->all())

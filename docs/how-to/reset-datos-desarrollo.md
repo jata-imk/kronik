@@ -58,11 +58,15 @@ El modo demo crea `test@example.com`, `consulta.clientes@example.test`, `editor.
 
 8. Inicia sesión de nuevo, verifica el equipo y Matriz, revisa la configuración conservada de empresa y crea los productos/plantillas que se usarán en la nueva ronda. Crea cuentas individuales para los colaboradores y asigna sus roles y sucursales. El superadministrador conserva el acceso global.
 
-Con `APP_ENV=production`, el comando solo permite el modo mínimo, con mantenimiento activo y `--confirm-qa`. Esto permite limpiar una VPS configurada técnicamente como producción que **solo contiene datos QA**; la bandera no autoriza eliminar operaciones reales. No cambies `APP_ENV` para sortear esta restricción.
+El comando solo permite mutaciones con `APP_ENV=local`, `APP_ENV=testing` o `APP_ENV=qa` ([ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md)). Bajo `APP_ENV=production` cualquier borrado queda bloqueado incluso con `--minimal` o modo mantenimiento. En `APP_ENV=qa`, el comando exige mantenimiento activo, `--confirm-qa` y restringe el modo a `--minimal` o `--resume-cleanup` para no crear cuentas demo con contraseñas conocidas. No cambies `APP_ENV` para sortear esta restricción.
 
 ## Qué elimina
 
-- Clientes, datos fiscales, direcciones, referencias, avales/vínculos, garantías, documentos y consentimientos SIC.
+- Notificaciones internas y datos QA de comunicaciones: callbacks, salidas,
+  consentimientos, reglas, conexiones guardadas en BD y eventos candidatos. Se
+  eliminan antes de créditos, clientes y equipos para conservar las claves
+  foráneas. No cancela mensajes ya aceptados por un proveedor externo.
+- Clientes, sus identidades sincronizadas y contactos, datos fiscales, direcciones, referencias, avales/vínculos, garantías, documentos y consentimientos SIC. Las referencias privadas de conciliación anteriores al reinicio corresponden al corte histórico previo.
 - Consultas SIC, resultados, eventos y evidencias, incluidos registros históricos de simulación.
 - Solicitudes, revisiones, dictámenes, resoluciones, eventos, paquetes, firmas y formalizaciones.
 - Créditos QA, cronogramas y sus versiones, desembolsos, movimientos, pagos, anticipos, liquidaciones y reversos.
@@ -78,9 +82,13 @@ No se borran directorios completos de almacenamiento. Archivos huérfanos sin re
 
 ## Qué conserva
 
+Las versiones del calendario crediticio se conservan como configuración de la financiera.
+
 - Países, regímenes fiscales SAT, divisiones administrativas y códigos postales SEPOMEX. Se verifican sus conteos dentro de la transacción; pueden aumentar en modo demo si faltaban catálogos mínimos.
 - Módulos, permisos, roles globales y sus permisos, proveedores/APIs SIC y catálogo de conceptos de comisión. En modo demo `SystemSeeder` vuelve a sembrarlos idempotentemente; en mínimo y vacío no se modifica su configuración.
-- `.env`, credenciales de proveedores, `APP_KEY`, configuración técnica y código.
+- `.env`, credenciales de proveedores administradas mediante entorno, `APP_KEY`,
+  configuración técnica y código. Las conexiones QA guardadas en
+  `communication_channels` sí forman parte de la eliminación indicada arriba.
 - Configuración de almacenamiento (`config/filesystems.php` y sus variables de entorno): define las carpetas privadas/públicas donde Laravel guarda archivos, o la conexión a un servicio como S3. El comando elimina los archivos registrados incluidos en su alcance y mantiene esas ubicaciones y conexiones disponibles para archivos nuevos.
 - El historial de mantenimiento `development_data_resets`, separado de la actividad operativa QA que se borra.
 - En modo mínimo: la configuración de empresa y su logotipo; el ID, contraseña, verificación, 2FA y foto del administrador seleccionado; su primer equipo propio por ID y Matriz si existen. Si faltan, se crean el equipo «Administración» y Matriz. Ambos quedan activos y el administrador queda situado en ellos.

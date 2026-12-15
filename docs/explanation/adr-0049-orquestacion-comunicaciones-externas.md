@@ -1,14 +1,26 @@
 # ADR 0049: orquestación de comunicaciones externas
 
+Ampliación I4, 26/11/2026: preparación e inicio del intento comparten el bloqueo del
+crédito utilizado por pagos/proyecciones, antes de plantilla, regla, cliente y
+salida. Preparar también adquiere el crédito antes de la plantilla y de insertar
+sus claves foráneas, evitando invertir el orden frente al worker. La identidad
+inicial del envío se obtiene fuera de la transacción para no fijar un
+snapshot previo a la espera. Un bloqueo compartido del cliente entre canales y
+créditos, con lectura actual de intentos, protege el cupo diario. La transacción
+concluye antes de HTTP/SMTP. No se añade motor financiero ni se contabilizan devengos
+por leer. Se conserva la auditoría transaccional y la separación de pendientes externos.
+
 Estado: aceptado para implementación local, 2026-11-20.
 
 La elección del proveedor SMS queda sustituida por
 [ADR 0050: LabsMobile](adr-0050-proveedor-sms-labsmobile.md), aceptado el 2026-11-24.
-El código de esta rama todavía usa Infobip; el resto de la decisión se conserva.
+I1 retiró Infobip y utiliza LabsMobile; el resto de la decisión se conserva.
+I2 mantiene pendiente la recepción externa autenticada, según su
+[contrato de seguimiento](../reference/seguimiento-sms.md).
 
 ## Contexto
 
-La nota de producto requiere correo, SMS y WhatsApp, consentimiento por prestamista y finalidad, salida idempotente y seguimiento honesto. Los créditos anteriores no guardaban un equipo estable y los proveedores requieren elegibilidad y credenciales externas. Los avisos internos y eventos candidatos ya existen. La decisión de [ADR 0048](adr-0048-eventos-candidatos-comunicacion.md) conserva estos eventos separados de los transportes.
+La nota de producto requiere correo, SMS y WhatsApp, consentimiento por prestamista y finalidad, salida idempotente y seguimiento honesto. Los créditos anteriores no guardaban un equipo estable y los proveedores requieren elegibilidad y credenciales externas. Los avisos internos y eventos candidatos ya existen. La decisión de [ADR 0053](adr-0053-eventos-candidatos-comunicacion.md) conserva estos eventos separados de los transportes.
 
 ## Decisión
 

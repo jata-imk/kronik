@@ -1,11 +1,28 @@
 <?php
 
+$env = strtolower(trim((string) env('APP_ENV', 'production')));
 $maxLeadDays = max(1, (int) env('COMMUNICATIONS_MAX_LEAD_DAYS', 30));
 $maxDailyLimit = max(1, (int) env('COMMUNICATIONS_MAX_DAILY_LIMIT', 5));
 
 return [
-    // An operator setting alone can never enable external traffic in a new environment.
-    'send_enabled' => env('COMMUNICATIONS_SEND_ENABLED', false),
+    // Único freno global de envíos automáticos externos (Correo, SMS y WhatsApp).
+    'send_enabled' => filter_var(env('COMMUNICATIONS_SEND_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+    // Pruebas manuales controladas a destinatarios autorizados; activas solo en local/qa y bloqueadas en production.
+    'controlled_tests_enabled' => in_array($env, ['local', 'qa'], true),
+    'sms' => [
+        'base_url' => rtrim(env('LABSMOBILE_BASE_URL', 'https://api.labsmobile.com/json'), '/'),
+        'username' => env('LABSMOBILE_USERNAME'),
+        'token' => env('LABSMOBILE_TOKEN'),
+        'sender' => env('LABSMOBILE_SENDER'),
+        'requests_per_second' => min(10, max(1, (int) env('LABSMOBILE_REQUESTS_PER_SECOND', 5))),
+        'rate_cache_store' => env('LABSMOBILE_RATE_CACHE_STORE', 'database'),
+    ],
+    'sms_test' => [
+        // Lista blanca y cuota de pruebas SMS manuales; nunca abre reglas ni tráfico automático.
+        'recipients' => env('COMMUNICATIONS_SMS_TEST_RECIPIENTS', ''),
+        'max_attempts' => min(20, max(1, (int) env('COMMUNICATIONS_SMS_TEST_MAX_ATTEMPTS', 5))),
+        'window_minutes' => min(1440, max(5, (int) env('COMMUNICATIONS_SMS_TEST_WINDOW_MINUTES', 60))),
+    ],
     'test_recipient' => env('COMMUNICATIONS_TEST_RECIPIENT'),
     'whatsapp_test_enabled' => env('COMMUNICATIONS_WHATSAPP_TEST_ENABLED', false),
     'whatsapp_test_recipient' => env('COMMUNICATIONS_WHATSAPP_TEST_RECIPIENT'),

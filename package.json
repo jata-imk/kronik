@@ -7,6 +7,9 @@
         "format": "biome format --write .",
         "test:unit": "vitest run",
         "test:e2e": "node tests/E2E/run.js",
+        "test:ci": "node --test tests/CI/*.test.mjs",
+        "test:e2e:ci": "node tests/E2E/suite.mjs --suite=ci",
+        "test:e2e:all": "node tests/E2E/suite.mjs --suite=full",
         "test:e2e:headed": "node tests/E2E/run.js --headed --workers=1",
         "test:e2e:ui": "node tests/E2E/run.js --ui"
     },

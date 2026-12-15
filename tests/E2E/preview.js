@@ -6,7 +6,7 @@ import { e2eEnvironment, prepareE2eDatabase } from "./prepare.js";
 const environment = prepareE2eDatabase(e2eEnvironment());
 const publicRoot = fileURLToPath(new URL("../../public", import.meta.url));
 const router = fileURLToPath(new URL("../../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php", import.meta.url));
-const server = spawn("php", ["-S", "127.0.0.1:8015", "-t", ".", router], { cwd: publicRoot, env: { ...process.env, ...environment }, stdio: "inherit" });
+const server = spawn("php", ["-d", "variables_order=EGPCS", "-S", "127.0.0.1:8015", "-t", ".", router], { cwd: publicRoot, env: { ...process.env, ...environment }, stdio: "inherit" });
 process.on("SIGINT", () => server.kill());
 process.on("SIGTERM", () => server.kill());
 server.on("exit", code => process.exit(code ?? 0));

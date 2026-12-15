@@ -31,10 +31,10 @@ final class CirculoSandboxGateway implements SicGateway
         if (config('sic.ca_bundle') && (! is_string(config('sic.ca_bundle')) || ! is_readable(config('sic.ca_bundle')))) {
             throw ValidationException::withMessages(['sic' => 'El archivo de autoridades certificadoras SIC no está disponible. Configura un archivo de confianza; no desactives TLS.']);
         }
-        if (config('sic.qa_habilitado') !== true || config('sic.sandbox') !== true
+        if (app()->isProduction() || config('sic.qa_habilitado') !== true || config('sic.sandbox') !== true
             || rtrim((string) config('sic.host'), '/') !== 'https://services.circulodecredito.com.mx'
             || ! config('sic.api_key')) {
-            throw ValidationException::withMessages(['sic' => 'Las consultas SIC QA requieren habilitación, credenciales sandbox y el destino autorizado. Producción permanece cerrada.']);
+            throw ValidationException::withMessages(['sic' => 'Las consultas SIC QA solo están disponibles en entornos de desarrollo o QA con credenciales sandbox y el destino autorizado. Producción permanece cerrada.']);
         }
     }
 }

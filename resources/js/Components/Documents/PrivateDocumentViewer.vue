@@ -27,13 +27,14 @@ const release = () => {
     zoom.value = 1;
     rotation.value = 0;
 };
-const load = async () => {
+const load = async (url, signal) => {
     release();
     error.value = "";
-    if (!props.url) return;
+    if (!url) return;
     loading.value = true;
     try {
-        const response = await axios.get(props.url, { responseType: "blob" });
+        const response = await axios.get(url, { responseType: "blob", signal });
+        if (signal.aborted) return;
         mime.value = response.data.type;
         if (
             !["application/pdf", "image/jpeg", "image/png"].includes(mime.value)
@@ -42,15 +43,26 @@ const load = async () => {
         }
         objectUrl.value = URL.createObjectURL(response.data);
     } catch (_exception) {
+        if (signal.aborted) return;
         error.value =
             "No fue posible abrir el archivo. Verifica tus permisos o inténtalo nuevamente.";
     } finally {
-        loading.value = false;
+        if (!signal.aborted) loading.value = false;
     }
 };
 watch(
     () => [props.visible, props.url],
-    ([visible]) => (visible ? load() : release()),
+    ([visible, url], _previous, onCleanup) => {
+        if (!visible || !url) {
+            release();
+            loading.value = false;
+            return;
+        }
+        const controller = new AbortController();
+        onCleanup(() => controller.abort());
+        load(url, controller.signal);
+    },
+    { immediate: true },
 );
 onBeforeUnmount(release);
 </script>

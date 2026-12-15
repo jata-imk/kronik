@@ -32,6 +32,25 @@ class E2eSeeder extends Seeder
         // Explicit activation belongs to the isolated navigation fixture, not the base catalogue.
         $this->call(ClienteAccesosMenubarSeeder::class);
 
+        $admin = User::where('email', 'test@example.com')->firstOrFail();
+        $previousTeam = getPermissionsTeamId();
+        try {
+            setPermissionsTeamId($admin->current_team_id);
+            foreach ([
+                'comunicaciones.lectura@example.test' => ['read comunicaciones'],
+                'plantillas.lectura@example.test' => ['read plantillas-notificaciones'],
+            ] as $email => $permissions) {
+                $reader = User::factory()->create(['email' => $email, 'name' => 'Consulta Comunicaciones E2E',
+                    'password' => 'password', 'current_team_id' => $admin->current_team_id,
+                    'current_sucursal_id' => $admin->current_sucursal_id, 'sucursal_principal_id' => $admin->current_sucursal_id]);
+                $reader->teams()->attach($admin->current_team_id);
+                $reader->sucursales()->attach($admin->current_sucursal_id);
+                $reader->givePermissionTo($permissions);
+            }
+        } finally {
+            setPermissionsTeamId($previousTeam);
+        }
+
         DB::transaction(function (): void {
             $admin = User::where('email', 'test@example.com')->firstOrFail();
             foreach ([
@@ -211,8 +230,20 @@ class E2eSeeder extends Seeder
         if (filter_var(env('E2E_ORIGINACION_DUAL'), FILTER_VALIDATE_BOOL)) {
             $this->call(E2eSolicitudDualSeeder::class);
         }
+        if (filter_var(env('E2E_CHECKLIST_DOCUMENTAL'), FILTER_VALIDATE_BOOL)) {
+            $this->call(E2eSolicitudChecklistDocumentalSeeder::class);
+        }
         if (filter_var(env('E2E_BULLET_FIXTURES'), FILTER_VALIDATE_BOOL) || filter_var(env('E2E_HISTORICO_FIXTURES'), FILTER_VALIDATE_BOOL)) {
             $this->call(E2eBulletSeeder::class);
+        }
+        if (filter_var(env('E2E_POLITICA_ORIGINACION'), FILTER_VALIDATE_BOOL)) {
+            $this->call(E2ePoliticaOriginacionSeeder::class);
+        }
+        if (filter_var(env('E2E_RECORRIDO_SOLICITUD'), FILTER_VALIDATE_BOOL)) {
+            $this->call(E2eRecorridoSolicitudSeeder::class);
+        }
+        if (filter_var(env('E2E_SIC_RESUMEN'), FILTER_VALIDATE_BOOL)) {
+            $this->call(E2eSicResumenSeeder::class);
         }
         if (filter_var(env('E2E_TABLERO_FIXTURES'), FILTER_VALIDATE_BOOL)) {
             $this->call(E2eTableroSeeder::class);

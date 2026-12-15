@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Enums\ActivityEvent;
+use App\Exceptions\AuditoriaIdentidadNoDisponible;
 use App\Models\Cliente;
 use App\Models\CodigoPostal;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Spatie\Activitylog\Contracts\Activity as ActivityContract;
 
 class ClienteService
 {
@@ -15,6 +17,7 @@ class ClienteService
         private readonly ClienteDocumentoService $documentoService,
         private readonly ClienteConsentimientoSicService $consentimientoService,
         private readonly ActivityLogService $activityLog,
+        private readonly ClienteIdentidadService $identidadService,
     ) {}
 
     public function readAll(?int $sucursalId = null)
@@ -77,7 +80,13 @@ class ClienteService
                 $cliente->direcciones()->create($direccion);
             }
 
-            $this->activityLog->log(
+            $identidadCambiada = config('identidad-clientes.escritura_habilitada')
+                && $this->identidadService->sincronizar($cliente) === true;
+            if ($identidadCambiada) {
+                $this->identidadService->exigirAuditoriaTransaccional();
+            }
+
+            $actividad = $this->activityLog->log(
                 event: ActivityEvent::ClientCreated,
                 description: 'Cliente creado',
                 subject: $cliente,
@@ -87,6 +96,9 @@ class ClienteService
                 sucursalId: $cliente->sucursal_id,
                 inheritActorContext: false,
             );
+            if ($identidadCambiada && ! $actividad) {
+                throw new AuditoriaIdentidadNoDisponible;
+            }
 
             return $cliente;
         });
@@ -128,17 +140,30 @@ class ClienteService
                 }
             }
 
-            if ($changed) {
-                $this->activityLog->log(
-                    event: ActivityEvent::ClientUpdated,
-                    description: 'Cliente actualizado',
+            $identidadCambiada = config('identidad-clientes.escritura_habilitada')
+                && $this->identidadService->sincronizar($cliente) === true;
+            if ($identidadCambiada) {
+                $this->identidadService->exigirAuditoriaTransaccional();
+            }
+
+            if ($changed || $identidadCambiada) {
+                $evento = $changed ? ActivityEvent::ClientUpdated : ActivityEvent::ClientIdentityRepaired;
+                $actividad = $this->activityLog->log(
+                    event: $evento,
+                    description: $evento->label(),
                     subject: $cliente,
-                    metadata: ['changed_fields' => $this->activityLog->fieldNames($data)],
+                    metadata: $changed ? ['changed_fields' => $this->activityLog->fieldNames($data)] : [
+                        'related' => ['type' => 'persona', 'id' => $cliente->persona_id],
+                        'result' => 'aplicado',
+                    ],
                     causer: Auth::user(),
                     teamId: Auth::user()?->current_team_id,
                     sucursalId: $cliente->sucursal_id,
                     inheritActorContext: false,
                 );
+                if ($identidadCambiada && ! $actividad) {
+                    throw new AuditoriaIdentidadNoDisponible;
+                }
             }
 
             return $cliente;
@@ -159,23 +184,38 @@ class ClienteService
                     'cliente' => 'No se puede eliminar un cliente con solicitudes. Su expediente debe conservarse.',
                 ]);
             }
+            $tieneIdentidad = $cliente->persona_id !== null;
+            if ($tieneIdentidad) {
+                $this->identidadService->exigirAuditoriaTransaccional();
+                if (! $this->auditarBaja($cliente)) {
+                    throw new AuditoriaIdentidadNoDisponible;
+                }
+            }
+
             $this->documentoService->deleteFilesFor($cliente);
             $this->consentimientoService->deleteFilesFor($cliente);
             $cliente->direcciones()->delete();
             $cliente->datosFiscales()->delete();
             $cliente->delete();
-
-            $this->activityLog->log(
-                event: ActivityEvent::ClientDeleted,
-                description: 'Cliente eliminado',
-                subject: $cliente,
-                metadata: ['result' => 'deleted'],
-                causer: Auth::user(),
-                teamId: Auth::user()?->current_team_id,
-                sucursalId: $cliente->sucursal_id,
-                inheritActorContext: false,
-            );
+            $this->identidadService->retirarCopia($cliente);
+            if (! $tieneIdentidad) {
+                $this->auditarBaja($cliente);
+            }
         });
+    }
+
+    private function auditarBaja(Cliente $cliente): ?ActivityContract
+    {
+        return $this->activityLog->log(
+            event: ActivityEvent::ClientDeleted,
+            description: 'Cliente eliminado',
+            subject: $cliente,
+            metadata: ['result' => 'deleted'],
+            causer: Auth::user(),
+            teamId: Auth::user()?->current_team_id,
+            sucursalId: $cliente->sucursal_id,
+            inheritActorContext: false,
+        );
     }
 
     public function transferir(Cliente $cliente, int $targetId, \App\Models\User $actor): void

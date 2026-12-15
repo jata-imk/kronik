@@ -14,6 +14,9 @@ Conectar revisión humana reservada al expediente de solicitud. Alcance completo
 
 ## Estado actual
 
+- 28/11/2026: la captura breve de PLD (Resultado, Riesgo y Comentario; comentario
+  obligatorio solo en Bloqueada) se sigue en la
+  [Entrega 2 del backlog 04](04-originacion-solicitudes.md#entrega-2--evaluación-y-pld-con-captura-breve).
 - Actualización 10/10/2026: revisión manual y aprobación integradas en P3 y revalidadas por P4–P6. Usuario aprueba revisión manual y 2FA. Cumplimiento ampliado sigue pendiente; el perfil institucional requiere configuración explícita. Evidencia siguiente histórica.
 
 ## Seguimiento histórico

@@ -15,7 +15,11 @@ if (getenv('APP_ENV') !== 'e2e' || getenv('E2E_DATABASE') !== 'true'
     throw new RuntimeException('El reloj de pruebas requiere la base E2E aislada.');
 }
 require_once $root.'/vendor/autoload.php';
-$value = trim(file_get_contents($root.'/storage/framework/testing/bullet-e2e-clock.txt'));
+$storage = getenv('LARAVEL_STORAGE_PATH') ?: $root.'/storage';
+if ($storage !== $root.'/storage' && $storage !== $database.'.files') {
+    throw new RuntimeException('El reloj requiere el almacenamiento de su propia base E2E.');
+}
+$value = trim(file_get_contents($storage.'/framework/testing/bullet-e2e-clock.txt'));
 if (! preg_match('/^2027-\d{2}-\d{2}T12:00:00-06:00$/D', $value)) {
     throw new RuntimeException('Fecha del escenario Bullet E2E inválida.');
 }

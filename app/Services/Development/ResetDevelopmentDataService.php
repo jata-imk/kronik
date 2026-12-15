@@ -21,6 +21,8 @@ class ResetDevelopmentDataService
 
     // Child tables precede parents. Foreign keys remain enabled throughout the reset.
     private const TABLES = [
+        'communication_webhook_events', 'communication_deliveries', 'communication_consents',
+        'communication_rules', 'notification_template_versions', 'notification_templates', 'communication_channels', 'communication_events', 'operator_notifications',
         'credito_lectura_obligaciones', 'credito_lecturas',
         'credito_capturas_historicas', 'credito_cronogramas', 'credito_movimientos', 'credito_pagos', 'credito_desembolsos', 'creditos',
         'solicitud_formalizaciones', 'solicitud_firmas', 'solicitud_paquetes',
@@ -31,7 +33,7 @@ class ResetDevelopmentDataService
         'producto_version_usos', 'originacion_politicas', 'producto_version_comisiones',
         'producto_version_reglas', 'producto_version_periodicidades', 'producto_versiones', 'productos_crediticios',
         'cliente_consentimientos_sic', 'cliente_garantias', 'cliente_vinculos', 'cliente_referencias', 'cliente_documentos',
-        'direcciones', 'clientes_datos_fiscales', 'clientes',
+        'direcciones', 'clientes_datos_fiscales', 'clientes', 'persona_contactos', 'personas',
         'personal_access_tokens', 'team_invitations', 'team_user', 'sucursal_user',
         'menubar_item_module', 'menubar_items',
         'sessions', 'password_reset_tokens', 'user_invitation_tokens', 'jobs', 'failed_jobs', 'job_batches', 'cache', 'cache_locks',
@@ -65,7 +67,7 @@ class ResetDevelopmentDataService
             config('permission.table_names.model_has_roles'), config('permission.table_names.model_has_permissions')];
         $preserved = [...self::CATALOGS, 'migrations', 'development_data_resets', 'modules',
             'sics', 'sic_apis', 'conceptos_comision', 'folio_ambitos', 'folio_secuencias', 'folio_prefijos', 'folio_asignaciones',
-            ...array_values(config('permission.table_names')), 'users', 'teams', 'sucursales', 'empresa_configuraciones'];
+            ...array_values(config('permission.table_names')), 'users', 'teams', 'sucursales', 'empresa_configuraciones', 'calendario_crediticio_versiones'];
         $unknown = array_diff(Schema::getTableListing(), $tables, $preserved);
         if ($unknown) {
             throw new ResetDataException('Hay tablas sin clasificar en el reinicio: '.implode(', ', $unknown));

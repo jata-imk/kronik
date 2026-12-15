@@ -30,12 +30,14 @@ No ejecutar `migrate:fresh`, seeders de desarrollo/E2E ni restablecer menús en 
 La migración crea `solicitud_paquetes` y conserva sus relaciones. Si hay paquetes,
 su rollback se bloquea: restaurar un respaldo coherente en lugar de borrar evidencia.
 
-En la configuración **exclusivamente QA**, habilitar explícitamente:
+En la configuración **exclusivamente QA**, confirmar:
 
 ```dotenv
-ORIGINACION_APROBACIONES_HABILITADAS=true
-ORIGINACION_PAQUETES_QA_HABILITADOS=true
+APP_ENV=qa
 ```
+
+Con `APP_ENV=qa` (o `APP_ENV=local`) las aprobaciones y los paquetes contractuales QA
+quedan activos automáticamente sin banderas adicionales ([ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md)).
 
 Después de cambiar `.env`, reconstruir la caché de configuración y reiniciar las
 colas con el procedimiento de la instalación:

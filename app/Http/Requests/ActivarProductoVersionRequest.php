@@ -15,10 +15,11 @@ class ActivarProductoVersionRequest extends FormRequest
     public function rules(): array
     {
         $hoy = app(FechaEmpresa::class)->hoy()->toDateString();
+        $qaHabilitado = ! app()->isProduction() && config('originacion.qa_habilitado') === true;
 
         return [
-            'vigente_desde' => ['required', 'date_format:Y-m-d', ...(config('originacion.desembolsos_qa_habilitados') === true ? [] : ["after_or_equal:$hoy"])],
-            'confirmacion_historica' => [\Illuminate\Validation\Rule::when(is_string($this->input('vigente_desde')) && $this->input('vigente_desde') < $hoy && config('originacion.desembolsos_qa_habilitados') === true, ['required', 'accepted'], ['nullable', 'boolean'])],
+            'vigente_desde' => ['required', 'date_format:Y-m-d', ...($qaHabilitado ? [] : ["after_or_equal:$hoy"])],
+            'confirmacion_historica' => [\Illuminate\Validation\Rule::when(is_string($this->input('vigente_desde')) && $this->input('vigente_desde') < $hoy && $qaHabilitado, ['required', 'accepted'], ['nullable', 'boolean'])],
         ];
     }
 

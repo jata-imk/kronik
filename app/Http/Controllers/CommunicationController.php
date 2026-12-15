@@ -6,6 +6,7 @@ use App\Enums\ActivityEvent;
 use App\Http\Requests\Communications\ConfigureChannelRequest;
 use App\Http\Requests\Communications\ConfigureRuleRequest;
 use App\Http\Requests\Communications\GrantConsentRequest;
+use App\Http\Requests\Communications\SendSmsTestRequest;
 use App\Http\Requests\Communications\SendWhatsAppTestRequest;
 use App\Mail\CommunicationMail;
 use App\Models\Cliente;
@@ -14,10 +15,14 @@ use App\Models\CommunicationConsent;
 use App\Models\CommunicationDelivery;
 use App\Models\CommunicationRule;
 use App\Services\ActivityLogService;
+use App\Services\Communications\CommunicationChannelService;
 use App\Services\Communications\CommunicationOrchestrator;
+use App\Services\Communications\EmailConfiguration;
 use App\Services\Communications\EmailTransport;
-use App\Services\Communications\InfobipSmsTransport;
+use App\Services\Communications\LabsMobileConfiguration;
+use App\Services\Communications\LabsMobileSmsTransport;
 use App\Services\Communications\MetaWhatsAppTransport;
+use App\Services\Communications\SmsTestService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -42,7 +47,8 @@ class CommunicationController extends Controller
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d'],
         ]);
-        $history = CommunicationDelivery::where('team_id', $teamId)
+        $versionSummary = fn ($query) => $query->select('notification_template_versions.id', 'notification_template_versions.notification_template_id', 'notification_template_versions.number', 'notification_template_versions.state');
+        $history = CommunicationDelivery::with('notificationVersion:id,notification_template_id,number,state')->where('team_id', $teamId)
             ->whereHas('event', fn ($query) => $query->where('sucursal_id', $request->user()->current_sucursal_id)
                 ->when($filters['event_type'] ?? null, fn ($query, $event) => $query->where('event_type', $event)))
             ->when($filters['channel'] ?? null, fn ($query, $channel) => $query->where('channel', $channel))
@@ -54,13 +60,32 @@ class CommunicationController extends Controller
             ->with('event:id,event_type,sucursal_id')->latest();
 
         return Inertia::render('Communications/Index', [
+            'dataContext' => ['team_id' => $teamId, 'sucursal_id' => $request->user()->current_sucursal_id],
+            'consentClient' => app(\App\Services\Communications\ConsentClientLookupService::class)->selected($request->user(), $filters['cliente_id'] ?? null),
+            'channelStates' => app(\App\Services\Communications\CommunicationChannelStatusService::class)->forTeam($teamId),
+            'noticeSeverity' => $request->session()->get('communication_notice_severity', 'success'),
             'channels' => CommunicationChannel::where('team_id', $teamId)->get()
-                ->map(fn ($item) => $item->only(['id', 'channel', 'provider', 'sender', 'enabled', 'eligibility', 'eligibility_reference', 'checked_at'])
-                    + ['has_secret' => filled($item->secret)]),
+                ->map(function ($item) {
+                    $fields = ['id', 'channel', 'provider', 'enabled', 'eligibility', 'eligibility_reference', 'checked_at'];
+                    if ($item->channel === 'whatsapp') {
+                        $fields[] = 'sender';
+                    }
+                    if ($item->channel === 'email') {
+                        $fields[] = 'from_name';
+                        $fields[] = 'reply_to';
+                    }
+
+                    return $item->only($fields) + ['has_secret' => $item->channel === 'sms'
+                        ? app(LabsMobileConfiguration::class)->credentialsConfigured() : filled($item->secret)];
+                }),
+            'emailConfiguration' => Inertia::always(fn () => app(EmailConfiguration::class)->presence()),
+            'smsConfiguration' => app(LabsMobileConfiguration::class)->presence(),
             'capabilities' => ['email' => app(EmailTransport::class)->capabilities(),
-                'sms' => app(InfobipSmsTransport::class)->capabilities(),
+                'sms' => app(LabsMobileSmsTransport::class)->capabilities(),
                 'whatsapp' => app(MetaWhatsAppTransport::class)->capabilities()],
-            'rules' => CommunicationRule::where('team_id', $teamId)->orderBy('event_type')->get(),
+            'canReadNotifications' => Inertia::always(fn () => $request->user()->can('read plantillas-notificaciones')),
+            'notificationTemplates' => \App\Models\NotificationTemplate::whereHas('activeVersion')->with(['activeVersion' => $versionSummary])->orderBy('name')->get(['id', 'name', 'channel', 'event_type']),
+            'rules' => CommunicationRule::with(['notificationTemplate:id,name,channel,event_type', 'notificationTemplate.activeVersion' => $versionSummary])->where('team_id', $teamId)->orderBy('event_type')->get(),
             'ruleDefaults' => [
                 'leadDays' => config('comunicaciones.default_lead_days'),
                 'maxLeadDays' => config('comunicaciones.max_lead_days'),
@@ -70,120 +95,72 @@ class CommunicationController extends Controller
                 'dailyLimit' => config('comunicaciones.default_daily_limit'),
                 'maxDailyLimit' => config('comunicaciones.max_daily_limit'),
             ],
-            'consents' => CommunicationConsent::where('team_id', $teamId)->whereHas('cliente',
+            'consents' => CommunicationConsent::with('cliente:id,sucursal_id,email,telefono_codigo_pais,telefono')->where('team_id', $teamId)->whereHas('cliente',
                 fn ($query) => $query->where('sucursal_id', $request->user()->current_sucursal_id))
                 ->when($filters['cliente_id'] ?? null, fn ($query, $client) => $query->where('cliente_id', $client))
-                ->latest()->limit(30)->get()->map(fn ($item) => $item->only(['id', 'cliente_id', 'channel', 'purpose', 'source', 'granted_at', 'revoked_at'])),
+                ->latest()->limit(30)->get()->map(fn ($item) => $item->only(['id', 'cliente_id', 'channel', 'purpose', 'source', 'granted_at', 'revoked_at'])
+                    + ['effective_status' => app(CommunicationOrchestrator::class)->consentStatus($item),
+                        'can_revoke' => $request->user()->can('manage comunicaciones') && Gate::forUser($request->user())->allows('update', $item->cliente)]),
             'deliveries' => $history->paginate(20)->withQueryString()->through(fn ($item) => $item->only(['id', 'communication_event_id',
                 'cliente_id', 'credito_id', 'channel', 'status', 'reason', 'attempted_at', 'accepted_at', 'delivered_at',
-                'read_at', 'queued_at', 'created_at', 'provider_message_id', 'template_version']) + ['event_type' => $item->event?->event_type]),
+                'read_at', 'queued_at', 'created_at', 'provider_message_id', 'provider', 'provider_correlation_id', 'template_version', 'notification_template_version_id']) + ['notification_version' => $item->notificationVersion, 'event_type' => $item->event?->event_type]),
             'filters' => $filters,
-            'activeTab' => in_array($request->query('tab'), ['channels', 'rules', 'consents', 'history'], true)
+            'activeTab' => in_array($request->query('tab'), ['channels', 'rules', 'consents', 'history', 'tests'], true)
                 ? $request->query('tab') : 'channels',
             'notice' => $request->session()->get('success'),
-            'canManage' => $request->user()->can('manage comunicaciones'),
-            'canTest' => $request->user()->can('send test comunicaciones'),
+            'canManage' => Inertia::always(fn () => $request->user()->can('manage comunicaciones')),
+            'canGrantConsent' => Inertia::always(fn () => $request->user()->can('manage comunicaciones') && $request->user()->can('update clientes')),
+            'canTest' => Inertia::always(fn () => $request->user()->can('send test comunicaciones')),
             'sendingEnabled' => config('comunicaciones.send_enabled') === true,
-            'testRecipient' => $request->user()->can('send test comunicaciones') ? config('comunicaciones.test_recipient') : null,
-            'whatsappTestEnabled' => config('comunicaciones.whatsapp_test_enabled') === true
-                && filled(config('comunicaciones.whatsapp_test_recipient')),
-            'whatsappTestMessageId' => $request->user()->can('send test comunicaciones')
-                ? $request->session()->get('whatsappTestMessageId') : null,
+            'controlledTestsEnabled' => ! app()->isProduction() && config('comunicaciones.controlled_tests_enabled') === true,
+            'testRecipient' => Inertia::always(fn () => $request->user()->can('send test comunicaciones') && ! app()->isProduction() && config('comunicaciones.controlled_tests_enabled') === true ? config('comunicaciones.test_recipient') : null),
+            'whatsappTestEnabled' => Inertia::always(fn () => config('comunicaciones.whatsapp_test_enabled') === true
+                && filled(config('comunicaciones.whatsapp_test_recipient'))),
+            'whatsappTestMessageId' => Inertia::always(fn () => $request->user()->can('send test comunicaciones')
+                ? $request->session()->get('whatsappTestMessageId') : null),
+            'smsTest' => Inertia::always(fn () => app(SmsTestService::class)->stateForTeam($teamId, $request->user()->can('send test comunicaciones'))),
+            'smsTestResult' => function () use ($request, $teamId) {
+                if (! $request->user()->can('send test comunicaciones')) {
+                    return null;
+                }
+                $result = $request->session()->get('communication_sms_test_result');
+
+                return is_array($result) && ($result['team_id'] ?? null) === $teamId ? $result : null;
+            },
         ]);
     }
 
-    public function configureChannel(ConfigureChannelRequest $request, ActivityLogService $activity)
+    public function configureChannel(ConfigureChannelRequest $request, CommunicationChannelService $service)
     {
-        $data = $request->validated();
-        $teamId = $request->user()->current_team_id;
-        if ($data['channel'] === 'email') {
-            if (! filter_var($data['sender'], FILTER_VALIDATE_EMAIL)) {
-                throw ValidationException::withMessages(['sender' => 'Indica un correo remitente válido.']);
-            }
-            if (($data['secret'] ?? null) !== null) {
-                throw ValidationException::withMessages(['secret' => 'Configura las credenciales SMTP en el entorno, no en este formulario.']);
-            }
-        } elseif ($data['channel'] === 'whatsapp' && ! ctype_digit($data['sender'])) {
-            throw ValidationException::withMessages(['sender' => 'Indica el ID numérico del teléfono de WhatsApp Business.']);
-        }
-        if ($data['enabled'] && $data['eligibility'] !== 'approved') {
-            throw ValidationException::withMessages(['enabled' => 'Confirma la elegibilidad del proveedor antes de activar el canal.']);
-        }
-        $item = DB::transaction(function () use ($data, $teamId, $request, $activity) {
-            $item = CommunicationChannel::firstOrNew(['team_id' => $teamId, 'channel' => $data['channel']]);
-            $previousSender = $item->sender;
-            $item->provider = match ($data['channel']) {
-                'email' => 'smtp', 'sms' => 'infobip', 'whatsapp' => 'meta_cloud'
-            };
-            $item->sender = $data['sender'];
-            $item->eligibility = $data['eligibility'];
-            $item->eligibility_reference = $data['eligibility_reference'] ?? null;
-            $item->enabled = $data['enabled'];
-            if ($data['channel'] !== 'email' && filled($data['secret'] ?? null)) {
-                $json = json_decode($data['secret'], true);
-                $valid = $data['channel'] === 'whatsapp'
-                    ? is_array($json) && filled($json['token'] ?? null) && filled($json['api_version'] ?? null)
-                        && filled($json['phone_number_id'] ?? null) && filled($json['waba_id'] ?? null) && filled($json['app_secret'] ?? null)
-                        && filled($json['verify_token'] ?? null) && (string) $json['phone_number_id'] === $data['sender']
-                    : is_array($json) && filled($json['api_key'] ?? null) && filled($json['base_url'] ?? null)
-                        && filled($json['webhook_secret'] ?? null);
-                if (! $valid) {
-                    throw ValidationException::withMessages(['secret' => 'La configuración del proveedor está incompleta o no coincide con el remitente.']);
-                }
-                if ($data['channel'] === 'sms' && ! preg_match('/\A[a-z0-9-]+\.api(?:-[a-z0-9]+)?\.infobip\.com\z/i', $json['base_url'])) {
-                    throw ValidationException::withMessages(['secret' => 'Indica el host de API asignado a la cuenta Infobip.']);
-                }
-                if ($data['channel'] === 'whatsapp' && (! preg_match('/\Av\d+\.\d+\z/', $json['api_version'])
-                    || ! ctype_digit((string) $json['waba_id']) || ! ctype_digit((string) $json['phone_number_id']))) {
-                    throw ValidationException::withMessages(['secret' => 'La versión Graph y los identificadores de Meta deben ser válidos.']);
-                }
-                $item->secret = $data['secret'];
-                $item->checked_at = null;
-            }
-            if ($previousSender !== $data['sender']) {
-                $item->checked_at = null;
-            }
-            if ($item->enabled && $data['channel'] !== 'email' && ! $item->secret) {
-                throw ValidationException::withMessages(['secret' => 'Faltan las credenciales del proveedor.']);
-            }
-            $item->save();
-            $activity->log(ActivityEvent::CommunicationChannelConfigured, 'Canal de comunicación configurado', $item,
-                ['state' => $item->enabled ? 'enabled' : 'disabled', 'provider' => $item->provider],
-                causer: $request->user(), teamId: $teamId, sucursalId: $request->user()->current_sucursal_id, inheritActorContext: false);
-
-            return $item;
-        });
+        $service->configure($request->validated(), $request->user());
 
         return back()->with('success', 'Canal actualizado.');
     }
 
-    public function configureRule(ConfigureRuleRequest $request, ActivityLogService $activity)
+    public function setChannelEnabled(ConfigureChannelRequest $request, CommunicationChannelService $service)
     {
-        $data = $request->validated();
-        foreach ([$data['subject'] ?? '', $data['body']] as $text) {
-            preg_match_all('/\{([^{}]+)\}/u', $text, $matches);
-            if (array_diff($matches[1], ['nombre', 'fecha_vencimiento'])) {
-                throw ValidationException::withMessages(['body' => 'La plantilla contiene una variable no permitida.']);
-            }
-        }
-        $teamId = $request->user()->current_team_id;
-        DB::transaction(function () use ($data, $teamId, $request, $activity) {
-            $item = CommunicationRule::firstOrNew(['team_id' => $teamId, 'event_type' => $data['event_type'], 'channel' => $data['channel']]);
-            $old = $item->exists ? [$item->subject, $item->body, $item->external_template_name, $item->external_template_locale] : null;
-            if ($data['event_type'] === 'payment_received') {
-                $data['lead_days'] = config('comunicaciones.default_lead_days');
-            }
-            $item->fill($data);
-            if ($old && $old !== [$item->subject, $item->body, $item->external_template_name, $item->external_template_locale]) {
-                $item->template_version++;
-            }
-            $item->save();
-            $activity->log(ActivityEvent::CommunicationRuleConfigured, 'Regla de comunicación configurada', $item,
-                ['state' => $item->enabled ? 'enabled' : 'disabled'], causer: $request->user(),
-                teamId: $teamId, sucursalId: $request->user()->current_sucursal_id, inheritActorContext: false);
-        });
+        $service->setEnabled($request->validated('channel'), $request->boolean('enabled'), $request->user());
+
+        return back()->with('success', 'Canal actualizado.');
+    }
+
+    public function consentClients(\App\Http\Requests\Communications\SearchConsentClientRequest $request, \App\Services\Communications\ConsentClientLookupService $service)
+    {
+        return response()->json($service->search($request->user(), $request->validated('buscar') ?? ''), 200, ['Cache-Control' => 'private, no-store']);
+    }
+
+    public function configureRule(ConfigureRuleRequest $request, \App\Services\Communications\CommunicationRuleService $service)
+    {
+        $service->save($request->validated(), $request->user());
 
         return back()->with('success', 'Regla y plantilla actualizadas.');
+    }
+
+    public function setRuleEnabled(ConfigureRuleRequest $request, \App\Services\Communications\CommunicationRuleService $service)
+    {
+        $service->setEnabled($request->validated('event_type'), $request->validated('channel'), $request->boolean('enabled'), $request->user());
+
+        return back()->with('success', 'Estado de la regla actualizado.');
     }
 
     public function grantConsent(GrantConsentRequest $request, Cliente $cliente, CommunicationOrchestrator $service)
@@ -207,16 +184,26 @@ class CommunicationController extends Controller
     {
         Gate::authorize('send test comunicaciones');
         $data = $request->validate(['channel' => ['required', 'in:email'], 'recipient' => ['required', 'email']]);
-        if (config('comunicaciones.send_enabled') !== true || ! config('comunicaciones.test_recipient')
+        if (app()->isProduction() || config('comunicaciones.controlled_tests_enabled') !== true) {
+            throw ValidationException::withMessages(['recipient' => 'Las pruebas de correo están desactivadas en el sistema.']);
+        }
+        $emailConfig = app(EmailConfiguration::class);
+        if (! config('comunicaciones.test_recipient')
             || ! hash_equals(mb_strtolower(config('comunicaciones.test_recipient')), mb_strtolower($data['recipient']))
-            || in_array(config('mail.default'), ['log', 'array'], true)) {
-            throw ValidationException::withMessages(['recipient' => 'Configura un transporte real y el destinatario de prueba autorizado en el entorno.']);
+            || ! $emailConfig->configured()) {
+            throw ValidationException::withMessages(['recipient' => 'Falta configurar el servicio de correo y el destinatario de prueba autorizado antes de enviar.']);
         }
         $channel = CommunicationChannel::where('team_id', $request->user()->current_team_id)->where('channel', 'email')
             ->where('enabled', true)->where('eligibility', 'approved')->firstOrFail();
         try {
-            Mail::to($data['recipient'])->send(new CommunicationMail('Prueba técnica de Kronik',
-                'Prueba técnica de correo de Kronik. No contiene datos de clientes.', $channel->sender));
+            Mail::to($data['recipient'])->send(new CommunicationMail(
+                'Correo de prueba de Kronik',
+                'Este es un correo de prueba enviado desde Kronik. No contiene datos de clientes.',
+                $emailConfig->fromAddress(),
+                'text',
+                $emailConfig->resolveFromName($channel),
+                $emailConfig->resolveReplyTo($channel),
+            ));
             $result = 'accepted';
         } catch (\Throwable $exception) {
             $result = 'uncertain';
@@ -225,7 +212,46 @@ class CommunicationController extends Controller
             ['state' => 'test', 'result' => $result], causer: $request->user(), teamId: $channel->team_id,
             sucursalId: $request->user()->current_sucursal_id, inheritActorContext: false);
 
-        return back()->with('success', $result === 'accepted' ? 'El servidor aceptó la prueba; verifica el buzón.' : 'El resultado es incierto; revisa el proveedor antes de repetir.');
+        return back()->with('communication_notice_severity', $result === 'accepted' ? 'success' : 'warn')
+            ->with('success', $result === 'accepted'
+                ? 'El correo de prueba fue aceptado para envío. Revisa la bandeja de entrada para confirmar su llegada.'
+                : 'No pudimos confirmar si el correo salió. Revisa la configuración antes de intentarlo de nuevo.');
+    }
+
+    public function sendSmsTest(SendSmsTestRequest $request, SmsTestService $service)
+    {
+        $result = $service->execute(
+            $request->user(),
+            $request->validated('mode'),
+            $request->validated('recipient_key'),
+        );
+
+        [$severity, $message] = match ($result['status']) {
+            'simulated' => [
+                'info',
+                'La simulación se completó sin contactar al proveedor ni consumir saldo. No se envió ningún SMS.',
+            ],
+            'accepted' => [
+                'success',
+                sprintf(
+                    'El proveedor aceptó el SMS de prueba para el teléfono terminado en %s. Revisa el teléfono para confirmar que haya llegado.',
+                    $result['recipient_last4'],
+                ),
+            ],
+            'failed' => [
+                'error',
+                'El proveedor rechazó el SMS de prueba. Revisa la conexión, el remitente o el saldo disponible antes de intentar de nuevo.',
+            ],
+            default => [
+                'warn',
+                'No fue posible confirmar si el proveedor aceptó el SMS de prueba. No se volvió a enviar automáticamente; revisa el teléfono y el proveedor antes de intentar de nuevo.',
+            ],
+        };
+
+        return back()
+            ->with('communication_notice_severity', $severity)
+            ->with('success', $message)
+            ->with('communication_sms_test_result', $result);
     }
 
     public function sendWhatsAppTest(SendWhatsAppTestRequest $request, ActivityLogService $activity, MetaWhatsAppTransport $transport)
@@ -280,24 +306,30 @@ class CommunicationController extends Controller
         $data = $request->validate(['channel' => ['required', 'in:sms,whatsapp']]);
         $channel = CommunicationChannel::where('team_id', $request->user()->current_team_id)
             ->where('channel', $data['channel'])->firstOrFail();
-        $settings = json_decode($channel->secret ?? '{}', true);
-        $required = $data['channel'] === 'sms' ? ['api_key', 'base_url'] : ['token', 'api_version', 'waba_id'];
-        if (! is_array($settings) || collect($required)->contains(fn ($key) => ! filled($settings[$key] ?? null))) {
-            throw ValidationException::withMessages(['channel' => 'Configura primero las credenciales del proveedor.']);
-        }
-        try {
-            $response = $data['channel'] === 'sms'
-                ? Http::timeout(10)->withHeaders(['Authorization' => 'App '.$settings['api_key']])
-                    ->get('https://'.$settings['base_url'].'/sms/3/logs', ['limit' => 1])
-                : Http::timeout(10)->withToken($settings['token'])
+        if ($data['channel'] === 'sms') {
+            if ($channel->provider !== 'labsmobile') {
+                throw ValidationException::withMessages(['channel' => 'Hay una configuración SMS anterior que debe retirarse antes de continuar.']);
+            }
+            if (! app(LabsMobileConfiguration::class)->credentialsConfigured()) {
+                throw ValidationException::withMessages(['channel' => 'Falta conectar el servicio de mensajes SMS antes de comprobar la conexión.']);
+            }
+            $connected = app(LabsMobileSmsTransport::class)->checkConnection();
+        } else {
+            $settings = json_decode($channel->secret ?? '{}', true);
+            if (! is_array($settings) || collect(['token', 'api_version', 'waba_id'])->contains(fn ($key) => ! filled($settings[$key] ?? null))) {
+                throw ValidationException::withMessages(['channel' => 'Configura primero las credenciales del proveedor.']);
+            }
+            try {
+                $response = Http::timeout(10)->withToken($settings['token'])
                     ->get('https://graph.facebook.com/'.$settings['api_version'].'/'.$settings['waba_id'].'/message_templates', ['limit' => 1]);
-            $connected = $response->successful() && is_array($response->json('results') ?? $response->json('data'));
-        } catch (\Throwable $exception) {
-            $connected = false;
+                $connected = $response->successful() && is_array($response->json('data'));
+            } catch (\Throwable $exception) {
+                $connected = false;
+            }
         }
         DB::transaction(function () use ($channel, $connected, $activity, $request) {
-            if ($connected) {
-                $channel->update(['checked_at' => now()]);
+            if ($connected || $channel->channel === 'sms') {
+                $channel->update(['checked_at' => $connected ? now() : null]);
             }
             $activity->log(ActivityEvent::CommunicationTestSent, 'Conexión de canal comprobada', $channel,
                 ['state' => 'connection_check', 'result' => $connected ? 'accepted' : 'failed'],
@@ -305,8 +337,8 @@ class CommunicationController extends Controller
                 sucursalId: $request->user()->current_sucursal_id, inheritActorContext: false);
         });
 
-        return back()->with('success', $connected
-            ? 'La API aceptó la consulta técnica. Esto no confirma elegibilidad ni entrega de mensajes.'
-            : 'No se pudo comprobar la conexión. Revisa credenciales, permisos y estado del proveedor.');
+        return back()->with('communication_notice_severity', $connected ? 'success' : 'error')->with('success', $connected
+            ? 'La conexión respondió correctamente. Esto no confirma la aprobación del canal ni la entrega de mensajes.'
+            : 'No se pudo comprobar la conexión. Revisa la configuración y el estado del servicio.');
     }
 }

@@ -13,21 +13,36 @@ use Illuminate\Support\Facades\Mail;
 
 beforeEach(fn () => $this->withoutVite());
 
-function communicationReadyPayment($test): array
-{
-    [$actor, $credit, $data] = creditoPagableQa($test);
-    $data['previa_hash'] = $test->postJson(route('creditos.pagos.preview', $credit), $data)->assertOk()->json('previa_hash');
-    $test->post(route('creditos.pagos.store', $credit), $data)->assertSessionHasNoErrors();
-    $event = CommunicationEvent::where('event_type', 'payment_received')->sole();
-    $credit->cliente->update(['email' => 'acreditada@example.test']);
-    CommunicationChannel::create(['team_id' => $credit->team_id, 'channel' => 'email', 'provider' => 'smtp',
-        'sender' => 'avisos@example.test', 'eligibility' => 'approved', 'eligibility_reference' => 'QA-1', 'enabled' => true]);
-    CommunicationRule::create(['team_id' => $credit->team_id, 'event_type' => 'payment_received', 'channel' => 'email',
-        'enabled' => true, 'timezone' => 'America/Mexico_City', 'window_start' => '09:00:00', 'window_end' => '20:00:00',
-        'daily_limit' => 1, 'subject' => 'Pago recibido', 'body' => 'Hola {nombre}, registramos tu pago.', 'template_version' => 1]);
-
-    return [$actor, $credit, $event];
-}
+test('el límite diario usa la zona de almacenamiento también durante la madrugada', function () {
+    [$actor, $credit, $event] = communicationReadyPayment($this);
+    $originalTimezone = date_default_timezone_get();
+    $originalConfigTimezone = config('app.timezone');
+    try {
+        config(['app.timezone' => 'America/Mexico_City', 'comunicaciones.send_enabled' => true]);
+        date_default_timezone_set('America/Mexico_City');
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2027-02-01 01:00:00', 'America/Mexico_City'));
+        $event->update(['created_at' => now()]);
+        CommunicationRule::sole()->update(['window_start' => '00:00:00', 'window_end' => '23:59:59']);
+        $service = app(CommunicationOrchestrator::class);
+        $service->grantConsent($credit->cliente, $credit->team_id,
+            ['channel' => 'email', 'purpose' => 'operational', 'source' => 'QA', 'evidence_reference' => 'EVID-TZ'], $actor);
+        Mail::fake();
+        expect($service->prepare())->toBe(1);
+        $service->process();
+        expect($service->send(CommunicationDelivery::sole()->id))->toBeTrue();
+        CommunicationEvent::create(['event_key' => 'payment:timezone:'.\Illuminate\Support\Str::uuid(),
+            'event_type' => 'payment_received', 'team_id' => $credit->team_id, 'credito_id' => $credit->id,
+            'cliente_id' => $credit->cliente_id, 'sucursal_id' => $credit->sucursal_id, 'source_pago_id' => $event->source_pago_id]);
+        expect($service->prepare())->toBe(1);
+        $service->process();
+        $pending = CommunicationDelivery::latest('id')->firstOrFail();
+        expect($service->send($pending->id))->toBeFalse()->and($pending->fresh()->attempted_at)->toBeNull();
+        Mail::assertSentCount(1);
+    } finally {
+        date_default_timezone_set($originalTimezone);
+        config(['app.timezone' => $originalConfigTimezone]);
+    }
+});
 
 test('el envío externo exige consentimiento y activación doble, se acepta una sola vez sin fingir entrega', function () {
     [$actor, $credit] = communicationReadyPayment($this);
@@ -162,14 +177,14 @@ test('la ventana horaria y el límite diario compartido impiden salidas adiciona
     Mail::assertSentCount(1);
 });
 
-test('una plantilla de Meta distinta a la aprobada localmente se rechaza sin publicar mensaje', function () {
+test('WhatsApp distingue una configuración que impide intentar y una plantilla rechazada', function (bool $senderMatches) {
     [$actor, $credit] = communicationReadyPayment($this);
     CommunicationChannel::where('team_id', $credit->team_id)->where('channel', 'email')->update(['enabled' => false]);
     CommunicationChannel::create(['team_id' => $credit->team_id, 'channel' => 'whatsapp', 'provider' => 'meta_cloud',
-        'sender' => '123456', 'eligibility' => 'approved', 'enabled' => true,
+        'sender' => $senderMatches ? '123456' : '987654', 'eligibility' => 'approved', 'enabled' => true,
         'secret' => json_encode(['token' => 'token-qa', 'api_version' => 'v27.0', 'waba_id' => '654321',
             'phone_number_id' => '123456', 'app_secret' => 'app-qa', 'verify_token' => 'verify-qa'])]);
-    CommunicationRule::create(['team_id' => $credit->team_id, 'event_type' => 'payment_received', 'channel' => 'whatsapp',
+    communicationRuleQa(['team_id' => $credit->team_id, 'event_type' => 'payment_received', 'channel' => 'whatsapp',
         'enabled' => true, 'timezone' => 'America/Mexico_City', 'window_start' => '09:00:00', 'window_end' => '20:00:00',
         'daily_limit' => 1, 'body' => 'Hola {nombre}, pago registrado.', 'template_version' => 1,
         'external_template_name' => 'pago_qa', 'external_template_locale' => 'es_MX', 'external_template_status' => 'approved']);
@@ -182,7 +197,16 @@ test('una plantilla de Meta distinta a la aprobada localmente se rechaza sin pub
     Http::fake(['*/message_templates*' => Http::response(['data' => [['name' => 'pago_qa', 'language' => 'es_MX',
         'status' => 'APPROVED', 'components' => [['type' => 'BODY', 'text' => 'Texto diferente']]]]], 200)]);
     (new SendCommunicationDelivery(CommunicationDelivery::sole()->id))->handle($service);
-    expect(CommunicationDelivery::sole()->status)->toBe('failed')
-        ->and(Activity::where('event', 'communication.delivery_failed')->count())->toBe(1);
-    Http::assertSentCount(1);
-});
+    $delivery = CommunicationDelivery::sole();
+    if ($senderMatches) {
+        expect($delivery->status)->toBe('failed')
+            ->and(Activity::where('event', 'communication.delivery_failed')->count())->toBe(1);
+        Http::assertSentCount(1);
+    } else {
+        expect($delivery->status)->toBe('cancelled')->and($delivery->reason)->toBe('provider_not_ready')
+            ->and($delivery->attempted_at)->toBeNull()
+            ->and(Activity::where('event', 'communication.delivery_sending')->count())->toBe(0)
+            ->and(Activity::where('event', 'communication.delivery_cancelled')->where('subject_id', $delivery->id)->count())->toBe(1);
+        Http::assertNothingSent();
+    }
+})->with([true, false]);
