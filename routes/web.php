@@ -113,6 +113,10 @@ Route::middleware([
     Route::resource('solicitudes', \App\Http\Controllers\SolicitudController::class)->except('destroy')->parameters(['solicitudes' => 'solicitud']);
 
     Route::get('clientes/expedientes', [ClienteController::class, 'index'])->name('clientes.expedientes.index');
+    Route::get('prospectos', [\App\Http\Controllers\CapturaComercialController::class, 'index'])->name('prospectos.index');
+    Route::post('prospectos/coincidencias', [\App\Http\Controllers\CapturaComercialController::class, 'buscar'])->middleware('throttle:30,1')->name('prospectos.buscar');
+    Route::post('prospectos', [\App\Http\Controllers\CapturaComercialController::class, 'store'])->name('prospectos.store');
+    Route::patch('prospectos/{captura}/vinculacion', [\App\Http\Controllers\CapturaComercialController::class, 'resolver'])->whereNumber('captura')->name('prospectos.resolver');
     // Importante: Las rutas de clientes.historial-crediticio deben ir antes de la ruta de clientes
     Route::get('clientes/historial-crediticio', [HistorialCrediticioController::class, 'index'])->name('clientes.historial-crediticio.index');
     Route::get('clientes/{cliente}/historial-crediticio', [HistorialCrediticioController::class, 'show'])->name('clientes.historial-crediticio.show');

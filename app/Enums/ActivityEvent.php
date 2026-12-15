@@ -104,6 +104,9 @@ enum ActivityEvent: string
     case HistoricalFolioAssigned = 'folio.historical_assigned';
     case BranchDeactivated = 'sucursal.deactivated';
     case ClientCreated = 'cliente.created';
+    case CommercialCaptured = 'prospecto.capturado';
+    case CommercialLinkRequested = 'prospecto.vinculacion.solicitada';
+    case CommercialLinkResolved = 'prospecto.vinculacion.resuelta';
     case ClientUpdated = 'cliente.updated';
     case ClientDeleted = 'cliente.deleted';
     case ClientTransferred = 'cliente.sucursal.transferred';
@@ -259,6 +262,9 @@ enum ActivityEvent: string
             self::HistoricalFolioAssigned => 'Folio asignado a registro histórico',
             self::BranchDeactivated => 'Sucursal desactivada',
             self::ClientCreated => 'Cliente creado',
+            self::CommercialCaptured => 'Captura comercial registrada',
+            self::CommercialLinkRequested => 'Vinculación comercial solicitada',
+            self::CommercialLinkResolved => 'Vinculación comercial resuelta',
             self::ClientUpdated => 'Cliente actualizado',
             self::ClientDeleted => 'Cliente eliminado',
             self::ClientTransferred => 'Cliente trasladado de sucursal',

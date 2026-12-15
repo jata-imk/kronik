@@ -52,6 +52,7 @@ class RellenarIdentidadClientes extends Command
                 function ($filas) use ($identidad, $auditoria, $ejecucion, &$cursor, &$hastaLote, &$cambios, &$incidencias): void {
                     $hastaLote = $filas->last()->id;
                     [$aplicados, $conflictos] = DB::transaction(function () use ($identidad, $auditoria, $ejecucion, $filas, $cursor, $hastaLote) {
+                        \App\Services\ContactoComercial::bloquear();
                         $aplicados = 0;
                         $conflictos = 0;
                         foreach (Cliente::whereKey($filas->modelKeys())->orderBy('id')->lockForUpdate()->get() as $cliente) {

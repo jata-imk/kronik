@@ -10,6 +10,7 @@ const localDatabase = fileURLToPath(
 
 const e2eEnvironment = {
     APP_ENV: "e2e",
+    CLIENTES_IDENTIDAD_ESCRITURA_HABILITADA: "true",
     APP_URL: baseURL,
     APP_DEBUG: "false",
     DEBUGBAR_ENABLED: "false",

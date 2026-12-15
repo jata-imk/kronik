@@ -46,3 +46,10 @@
 Aplicar y conciliar el incremento 02 en la instalación QA mediante la [guía de migración](../how-to/migrar-identidad-clientes.md) y guardar la evidencia antes de registrar la activación como validada.
 
 Al terminar cada incremento registrar aquí fecha, decisiones, rama, SHA base, commits, PR y merge, migraciones/configuración, pruebas y entorno, revisión medium y resolución de hallazgos, estado de despliegue y QA, pendientes y una sola acción siguiente. Actualizar también el ítem de Notion y la casilla de integración. Al finalizar el 13 ejecutar y registrar el barrido acumulado descrito en el roadmap.
+
+## Incremento 03 · Captura comercial y coincidencias
+
+- Rama `feat/cotizacion-prospectos-03`, desde `8e16462`. El seguimiento del 02 se conserva en `fix/cotizacion-identidad-02-seguimiento`, commit `2b4a15c`.
+- Captura PF/PM y revisión entre sucursales según el [ADR 0058](../explanation/adr-0058-identidad-revision-comercial.md). La sucursal solicitante conserva los datos que capturó. El origen facultado resuelve y la vía institucional cubre excepciones.
+- Migración aditiva `2026_12_15_120000_create_capturas_comerciales`. Catálogo, permisos y páginas mediante los seeders aditivos habituales. [Contrato y despliegue](../reference/expediente-clientes.md#captura-comercial).
+- Estado: implementación local. La validación manual del 02 y el despliegue del 03 siguen pendientes en QA.

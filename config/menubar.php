@@ -17,6 +17,7 @@ return [
         'solicitudes.show' => 'Detalle de solicitud', 'solicitudes.edit' => 'Editar solicitud',
         'solicitudes.paquete.show' => 'Paquete contractual', 'solicitudes.desembolso.create' => 'Preparar desembolso QA',
     ]],
+    'prospectos' => ['Prospectos', ['prospectos.index' => 'Captura comercial y vinculaciones']],
     'evaluacion-solicitudes' => ['Evaluación de solicitudes', ['evaluacion-solicitudes.index' => 'Bandeja de evaluación']],
     'cumplimiento' => ['Cumplimiento', ['cumplimiento.index' => 'Bandeja de cumplimiento']],
     'creditos' => ['Créditos y pagos', [

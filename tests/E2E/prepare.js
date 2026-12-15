@@ -27,6 +27,7 @@ export function e2eEnvironment() {
 
     return {
         APP_ENV: "e2e",
+        CLIENTES_IDENTIDAD_ESCRITURA_HABILITADA: "true",
         APP_URL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:8015",
         APP_DEBUG: "false",
         DEBUGBAR_ENABLED: "false",

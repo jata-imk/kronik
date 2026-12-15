@@ -41,6 +41,32 @@ la sincronización por separado. Los lotes y la conciliación tienen
 [sus propios eventos](auditoria-eventos.md).
 [Preparar, conciliar y activar la migración](../how-to/migrar-identidad-clientes.md).
 
+## Captura comercial
+
+**Clientes → Prospectos** registra nombre PF o razón social PM y teléfono con
+código de país o correo. Puede identificar por separado a quien atiende por la
+empresa. La captura y el alta completa tienen permisos propios.
+
+- `read prospectos` consulta las fichas de la sucursal activa. `create prospectos`
+  permite capturar y consultar las propias. `reuse prospectos` permite seleccionar
+  una identidad local, incluida una que solo tenga vínculos previos.
+- `resolve prospectos` atiende coincidencias de la sucursal de origen.
+  `resolve institutional prospectos` habilita la revisión institucional.
+  El expediente se autoriza por separado.
+- El contacto exacto sugiere candidatos. El nombre ayuda a distinguirlos. Un
+  contacto local compartido admite confirmar que es otra persona. El aviso
+  externo es genérico y la captura queda pendiente. La resolución conserva
+  contexto, actor y resultado. La ficha solicitante muestra los datos aportados
+  por su propia oficina.
+
+Para habilitar en QA, el operador aplica la migración aditiva del 03, ejecuta
+`ModulesAndPermissionsSeeder` y `MenubarItemsSeeder` y concede permisos en los
+equipos correspondientes. Requiere que la escritura de identidad del 02 esté
+activa. Probar alta PF y PM, contacto compartido, reutilización de un aval,
+aviso opaco entre sucursales, resolución y acceso directo en móvil. En reversión,
+retirar el acceso comercial y conservar el esquema y las guardas de identidad
+cuando ya existan fichas. [ADR de identidad comercial](../explanation/adr-0058-identidad-revision-comercial.md)
+
 ## Perfil economico
 
 - `ocupacion`
