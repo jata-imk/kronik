@@ -32,7 +32,7 @@ function createActiveTemplate(string $channel, array $overrides = []): Notificat
         'channel' => $channel,
         'format' => 'text',
         'subject' => $channel === 'email' ? 'Hola {nombre}, pago confirmado' : null,
-        'body' => 'Hola {nombre}, tu fecha es {fecha_vencimiento}.',
+        'body' => 'Hola {nombre}, tu fecha de pago es {fecha_pago}.',
         'change_summary' => 'Versión inicial',
     ], $overrides));
     $service->activate($template->versions()->sole());
@@ -132,7 +132,7 @@ test('la vista previa de Pruebas funciona en solo lectura para Correo, SMS y Wha
         'name' => 'Pago HTML',
         'format' => 'html',
         'subject' => 'Confirmación para {nombre}',
-        'body' => '<p>Hola <strong>{nombre}</strong>, vence el {fecha_vencimiento}.</p>',
+        'body' => '<p>Hola <strong>{nombre}</strong>, pago recibido el {fecha_pago} por {monto} ({folio_credito}).</p>',
     ]);
     $longSmsTemplate = createActiveTemplate('sms', [
         'name' => 'SMS Largo',
@@ -199,7 +199,7 @@ test('la vista previa de Pruebas funciona en solo lectura para Correo, SMS y Wha
     ])->assertOk()->json();
 
     expect($emailPlaceholders['subject'])->toBe('Confirmación para {nombre}')
-        ->and($emailPlaceholders['html'])->toContain('{nombre}', '{fecha_vencimiento}');
+        ->and($emailPlaceholders['html'])->toContain('{nombre}', '{fecha_pago}', '{monto}', '{folio_credito}');
 
     // 3. SMS largo detecta exceso de 2 segmentos
     $smsLong = $this->actingAs($reader)->postJson(route('comunicaciones.test.preview'), [
@@ -353,7 +353,7 @@ test('las pruebas SMS admiten plantilla activa válida y bloquean plantillas que
 
     $validTemplate = createActiveTemplate('sms', [
         'name' => 'SMS Pago Corto',
-        'body' => 'Hola {nombre}, tu pago del {fecha_vencimiento} quedo confirmado.',
+        'body' => 'Hola {nombre}, tu pago del {fecha_pago} quedo confirmado.',
     ]);
     $tooLongTemplate = createActiveTemplate('sms', [
         'name' => 'SMS Excedido',

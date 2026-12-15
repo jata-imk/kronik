@@ -62,10 +62,12 @@ y salida se revalidan bajo bloqueos; estado y auditoría comparten transacción.
 
 ## Texto, HTML y variables
 
-SMS persiste texto plano; correo elige texto o HTML. Solo se admiten `{nombre}`
-(primer nombre del titular) y `{fecha_vencimiento}` (fecha del evento original).
+SMS persiste texto plano; correo elige texto o HTML. Las variables permitidas se resuelven dinámicamente por `(evento, canal)` desde `CommunicationEventCatalog` (y se reflejan en el panel lateral de variables del editor):
+- **Todos los canales (`email`, `sms`):** `{nombre}` (primer nombre del titular), la fecha propia del evento (`{fecha_pago}` en pago recibido o `{fecha_vencimiento}` en próximo vencimiento) y `{folio_credito}` (folio del crédito).
+- **Solo Correo en eventos transaccionales (`payment_received`):** `{monto}` (importe confirmado de la operación). Por privacidad, `{monto}` queda bloqueado en SMS (y WhatsApp) y en eventos no transaccionales como `upcoming_due`.
+
 No se habilita el catálogo documental, expresiones ni propiedades arbitrarias.
-Una variable utilizada sin dato produce un error legible.
+Una variable utilizada sin dato produce un error legible en español.
 
 Texto conserva acentos, saltos y entidades literales. HTML se sanea mediante el
 compilador documental y sustituye valores escapados. El correo HTML admite formato
@@ -110,5 +112,6 @@ antiguo. Las tablas se clasifican en el reinicio QA. No se ejecuta limpieza oper
 La doble barrera SMS y general permanece cerrada. I2 conserva únicamente su núcleo
 interno; recepción autenticada, cuenta/ruta y piloto siguen pendientes. No se
 implementa Integraciones. Ver [canales](canales-comunicacion.md),
-[seguimiento SMS](seguimiento-sms.md), [decisión I3](../explanation/adr-0051-notificaciones-globales-y-previas-html.md)
+[seguimiento SMS](seguimiento-sms.md), [decisión I3](../explanation/adr-0051-notificaciones-globales-y-previas-html.md),
+[arquitectura extensible](../explanation/adr-0058-arquitectura-extensible-comunicaciones.md)
 y [procedimiento de edición](../how-to/editar-notificaciones.md).

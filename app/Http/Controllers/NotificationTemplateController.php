@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Communications\SaveNotificationTemplateRequest;
 use App\Models\NotificationTemplate;
 use App\Models\NotificationTemplateVersion;
+use App\Services\Communications\ChannelRegistry;
+use App\Services\Communications\CommunicationEventCatalog;
 use App\Services\Communications\NotificationContent;
 use App\Services\Communications\NotificationTemplateService;
 use App\Services\Mail\SystemMailCatalog;
@@ -16,13 +18,13 @@ use Inertia\Inertia;
 
 class NotificationTemplateController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, ChannelRegistry $channels, CommunicationEventCatalog $events)
     {
         Gate::authorize('read plantillas-notificaciones');
         $data = $request->validate([
             'plantilla_id' => 'nullable|integer|min:1', 'version_id' => 'nullable|integer|min:1',
-            'buscar' => 'nullable|string|max:100', 'channel' => ['nullable', Rule::in(['sms', 'email'])],
-            'event_type' => ['nullable', Rule::in(['payment_received', 'upcoming_due'])],
+            'buscar' => 'nullable|string|max:100', 'channel' => ['nullable', Rule::in($channels->templateChannelKeys())],
+            'event_type' => ['nullable', Rule::in($events->values())],
             'page' => 'nullable|integer|min:1', 'versiones_page' => 'nullable|integer|min:1',
             'modo' => ['nullable', Rule::in(['consulta', 'edicion'])],
             'origen' => ['nullable', Rule::in(['plantillas', 'sistema'])],
@@ -46,6 +48,10 @@ class NotificationTemplateController extends Controller
 
         return Inertia::render('Communications/Notifications', [
             'dataContext' => ['team_id' => $request->user()->current_team_id, 'sucursal_id' => $request->user()->current_sucursal_id],
+            'templateCatalog' => [
+                'channels' => $channels->templateOptions(),
+                'events' => $events->forFrontend($channels->templateChannelKeys()),
+            ],
             'canReadCommunications' => Inertia::always(fn () => $request->user()->can('read comunicaciones')),
             'templates' => $page, 'selected' => $selected, 'versions' => $versions, 'version' => $version,
             'filters' => $data, 'mode' => $data['modo'] ?? 'consulta',
@@ -104,26 +110,43 @@ class NotificationTemplateController extends Controller
     {
         Gate::authorize('read plantillas-notificaciones');
 
-        return $this->previewResponse($content->preview($version->template->channel, $version->toArray()), $view);
+        return $this->previewResponse(
+            $content->preview($version->template->channel, $version->toArray(), $version->template->event_type),
+            $view,
+        );
     }
 
-    public function previewDraft(Request $request, NotificationContent $content, TemplateHtmlView $view)
-    {
+    public function previewDraft(
+        Request $request,
+        ChannelRegistry $channels,
+        CommunicationEventCatalog $events,
+        NotificationContent $content,
+        TemplateHtmlView $view,
+    ) {
         Gate::authorize('read plantillas-notificaciones');
         $data = $request->validate([
-            'version_id' => 'nullable|integer|min:1', 'channel' => ['required', Rule::in(['sms', 'email'])],
-            'format' => ['required', Rule::in(['text', 'html'])], 'subject' => 'nullable|string|max:160', 'body' => 'required|string|max:200000',
+            'version_id' => 'nullable|integer|min:1',
+            'channel' => ['required', Rule::in($channels->templateChannelKeys())],
+            'event_type' => ['nullable', Rule::in($events->values())],
+            'format' => ['required', Rule::in(['text', 'html'])],
+            'subject' => 'nullable|string|max:160',
+            'body' => 'required|string|max:200000',
         ]);
+        $eventType = $data['event_type'] ?? null;
         if (isset($data['version_id'])) {
             Gate::authorize('update plantillas-notificaciones');
             $version = NotificationTemplateVersion::findOrFail($data['version_id']);
             abort_unless($version->state === 'draft' && ! $version->deliveries()->exists(), 403);
             abort_unless($version->template->channel === $data['channel'], 422, 'El canal no corresponde a la versión.');
+            if ($eventType !== null && $version->template->event_type !== $eventType) {
+                abort(422, 'El evento no corresponde a la versión.');
+            }
+            $eventType = $version->template->event_type;
         } else {
             Gate::authorize('create plantillas-notificaciones');
         }
 
-        return $this->previewResponse($content->preview($data['channel'], $data), $view);
+        return $this->previewResponse($content->preview($data['channel'], $data, $eventType), $view);
     }
 
     public function previewSystemMail(string $key, SystemMailCatalog $catalog)

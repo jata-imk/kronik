@@ -94,11 +94,13 @@ const date = (value) =>
                     <span
                         :class="[
                             'pi mt-1 text-lg',
-                            {
-                                email: 'pi-envelope',
-                                sms: 'pi-mobile',
-                                whatsapp: 'pi-whatsapp',
-                            }[item.channel],
+                            item.icon ||
+                                {
+                                    email: 'pi-envelope',
+                                    sms: 'pi-mobile',
+                                    whatsapp: 'pi-whatsapp',
+                                }[item.channel] ||
+                                'pi-send',
                         ]"
                         aria-hidden="true"
                     />

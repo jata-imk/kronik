@@ -19,16 +19,6 @@ final class CommunicationTestPreviewService
 
     public const EMAIL_DEFAULT_BODY = 'Este es un correo de prueba enviado desde Kronik. No contiene datos de clientes.';
 
-    public const SAMPLE_VARIABLES = [
-        'nombre' => 'María',
-        'fecha_vencimiento' => '30/11/2026',
-    ];
-
-    public const PLACEHOLDER_VARIABLES = [
-        'nombre' => '{nombre}',
-        'fecha_vencimiento' => '{fecha_vencimiento}',
-    ];
-
     public const MAX_SMS_SEGMENTS = 2;
 
     public function __construct(
@@ -36,6 +26,7 @@ final class CommunicationTestPreviewService
         private SmsText $smsText,
         private TemplateHtmlView $htmlView,
         private EmailConfiguration $emailConfiguration,
+        private CommunicationEventCatalog $events,
     ) {}
 
     /**
@@ -58,7 +49,12 @@ final class CommunicationTestPreviewService
         }
 
         [$template, $version] = $this->findActiveTemplate($templateId, 'email');
-        $rendered = $this->content->render($version->toArray(), $this->variablesForMode($renderMode));
+        $rendered = $this->content->render(
+            $version->toArray(),
+            $this->variablesForMode($renderMode, $template->event_type, 'email'),
+            'email',
+            $template->event_type,
+        );
         $format = $rendered['format'] ?? 'text';
         $html = $this->htmlView->render(
             $format === 'html'
@@ -100,7 +96,12 @@ final class CommunicationTestPreviewService
         }
 
         [$template, $version] = $this->findActiveTemplate($templateId, 'sms');
-        $rendered = $this->content->render($version->toArray(), $this->variablesForMode($renderMode));
+        $rendered = $this->content->render(
+            $version->toArray(),
+            $this->variablesForMode($renderMode, $template->event_type, 'sms'),
+            'sms',
+            $template->event_type,
+        );
         $body = (string) $rendered['body'];
 
         return [
@@ -149,11 +150,11 @@ final class CommunicationTestPreviewService
             ];
         }
 
-        $variables = $this->variablesForMode($renderMode);
-        $tokens = [
-            '{nombre}' => $variables['nombre'],
-            '{fecha_vencimiento}' => $variables['fecha_vencimiento'],
-        ];
+        $variables = $this->variablesForMode($renderMode, $rule->event_type, 'whatsapp');
+        $tokens = [];
+        foreach ($variables as $key => $value) {
+            $tokens['{'.$key.'}'] = $value;
+        }
         $body = strtr((string) $rule->body, $tokens);
 
         return [
@@ -230,6 +231,12 @@ final class CommunicationTestPreviewService
             ];
         }
 
+        if ($channel !== 'sms') {
+            throw ValidationException::withMessages([
+                'channel' => 'Este canal no cuenta con vista previa de pruebas.',
+            ]);
+        }
+
         $resolved = $this->resolveForSms($templateId, $renderMode);
 
         return [
@@ -257,13 +264,13 @@ final class CommunicationTestPreviewService
     }
 
     /**
-     * @return array{nombre: string, fecha_vencimiento: string}
+     * @return array<string, string>
      */
-    private function variablesForMode(string $renderMode): array
+    private function variablesForMode(string $renderMode, ?string $eventType = null, ?string $channel = null): array
     {
         return $renderMode === 'placeholders'
-            ? self::PLACEHOLDER_VARIABLES
-            : self::SAMPLE_VARIABLES;
+            ? $this->events->placeholderVariables($eventType, $channel)
+            : $this->events->sampleVariables($eventType, $channel);
     }
 
     /**

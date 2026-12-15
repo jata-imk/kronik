@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Communications;
 
+use App\Services\Communications\ChannelRegistry;
+use App\Services\Communications\CommunicationEventCatalog;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -18,8 +20,8 @@ class SaveNotificationTemplateRequest extends FormRequest
             'key' => [$this->route('template') ? 'sometimes' : 'required', 'string', 'max:80', 'regex:/^[a-z0-9_-]+$/', Rule::unique('notification_templates', 'key')->ignore($this->route('template')?->id)],
             'name' => ['required', 'string', 'max:160'],
             'description' => ['nullable', 'string', 'max:500'],
-            'channel' => [$this->route('template') ? 'sometimes' : 'required', Rule::in(['sms', 'email'])],
-            'event_type' => [$this->route('template') ? 'sometimes' : 'required', Rule::in(['payment_received', 'upcoming_due'])],
+            'channel' => [$this->route('template') ? 'sometimes' : 'required', Rule::in(app(ChannelRegistry::class)->templateChannelKeys())],
+            'event_type' => [$this->route('template') ? 'sometimes' : 'required', Rule::in(app(CommunicationEventCatalog::class)->values())],
             'format' => ['required', Rule::in(['text', 'html'])],
             'subject' => ['nullable', 'string', 'max:160'],
             'body' => ['required', 'string', 'max:200000'],

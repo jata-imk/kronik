@@ -16,6 +16,7 @@ La rama incluye la bandeja contextual, eventos de pago/vencimiento y orquestaci�
 - [ADR 0052: bandeja interna contextual](../explanation/adr-0052-bandeja-interna-contextual.md).
 - [ADR 0053: eventos candidatos antes de seleccionar canal](../explanation/adr-0053-eventos-candidatos-comunicacion.md).
 - [ADR 0049: orquestación de comunicaciones externas](../explanation/adr-0049-orquestacion-comunicaciones-externas.md).
+- [ADR 0058: arquitectura extensible de Comunicaciones (`ChannelDriver`, catálogo de eventos y finalidades)](../explanation/adr-0058-arquitectura-extensible-comunicaciones.md).
 
 ## Seguimiento
 

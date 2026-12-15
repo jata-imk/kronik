@@ -3,55 +3,25 @@
 namespace App\Services\Communications;
 
 use App\Models\CommunicationChannel;
+use App\Services\Communications\Drivers\ChannelDriver;
 
 /** Read-only explanation of existing prerequisites; it never authorizes or sends. */
 final class CommunicationChannelStatusService
 {
+    public function __construct(private ChannelRegistry $channels) {}
+
     public function forTeam(int $teamId): array
     {
-        $channels = CommunicationChannel::where('team_id', $teamId)->get()->keyBy('channel');
+        $records = CommunicationChannel::where('team_id', $teamId)->get()->keyBy('channel');
+        $environment = config('comunicaciones.send_enabled') === true;
 
-        return collect(['email' => 'Correo', 'sms' => 'SMS', 'whatsapp' => 'WhatsApp'])->map(function ($label, $key) use ($channels) {
-            $channel = $channels->get($key);
-            $email = $key === 'email' ? app(EmailConfiguration::class)->readiness() : null;
-            $sms = $key === 'sms' ? app(LabsMobileConfiguration::class)->presence() : null;
-            $legacySms = $key === 'sms' && $channel
-                && ($channel->provider !== 'labsmobile' || $channel->getRawOriginal('secret') !== null);
-            $metaCredentials = $key === 'whatsapp' && filled($channel?->secret);
-            $metaMismatch = $metaCredentials && ! $channel->metaSenderMatchesCredentials();
-            $technical = match ($key) {
-                'email' => $email['configured'],
-                'sms' => $sms['configured'] && ! $legacySms,
-                'whatsapp' => $metaCredentials && ! $metaMismatch,
-            };
-            $environment = config('comunicaciones.send_enabled') === true;
+        return array_map(function (ChannelDriver $driver) use ($records, $environment): array {
+            $channel = $records->get($driver->key());
+            $connection = $driver->connectionStatus($channel);
+            $technical = $connection->configured;
             $approved = $channel?->eligibility === 'approved';
             $rejected = $channel?->eligibility === 'rejected';
             $enabled = (bool) $channel?->enabled;
-
-            $connectionBlockers = [];
-            if ($key === 'email') {
-                if (! $email['service']) {
-                    $connectionBlockers[] = 'Falta conectar el servicio de correo.';
-                }
-                if (! $email['sender']) {
-                    $connectionBlockers[] = 'Falta configurar una dirección de envío válida para el correo.';
-                }
-            } elseif ($key === 'sms') {
-                if ($legacySms) {
-                    $connectionBlockers[] = 'Hay una configuración SMS anterior que debe retirarse antes de continuar.';
-                }
-                if (! $sms['credentials']) {
-                    $connectionBlockers[] = 'Falta conectar el servicio de mensajes SMS.';
-                }
-                if (! $sms['sender']) {
-                    $connectionBlockers[] = 'Falta configurar un remitente válido para los mensajes SMS.';
-                }
-            } elseif ($metaMismatch) {
-                $connectionBlockers[] = 'El número remitente de WhatsApp debe coincidir con la cuenta conectada.';
-            } elseif (! $technical) {
-                $connectionBlockers[] = 'Falta conectar la cuenta de WhatsApp.';
-            }
 
             $approvalBlocker = ! $approved
                 ? ($rejected ? 'El uso de este canal no está aprobado.' : 'Falta aprobar el uso de este canal.')
@@ -62,7 +32,7 @@ final class CommunicationChannelStatusService
                 : null;
 
             $blockers = array_values(array_filter([
-                ...$connectionBlockers,
+                ...$connection->blockers,
                 $approvalBlocker,
                 $teamBlocker,
                 $deliveryBlocker,
@@ -72,20 +42,6 @@ final class CommunicationChannelStatusService
             $currentStep = ! $technical
                 ? 'connection'
                 : (! $approved ? 'approval' : (! $enabled ? 'team' : 'delivery'));
-
-            $connectionBlocked = in_array($key, ['sms', 'email'], true);
-            $connectionDetail = match (true) {
-                $technical => 'Servicio listo',
-                $key === 'email' && ! $email['service'] && ! $email['sender'] => 'Falta servicio y dirección de envío',
-                $key === 'email' && ! $email['service'] => 'Falta conectar el servicio',
-                $key === 'email' => 'Falta dirección de envío válida',
-                $key === 'sms' && $legacySms => 'Configuración anterior por retirar',
-                $key === 'sms' && ! $sms['credentials'] && ! $sms['sender'] => 'Falta conexión y remitente',
-                $key === 'sms' && ! $sms['credentials'] => 'Falta conectar el servicio',
-                $key === 'sms' => 'Falta remitente válido',
-                $metaMismatch => 'El número no coincide',
-                default => 'Falta conectar la cuenta',
-            };
 
             $approvalDetail = match (true) {
                 $approved => 'Aprobado',
@@ -101,9 +57,9 @@ final class CommunicationChannelStatusService
                     'key' => 'connection',
                     'title' => 'Conexión',
                     'icon' => 'pi pi-link',
-                    'status' => $technical ? 'completed' : ($connectionBlocked ? 'blocked' : 'current'),
+                    'status' => $technical ? 'completed' : ($connection->blockedWhenUnconfigured ? 'blocked' : 'current'),
                     'current' => $currentStep === 'connection',
-                    'detail' => $connectionDetail,
+                    'detail' => $connection->stepDetail,
                 ],
                 [
                     'key' => 'approval',
@@ -137,16 +93,8 @@ final class CommunicationChannelStatusService
                     'La preparación del canal está completa. Cada aviso también requiere una regla activa y la autorización del cliente.',
                 ],
                 $currentStep === 'connection' => [
-                    match (true) {
-                        $key === 'sms' && $legacySms => 'Hay una configuración anterior pendiente de retirar',
-                        $key === 'sms' && ! $sms['credentials'] => 'Falta conectar el servicio SMS',
-                        $key === 'sms' => 'Falta un remitente SMS válido',
-                        $key === 'email' && ! $email['service'] => 'Falta conectar el servicio de correo',
-                        $key === 'email' => 'Falta una dirección de envío de correo válida',
-                        $metaMismatch => 'El número remitente no coincide',
-                        default => 'Falta conectar WhatsApp',
-                    },
-                    implode(' ', $connectionBlockers),
+                    $connection->headline,
+                    implode(' ', $connection->blockers),
                 ],
                 $currentStep === 'approval' => [
                     $rejected ? 'Uso del canal rechazado' : 'Falta aprobar el canal',
@@ -165,13 +113,10 @@ final class CommunicationChannelStatusService
             };
 
             return [
-                'channel' => $key,
-                'label' => $label,
-                'description' => match ($key) {
-                    'email' => 'Avisos de pago y recordatorios por correo.',
-                    'sms' => 'Mensajes breves al teléfono autorizado del cliente.',
-                    'whatsapp' => 'Avisos con plantillas aprobadas de WhatsApp.',
-                },
+                'channel' => $driver->key(),
+                'label' => $driver->label(),
+                'description' => $driver->description(),
+                'icon' => $driver->icon(),
                 'configured' => $technical,
                 'environment_enabled' => $environment,
                 'team_enabled' => $enabled,
@@ -192,6 +137,6 @@ final class CommunicationChannelStatusService
                 'steps' => $steps,
                 'blockers' => $blockers,
             ];
-        })->values()->all();
+        }, $this->channels->all());
     }
 }

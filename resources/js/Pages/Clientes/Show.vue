@@ -1,11 +1,29 @@
 <script setup>
+import {
+    DEFAULT_CHANNELS,
+    DEFAULT_PURPOSES,
+} from "@/Components/Communications/communicationCatalogDefaults";
+import PageHeader from "@/Components/PageHeader.vue";
 import { Link, usePage } from "@inertiajs/vue3";
 import AppLayout from "@sakai-vue/layout/AppLayout.vue";
-import PageHeader from "@/Components/PageHeader.vue";
 import { computed } from "vue";
 import FormCliente from "./Partials/FormCliente.vue";
 
 const page = usePage();
+const defaultChannelLabels = Object.fromEntries(
+    DEFAULT_CHANNELS.map((item) => [item.value, item.label]),
+);
+const defaultPurposeLabels = Object.fromEntries(
+    DEFAULT_PURPOSES.map((item) => [item.value, item.label]),
+);
+const consentChannelLabel = (channel) =>
+    page.props.communicationCatalog?.channels?.[channel] ??
+    defaultChannelLabels[channel] ??
+    channel;
+const consentPurposeLabel = (purpose) =>
+    page.props.communicationCatalog?.purposes?.[purpose] ??
+    defaultPurposeLabels[purpose] ??
+    purpose;
 const nombreCompleto = computed(() =>
     [
         page.props.cliente.primer_nombre,
@@ -35,7 +53,7 @@ const nombreCompleto = computed(() =>
                 </div>
                 <ul v-if="page.props.communicationConsents.length" class="mt-3 divide-y divide-surface-200 dark:divide-surface-700">
                     <li v-for="consent in page.props.communicationConsents" :key="consent.id" class="flex flex-wrap justify-between gap-2 py-2 text-sm">
-                        <span>{{ { email: 'Correo', sms: 'SMS', whatsapp: 'WhatsApp' }[consent.channel] }} · {{ consent.purpose === 'operational' ? 'Operación' : 'Recordatorio preventivo' }}</span>
+                        <span>{{ consentChannelLabel(consent.channel) }} · {{ consentPurposeLabel(consent.purpose) }}</span>
                         <span>{{ { revoked: 'Revocado', current: 'Vigente', contact_changed: 'Contacto cambiado; requiere nueva autorización' }[consent.effective_status] }} · {{ new Date(consent.granted_at).toLocaleDateString('es-MX') }}</span>
                     </li>
                 </ul>

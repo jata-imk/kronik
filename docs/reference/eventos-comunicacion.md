@@ -2,9 +2,16 @@
 
 La [nota de requisitos](comunicaciones-por-canales-envios-y-seguimiento.md) permanece como copia literal. Este contrato describe los eventos de negocio; el [controlador de canales](canales-comunicacion.md) es una capa separada.
 
-## Eventos iniciales
+## Catálogo tipado y eventos iniciales
 
-El usuario eligió **pago recibido** y **próximo vencimiento**. La anticipación del recordatorio se configura por regla y canal; tres días es solo el valor inicial. `communication_events` conserva una ocurrencia de negocio con crédito, cliente, equipo estable y sucursal de origen; no guarda contacto, texto, canal ni estado de entrega. `event_key` es único: `payment:{pago_id}` o `due:{credito_id}:{fecha_vencimiento}`. Un evento cancelado conserva su historia y no se reactiva automáticamente.
+`App\Enums\CommunicationEventType` y `App\Services\Communications\CommunicationEventCatalog` son la fuente única de verdad en backend para los eventos de negocio (clave, etiqueta no técnica, finalidad de consentimiento, soporte de `lead_days`, variables permitidas por `(evento, canal)`, resolución de datos y verificación de vigencia), alimentando tanto validación PHP como las props de Inertia (ver [ADR 0058](../explanation/adr-0058-arquitectura-extensible-comunicaciones.md)).
+
+| Evento | Finalidad | Anticipación (`lead_days`) | Variables en Correo | Variables en SMS y WhatsApp |
+| --- | --- | --- | --- | --- |
+| `payment_received` (Pago recibido) | `operational` | No | `{nombre}`, `{fecha_pago}`, `{folio_credito}`, `{monto}` | `{nombre}`, `{fecha_pago}`, `{folio_credito}` (`{monto}` bloqueado por privacidad) |
+| `upcoming_due` (Próximo vencimiento) | `preventive` | Sí (1–30 días por canal) | `{nombre}`, `{fecha_vencimiento}`, `{folio_credito}` | `{nombre}`, `{fecha_vencimiento}`, `{folio_credito}` |
+
+El usuario eligió inicialmente **pago recibido** y **próximo vencimiento**. La anticipación del recordatorio se configura por regla y canal; tres días es solo el valor inicial. `communication_events` conserva una ocurrencia de negocio con crédito, cliente, equipo estable y sucursal de origen; no guarda contacto, texto, canal ni estado de entrega. `event_key` es único: `payment:{pago_id}` o `due:{credito_id}:{fecha_vencimiento}`. Un evento cancelado conserva su historia y no se reactiva automáticamente.
 
 `PagoService::registrar` prepara `payment_received` tras sincronizar la lectura financiera, dentro de la misma transacción. Reintentar el pago no crea otra ocurrencia. `PagoService::reversar` cancela el evento original, también dentro de la transacción. No se afirma que un comprobante esté disponible ni que se haya enviado.
 

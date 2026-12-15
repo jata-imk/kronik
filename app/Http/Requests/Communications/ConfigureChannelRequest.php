@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Communications;
 
+use App\Services\Communications\ChannelRegistry;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -30,24 +31,29 @@ class ConfigureChannelRequest extends FormRequest
 
     public function rules(): array
     {
+        $channels = app(ChannelRegistry::class);
+
         if ($this->isMethod('PATCH')) {
             return [
                 'team_id' => ['required', 'integer', Rule::in([$this->user()->current_team_id])],
-                'channel' => ['required', Rule::in(['email', 'sms', 'whatsapp'])],
+                'channel' => ['required', Rule::in($channels->keys())],
                 'enabled' => ['required', 'boolean'],
             ];
         }
 
-        $channel = $this->input('channel');
-        $isEmail = $channel === 'email';
-        $isWhatsapp = $channel === 'whatsapp';
+        $channelKey = $this->input('channel');
+        $driverRules = is_string($channelKey) && $channels->has($channelKey)
+            ? $channels->get($channelKey)->configurationRules()
+            : [
+                'sender' => ['prohibited'],
+                'secret' => ['prohibited'],
+                'from_name' => ['prohibited'],
+                'reply_to' => ['prohibited'],
+            ];
 
         return [
-            'channel' => ['required', Rule::in(['email', 'sms', 'whatsapp'])],
-            'sender' => $isWhatsapp ? ['required', 'string', 'max:255'] : ['prohibited'],
-            'secret' => $isWhatsapp ? ['nullable', 'string', 'max:2000'] : ['prohibited'],
-            'from_name' => $isEmail ? ['nullable', 'string', 'max:120', 'regex:/\A[^\p{Cc}\p{Zl}\p{Zp}]+\z/u'] : ['prohibited'],
-            'reply_to' => $isEmail ? ['nullable', 'string', 'max:255', 'email'] : ['prohibited'],
+            'channel' => ['required', Rule::in($channels->keys())],
+            ...$driverRules,
             'enabled' => ['sometimes', 'required', 'boolean'],
             'eligibility' => ['required', Rule::in(['unverified', 'testing', 'approved', 'rejected'])],
             'eligibility_reference' => ['required_if:eligibility,approved', 'nullable', 'string', 'max:255'],
@@ -56,23 +62,19 @@ class ConfigureChannelRequest extends FormRequest
 
     public function messages(): array
     {
-        $channel = $this->input('channel');
+        $channels = app(ChannelRegistry::class);
+        $channelKey = $this->input('channel');
+        $driverMessages = is_string($channelKey) && $channels->has($channelKey)
+            ? $channels->get($channelKey)->configurationMessages()
+            : [
+                'sender.prohibited' => 'El remitente no se modifica desde este formulario.',
+                'secret.prohibited' => 'La conexión del proveedor no se modifica desde este formulario.',
+                'from_name.prohibited' => 'El nombre visible del remitente solo aplica al canal de correo.',
+                'reply_to.prohibited' => 'El correo para respuestas solo aplica al canal de correo.',
+            ];
 
         return [
-            'sender.prohibited' => match ($channel) {
-                'email' => 'La dirección de envío de correo se configura fuera de este formulario.',
-                'sms' => 'El remitente SMS no se modifica desde este formulario.',
-                default => 'El remitente no se modifica desde este formulario.',
-            },
-            'secret.prohibited' => match ($channel) {
-                'email' => 'La conexión del servicio de correo no se modifica desde este formulario.',
-                'sms' => 'La conexión SMS no se modifica desde este formulario.',
-                default => 'La conexión del proveedor no se modifica desde este formulario.',
-            },
-            'from_name.prohibited' => 'El nombre visible del remitente solo aplica al canal de correo.',
-            'from_name.regex' => 'El nombre visible del remitente no puede contener saltos de línea ni caracteres de control.',
-            'reply_to.prohibited' => 'El correo para respuestas solo aplica al canal de correo.',
-            'reply_to.email' => 'Indica un correo para respuestas válido o deja el campo vacío.',
+            ...$driverMessages,
             'eligibility_reference.required_if' => 'Indica la referencia de aprobación para marcar este canal como aprobado.',
             'team_id.in' => 'Cambió el equipo activo. Recarga la página antes de cambiar el estado.',
         ];

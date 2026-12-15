@@ -19,7 +19,7 @@ final class NotificationTemplateService
     {
         return DB::transaction(function () use ($data) {
             $template = NotificationTemplate::create(Arr::only($data, ['key', 'name', 'description', 'event_type', 'channel']));
-            $version = $template->versions()->create([...$this->content->content($template->channel, $data),
+            $version = $template->versions()->create([...$this->content->content($template->channel, $data, $template->event_type),
                 'number' => 1, 'state' => 'draft', 'created_by' => auth()->id(), 'change_summary' => $data['change_summary'] ?? null]);
             $this->audit(ActivityEvent::NotificationTemplateCreated, $version);
 
@@ -33,7 +33,7 @@ final class NotificationTemplateService
             [$template, $version] = $this->locked($template, $version);
             $this->editable($version);
             $template->fill(Arr::only($data, ['name', 'description']));
-            $version->fill([...$this->content->content($template->channel, $data), 'change_summary' => $data['change_summary'] ?? null]);
+            $version->fill([...$this->content->content($template->channel, $data, $template->event_type), 'change_summary' => $data['change_summary'] ?? null]);
             $changed = $template->isDirty() || $version->isDirty();
             $template->save();
             $version->save();
@@ -64,7 +64,7 @@ final class NotificationTemplateService
                 return;
             }
             $this->editable($version);
-            $this->content->content($template->channel, $version->toArray());
+            $this->content->content($template->channel, $version->toArray(), $template->event_type);
             foreach ($template->versions()->where('state', 'active')->lockForUpdate()->get() as $previous) {
                 $this->retireLocked($previous);
             }

@@ -10,6 +10,13 @@ import {
     canCheckChannelConnection,
     isEmailTestReady,
 } from "@/Components/Communications/channelFormConfig";
+import {
+    DEFAULT_CHANNELS,
+    DEFAULT_EVENTS,
+    DEFAULT_PURPOSES,
+    findCatalogItem,
+    resolveCatalogList,
+} from "@/Components/Communications/communicationCatalogDefaults";
 import { useGuardedForm } from "@/Composables/useGuardedForm";
 import CommunicationsLayout from "@/Layouts/CommunicationsLayout.vue";
 import { confirmFormDiscard } from "@/Utils/unsavedChanges";
@@ -19,6 +26,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 
 const props = defineProps({
     dataContext: { type: Object, default: null },
+    communicationCatalog: { type: Object, default: null },
     consentClient: { type: Object, default: null },
     channelStates: { type: Array, default: () => [] },
     noticeSeverity: { type: String, default: "success" },
@@ -47,6 +55,21 @@ const props = defineProps({
     notice: String,
 });
 const page = usePage();
+
+const catalog = computed(() => ({
+    channels: resolveCatalogList(
+        props.communicationCatalog?.channels,
+        DEFAULT_CHANNELS,
+    ),
+    events: resolveCatalogList(
+        props.communicationCatalog?.events,
+        DEFAULT_EVENTS,
+    ),
+    purposes: resolveCatalogList(
+        props.communicationCatalog?.purposes,
+        DEFAULT_PURPOSES,
+    ),
+}));
 
 const confirm = useConfirm();
 const channelEditing = ref(false);
@@ -259,6 +282,10 @@ function loadRule() {
     ruleForm.cancel();
     ruleForm.clearErrors();
     const item = selectedRuleData.value;
+    const eventMeta = findCatalogItem(
+        catalog.value.events,
+        selectedEvent.value,
+    );
     const defaults = {
         notification_template_id: item?.notification_template_id ?? null,
         event_type: selectedEvent.value,
@@ -278,14 +305,11 @@ function loadRule() {
             : props.ruleDefaults.dailyLimit,
         subject: item
             ? (item.subject ?? "")
-            : selectedEvent.value === "payment_received"
-              ? "Pago recibido"
-              : "Recordatorio de vencimiento",
+            : (eventMeta?.default_subject ?? "Pago recibido"),
         body: item
             ? (item.body ?? "")
-            : selectedEvent.value === "payment_received"
-              ? "Hola {nombre}, registramos tu pago."
-              : "Hola {nombre}, tu próximo vencimiento es el {fecha_vencimiento}.",
+            : (eventMeta?.default_body ??
+              "Hola {nombre}, registramos tu pago."),
         external_template_name: item?.external_template_name || "",
         external_template_locale: item
             ? (item.external_template_locale ?? "")
@@ -933,6 +957,7 @@ function clearConsentFilter() {
             />
             <RulePanel
                 v-if="tab === 'rules'"
+                :catalog="catalog"
                 :rules="rules"
                 :form="ruleForm"
                 :defaults="ruleDefaults"
@@ -951,6 +976,7 @@ function clearConsentFilter() {
             />
             <ConsentPanel
                 v-if="tab === 'consents'"
+                :catalog="catalog"
                 :consents="consents"
                 :form="consentForm"
                 :canManage="canManage"
@@ -966,6 +992,7 @@ function clearConsentFilter() {
             />
             <HistoryPanel
                 v-if="tab === 'history'"
+                :catalog="catalog"
                 :deliveries="deliveries"
                 :filters="historyFilters"
                 :appliedFilters="filters"
@@ -974,6 +1001,7 @@ function clearConsentFilter() {
             />
             <TestPanel
                 v-if="tab === 'tests'"
+                :catalog="catalog"
                 :selected="selectedChannel"
                 :channels="channels"
                 :states="channelStates"

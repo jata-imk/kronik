@@ -1,5 +1,12 @@
 <script setup>
 import SystemMailCatalogPanel from "@/Components/Communications/SystemMailCatalogPanel.vue";
+import {
+    DEFAULT_EVENTS,
+    DEFAULT_TEMPLATE_CHANNELS,
+    findEventVariables,
+    labelFromCatalog,
+    resolveCatalogList,
+} from "@/Components/Communications/communicationCatalogDefaults";
 import DocumentEditor from "@/Components/Documents/DocumentEditor.vue";
 import PlainTextTemplateEditor from "@/Components/Templates/PlainTextTemplateEditor.vue";
 import TemplatePreview from "@/Components/Templates/TemplatePreview.vue";
@@ -13,6 +20,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 
 const props = defineProps({
     dataContext: Object,
+    templateCatalog: { type: Object, default: null },
     canReadCommunications: Boolean,
     templates: Object,
     selected: Object,
@@ -88,22 +96,22 @@ const identity = computed(() =>
         selectionRevision.value,
     ].join(":"),
 );
-const variables = [
-    {
-        clave: "nombre",
-        nombre: "Primer nombre",
-        origen: "Cliente titular",
-        formato: "Texto",
-        requerida: true,
-    },
-    {
-        clave: "fecha_vencimiento",
-        nombre: "Fecha del evento",
-        origen: "Evento original",
-        formato: "dd/mm/aaaa",
-        requerida: true,
-    },
-];
+const channelOptions = computed(() =>
+    resolveCatalogList(
+        props.templateCatalog?.channels,
+        DEFAULT_TEMPLATE_CHANNELS,
+    ),
+);
+const eventOptions = computed(() =>
+    resolveCatalogList(props.templateCatalog?.events, DEFAULT_EVENTS),
+);
+const variables = computed(() =>
+    findEventVariables(eventOptions.value, form.event_type, form.channel),
+);
+const channelLabel = (channel) =>
+    labelFromCatalog(channelOptions.value, channel, channel);
+const eventLabel = (eventType) =>
+    labelFromCatalog(eventOptions.value, eventType, eventType);
 function load() {
     selectionRevision.value++;
     form.cancel();
@@ -268,6 +276,12 @@ function changeChannel(channel) {
     form.body = "";
     activeField.value = "body";
 }
+function changeEventType(eventType) {
+    if (!editable.value || !creating.value || eventType === form.event_type)
+        return;
+    form.event_type = eventType;
+    form.clearErrors();
+}
 function changeFormat(format) {
     if (!editable.value || format === form.format) return;
     form.format = format;
@@ -364,14 +378,6 @@ const source = computed(() => {
               url: route("notificaciones.preview", props.version.id),
           };
 });
-const channelOptions = [
-    { label: "SMS", value: "sms" },
-    { label: "Correo", value: "email" },
-];
-const eventOptions = [
-    { label: "Pago recibido", value: "payment_received" },
-    { label: "Próximo vencimiento", value: "upcoming_due" },
-];
 const systemIdentity = computed(() =>
     [
         page.props.contextoOperativo?.team_id,
@@ -565,17 +571,10 @@ const stateLabel = (state) =>
                                         item.name
                                     }}</strong
                                     ><span class="text-sm"
-                                        >{{
-                                            item.channel === "sms"
-                                                ? "SMS"
-                                                : "Correo"
-                                        }}
+                                        >{{ channelLabel(item.channel) }}
                                         ·
                                         {{
-                                            item.event_type ===
-                                            "payment_received"
-                                                ? "Pago recibido"
-                                                : "Próximo vencimiento"
+                                            eventLabel(item.event_type)
                                         }}</span
                                     ><span class="block text-xs">{{
                                         item.active_version
@@ -753,11 +752,12 @@ const stateLabel = (state) =>
                                     ><Select
                                         inputId="template-event"
                                         aria-label="Evento de la plantilla"
-                                        v-model="form.event_type"
+                                        :modelValue="form.event_type"
                                         :disabled="!editable || !creating"
                                         :options="eventOptions"
                                         optionLabel="label"
                                         optionValue="value"
+                                        @update:modelValue="changeEventType"
                                     />
                                 </div>
                             </div>

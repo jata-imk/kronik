@@ -1,7 +1,14 @@
 <script setup>
 import { Link, router } from "@inertiajs/vue3";
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import {
+    DEFAULT_CHANNELS,
+    DEFAULT_EVENTS,
+    labelFromCatalog,
+    resolveCatalogList,
+} from "./communicationCatalogDefaults";
 const props = defineProps({
+    catalog: { type: Object, default: null },
     deliveries: Object,
     filters: Object,
     appliedFilters: Object,
@@ -15,17 +22,14 @@ watch(
         expandedRows.value = {};
     },
 );
-const channels = [
+const channels = computed(() => [
     { label: "Todos", value: "" },
-    { label: "Correo", value: "email" },
-    { label: "SMS", value: "sms" },
-    { label: "WhatsApp", value: "whatsapp" },
-];
-const events = [
+    ...resolveCatalogList(props.catalog?.channels, DEFAULT_CHANNELS),
+]);
+const events = computed(() => [
     { label: "Todos", value: "" },
-    { label: "Pago recibido", value: "payment_received" },
-    { label: "Próximo vencimiento", value: "upcoming_due" },
-];
+    ...resolveCatalogList(props.catalog?.events, DEFAULT_EVENTS),
+]);
 const statuses = {
     prepared: "Preparado",
     queued: "En cola",
@@ -59,8 +63,7 @@ const reasons = {
     sending_disabled: "Los envíos a clientes están desactivados en el sistema.",
 };
 const label = (options, value) =>
-    options.find((item) => item.value === value)?.label ||
-    "Dato histórico no disponible";
+    labelFromCatalog(options, value, "Dato histórico no disponible");
 const date = (value) =>
     value ? new Date(value).toLocaleString("es-MX") : "Sin registro";
 const severity = (status) =>
