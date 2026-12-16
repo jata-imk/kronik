@@ -18,7 +18,7 @@ class CapturaComercialRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user()->can('create prospectos');
+        return $this->user()->can('create', \App\Models\Cliente::class);
     }
 
     public function rules(): array
@@ -31,8 +31,9 @@ class CapturaComercialRequest extends FormRequest
             'telefono' => ['nullable', 'required_without:email', 'string', 'max:15'],
             'codigo_pais' => ['nullable', 'required_with:telefono', 'regex:/^[1-9]\d{0,3}$/'],
             'persona_id' => ['nullable', 'integer', 'min:1'],
+            'pendiente' => ['nullable', 'boolean'],
             'confirmar_distinta' => ['nullable', 'boolean'],
-            'revision_local' => ['nullable', 'string', 'size:64'],
+            'revision' => ['nullable', 'string', 'size:64'],
             'operacion' => [$this->routeIs('prospectos.store') ? 'required' : 'nullable', 'uuid'],
             'contexto' => ['sometimes', 'array', 'size:2'],
             'contexto.*' => ['integer', 'min:1'],

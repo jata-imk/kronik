@@ -19,7 +19,7 @@ class NavigationService
             $clientes[] = $item('Listado', 'pi pi-users', 'clientes.index', ['clientes.create', 'clientes.show', 'clientes.edit']);
             $clientes[] = $item('Expedientes KYC', 'pi pi-folder-open', 'clientes.expedientes.index', ['clientes.expediente.*']);
         }
-        if ($gate->any(['read prospectos', 'create prospectos', 'resolve prospectos', 'resolve institutional prospectos'])) {
+        if ($gate->any(['read clientes', 'create clientes', 'update clientes'])) {
             $clientes[] = $item('Prospectos', 'pi pi-user-plus', 'prospectos.index');
         }
         if ($allowed(['read clientes', 'read historial-crediticio'])) {

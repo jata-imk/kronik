@@ -238,11 +238,17 @@ class ClienteService
             if ($sourceId === $targetId) {
                 return;
             }
+            SucursalesPersona::retirarResponsabilidad($cliente);
             $cliente->update(['sucursal_id' => $targetId]);
-            $this->activityLog->log(ActivityEvent::ClientTransferred, 'Cliente trasladado de sucursal', $cliente,
+            SucursalesPersona::responsable($cliente);
+            $this->identidadService->exigirAuditoriaTransaccional();
+            $registro = $this->activityLog->log(ActivityEvent::ClientTransferred, 'Cliente trasladado de sucursal', $cliente,
                 ['changed_fields' => ['sucursal_id'], 'related' => ['type' => 'sucursal', 'id' => $targetId],
                     'state' => "from-sucursal:{$sourceId}"],
                 $actor, $actor->current_team_id, $sourceId, inheritActorContext: false);
+            if (! $registro) {
+                throw new AuditoriaIdentidadNoDisponible;
+            }
         });
     }
 

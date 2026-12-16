@@ -21,8 +21,10 @@ class MenubarDestinoService
 {
     public function sinContexto(string $name, User $actor): bool
     {
+        if (in_array($name, ['prospectos.index', 'clientes.create'], true)) {
+            return $this->permitido($name, [], $actor);
+        }
         $permissions = match (true) {
-            $name === 'clientes.create' => ['create clientes'],
             $name === 'clientes.edit' => ['update clientes'],
             $name === 'clientes.solicitudes.index' => ['read clientes', 'read solicitudes'],
             str_starts_with($name, 'clientes.historial-crediticio.'), $name === 'consultas-sic.show' => ['read clientes', 'read historial-crediticio'],
@@ -36,7 +38,7 @@ class MenubarDestinoService
             $name === 'creditos.pagos.create' => ['read creditos', 'read solicitudes', 'read clientes', 'pay creditos'],
             $name === 'creditos.anticipos.create' => ['read creditos', 'read solicitudes', 'read clientes'],
             str_starts_with($name, 'creditos.') => ['read creditos', 'read solicitudes', 'read clientes'],
-            $name === 'documentos-generados.view' => ['read documentos'],
+            $name === 'documentos-generados.view' => ['read clientes'],
             $name === 'originacion-politicas.show' => ['read productos-crediticios'],
             $name === 'productos-crediticios.calendario.show' => [CalendarioCrediticioService::CONSULTAR],
             $name === 'teams.show' => [],
@@ -60,6 +62,9 @@ class MenubarDestinoService
             return $value instanceof $class ? $value : (is_scalar($value) && $value !== '' ? $class::find($value) : null);
         };
 
+        if ($name === 'prospectos.index') {
+            return $gate->allows('create', Cliente::class) || $gate->allows('viewAny', Cliente::class);
+        }
         if (str_starts_with($name, 'clientes.historial-crediticio.')) {
             return $all(['read clientes', 'read historial-crediticio'])
                 && ($name !== 'clientes.historial-crediticio.show' || (($cliente = $model('cliente', Cliente::class)) && $gate->allows('view', $cliente)));

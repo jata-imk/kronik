@@ -35,12 +35,19 @@ if (($argv[1] ?? null) === 'worker') {
         touch($directorio.'/'.$accion.'-'.$actorId);
         $servicio = app(CapturaComercialService::class);
         if ($accion === 'capturar') {
-            $servicio->crear(Auth::user(), [
-                'tipo_persona' => 'fisica', 'nombre' => 'Persona sintética', 'email' => $correo,
-                'operacion' => (string) Str::uuid(),
-            ]);
+            try {
+                $servicio->crear(Auth::user(), [
+                    'tipo_persona' => 'fisica', 'nombre' => 'Persona sintética', 'email' => $correo,
+                    'operacion' => (string) Str::uuid(),
+                ]);
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                $servicio->crear(Auth::user(), ['tipo_persona' => 'fisica', 'nombre' => 'Persona sintética', 'email' => $correo, 'pendiente' => true, 'operacion' => (string) Str::uuid()]);
+            }
         } else {
-            $servicio->resolver(Auth::user(), (int) $clienteId, ['accion' => 'distinta']);
+            $captura = CapturaComercial::findOrFail($clienteId);
+            $actor = User::findOrFail($captura->capturista_id);
+            $revision = $servicio->buscar($actor, $captura->getAttributes())['revision'];
+            $servicio->resolver($actor, (int) $clienteId, ['accion' => 'distinta', 'revision' => $revision]);
         }
         exit(0);
     }

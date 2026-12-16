@@ -6,6 +6,7 @@ return [
         'dashboard' => 'Panel principal', 'profile.show' => 'Mi perfil y seguridad', 'api-tokens.index' => 'Tokens API',
     ]],
     'clientes' => ['Clientes', [
+        'prospectos.index' => 'Captura comercial y vinculaciones',
         'clientes.index' => 'Listado de clientes', 'clientes.create' => 'Nuevo cliente',
         'clientes.show' => 'Información del cliente', 'clientes.edit' => 'Editar cliente',
         'clientes.expedientes.index' => 'Expedientes de clientes', 'clientes.expediente.show' => 'Abrir expediente',
@@ -17,7 +18,6 @@ return [
         'solicitudes.show' => 'Detalle de solicitud', 'solicitudes.edit' => 'Editar solicitud',
         'solicitudes.paquete.show' => 'Paquete contractual', 'solicitudes.desembolso.create' => 'Preparar desembolso QA',
     ]],
-    'prospectos' => ['Prospectos', ['prospectos.index' => 'Captura comercial y vinculaciones']],
     'evaluacion-solicitudes' => ['Evaluación de solicitudes', ['evaluacion-solicitudes.index' => 'Bandeja de evaluación']],
     'cumplimiento' => ['Cumplimiento', ['cumplimiento.index' => 'Bandeja de cumplimiento']],
     'creditos' => ['Créditos y pagos', [

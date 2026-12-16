@@ -39,9 +39,9 @@ En cualquier operación que cambie crédito, pagos, saldos, obligaciones o calen
 
 **Dependencias** · 02. [Ítem de Notion](https://app.notion.com/p/42c61db7db7f81bd9b3ae72e15a94673).
 
-- **Resultado, datos y alcance.** Guardar nombre o razón social y teléfono o correo. Buscar y reutilizar la identidad. Pedir y resolver vinculación cuando haya coincidencia en otra sucursal. El alta completa sigue disponible. Excluir envío de comunicaciones, fusiones automáticas y acceso implícito al expediente.
-- **Compatibilidad, pruebas y aceptación.** Probar contacto compartido, aval que regresa, usuario de varias sucursales, cambio de equipo, acceso directo y móvil. El aviso externo es opaco también en HTTP. Denegar lectura o reutilización de datos reservados sin autorización.
-- **Auditoría, documentación e integración.** Auditar captura y resolución de la vinculación. Documentar facultades y mensajes en español. Antes de implementación, negocio define quién resuelve coincidencias externas y qué información puede reutilizar.
+- **Resultado, datos y alcance.** Guardar nombre o razón social y teléfono o correo. Buscar y reutilizar la identidad. Vincular directamente, confirmar persona distinta o continuar pendiente en la sucursal de atención. El alta completa sigue disponible. Excluir envío de comunicaciones, fusiones automáticas y acceso implícito al expediente.
+- **Compatibilidad, pruebas y aceptación.** Probar contacto compartido, aval que regresa, usuario de varias sucursales, cambio de equipo, acceso directo y móvil. Exponer solo candidatos mínimos en HTTP. Denegar lectura o reutilización de datos reservados sin autorización.
+- **Auditoría, documentación e integración.** Auditar captura y resolución de la vinculación. Documentar facultades y mensajes en español. Aplicar el [ADR 0059](adr-0059-identidad-revision-comercial.md).
 
 ### 04. Expediente diferenciado PM
 
@@ -58,7 +58,7 @@ En cualquier operación que cambie crédito, pagos, saldos, obligaciones o calen
 - **Resultado, datos y alcance.** Enlazar solicitud con persona y admitir expediente pendiente en el nuevo borrador. Registrar solicitud y conversión inicial en la misma transacción. Adaptar rutas, listados, permisos y conteos. Completar identidad, fiscalidad y domicilio aplicables antes de enviar. Conservar entrada por cliente legado.
 - **Compatibilidad, pruebas y aceptación.** Probar doble clic, concurrencia, fallo entre conversión y alta, acceso por ID y solicitud anterior. Validar datos en servidor y mostrar faltantes. Rechazo y cancelación preservan categoría e historial. Las etapas PM dependen de su matriz.
 - **Auditoría, documentación e integración.** Emitir una conversión y reutilizar el evento de solicitud creada. Actualizar contratos de clientes y originación. Integrar cuando todos los consumidores del borrador toleren el expediente pendiente.
-- **Caso entre sucursales.** Crear el borrador mínimo en una sucursal activa autorizada reutilizando una identidad vinculada desde otra. Completar expediente, cambiar de sucursal y verificar propiedad original, contexto de auditoría y permisos de la solicitud.
+- **Caso entre sucursales.** Crear el borrador mínimo en una sucursal activa autorizada reutilizando una identidad confirmada y vinculada, incluso si el expediente pertenece a otra oficina. Completar expediente, cambiar de sucursal y verificar propiedad original, contexto de auditoría y permisos de la solicitud.
 - **Pertenencia del expediente.** Intentar vincular un expediente de otra persona y repetir el cruce al enviar una solicitud. Verificar rechazo en servidor, borrador intacto y ausencia de revisión nueva.
 
 ### 06. Participantes por operación

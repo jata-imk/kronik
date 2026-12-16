@@ -45,31 +45,16 @@ la sincronización por separado. Los lotes y la conciliación tienen
 
 **Clientes → Prospectos** registra nombre PF o razón social PM y teléfono con
 código de país o correo. Puede identificar por separado a quien atiende por la
-empresa. La captura y el alta completa tienen permisos propios.
+empresa. El contacto exacto solo sugiere identidades.
 
-- `read prospectos` consulta las fichas de la sucursal activa. `create prospectos`
-  permite capturar y consultar las propias. `reuse prospectos` permite seleccionar
-  una identidad local, incluida una que solo tenga vínculos previos.
-- `resolve prospectos` atiende coincidencias de la sucursal de origen.
-  `resolve institutional prospectos` habilita la revisión institucional.
-  El expediente se autoriza por separado.
-- El contacto exacto sugiere candidatos. El nombre ayuda a distinguirlos. Un
-  contacto local compartido admite confirmar que es otra persona. El aviso
-  externo es genérico y la captura queda pendiente. La resolución conserva
-  contexto, actor y resultado. La ficha solicitante muestra los datos aportados
-  por su propia oficina.
-- Si también hay candidatos de la propia sucursal, el capturista confirma que
-  son personas distintas antes de solicitar la revisión externa. Si cambian
-  esos candidatos mientras la solicitud está pendiente, la vía institucional
-  permite revisar ambas procedencias.
+- `create clientes` permite alta, búsqueda por contacto, captura y consulta de fichas propias. Se muestran solo ID, nombre y tipo compatible. Elegir una identidad para vincularla, confirmar persona distinta para compartir contacto o guardar con identidad por confirmar. Retomar desde la misma oficina. Ante candidatos cambiados, volver a consultar.
+- `read clientes` permite consultar fichas de la sucursal activa, abrir el expediente vinculado y ver o descargar archivos KYC, evidencias y PDF del expediente. Paquetes, firmas y resultados SIC conservan controles específicos.
+- `update clientes` incluye crear y generar documentos del expediente. Editar requiere operar en la responsable. Baja y traslado conservan permisos independientes. El vínculo comercial no cambia la responsabilidad.
+- El filtro de Clientes incluye la responsable y las vinculadas. Todas reúne las asignadas, sin duplicados. El superusuario global consulta todas. Solicitudes y créditos se filtran por la sucursal de la operación.
 
-Para habilitar en QA, el operador aplica la migración aditiva del 03, ejecuta
-`ModulesAndPermissionsSeeder` y `MenubarItemsSeeder` y concede permisos en los
-equipos correspondientes. Requiere que la escritura de identidad del 02 esté
-activa. Probar alta PF y PM, contacto compartido, reutilización de un aval,
-aviso opaco entre sucursales, resolución y acceso directo en móvil. En reversión,
-retirar el acceso comercial y conservar el esquema y las guardas de identidad
-cuando ya existan fichas. [ADR de identidad comercial](../explanation/adr-0059-identidad-revision-comercial.md)
+En QA José aplicará las migraciones aditivas de captura y `2026_12_15_130000_create_persona_sucursal` y actualizará el catálogo con `MenubarItemsSeeder`. Mantener activa la escritura de identidad del 02. No asignar permisos de Prospectos. Revisar qué perfiles leen y editan Clientes antes del despliegue. Los vínculos históricos sin fecha acreditada conservan fecha nula. Probar contacto compartido y pendientes en móvil, acceso directo y traslado. Para revertir, retirar el flujo comercial y conservar esquema, capturas y auditoría.
+
+[Decisión y contrato del borrador del 05](../explanation/adr-0059-identidad-revision-comercial.md)
 
 ## Perfil economico
 

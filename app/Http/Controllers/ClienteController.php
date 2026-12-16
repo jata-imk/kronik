@@ -22,7 +22,7 @@ class ClienteController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('permission:read clientes', only: ['index', 'show']),
-            new Middleware('permission:create clientes', only: ['create', 'store']),
+            new Middleware('permission:create clientes|update clientes', only: ['create', 'store']),
             new Middleware('permission:update clientes', only: ['edit', 'update']),
             new Middleware('permission:delete clientes', only: ['destroy']),
         ];

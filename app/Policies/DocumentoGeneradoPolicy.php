@@ -10,12 +10,12 @@ class DocumentoGeneradoPolicy
 {
     public function view(User $user, DocumentoGenerado $documento): bool
     {
-        return $user->can('read documentos') && $user->can('view', $documento->cliente) && $this->canReadPackage($user, $documento);
+        return $user->can('view', $documento->cliente) && $this->canReadPackage($user, $documento);
     }
 
     public function download(User $user, DocumentoGenerado $documento): bool
     {
-        return $user->can('download documentos') && $user->can('view', $documento->cliente) && $this->canReadPackage($user, $documento);
+        return ($documento->documentable_type !== (new SolicitudPaquete)->getMorphClass() || $user->can('download documentos')) && $user->can('view', $documento->cliente) && $this->canReadPackage($user, $documento);
     }
 
     private function canReadPackage(User $user, DocumentoGenerado $documento): bool

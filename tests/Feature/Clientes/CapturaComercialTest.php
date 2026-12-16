@@ -27,45 +27,45 @@ function datosComerciales(string $nombre): array
         'operacion' => (string) Str::uuid()];
 }
 
-test('la coincidencia externa es opaca y el origen resuelve una sola vez', function () {
-    $origen = actorComercial(['create prospectos', 'reuse prospectos', 'resolve prospectos']);
-    $solicitante = actorComercial(['create prospectos', 'read prospectos', 'reuse prospectos']);
-    $this->actingAs($origen)->post(route('prospectos.store'), datosComerciales('Titular reservado'))->assertRedirect();
-    $persona = Persona::sole();
-    $datos = datosComerciales('Nombre aportado');
-    $this->actingAs($solicitante)->postJson(route('prospectos.buscar'), $datos)
-        ->assertExactJson(['locales' => [], 'requiere_confirmar_distinta' => false, 'aviso_externo' => true, 'revision_local' => null]);
-    $this->postJson(route('prospectos.store'), $datos + ['persona_id' => $persona->id])->assertUnprocessable();
-    $this->post(route('prospectos.store'), $datos)->assertRedirect();
-    $this->post(route('prospectos.store'), $datos)->assertRedirect();
-    $captura = CapturaComercial::where('estado', 'pendiente')->sole();
-    expect($captura->persona_id)->toBeNull();
-    $this->get(route('prospectos.index', ['captura' => $captura->id]))->assertOk()->assertDontSee('Titular reservado');
+test('vincula directamente o después desde la sucursal de atención sin duplicar ni pedir al origen', function () {
+    $origen = actorComercial(['create clientes']);
+    $actor = actorComercial(['create clientes']);
+    $this->actingAs($origen)->post(route('prospectos.store'), datosComerciales('Titular'))->assertRedirect();
+    $datos = datosComerciales('Cliente');
+    $busqueda = $this->actingAs($actor)->postJson(route('prospectos.buscar'), $datos)->assertOk()
+        ->assertJsonCount(1, 'candidatos')->assertJsonMissingPath('candidatos.0.email')->json();
+    $id = Persona::sole()->id;
+    $decision = ['revision' => $busqueda['revision'], 'persona_id' => $id];
+    $this->post(route('prospectos.store'), $datos + ['pendiente' => true])->assertRedirect();
+    $captura = CapturaComercial::whereNull('persona_id')->sole();
     $ruta = route('prospectos.resolver', $captura);
-    $resolucion = ['accion' => 'vincular', 'persona_id' => $persona->id];
-    $this->patch($ruta, $resolucion)->assertNotFound();
-    $this->actingAs($origen)->patch($ruta, $resolucion)->assertRedirect();
-    $this->patch($ruta, $resolucion)->assertRedirect();
-    $this->patchJson($ruta, ['accion' => 'distinta'])->assertJsonValidationErrors('resolucion');
-    expect($captura->fresh()->persona_id)->toBe($persona->id);
+    $this->actingAs($origen)->patch($ruta, $decision + ['accion' => 'vincular'])->assertNotFound();
+    $this->actingAs($actor)->post(route('prospectos.store'), datosComerciales('Cliente') + $decision)->assertRedirect();
+    foreach ([1, 2] as $intento) {
+        $this->patch($ruta, $decision + ['accion' => 'vincular'])->assertRedirect();
+    }
+    $this->assertDatabaseCount('persona_sucursal', 2)->assertDatabaseCount('personas', 1);
+    expect($captura->fresh()->persona_id)->toBe($id);
+    $evento = Activity::where('event', ActivityEvent::CommercialLinked->value)->sole();
+    expect($evento->causer_id)->toBe($actor->id)->and($evento->sucursal_id)->toBe($actor->current_sucursal_id)
+        ->and($evento->properties['related']['id'])->toBe($id)
+        ->and($evento->properties->toJson())->not->toContain('compartido@example.test');
     expect(Activity::where('event', ActivityEvent::CommercialLinkResolved->value)->count())->toBe(1);
-    $actividad = Activity::where('event', ActivityEvent::CommercialLinkResolved->value)->sole();
-    expect($actividad->causer_id)->toBe($origen->id)
-        ->and($actividad->properties->toJson())->not->toContain('Titular reservado', 'compartido@example.test');
 });
 
 test('un contacto compartido en la sucursal admite otra persona tras confirmación', function () {
-    $actor = actorComercial(['create prospectos', 'reuse prospectos']);
+    $actor = actorComercial(['create clientes']);
     $this->actingAs($actor)->post(route('prospectos.store'), datosComerciales('Persona uno'))->assertRedirect();
     $moral = array_replace(datosComerciales('Empresa dos'), ['tipo_persona' => 'moral', 'atendio' => 'Representante']);
     $this->postJson(route('prospectos.store'), $moral)->assertJsonValidationErrors('nombre');
-    $revision = $this->postJson(route('prospectos.buscar'), $moral)->assertOk()->json('revision_local');
-    $this->postJson(route('prospectos.store'), $moral + ['confirmar_distinta' => true, 'revision_local' => str_repeat('a', 64)])
+    $revision = $this->postJson(route('prospectos.buscar'), $moral)->assertOk()->json('revision');
+    $this->postJson(route('prospectos.store'), $moral + ['confirmar_distinta' => true, 'revision' => str_repeat('a', 64)])
         ->assertJsonValidationErrors('nombre');
-    $this->post(route('prospectos.store'), $moral + ['confirmar_distinta' => true, 'revision_local' => $revision])->assertRedirect();
+    $this->post(route('prospectos.store'), $moral + ['confirmar_distinta' => true, 'revision' => $revision])->assertRedirect();
     $this->postJson(route('prospectos.store'), datosComerciales('Persona tres') + [
-        'confirmar_distinta' => true, 'revision_local' => $revision,
+        'confirmar_distinta' => true, 'revision' => $revision,
     ])->assertJsonValidationErrors('nombre');
+    expect(Activity::where('event', ActivityEvent::CommercialDistinct->value)->count())->toBe(1);
     $this->assertDatabaseCount('personas', 2)->assertDatabaseCount('persona_contactos', 2);
 });
 
@@ -77,7 +77,7 @@ test('conserva la persona comercial al eliminar su expediente de origen', functi
     ))->assertCreated();
     $cliente = \App\Models\Cliente::sole();
     $persona = Persona::sole();
-    $this->post(route('prospectos.store'), $datos + ['persona_id' => $persona->id])->assertRedirect();
+    $this->post(route('prospectos.store'), $datos + ['persona_id' => $persona->id, 'revision' => $this->postJson(route('prospectos.buscar'), $datos)->json('revision')])->assertRedirect();
     $this->delete(route('clientes.destroy', $cliente))->assertRedirect();
     $this->assertDatabaseCount('clientes', 0)->assertDatabaseCount('persona_contactos', 0);
     expect($persona->fresh()->cliente_origen_id)->toBeNull()
@@ -85,7 +85,7 @@ test('conserva la persona comercial al eliminar su expediente de origen', functi
 });
 
 test('rechaza un contexto obsoleto y revierte una captura sin auditoría', function () {
-    $actor = actorComercial(['create prospectos']);
+    $actor = actorComercial(['create clientes']);
     $datos = datosComerciales('Captura sin efecto');
     $this->actingAs($actor)->postJson(route('prospectos.store'), $datos + [
         'contexto' => [$actor->current_team_id, $actor->current_sucursal_id + 1],
@@ -96,7 +96,7 @@ test('rechaza un contexto obsoleto y revierte una captura sin auditoría', funct
 });
 
 test('valida el mínimo comercial en español y normaliza el prefijo antes de persistir', function () {
-    $actor = actorComercial(['create prospectos']);
+    $actor = actorComercial(['create clientes']);
     $this->actingAs($actor)->postJson(route('prospectos.store'), [
         'nombre' => 'Persona de prueba', 'tipo_persona' => 'fisica', 'operacion' => 'inválida',
     ])->assertUnprocessable()
@@ -118,3 +118,27 @@ test('cambiar de sucursal desde una ficha devuelve a Prospectos sin la selecció
         ->put(route('current-sucursal.update'), ['sucursal_id' => $sucursal->id])
         ->assertRedirect(route('prospectos.index'));
 })->with(['/prospectos', '/prospectos/']);
+
+test('el vínculo abre el expediente sin exponer operaciones ni conceder edición en otra sucursal', function () {
+    $origen = actingAsSuperAdmin();
+    $datos = datosComerciales('Enlace comercial');
+    $this->actingAs($origen)->postJson(route('api.clientes.store'), array_replace(
+        clientePayload(clienteFiscalCatalogs()), ['email' => $datos['email']]))->assertCreated();
+    $cliente = \App\Models\Cliente::sole();
+    $actor = actorComercial(['read clientes', 'update clientes', 'read solicitudes', 'read creditos']);
+    $this->actingAs($actor)->getJson(route('api.clientes.show', $cliente))->assertForbidden();
+    $this->getJson(route('api.clientes.index'))->assertJsonCount(0, 'data');
+    $busqueda = $this->postJson(route('prospectos.buscar'), $datos)->assertOk()->json();
+    $this->post(route('prospectos.store'), $datos + ['persona_id' => $cliente->persona_id, 'revision' => $busqueda['revision']])->assertRedirect()->assertSessionHasNoErrors();
+    $this->getJson(route('api.clientes.show', $cliente))->assertOk();
+    $this->getJson(route('api.clientes.index', ['scope' => 'current']))->assertJsonCount(1, 'data');
+    $this->get(route('clientes.expediente.show', $cliente))->assertInertia(fn ($page) => $page
+        ->where('can.update', false)->where('can.read_documents', true)->where('can.download_documents', true));
+    $this->get(route('clientes.edit', $cliente))->assertForbidden();
+    $solicitud = \App\Models\Solicitud::create(['cliente_id' => $cliente->id, 'sucursal_id' => $cliente->sucursal_id,
+        'creada_por' => $origen->id, 'responsable_id' => $origen->id, 'clave_creacion' => (string) Str::uuid(), 'creacion_hash' => str_repeat('a', 64)]);
+    $this->get(route('solicitudes.index', ['scope' => 'all']))->assertInertia(fn ($page) => $page->where('solicitudes.total', 0));
+    $this->get(route('solicitudes.show', $solicitud))->assertForbidden();
+    $this->get(route('creditos.index', ['sucursal_id' => $cliente->sucursal_id]))->assertForbidden();
+    expect($cliente->fresh()->sucursal_id)->toBe($origen->current_sucursal_id);
+});

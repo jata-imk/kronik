@@ -6,7 +6,6 @@ use App\Http\Requests\CapturaComercialRequest;
 use App\Models\CapturaComercial;
 use App\Services\CapturaComercialService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 
 class CapturaComercialController extends Controller
@@ -16,40 +15,29 @@ class CapturaComercialController extends Controller
     public function index(Request $request, CapturaComercialService $service)
     {
         $actor = $request->user();
-        abort_unless($actor->canAny(['read prospectos', 'create prospectos', 'resolve prospectos', 'resolve institutional prospectos']), 403);
+        $crear = $actor->can('create', \App\Models\Cliente::class);
+        $leer = $actor->can('read clientes');
+        abort_unless($crear || $leer, 403);
         $sucursal = $service->contexto($actor);
-        $modo = $request->query('modo', 'capturas');
-        abort_unless(in_array($modo, ['capturas', 'revision', 'institucional'], true), 404);
-        $consulta = CapturaComercial::query();
-        if ($modo === 'capturas') {
-            $consulta->where('sucursal_id', $sucursal);
-            if (! $actor->can('read prospectos')) {
-                $consulta->where('capturista_id', $actor->can('create prospectos') ? $actor->id : null);
-            }
-        } else {
-            Gate::authorize($modo === 'institucional' ? 'resolve institutional prospectos' : 'resolve prospectos');
-            if ($modo === 'revision') {
-                $consulta->where('sucursal_revision_id', $sucursal);
-            }
-        }
+        abort_unless($request->query('modo', 'capturas') === 'capturas', 404);
+        $consulta = CapturaComercial::where('sucursal_id', $sucursal)
+            ->when(! $leer, fn ($q) => $q->where('capturista_id', $actor->id));
 
         $id = $request->validate(['captura' => ['nullable', 'integer', 'min:1']])['captura'] ?? null;
         $seleccion = $id ? (clone $consulta)->findOrFail($id) : null;
-        $puedeResolver = $modo !== 'capturas' && $seleccion?->estado === 'pendiente' && config('identidad-clientes.escritura_habilitada');
-        if ($modo !== 'capturas') {
-            $consulta->where('estado', 'pendiente');
-        }
+        $puedeCapturar = $crear && config('identidad-clientes.escritura_habilitada');
+        $puedeResolver = $puedeCapturar && $seleccion?->estado === 'pendiente';
+        $busqueda = $puedeResolver ? $service->buscar($actor, $seleccion->getAttributes()) : [];
+        $cliente = $leer && $seleccion?->persona_id ? \App\Models\Cliente::where('persona_id', $seleccion->persona_id)->first() : null;
 
         return Inertia::render('Prospectos/Index', [
             'capturas' => $consulta->latest('id')->paginate(20, ['id', 'nombre', 'tipo_persona', 'estado', 'created_at'])->withQueryString(),
             'seleccion' => $seleccion?->only(self::CAMPOS),
-            'candidatos' => $puedeResolver
-                ? $service->opciones($service->candidatosRevision($actor, $seleccion), $seleccion->nombre, $seleccion->tipo_persona, $actor->can('viewAny', \App\Models\Solicitud::class)) : [],
-            'modo' => $modo,
+            'candidatos' => $busqueda['candidatos'] ?? [],
+            'revision' => $busqueda['revision'] ?? null,
+            'clienteId' => $cliente && $actor->can('view', $cliente) ? $cliente->id : null,
             'contexto' => [$actor->current_team_id, $sucursal],
-            'puedeCapturar' => $actor->can('create prospectos') && config('identidad-clientes.escritura_habilitada'),
-            'puedeRevisar' => $actor->can('resolve prospectos'),
-            'puedeRevisarInstitucional' => $actor->can('resolve institutional prospectos'),
+            'puedeCapturar' => $puedeCapturar,
             'puedeResolver' => $puedeResolver,
         ]);
     }
@@ -73,6 +61,7 @@ class CapturaComercialController extends Controller
     {
         $service->autorizarRevision($request->user(), CapturaComercial::findOrFail($captura));
         $datos = $request->validate([
+            'revision' => ['required', 'string', 'size:64'],
             'accion' => ['required', 'in:vincular,distinta'],
             'persona_id' => ['nullable', 'required_if:accion,vincular', 'integer', 'min:1'],
             'contexto' => ['sometimes', 'array', 'size:2'],
@@ -81,7 +70,7 @@ class CapturaComercialController extends Controller
         $this->comprobarContexto($request);
         $service->resolver($request->user(), $captura, $datos);
 
-        return to_route('prospectos.index', ['modo' => $request->user()->can('resolve institutional prospectos') ? 'institucional' : 'revision']);
+        return to_route('prospectos.index', ['captura' => $captura]);
     }
 
     private function comprobarContexto(Request $request): void

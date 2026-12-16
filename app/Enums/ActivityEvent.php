@@ -105,7 +105,8 @@ enum ActivityEvent: string
     case BranchDeactivated = 'sucursal.deactivated';
     case ClientCreated = 'cliente.created';
     case CommercialCaptured = 'prospecto.capturado';
-    case CommercialLinkRequested = 'prospecto.vinculacion.solicitada';
+    case CommercialLinked = 'prospecto.vinculado';
+    case CommercialDistinct = 'prospecto.identidad.distinta';
     case CommercialLinkResolved = 'prospecto.vinculacion.resuelta';
     case ClientUpdated = 'cliente.updated';
     case ClientDeleted = 'cliente.deleted';
@@ -263,7 +264,8 @@ enum ActivityEvent: string
             self::BranchDeactivated => 'Sucursal desactivada',
             self::ClientCreated => 'Cliente creado',
             self::CommercialCaptured => 'Captura comercial registrada',
-            self::CommercialLinkRequested => 'Vinculación comercial solicitada',
+            self::CommercialLinked => 'Identidad vinculada a sucursal',
+            self::CommercialDistinct => 'Identidad distinta confirmada',
             self::CommercialLinkResolved => 'Vinculación comercial resuelta',
             self::ClientUpdated => 'Cliente actualizado',
             self::ClientDeleted => 'Cliente eliminado',

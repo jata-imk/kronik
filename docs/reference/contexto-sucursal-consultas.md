@@ -3,12 +3,10 @@
 ## Contrato
 
 Equipo actual determina permisos; sucursal activa determina contexto operativo.
-Los equipos no son tenants de solicitudes o créditos. La pertenencia a sucursales
-no sustituye los permisos de consulta institucional documentados en ADR 0005.
+Los equipos no son tenants de solicitudes o créditos. El [ADR 0059](../explanation/adr-0059-identidad-revision-comercial.md) exige permisos del equipo y acceso por sucursal. Clientes admite la responsable o una vinculada. Solicitudes, créditos y tablero usan la sucursal original de cada operación.
 
 Las bandejas de Solicitudes, Mi trabajo, Evaluación, Cumplimiento, Créditos y SIC
-usan `scope=current` por defecto. `scope=all` mantiene la consulta institucional
-ya autorizada por sus policies y permisos específicos. `sucursal_id` acota esa
+usan `scope=current` por defecto. `scope=all` reúne las sucursales asignadas y todas para el superusuario global. El acceso directo aplica la misma autorización. Desde el cliente se consulta una sola sucursal para solicitudes. `sucursal_id` acota esa
 consulta sin modificar preferencias. Los enlaces antiguos de Créditos que solo
 incluyen `sucursal_id` mantienen su alcance explícito. Sin sucursal activa, el
 alcance actual produce una colección vacía y un aviso, nunca un consolidado.

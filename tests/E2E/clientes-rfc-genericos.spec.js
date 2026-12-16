@@ -88,5 +88,13 @@ test("guarda una captura comercial y la recupera por ID en móvil", async ({ pag
     await expect(page.getByRole("heading", { name: "Persona comercial de prueba" })).toBeVisible();
     await expect(page.getByText(correo, { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.goto("/prospectos");
+    await page.getByLabel("Nombre", { exact: true }).fill("Otra atención");
+    await page.getByLabel("Correo electrónico").fill(correo);
+    await page.getByRole("button", { name: "Buscar coincidencias" }).click();
+    await page.getByRole("button", { name: "Guardar con identidad por confirmar" }).click();
+    await expect(page.getByText("Identidad por confirmar. Puedes continuar", { exact: false })).toBeVisible();
+    await page.getByRole("button", { name: "Confirmar que es otra persona" }).click();
+    await expect(page.getByRole("button", { name: "Confirmar que es otra persona" })).toHaveCount(0);
     await testInfo.attach("ficha-movil", { body: await page.screenshot(), contentType: "image/png" });
 });

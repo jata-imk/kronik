@@ -164,7 +164,7 @@ test('fallo de auditoría revierte traslado conservando sucursal de origen', fun
 test('selector institucional del expediente busca fuera de sus primeras opciones y autoriza acceso directo', function () {
     [$actor, $branches] = operadorSucursal();
     $cliente = Cliente::factory()->create(['sucursal_id' => $branches[0]->id]);
-    Cliente::factory()->count(24)->create(['primer_nombre' => 'Anterior']);
+    Cliente::factory()->count(24)->create(['primer_nombre' => 'Anterior', 'sucursal_id' => $branches[0]->id]);
     $target = Cliente::factory()->create(['primer_nombre' => 'ObjetivoVinculo', 'sucursal_id' => $branches[1]->id]);
     $this->actingAs($actor)->get(route('clientes.expediente.show', $cliente))->assertInertia(fn (Assert $page) => $page->has('clientesDisponibles', 20));
     $this->getJson(route('clientes.expediente.clientes', [$cliente, 'buscar' => 'ObjetivoVinculo']))->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $target->id);

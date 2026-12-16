@@ -45,7 +45,7 @@ class SolicitudPolicy
 
     public function view(User $user, Solicitud $solicitud): bool
     {
-        return $this->viewAny($user);
+        return $this->viewAny($user) && $user->sucursales()->whereKey($solicitud->sucursal_id)->exists();
     }
 
     public function create(User $user): bool

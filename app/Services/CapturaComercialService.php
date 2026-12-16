@@ -39,15 +39,29 @@ class CapturaComercialService
 
     public function buscar(User $actor, array $datos): array
     {
-        $sucursal = $this->contexto($actor);
-        [$locales, $externas] = $this->separar($this->coincidencias($this->claves($datos)), $sucursal);
+        $this->contexto($actor);
+        $claves = $this->claves($datos);
+        $todos = $this->coincidencias($claves);
 
         return [
-            'locales' => $actor->can('reuse prospectos') ? $this->opciones($locales, $datos['nombre'], $datos['tipo_persona'], $actor->can('viewAny', \App\Models\Solicitud::class)) : [],
-            'requiere_confirmar_distinta' => $locales->isNotEmpty(),
-            'aviso_externo' => $externas->isNotEmpty(),
-            'revision_local' => $locales->isEmpty() ? null : $this->revisionLocal($actor, $locales),
+            'candidatos' => $todos->filter(fn ($p) => ! $p->tipo_persona || $p->tipo_persona === $datos['tipo_persona'])
+                ->map(fn ($p) => ['id' => $p->id, 'nombre' => $p->nombre, 'tipo_persona' => $p->tipo_persona])->values()->all(),
+            'hay_coincidencias' => $todos->isNotEmpty(),
+            'revision' => $this->revision($actor, $datos, $todos),
         ];
+    }
+
+    private function revision(User $actor, array $datos, Collection $todos): string
+    {
+        return hash_hmac('sha256', json_encode([$actor->id, $actor->current_team_id, $actor->current_sucursal_id,
+            $datos['nombre'], $datos['tipo_persona'], $this->claves($datos), $todos], JSON_THROW_ON_ERROR), config('app.key'));
+    }
+
+    private function validarDecision(User $actor, array $datos, Collection $todos, ?string $revision): void
+    {
+        if (! hash_equals($this->revision($actor, $datos, $todos), $revision ?? '')) {
+            throw ValidationException::withMessages(['nombre' => 'Las coincidencias cambiaron. Vuelve a consultarlas antes de confirmar.']);
+        }
     }
 
     public function crear(User $actor, array $datos): CapturaComercial
@@ -64,51 +78,52 @@ class CapturaComercialService
 
             $this->exigirEscritura($actor);
             $claves = $this->claves($datos);
-            [$locales, $externas] = $this->separar($this->coincidencias($claves), $sucursal);
+            $todos = $this->coincidencias($claves);
             $seleccion = $datos['persona_id'] ?? null;
-            $persona = null;
-            if ($seleccion !== null) {
-                abort_unless($actor->can('reuse prospectos'), 403);
-                $persona = $this->seleccionar($locales, $seleccion, $datos['tipo_persona']);
+            $distinta = ! empty($datos['confirmar_distinta']);
+            $pendiente = ! empty($datos['pendiente']);
+            if ((int) $distinta + (int) $pendiente + (int) ($seleccion !== null) > 1) {
+                throw ValidationException::withMessages(['nombre' => 'Elige una sola opción de identidad.']);
             }
-            $pendiente = $persona === null && $externas->isNotEmpty();
-            if ($persona === null && $locales->isNotEmpty() && (empty($datos['confirmar_distinta'])
-                || ! hash_equals($this->revisionLocal($actor, $locales), $datos['revision_local'] ?? ''))) {
-                throw ValidationException::withMessages(['nombre' => 'Vuelve a buscar las coincidencias y confirma que se trata de otra persona.']);
+            if (! $pendiente && ($todos->isNotEmpty() || $distinta || $seleccion !== null)) {
+                $this->validarDecision($actor, $datos, $todos, $datos['revision'] ?? null);
+                if (! $distinta && ! $seleccion) {
+                    throw ValidationException::withMessages(['nombre' => 'Confirma la identidad o guarda la ficha para después.']);
+                }
             }
-
-            unset($datos['persona_id'], $datos['confirmar_distinta'], $datos['revision_local']);
+            $persona = $pendiente ? null : ($seleccion
+                ? $this->seleccionar($todos, $seleccion, $datos['tipo_persona'])
+                : $this->crearPersona($datos, $claves));
+            unset($datos['persona_id'],$datos['confirmar_distinta'],$datos['revision'],$datos['pendiente']);
             $captura = CapturaComercial::create([
-                ...$datos, ...$claves, ...$contexto,
-                'persona_id' => $pendiente ? null : ($persona ?? $this->crearPersona($datos, $claves))->id,
-                'estado' => $pendiente ? 'pendiente' : ($persona ? 'vinculada' : 'registrada'),
-                'confirmacion_local' => $pendiente ? $this->huellaLocal($locales) : null,
-                'sucursal_revision_id' => $pendiente ? $this->origenUnico($externas) : null,
+                ...$datos, ...$claves, ...$contexto, 'persona_id' => $persona?->id,
+                'estado' => $pendiente ? 'pendiente' : ($seleccion ? 'vinculada' : 'registrada'),
             ]);
             $this->auditar(ActivityEvent::CommercialCaptured, $captura, $actor, $sucursal);
-            if ($pendiente) {
-                $this->auditar(ActivityEvent::CommercialLinkRequested, $captura, $actor, $sucursal);
+            if ($persona) {
+                $this->confirmar($captura, $actor, $distinta);
             }
 
             return $captura;
         }, 3);
     }
 
-    public function candidatosRevision(User $actor, CapturaComercial $captura): Collection
+    private function confirmar(CapturaComercial $captura, User $actor, bool $distinta): void
     {
-        $this->autorizarRevision($actor, $captura);
-        [$locales, $externas] = $this->separar($this->coincidencias($captura->only(['clave_email', 'clave_telefono'])), $captura->sucursal_id);
-
-        return $actor->can('resolve institutional prospectos')
-            ? $externas->concat($locales)
-            : $externas->where('sucursal_id', $this->contexto($actor));
+        $nueva = SucursalesPersona::vincular($captura->persona_id, $captura->sucursal_id, $captura->id);
+        if ($nueva && $captura->estado === 'vinculada') {
+            $this->auditar(ActivityEvent::CommercialLinked, $captura, $actor, $captura->sucursal_id);
+        }
+        if ($distinta) {
+            $this->auditar(ActivityEvent::CommercialDistinct, $captura, $actor, $captura->sucursal_id);
+        }
     }
 
     public function autorizarRevision(User $actor, CapturaComercial $captura): void
     {
-        $sucursal = $this->contexto($actor);
-        abort_unless($actor->can('resolve institutional prospectos')
-            || ($actor->can('resolve prospectos') && $captura->sucursal_revision_id === $sucursal), 404);
+        abort_unless($actor->can('create', \App\Models\Cliente::class)
+            && $this->contexto($actor) == $captura->sucursal_id
+            && ($actor->can('read clientes') || $actor->id == $captura->capturista_id), 404);
     }
 
     public function resolver(User $actor, int $id, array $datos): void
@@ -132,17 +147,8 @@ class CapturaComercialService
                 return;
             }
             $this->exigirEscritura($actor);
-            $candidatos = $this->candidatosRevision($actor, $captura);
-            [$locales, $externas] = $this->separar($this->coincidencias($captura->only(['clave_email', 'clave_telefono'])), $captura->sucursal_id);
-            if (! $actor->can('resolve institutional prospectos')) {
-                if ($this->origenUnico($externas) !== $captura->sucursal_revision_id) {
-                    throw ValidationException::withMessages(['resolucion' => 'La coincidencia cambió. Solicita la revisión institucional.']);
-                }
-            }
-            if ($datos['accion'] === 'distinta' && $this->huellaLocal($locales) !== $captura->confirmacion_local &&
-                ! $actor->can('resolve institutional prospectos')) {
-                throw ValidationException::withMessages(['resolucion' => 'Las coincidencias locales cambiaron. Solicita la revisión institucional.']);
-            }
+            $candidatos = $this->coincidencias($this->claves($captura->getAttributes()));
+            $this->validarDecision($actor, $captura->getAttributes(), $candidatos, $datos['revision'] ?? null);
             $persona = $datos['accion'] === 'vincular'
                 ? $this->seleccionar($candidatos, $datos['persona_id'], $captura->tipo_persona)
                 : $this->crearPersona($captura->getAttributes(), $captura->only(['clave_email', 'clave_telefono']));
@@ -152,77 +158,25 @@ class CapturaComercialService
                 'resolutor_id' => $actor->id, 'resuelta_at' => now(), 'team_resolucion_id' => $actor->current_team_id,
                 'sucursal_resolucion_id' => $sucursal,
             ]);
+            $this->confirmar($captura, $actor, $datos['accion'] === 'distinta');
             $this->auditar(ActivityEvent::CommercialLinkResolved, $captura, $actor, $sucursal);
         }, 3);
-    }
-
-    public function opciones(Collection $coincidencias, string $nombre, string $tipo, bool $puedeLeerSolicitudes): array
-    {
-        return $coincidencias->filter(fn ($fila) => $fila->tipo_persona === null || $fila->tipo_persona === $tipo)
-            ->sortBy(fn ($fila) => mb_strtolower($fila->nombre ?? '') !== mb_strtolower($nombre))
-            ->unique('persona_id')->take(25)->values()->map(fn ($fila) => [
-                'id' => $fila->persona_id,
-                'nombre' => $fila->nombre,
-                'tipo_persona' => $fila->tipo_persona,
-                'categoria' => match (true) {
-                    $puedeLeerSolicitudes && (bool) $fila->es_cliente => 'Cliente',
-                    (bool) $fila->comercial => 'Prospecto',
-                    (bool) $fila->es_vinculado => 'Vinculado',
-                    default => 'Identidad existente',
-                },
-            ])->all();
     }
 
     private function coincidencias(array $claves): Collection
     {
         $valores = array_values(array_filter($claves));
-        $legadas = DB::table('persona_contactos as pc')
-            ->join('personas as p', 'p.id', '=', 'pc.persona_id')
-            ->join('clientes as c', 'c.persona_id', '=', 'p.id')
-            ->where('pc.origen', 'expediente_cliente')->whereIn('pc.clave_busqueda', $valores)
-            ->select('p.id as persona_id', 'p.nombre', 'p.tipo_persona', 'c.sucursal_id')
-            ->selectRaw('0 as comercial, exists (select 1 from solicitudes where solicitudes.cliente_id = c.id and solicitudes.sucursal_id = c.sucursal_id) as es_cliente')
-            ->selectRaw('exists (select 1 from cliente_vinculos as v join clientes as otro on otro.sucursal_id = c.sucursal_id and ((v.cliente_id = c.id and v.cliente_vinculado_id = otro.id) or (v.cliente_vinculado_id = c.id and v.cliente_id = otro.id))) as es_vinculado')
-            ->distinct()->get();
 
-        return DB::table('capturas_comerciales as cc')->whereNotNull('cc.persona_id')
-            ->where(fn ($query) => $query->whereIn('cc.clave_email', $valores)->orWhereIn('cc.clave_telefono', $valores))
-            ->select('cc.persona_id', 'cc.nombre', 'cc.tipo_persona', 'cc.sucursal_id')
-            ->selectRaw('1 as comercial, exists (select 1 from solicitudes join clientes on clientes.id = solicitudes.cliente_id where clientes.persona_id = cc.persona_id and solicitudes.sucursal_id = cc.sucursal_id) as es_cliente')
-            ->selectRaw('0 as es_vinculado')
-            ->distinct()->get()->concat($legadas);
-    }
-
-    private function separar(Collection $coincidencias, int $sucursal): array
-    {
-        $locales = $coincidencias->where('sucursal_id', $sucursal);
-        $externas = $coincidencias->where('sucursal_id', '!=', $sucursal)->whereNotIn('persona_id', $locales->pluck('persona_id'));
-
-        return [$locales, $externas];
-    }
-
-    private function origenUnico(Collection $externas): ?int
-    {
-        $sucursales = $externas->pluck('sucursal_id')->unique();
-
-        return $sucursales->count() === 1 ? $sucursales->first() : null;
-    }
-
-    private function huellaLocal(Collection $locales): ?string
-    {
-        return $locales->isEmpty() ? null : hash('sha256', $locales->pluck('persona_id')->unique()->sort()->implode(','));
-    }
-
-    private function revisionLocal(User $actor, Collection $locales): string
-    {
-        $contexto = [$actor->id, $actor->current_team_id, $actor->current_sucursal_id, $this->huellaLocal($locales)];
-
-        return hash_hmac('sha256', implode(':', $contexto), config('app.key'));
+        return Persona::query()->select('id', 'nombre', 'tipo_persona')
+            ->whereHas('contactos', fn ($q) => $q->whereIn('clave_busqueda', $valores))
+            ->orWhereIn('id', CapturaComercial::select('persona_id')->whereNotNull('persona_id')
+                ->where(fn ($q) => $q->whereIn('clave_email', $valores)->orWhereIn('clave_telefono', $valores)))
+            ->orderBy('id')->get();
     }
 
     private function seleccionar(Collection $opciones, int $id, string $tipo): Persona
     {
-        $match = $opciones->first(fn ($fila) => (int) $fila->persona_id === $id &&
+        $match = $opciones->first(fn ($fila) => (int) $fila->id === $id &&
             ($fila->tipo_persona === null || $fila->tipo_persona === $tipo));
         if (! $match) {
             throw ValidationException::withMessages(['persona_id' => 'La identidad elegida ya no está disponible para esta captura.']);
@@ -256,7 +210,7 @@ class CapturaComercialService
 
     private function auditar(ActivityEvent $evento, CapturaComercial $captura, User $actor, int $sucursal): void
     {
-        if (! $this->activity->log($evento, $evento->label(), $captura, ['state' => $captura->estado],
+        if (! $this->activity->log($evento, $evento->label(), $captura, ['state' => $captura->estado, 'related' => $captura->persona_id ? ['type' => 'persona', 'id' => $captura->persona_id] : null],
             $actor, $actor->current_team_id, $sucursal, false)) {
             throw new AuditoriaIdentidadNoDisponible;
         }

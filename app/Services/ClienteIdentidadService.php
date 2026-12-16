@@ -61,8 +61,9 @@ class ClienteIdentidadService
         if ($cliente->persona_id === null) {
             Cliente::withoutTimestamps(fn () => $cliente->forceFill(['persona_id' => $persona->id])->saveQuietly());
 
-            return true;
+            $cambio = true;
         }
+        SucursalesPersona::responsable($cliente);
 
         return $cambio;
     }
@@ -83,6 +84,7 @@ class ClienteIdentidadService
     public function retirarCopia(Cliente $cliente): void
     {
         if ($cliente->persona_id !== null) {
+            SucursalesPersona::retirarResponsabilidad($cliente);
             $persona = Persona::whereKey($cliente->persona_id)->where('cliente_origen_id', $cliente->id)->first();
             if ($persona && \App\Models\CapturaComercial::where('persona_id', $persona->id)->exists()) {
                 $persona->contactos()->where('origen', self::ORIGEN_CONTACTO)->delete();

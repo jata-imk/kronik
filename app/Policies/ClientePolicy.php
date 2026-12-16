@@ -14,12 +14,12 @@ class ClientePolicy
 
     public function view(User $user, Cliente $cliente): bool
     {
-        return $user->can('read clientes');
+        return $user->can('read clientes') && \App\Services\SucursalesPersona::visibles(Cliente::query(), $user)->whereKey($cliente->id)->exists();
     }
 
     public function create(User $user): bool
     {
-        return $user->can('create clientes');
+        return $user->canAny(['create clientes', 'update clientes']);
     }
 
     public function update(User $user, Cliente $cliente): bool
