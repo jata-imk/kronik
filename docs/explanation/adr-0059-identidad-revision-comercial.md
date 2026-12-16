@@ -2,7 +2,7 @@
 
 ## Estado y contexto
 
-Decisión del 15/12/2026 para el incremento 03, pendiente de integración. Sustituye la propuesta de aprobación por origen o revisión institucional y precisa los ADR [0005](adr-0005-contextos-equipo-sucursal.md) y [0054](adr-0054-identidad-ofertas-condiciones.md). Una persona puede acudir a varias oficinas y compartir teléfono o correo con otra persona. Exigir autorización de origen demoraba la atención sin demostrar identidad.
+Decisión del 15/12/2026 para el incremento 03, integrado mediante la [PR #125](https://github.com/jata-imk/kronik/pull/125). Sustituye la propuesta de aprobación por origen o revisión institucional y precisa los ADR [0005](adr-0005-contextos-equipo-sucursal.md) y [0054](adr-0054-identidad-ofertas-condiciones.md). Una persona puede acudir a varias oficinas y compartir teléfono o correo con otra persona. Exigir autorización de origen demoraba la atención sin demostrar identidad.
 
 ## Decisión
 
