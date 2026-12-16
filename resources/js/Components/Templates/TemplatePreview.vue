@@ -43,6 +43,7 @@ async function refresh() {
 }
 watch(() => [props.source, props.identity], clear, { deep: true });
 onBeforeUnmount(clear);
+defineExpose({ refresh, clear });
 </script>
 
 <template>

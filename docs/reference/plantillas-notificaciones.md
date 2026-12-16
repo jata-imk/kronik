@@ -8,7 +8,8 @@ y comprobaciones Meta anteriores.
 ## Catálogo y autorización
 
 Se permiten varias plantillas globales por evento y canal. La clave, el canal y el
-evento son estables. Eventos iniciales: pago recibido y próximo vencimiento.
+evento son estables. Eventos disponibles: pago recibido, próximo vencimiento,
+crédito desembolsado y crédito liquidado.
 Los permisos independientes de `plantillas-notificaciones` son `read`, `create`,
 `update`, `version`, `activate` y `retire`. No exige Super Admin ni permisos
 de documentos. Gate los evalúa en el equipo autorizado, sin convertirlo en dueño
@@ -62,9 +63,11 @@ y salida se revalidan bajo bloqueos; estado y auditoría comparten transacción.
 
 ## Texto, HTML y variables
 
-SMS persiste texto plano; correo elige texto o HTML. Las variables permitidas se resuelven dinámicamente por `(evento, canal)` desde `CommunicationEventCatalog` (y se reflejan en el panel lateral de variables del editor):
-- **Todos los canales (`email`, `sms`):** `{nombre}` (primer nombre del titular), la fecha propia del evento (`{fecha_pago}` en pago recibido o `{fecha_vencimiento}` en próximo vencimiento) y `{folio_credito}` (folio del crédito).
-- **Solo Correo en eventos transaccionales (`payment_received`):** `{monto}` (importe confirmado de la operación). Por privacidad, `{monto}` queda bloqueado en SMS (y WhatsApp) y en eventos no transaccionales como `upcoming_due`.
+SMS persiste texto plano; correo elige texto o HTML. Las variables permitidas se resuelven dinámicamente por evento desde `CommunicationEventCatalog` de forma uniforme en todos los canales (Correo, SMS y WhatsApp) y se reflejan en el panel lateral junto con su ejemplo y consumo aproximado de caracteres (`consumo_aproximado`):
+- **Todos los eventos (`payment_received`, `upcoming_due`, `credit_disbursed`, `credit_settled`):** `{nombre}` (primer nombre del titular, `~6–15 caracteres`), la fecha propia del evento (`{fecha_pago}`, `{fecha_vencimiento}`, `{fecha_desembolso}` o `{fecha_liquidacion}`, `10 caracteres`) y `{folio_credito}` (folio del crédito, `~12–16 caracteres`).
+- **Eventos transaccionales (`payment_received`, `credit_disbursed`, `credit_settled`) en todos los canales:** `{monto}` (importe confirmado de la operación desde evidencia original, `~8–14 caracteres`). `upcoming_due` no habilita `{monto}`.
+
+El editor muestra una guía en vivo de límites (SMS: máximo 2 segmentos al sustituir los datos reales — hasta 306 caracteres estándar o 134 con acentos o símbolos especiales; Correo texto plano: asunto 160 / cuerpo 2,000 caracteres) y ofrece pestañas segmentadas `Editor | Vista previa` para alternar entre redactar y revisar la previsualización sin ocupar espacio vertical adicional.
 
 No se habilita el catálogo documental, expresiones ni propiedades arbitrarias.
 Una variable utilizada sin dato produce un error legible en español.

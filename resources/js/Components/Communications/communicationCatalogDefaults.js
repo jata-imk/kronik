@@ -5,6 +5,7 @@ const SHARED_NAME_VARIABLE = {
     formato: "Texto",
     requerida: true,
     ejemplo: "María",
+    consumo_aproximado: "~6–15 caracteres",
 };
 
 const CREDIT_FOLIO_VARIABLE = {
@@ -14,6 +15,7 @@ const CREDIT_FOLIO_VARIABLE = {
     formato: "Texto",
     requerida: true,
     ejemplo: "CR-2026-0001",
+    consumo_aproximado: "~12–16 caracteres",
 };
 
 const PAYMENT_DATE_VARIABLE = {
@@ -23,6 +25,7 @@ const PAYMENT_DATE_VARIABLE = {
     formato: "dd/mm/aaaa",
     requerida: true,
     ejemplo: "30/11/2026",
+    consumo_aproximado: "10 caracteres",
 };
 
 const DUE_DATE_VARIABLE = {
@@ -32,6 +35,27 @@ const DUE_DATE_VARIABLE = {
     formato: "dd/mm/aaaa",
     requerida: true,
     ejemplo: "30/11/2026",
+    consumo_aproximado: "10 caracteres",
+};
+
+const DISBURSEMENT_DATE_VARIABLE = {
+    clave: "fecha_desembolso",
+    nombre: "Fecha de desembolso",
+    origen: "Desembolso confirmado",
+    formato: "dd/mm/aaaa",
+    requerida: true,
+    ejemplo: "30/11/2026",
+    consumo_aproximado: "10 caracteres",
+};
+
+const SETTLEMENT_DATE_VARIABLE = {
+    clave: "fecha_liquidacion",
+    nombre: "Fecha de liquidación",
+    origen: "Liquidación confirmada",
+    formato: "dd/mm/aaaa",
+    requerida: true,
+    ejemplo: "30/11/2026",
+    consumo_aproximado: "10 caracteres",
 };
 
 const AMOUNT_VARIABLE = {
@@ -41,7 +65,35 @@ const AMOUNT_VARIABLE = {
     formato: "Moneda",
     requerida: true,
     ejemplo: "$1,500.00",
+    consumo_aproximado: "~8–14 caracteres",
 };
+
+const PAYMENT_VARIABLES = [
+    SHARED_NAME_VARIABLE,
+    PAYMENT_DATE_VARIABLE,
+    CREDIT_FOLIO_VARIABLE,
+    AMOUNT_VARIABLE,
+];
+
+const DUE_VARIABLES = [
+    SHARED_NAME_VARIABLE,
+    DUE_DATE_VARIABLE,
+    CREDIT_FOLIO_VARIABLE,
+];
+
+const DISBURSEMENT_VARIABLES = [
+    SHARED_NAME_VARIABLE,
+    DISBURSEMENT_DATE_VARIABLE,
+    CREDIT_FOLIO_VARIABLE,
+    AMOUNT_VARIABLE,
+];
+
+const SETTLEMENT_VARIABLES = [
+    SHARED_NAME_VARIABLE,
+    SETTLEMENT_DATE_VARIABLE,
+    CREDIT_FOLIO_VARIABLE,
+    AMOUNT_VARIABLE,
+];
 
 export const DEFAULT_CHANNELS = [
     {
@@ -114,22 +166,9 @@ export const DEFAULT_EVENTS = [
         default_subject: "Pago recibido",
         default_body: "Hola {nombre}, registramos tu pago.",
         variables_by_channel: {
-            email: [
-                SHARED_NAME_VARIABLE,
-                PAYMENT_DATE_VARIABLE,
-                CREDIT_FOLIO_VARIABLE,
-                AMOUNT_VARIABLE,
-            ],
-            sms: [
-                SHARED_NAME_VARIABLE,
-                PAYMENT_DATE_VARIABLE,
-                CREDIT_FOLIO_VARIABLE,
-            ],
-            whatsapp: [
-                SHARED_NAME_VARIABLE,
-                PAYMENT_DATE_VARIABLE,
-                CREDIT_FOLIO_VARIABLE,
-            ],
+            email: PAYMENT_VARIABLES,
+            sms: PAYMENT_VARIABLES,
+            whatsapp: PAYMENT_VARIABLES,
         },
     },
     {
@@ -146,21 +185,47 @@ export const DEFAULT_EVENTS = [
         default_body:
             "Hola {nombre}, tu próximo vencimiento es el {fecha_vencimiento}.",
         variables_by_channel: {
-            email: [
-                SHARED_NAME_VARIABLE,
-                DUE_DATE_VARIABLE,
-                CREDIT_FOLIO_VARIABLE,
-            ],
-            sms: [
-                SHARED_NAME_VARIABLE,
-                DUE_DATE_VARIABLE,
-                CREDIT_FOLIO_VARIABLE,
-            ],
-            whatsapp: [
-                SHARED_NAME_VARIABLE,
-                DUE_DATE_VARIABLE,
-                CREDIT_FOLIO_VARIABLE,
-            ],
+            email: DUE_VARIABLES,
+            sms: DUE_VARIABLES,
+            whatsapp: DUE_VARIABLES,
+        },
+    },
+    {
+        value: "credit_disbursed",
+        label: "Crédito desembolsado",
+        description:
+            "Confirmación enviada al cliente cuando se confirma el desembolso de su crédito.",
+        purpose: "operational",
+        purpose_label: "Avisos de operación y pagos",
+        supports_lead_days: false,
+        is_transactional: true,
+        trigger_summary: "Al confirmar el desembolso.",
+        default_subject: "Crédito desembolsado",
+        default_body:
+            "Hola {nombre}, confirmamos el desembolso de tu crédito {folio_credito} el {fecha_desembolso}.",
+        variables_by_channel: {
+            email: DISBURSEMENT_VARIABLES,
+            sms: DISBURSEMENT_VARIABLES,
+            whatsapp: DISBURSEMENT_VARIABLES,
+        },
+    },
+    {
+        value: "credit_settled",
+        label: "Crédito liquidado",
+        description:
+            "Confirmación enviada al cliente cuando su crédito queda liquidado y cerrado.",
+        purpose: "operational",
+        purpose_label: "Avisos de operación y pagos",
+        supports_lead_days: false,
+        is_transactional: true,
+        trigger_summary: "Al confirmar la liquidación del crédito.",
+        default_subject: "Crédito liquidado",
+        default_body:
+            "Hola {nombre}, confirmamos que tu crédito {folio_credito} quedó liquidado el {fecha_liquidacion}.",
+        variables_by_channel: {
+            email: SETTLEMENT_VARIABLES,
+            sms: SETTLEMENT_VARIABLES,
+            whatsapp: SETTLEMENT_VARIABLES,
         },
     },
 ];

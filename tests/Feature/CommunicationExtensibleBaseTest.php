@@ -89,9 +89,12 @@ test('CommunicationEventCatalog alimenta props de Inertia en Comunicaciones, Pla
             ->where('communicationCatalog.channels.0.value', 'email')
             ->where('communicationCatalog.channels.1.value', 'sms')
             ->where('communicationCatalog.channels.2.value', 'whatsapp')
+            ->has('communicationCatalog.events', 4)
             ->where('communicationCatalog.events.0.value', CommunicationEventType::PaymentReceived->value)
             ->where('communicationCatalog.events.1.value', CommunicationEventType::UpcomingDue->value)
             ->where('communicationCatalog.events.1.supports_lead_days', true)
+            ->where('communicationCatalog.events.2.value', CommunicationEventType::CreditDisbursed->value)
+            ->where('communicationCatalog.events.3.value', CommunicationEventType::CreditSettled->value)
             ->has('communicationCatalog.purposes', 4)
             ->where('communicationCatalog.purposes.0.value', CommunicationConsentPurpose::Operational->value)
             ->where('communicationCatalog.purposes.1.value', CommunicationConsentPurpose::Preventive->value)
@@ -103,11 +106,16 @@ test('CommunicationEventCatalog alimenta props de Inertia en Comunicaciones, Pla
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->has('templateCatalog.channels', 2)
+            ->has('templateCatalog.events', 4)
             ->where('templateCatalog.events.0.value', 'payment_received')
             ->has('templateCatalog.events.0.variables_by_channel.email', 4)
-            ->has('templateCatalog.events.0.variables_by_channel.sms', 3)
+            ->has('templateCatalog.events.0.variables_by_channel.sms', 4)
             ->has('templateCatalog.events.1.variables_by_channel.email', 3)
-            ->has('templateCatalog.events.1.variables_by_channel.sms', 3));
+            ->has('templateCatalog.events.1.variables_by_channel.sms', 3)
+            ->has('templateCatalog.events.2.variables_by_channel.sms', 4)
+            ->has('templateCatalog.events.3.variables_by_channel.sms', 4)
+            ->where('templateCatalog.events.0.variables_by_channel.sms.3.clave', 'monto')
+            ->where('templateCatalog.events.0.variables_by_channel.sms.3.consumo_aproximado', '~8–14 caracteres'));
 
     $this->actingAs($admin)
         ->get(route('clientes.show', $client))
@@ -117,7 +125,7 @@ test('CommunicationEventCatalog alimenta props de Inertia en Comunicaciones, Pla
             ->where('communicationCatalog.purposes.service_updates', CommunicationConsentPurpose::ServiceUpdates->label()));
 });
 
-test('la política de variables por evento y canal permite monto solo en Correo transaccional y lo bloquea en SMS y WhatsApp', function () {
+test('la política uniforme de variables permite monto en todos los canales para eventos transaccionales y lo bloquea en upcoming_due', function () {
     $admin = actingAsSuperAdmin();
 
     // 1. payment_received + email permite {nombre}, {fecha_pago}, {folio_credito} y {monto}
@@ -133,20 +141,19 @@ test('la política de variables por evento y canal permite monto solo en Correo 
 
     expect(NotificationTemplate::where('key', 'pago-email-monto')->exists())->toBeTrue();
 
-    // 2. payment_received + sms permite {nombre}, {fecha_pago}, {folio_credito} pero rechaza {monto} por privacidad
-    $smsMonto = $this->actingAs($admin)->postJson(route('notificaciones.store'), [
+    // 2. payment_received + sms también permite {monto}
+    $this->actingAs($admin)->postJson(route('notificaciones.store'), [
         'key' => 'pago-sms-monto',
-        'name' => 'SMS con monto prohibido',
+        'name' => 'SMS con monto permitido',
         'event_type' => 'payment_received',
         'channel' => 'sms',
         'format' => 'text',
-        'body' => 'Hola {nombre}, recibimos {monto} el {fecha_pago}.',
-    ])->assertUnprocessable()->assertJsonValidationErrors('body');
+        'body' => 'Hola {nombre}, recibimos {monto} el {fecha_pago} ({folio_credito}).',
+    ])->assertRedirect();
 
-    expect($smsMonto->json('errors.body.0'))->toContain('privacidad', '{monto}')
-        ->not->toContain('validation.');
+    expect(NotificationTemplate::where('key', 'pago-sms-monto')->exists())->toBeTrue();
 
-    // 3. upcoming_due + email rechaza {monto} y {fecha_pago}
+    // 3. upcoming_due rechaza {monto} en todos los canales
     $dueMonto = $this->actingAs($admin)->postJson(route('notificaciones.store'), [
         'key' => 'due-email-monto',
         'name' => 'Vencimiento con monto',
@@ -160,21 +167,22 @@ test('la política de variables por evento y canal permite monto solo en Correo 
     expect($dueMonto->json('errors.body.0'))->toContain('{monto}')
         ->not->toContain('validation.');
 
-    // 4. WhatsApp rechaza {monto} en regla local de payment_received y permite {folio_credito} y {fecha_pago}
-    $waMonto = $this->actingAs($admin)->putJson(route('comunicaciones.rules.update'), [
-        'event_type' => 'payment_received',
+    // 4. WhatsApp permite {monto}, {folio_credito} y {fecha_pago} en payment_received y rechaza {monto} en upcoming_due
+    $waDueMonto = $this->actingAs($admin)->putJson(route('comunicaciones.rules.update'), [
+        'event_type' => 'upcoming_due',
         'channel' => 'whatsapp',
+        'lead_days' => 3,
         'timezone' => 'America/Mexico_City',
         'window_start' => '09:00',
         'window_end' => '20:00',
         'daily_limit' => 1,
-        'body' => 'Hola {nombre}, pago {monto} del crédito {folio_credito}.',
-        'external_template_name' => 'pago_wa_monto',
+        'body' => 'Hola {nombre}, vence {monto} el {fecha_vencimiento}.',
+        'external_template_name' => 'due_wa_monto',
         'external_template_locale' => 'es_MX',
         'external_template_status' => 'draft',
     ])->assertUnprocessable()->assertJsonValidationErrors('body');
 
-    expect($waMonto->json('errors.body.0'))->toContain('privacidad', '{monto}')
+    expect($waDueMonto->json('errors.body.0'))->toContain('{monto}')
         ->not->toContain('validation.');
 
     $this->actingAs($admin)->putJson(route('comunicaciones.rules.update'), [
@@ -184,7 +192,7 @@ test('la política de variables por evento y canal permite monto solo en Correo 
         'window_start' => '09:00',
         'window_end' => '20:00',
         'daily_limit' => 1,
-        'body' => 'Hola {nombre}, confirmamos tu pago del {fecha_pago} en el crédito {folio_credito}.',
+        'body' => 'Hola {nombre}, confirmamos tu pago de {monto} del {fecha_pago} en el crédito {folio_credito}.',
         'external_template_name' => 'pago_wa_ok',
         'external_template_locale' => 'es_MX',
         'external_template_status' => 'draft',
@@ -290,7 +298,7 @@ test('consentimientos soporta 4 finalidades independientes y revokeConsent cance
     $catalog = app(CommunicationEventCatalog::class);
     expect($catalog->eventTypesForPurpose('security'))->toBe([])
         ->and($catalog->eventTypesForPurpose('service_updates'))->toBe([])
-        ->and($catalog->eventTypesForPurpose('operational'))->toBe(['payment_received'])
+        ->and($catalog->eventTypesForPurpose('operational'))->toBe(['payment_received', 'credit_disbursed', 'credit_settled'])
         ->and($catalog->eventTypesForPurpose('preventive'))->toBe(['upcoming_due']);
 
     // 1. Revocar security y service_updates (sin eventos mapeados hoy) no toca entregas de operational ni preventive
@@ -339,11 +347,11 @@ test('rechaza finalidad inválida con error claro en español', function () {
     expect($response->json('errors.purpose.0'))->not->toContain('validation.');
 });
 
-test('regresiones de revisión: snapshot SMS no guarda monto, versiones heredadas inválidas se cancelan, llaves malformadas se rechazan y JSON no escalar de Meta devuelve 422', function () {
+test('regresiones de revisión: SMS resuelve monto sin filtrarlo en auditoría, versiones heredadas inválidas se cancelan, llaves malformadas se rechazan y JSON no escalar de Meta devuelve 422', function () {
     [$actor, $credit, $event] = communicationReadyPayment($this);
     $this->actingAs($actor);
 
-    // 1. Snapshot SMS de payment_received nunca contiene el monto
+    // 1. Envío SMS de payment_received resuelve {monto} en el mensaje cifrado sin filtrarlo en auditoría
     $credit->cliente->update(['telefono_codigo_pais' => '52', 'telefono' => '5512345678']);
     config([
         'comunicaciones.send_enabled' => true,
@@ -364,7 +372,7 @@ test('regresiones de revisión: snapshot SMS no guarda monto, versiones heredada
         'channel' => 'sms',
         'event_type' => 'payment_received',
         'format' => 'text',
-        'body' => 'Hola {nombre}, pago del {fecha_pago} en {folio_credito}.',
+        'body' => 'Hola {nombre}, pago de {monto} del {fecha_pago} en {folio_credito}.',
     ]);
     CommunicationRule::create([
         'team_id' => $credit->team_id,
@@ -400,8 +408,10 @@ test('regresiones de revisión: snapshot SMS no guarda monto, versiones heredada
     expect($orchestrator->send($smsDelivery->id))->toBeTrue();
 
     $snapshot = $smsDelivery->fresh()->message_snapshot;
-    expect($snapshot['variables'])->not->toHaveKey('monto')
-        ->and(json_encode($snapshot))->not->toContain('$');
+    expect($snapshot['variables'])->toHaveKey('monto')
+        ->and($snapshot['body'])->toContain('$');
+    $auditDump = Activity::where('event', 'like', 'communication.%')->get()->pluck('properties')->toJson();
+    expect($auditDump)->not->toContain('$', '5512345678');
 
     // 2. Plantilla heredada con {fecha_vencimiento} en payment_received se cancela al enviar (notification_content_invalid)
     $emailRule = CommunicationRule::where('channel', 'email')->sole();

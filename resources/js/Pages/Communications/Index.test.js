@@ -509,6 +509,9 @@ it("las reglas conservan errores al cancelar selección y se limpian al cambiar 
     expect(wrapper.vm.selectedEvent).toBe("payment_received");
     expect(wrapper.vm.ruleForm.window_end).toBe("08:00");
     expect(wrapper.vm.ruleForm.errors.window_end).toContain("posterior");
+    wrapper.vm.selectRule("channel", "sms");
+    expect(wrapper.vm.selectedRuleChannel).toBe("email");
+    expect(wrapper.vm.ruleForm.window_end).toBe("08:00");
     await wrapper.setProps({
         contextoOperativo: { team_id: 2, sucursal_id: 1 },
     });
@@ -817,7 +820,7 @@ it("usa el destinatario autorizado al actualizar permisos y descarta una confirm
     );
 });
 
-it("muestra lista móvil de reglas configuradas y oculta limpiar plantilla en solo consulta", async () => {
+it("muestra lista agrupada de eventos y oculta limpiar plantilla en solo consulta", async () => {
     const wrapper = render({
         activeTab: "rules",
         notificationTemplates: [
@@ -843,10 +846,16 @@ it("muestra lista móvil de reglas configuradas y oculta limpiar plantilla en so
             },
         ],
     });
-    const mobileList = wrapper.get('ul[aria-label="Reglas configuradas"]');
-    expect(mobileList.text()).toContain("Pago recibido");
-    expect(mobileList.text()).toContain("Aviso pago");
-    expect(mobileList.text()).toContain("Horario 09:00–20:00");
+    const eventsList = wrapper.get('ul[aria-label="Eventos de comunicación"]');
+    expect(eventsList.text()).toContain("Pago recibido");
+    expect(eventsList.text()).toContain("Crédito desembolsado");
+    expect(eventsList.text()).toContain("Crédito liquidado");
+    expect(wrapper.get('[data-testid="rule-summary"]').text()).toContain(
+        "Aviso pago",
+    );
+    expect(wrapper.get('[data-testid="rule-summary"]').text()).toContain(
+        "09:00–20:00",
+    );
     expect(
         wrapper
             .find(

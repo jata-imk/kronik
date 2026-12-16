@@ -241,7 +241,85 @@ try {
     comprobarComunicaciones(! $crossResults['send']['sent'] && $crossResults['prepare']['prepared'] >= 2,
         'Preparación y envío deben terminar sin exceder el cupo ni perder candidatos.');
     comprobarComunicaciones(CommunicationDelivery::where('communication_event_id', $nextEvent->id)->count() === 2, 'El cruce debe conservar una salida por canal del nuevo evento.');
-    echo "Concurrencia de comunicaciones aprobada: cupo entre créditos/canales, reverso antes del intento y cruce prepare/send sin deadlock.\n";
+
+    // Reverso concurrente de una liquidación (credit_settled): el worker en espera debe cancelar la salida al revalidar.
+    foreach (glob($barrier.'/*') as $file) {
+        unlink($file);
+    }
+    $settledTemplate = app(NotificationTemplateService::class)->create([
+        'key' => 'race-settled-'.Str::uuid(),
+        'name' => 'Concurrencia liquidación',
+        'event_type' => 'credit_settled',
+        'channel' => 'email',
+        'format' => 'text',
+        'subject' => 'Crédito liquidado {folio_credito}',
+        'body' => 'Hola {nombre}, tu crédito {folio_credito} se liquidó por {monto} el {fecha_liquidacion}.',
+    ]);
+    app(NotificationTemplateService::class)->activate($settledTemplate->versions()->sole());
+    CommunicationRule::create([
+        'team_id' => $actor->current_team_id,
+        'event_type' => 'credit_settled',
+        'channel' => 'email',
+        'notification_template_id' => $settledTemplate->id,
+        'body' => '',
+        'enabled' => true,
+        'daily_limit' => 5,
+        'timezone' => 'America/Mexico_City',
+        'window_start' => '00:00:00',
+        'window_end' => '23:59:59',
+    ]);
+    $settleData = [
+        'operacion' => 'liquidacion',
+        'importe' => null,
+        'fecha_pago' => $paymentDate,
+        'referencia' => 'COM-LIQ-'.Str::uuid(),
+        'idempotency_key' => (string) Str::uuid(),
+        'confirmacion_qa' => true,
+    ];
+    $settlePreview = $payments->previa($reversedCredit->fresh(), $settleData, $actor);
+    $settleData['importe'] = $settlePreview['importe'];
+    $settleData['previa_hash'] = $settlePreview['previa_hash'];
+    $settledPayment = $payments->registrar($reversedCredit->fresh(), $settleData, $actor);
+    $settledEvent = App\Models\CommunicationEvent::where('event_key', 'settlement:'.$settledPayment->id)->sole();
+    comprobarComunicaciones($service->prepare() >= 1 && $service->process() >= 1, 'Debe prepararse y encolarse la salida de credit_settled.');
+    $settledDelivery = CommunicationDelivery::where('communication_event_id', $settledEvent->id)->where('channel', 'email')->sole();
+
+    DB::beginTransaction();
+    DB::table('creditos')->where('id', $reversedCredit->id)->lockForUpdate()->get();
+    DB::table('communication_deliveries')->where('id', $settledDelivery->id)->lockForUpdate()->get();
+    $settledWorker = new Process([PHP_BINARY, __FILE__, 'worker', json_encode([
+        'delivery' => $settledDelivery->id,
+        'date' => $paymentDate,
+        'barrier' => $barrier,
+        'slot' => 'settlement-reversal',
+    ], JSON_THROW_ON_ERROR)], base_path());
+    $settledWorker->setTimeout(45);
+    $settledWorker->start();
+    $processes[] = $settledWorker;
+    $deadline = microtime(true) + 20;
+    while (! file_exists($barrier.'/settlement-reversal.ready')) {
+        comprobarComunicaciones($settledWorker->isRunning(), 'El worker de credit_settled terminó antes del reverso: '.$settledWorker->getErrorOutput().$settledWorker->getOutput());
+        comprobarComunicaciones(microtime(true) < $deadline, 'El worker de credit_settled no alcanzó el bloqueo.');
+        usleep(10000);
+    }
+    $payments->reversar($reversedCredit->fresh(), $settledPayment, [
+        'idempotency_key' => (string) Str::uuid(),
+        'motivo' => 'Reverso sintético concurrente de liquidación.',
+        'confirmacion_qa' => true,
+    ], $actor);
+    DB::commit();
+    comprobarComunicaciones($settledWorker->wait() === 0, 'Falló la revalidación de credit_settled: '.$settledWorker->getErrorOutput().$settledWorker->getOutput());
+    $settledResult = json_decode(trim($settledWorker->getOutput()), true, flags: JSON_THROW_ON_ERROR);
+    comprobarComunicaciones(
+        ! $settledResult['sent']
+            && $settledDelivery->fresh()->status === 'cancelled'
+            && $settledDelivery->fresh()->attempted_at === null
+            && $settledEvent->fresh()->cancellation_reason === 'settlement_reversed',
+        'Un reverso concurrente de liquidación no impidió el intento del worker de credit_settled.',
+    );
+    app(App\Services\Credito\ProyeccionCreditoService::class)->diagnosticar($reversedCredit->fresh());
+
+    echo "Concurrencia de comunicaciones aprobada: cupo entre créditos/canales, reverso de pago/liquidación antes del intento y cruce prepare/send sin deadlock.\n";
 } catch (Throwable $exception) {
     fwrite(STDERR, $exception->getMessage()."\n");
     $exitCode = 1;

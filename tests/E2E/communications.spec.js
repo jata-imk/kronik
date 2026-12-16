@@ -201,7 +201,10 @@ test("el operador prepara canales y reglas sin activar tráfico externo", async 
     await page.getByRole("button", { name: "Configurar regla", exact: true }).click();
     await expect(timezone).toHaveValue("America/Matamoros");
     await page.getByRole("button", { name: "Cancelar", exact: true }).click();
-    await expect(page.getByRole("cell", { name: "09:00–20:00", exact: true })).toBeVisible();
+    await expect(page.getByTestId("rule-summary")).toContainText("09:00–20:00");
+    await expect(
+        page.locator("#rule-event-payment_received"),
+    ).toContainText("Correo: Desactivada");
     await page.getByRole("tab", { name: "Historial", exact: true }).click();
     await expect(
         page
@@ -422,9 +425,12 @@ test("cada lector descubre solo sus secciones sin controles de escritura", async
         .getByRole("link", { name: "Comunicaciones", exact: true })
         .click();
     await expect(page).toHaveURL(/\/comunicaciones\/notificaciones$/);
-    await expect(page.getByRole("tab")).toHaveCount(1);
+    const sections = page.getByRole("tablist", {
+        name: "Secciones de comunicaciones",
+    });
+    await expect(sections.getByRole("tab")).toHaveCount(1);
     await expect(
-        page.getByRole("tab", { name: "Plantillas", exact: true }),
+        sections.getByRole("tab", { name: "Plantillas", exact: true }),
     ).toBeVisible();
     await expect(
         page.getByRole("button", { name: "Nueva plantilla", exact: true }),
@@ -445,6 +451,14 @@ test("cada lector descubre solo sus secciones sin controles de escritura", async
         ).toHaveCount(0);
         await expect(
             readerPage.getByRole("button", { name: "Configurar canal", exact: true }),
+        ).toHaveCount(0);
+        await readerPage
+            .getByRole("tab", { name: "Reglas", exact: true })
+            .click();
+        await expect(
+            readerPage.getByRole("button", {
+                name: /Preparar regla|Configurar regla|Activar regla|Desactivar regla/,
+            }),
         ).toHaveCount(0);
         await readerPage.getByRole("tab", { name: "Pruebas", exact: true }).click();
         await expect(
@@ -790,5 +804,110 @@ test("Pruebas muestra vista previa por canal y permite elegir plantilla activa c
         "Hola {nombre}, confirmamos tu pago del {fecha_pago}.",
     );
 
+    assertConsole();
+});
+
+test("Reglas agrupa los 4 eventos con sub-pestañas por canal, teclado, protección de captura y responsividad 320–390 px claro/oscuro", async ({
+    page,
+}, testInfo) => {
+    const assertConsole = await failOnConsoleErrors(page);
+    await login(page);
+    await page.goto("/comunicaciones?tab=rules");
+
+    // 1. Vista agrupada con los 4 eventos y sus 3 canales de un vistazo
+    await expect(
+        page.getByRole("list", { name: "Eventos de comunicación" }),
+    ).toBeVisible();
+    for (const id of [
+        "#rule-event-payment_received",
+        "#rule-event-upcoming_due",
+        "#rule-event-credit_disbursed",
+        "#rule-event-credit_settled",
+    ]) {
+        await expect(page.locator(id)).toBeVisible();
+    }
+
+    // 2. Elegir Crédito desembolsado y navegar sub-pestañas Correo | SMS | WhatsApp con teclado
+    await page.locator("#rule-event-credit_disbursed").click();
+    await expect(
+        page.getByRole("heading", { name: "Crédito desembolsado", exact: true }),
+    ).toBeVisible();
+
+    const emailTab = page.locator("#rule-channel-tab-email");
+    const smsTab = page.locator("#rule-channel-tab-sms");
+    const waTab = page.locator("#rule-channel-tab-whatsapp");
+    await expect(emailTab).toHaveAttribute("aria-selected", "true");
+    await emailTab.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(smsTab).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(waTab).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(waTab).toHaveAttribute("aria-selected", "true");
+
+    // 3. Preparar regla WhatsApp en Crédito desembolsado, alternar Editor | Vista previa y probar guarda de descarte
+    await page
+        .getByRole("button", { name: /Preparar regla|Configurar regla/ })
+        .click();
+    const waBody = page.getByLabel("Contenido", { exact: true });
+    await waBody.fill(
+        "Hola {nombre}, desembolso de {monto} el {fecha_desembolso} ({folio_credito}).",
+    );
+    await page.locator("#rule-meta-tab-preview").click();
+    await expect(page.getByTestId("rule-meta-preview")).toContainText(
+        "Hola María, desembolso de $1,500.00 el 30/11/2026 (CR-2026-0001).",
+    );
+
+    // Cancelar cambio de evento conserva edición y devuelve foco
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await page.locator("#rule-event-credit_settled").click();
+    await expect(
+        page.locator("#rule-event-credit_disbursed"),
+    ).toHaveAttribute("aria-pressed", "true");
+    await page.locator("#rule-meta-tab-editor").click();
+    await expect(waBody).toHaveValue(
+        "Hola {nombre}, desembolso de {monto} el {fecha_desembolso} ({folio_credito}).",
+    );
+
+    // Aceptar cambio a Crédito liquidado limpia edición
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator("#rule-event-credit_settled").click();
+    await expect(
+        page.getByRole("heading", { name: "Crédito liquidado", exact: true }),
+    ).toBeVisible();
+
+    // 4. Comprobar escritorio, 390 px y 320 px en claro y oscuro sin desbordamiento horizontal
+    for (const [label, size] of [
+        ["desktop", { width: 1280, height: 900 }],
+        ["390", { width: 390, height: 844 }],
+        ["320", { width: 320, height: 800 }],
+    ]) {
+        await page.setViewportSize(size);
+        for (const dark of [false, true]) {
+            await page.evaluate((value) => {
+                document.documentElement.classList.toggle("app-dark", value);
+                window.scrollTo(0, 0);
+            }, dark);
+            await expect
+                .poll(() =>
+                    page.evaluate(
+                        () =>
+                            document.documentElement.scrollWidth <= innerWidth,
+                    ),
+                )
+                .toBe(true);
+            if (label !== "390") {
+                await page.screenshot({
+                    path: testInfo.outputPath(
+                        `reglas-multicanal-${label}-${dark ? "dark" : "light"}.png`,
+                    ),
+                    fullPage: true,
+                });
+            }
+        }
+    }
+    await page.evaluate(() =>
+        document.documentElement.classList.remove("app-dark"),
+    );
     assertConsole();
 });

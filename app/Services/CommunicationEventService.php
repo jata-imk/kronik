@@ -7,6 +7,7 @@ use App\Enums\CommunicationEventType;
 use App\Models\CommunicationEvent;
 use App\Models\CommunicationRule;
 use App\Models\Credito;
+use App\Models\CreditoDesembolso;
 use App\Models\CreditoPago;
 use App\Services\Credito\ProyectorLecturaCredito;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,46 @@ use Illuminate\Support\Facades\DB;
 final class CommunicationEventService
 {
     public function __construct(private FechaEmpresa $fecha, private ActivityLogService $activity) {}
+
+    public function creditDisbursed(Credito $credito, CreditoDesembolso $desembolso): CommunicationEvent
+    {
+        $event = CommunicationEvent::firstOrCreate(
+            ['event_key' => 'disbursement:'.$desembolso->id],
+            [
+                'event_type' => CommunicationEventType::CreditDisbursed->value,
+                'team_id' => $credito->team_id,
+                'credito_id' => $credito->id,
+                'cliente_id' => $credito->cliente_id,
+                'sucursal_id' => $credito->sucursal_id,
+                'source_pago_id' => null,
+            ],
+        );
+        if ($event->wasRecentlyCreated) {
+            $this->audit(ActivityEvent::CommunicationEventPrepared, $event, $credito);
+        }
+
+        return $event;
+    }
+
+    public function creditSettled(Credito $credito, CreditoPago $pago): CommunicationEvent
+    {
+        $event = CommunicationEvent::firstOrCreate(
+            ['event_key' => 'settlement:'.$pago->id],
+            [
+                'event_type' => CommunicationEventType::CreditSettled->value,
+                'team_id' => $credito->team_id,
+                'credito_id' => $credito->id,
+                'cliente_id' => $credito->cliente_id,
+                'sucursal_id' => $credito->sucursal_id,
+                'source_pago_id' => $pago->id,
+            ],
+        );
+        if ($event->wasRecentlyCreated) {
+            $this->audit(ActivityEvent::CommunicationEventPrepared, $event, $credito);
+        }
+
+        return $event;
+    }
 
     public function paymentRecorded(Credito $credito, CreditoPago $pago): CommunicationEvent
     {
@@ -36,6 +77,10 @@ final class CommunicationEventService
         $event = CommunicationEvent::where('event_key', 'payment:'.$pago->id)->whereNull('cancelled_at')->first();
         if ($event) {
             $this->cancel($event, $credito, 'payment_reversed');
+        }
+        $settlementEvent = CommunicationEvent::where('event_key', 'settlement:'.$pago->id)->whereNull('cancelled_at')->first();
+        if ($settlementEvent) {
+            $this->cancel($settlementEvent, $credito, 'settlement_reversed');
         }
         // Un reverso puede cambiar el calendario; las candidatas se regeneran en la siguiente pasada.
         $this->reconcileCreditReminders($credito);

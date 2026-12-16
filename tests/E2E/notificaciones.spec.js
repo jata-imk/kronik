@@ -31,12 +31,15 @@ test("SMS conserva texto y versiones exactas sin PDF, también en móvil y tecla
     await expect(content).toHaveValue("Hola {nombre}");
     await content.fill("Hola {nombre}, á &amp; <b>literal</b>.");
     await page
-        .getByRole("button", { name: "Actualizar previsualización" })
+        .getByRole("tab", { name: "Vista previa", exact: true })
         .click();
     await expect(page.getByTestId("text-preview")).toHaveText(
         "Hola María, á &amp; <b>literal</b>.",
     );
     await expect(page.getByText(/Estimación:/)).toBeVisible();
+    await page
+        .getByRole("tab", { name: "Editor", exact: true })
+        .click();
     await content.fill("Hola {no_permitida}.");
     await page
         .getByRole("button", { name: "Guardar borrador", exact: true })
@@ -74,7 +77,7 @@ test("SMS conserva texto y versiones exactas sin PDF, también en móvil y tecla
     ).toBeVisible();
     await content.fill("Otra redacción para {nombre}.");
     await page
-        .getByRole("button", { name: "Actualizar previsualización" })
+        .getByRole("tab", { name: "Vista previa", exact: true })
         .click();
     await expect(page.getByTestId("text-preview")).toHaveText(
         "Otra redacción para María.",
@@ -85,7 +88,7 @@ test("SMS conserva texto y versiones exactas sin PDF, también en móvil y tecla
         page.getByRole("heading", { name: /Consultar versión 1 · Activa/ }),
     ).toBeVisible();
     await page
-        .getByRole("button", { name: "Actualizar previsualización" })
+        .getByRole("tab", { name: "Vista previa", exact: true })
         .click();
     await expect(page.getByTestId("text-preview")).toHaveText(
         "Hola María, á &amp; <b>literal</b>.",
@@ -166,7 +169,7 @@ test("correo HTML y documentos muestran HTML continuo sin solicitar PDF", async 
         body: "Hola {nombre}, correo institucional.",
     });
     await page
-        .getByRole("button", { name: "Actualizar previsualización" })
+        .getByRole("tab", { name: "Vista previa", exact: true })
         .click();
     const frame = page.frameLocator('iframe[title="Previsualización HTML"]');
     await expect(frame.locator("article")).toContainText(
@@ -176,6 +179,9 @@ test("correo HTML y documentos muestran HTML continuo sin solicitar PDF", async 
     await expect(
         page.locator('iframe[title="Previsualización HTML"]'),
     ).toHaveAttribute("sandbox", "");
+    await page
+        .getByRole("tab", { name: "Editor", exact: true })
+        .click();
     await expect(
         page.getByRole("button", { name: "Imagen", exact: true }),
     ).toHaveCount(0);

@@ -9,19 +9,23 @@ use App\Models\CommunicationEvent;
 use App\Models\CommunicationRule;
 use App\Models\Credito;
 use App\Models\CreditoPago;
+use App\Services\Credito\CapturaHistoricaService;
+use App\Services\Credito\LecturaCreditoService;
 use App\Services\Credito\ProyectorLecturaCredito;
 use App\Services\FechaEmpresa;
+use App\Support\Decimal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Fuente única de verdad para eventos de comunicación, sus finalidades de consentimiento,
- * variables permitidas por (evento, canal), resolución de datos y verificación de vigencia.
+ * variables permitidas por evento (uniformes en todos los canales), resolución de datos
+ * desde evidencia original y verificación de vigencia.
  */
 final class CommunicationEventCatalog
 {
     /**
-     * @var array<string, array{clave: string, nombre: string, origen: string, formato: string, requerida: bool, ejemplo: string}>
+     * @var array<string, array{clave: string, nombre: string, origen: string, formato: string, requerida: bool, ejemplo: string, consumo_aproximado: string}>
      */
     private const VARIABLE_DEFINITIONS = [
         'nombre' => [
@@ -31,6 +35,7 @@ final class CommunicationEventCatalog
             'formato' => 'Texto',
             'requerida' => true,
             'ejemplo' => 'María',
+            'consumo_aproximado' => '~6–15 caracteres',
         ],
         'fecha_pago' => [
             'clave' => 'fecha_pago',
@@ -39,6 +44,7 @@ final class CommunicationEventCatalog
             'formato' => 'dd/mm/aaaa',
             'requerida' => true,
             'ejemplo' => '30/11/2026',
+            'consumo_aproximado' => '10 caracteres',
         ],
         'fecha_vencimiento' => [
             'clave' => 'fecha_vencimiento',
@@ -47,6 +53,25 @@ final class CommunicationEventCatalog
             'formato' => 'dd/mm/aaaa',
             'requerida' => true,
             'ejemplo' => '30/11/2026',
+            'consumo_aproximado' => '10 caracteres',
+        ],
+        'fecha_desembolso' => [
+            'clave' => 'fecha_desembolso',
+            'nombre' => 'Fecha de desembolso',
+            'origen' => 'Desembolso confirmado',
+            'formato' => 'dd/mm/aaaa',
+            'requerida' => true,
+            'ejemplo' => '30/11/2026',
+            'consumo_aproximado' => '10 caracteres',
+        ],
+        'fecha_liquidacion' => [
+            'clave' => 'fecha_liquidacion',
+            'nombre' => 'Fecha de liquidación',
+            'origen' => 'Liquidación confirmada',
+            'formato' => 'dd/mm/aaaa',
+            'requerida' => true,
+            'ejemplo' => '30/11/2026',
+            'consumo_aproximado' => '10 caracteres',
         ],
         'folio_credito' => [
             'clave' => 'folio_credito',
@@ -55,6 +80,7 @@ final class CommunicationEventCatalog
             'formato' => 'Texto',
             'requerida' => true,
             'ejemplo' => 'CR-2026-0001',
+            'consumo_aproximado' => '~12–16 caracteres',
         ],
         'monto' => [
             'clave' => 'monto',
@@ -63,10 +89,15 @@ final class CommunicationEventCatalog
             'formato' => 'Moneda',
             'requerida' => true,
             'ejemplo' => '$1,500.00',
+            'consumo_aproximado' => '~8–14 caracteres',
         ],
     ];
 
-    public function __construct(private FechaEmpresa $fecha) {}
+    public function __construct(
+        private FechaEmpresa $fecha,
+        private CapturaHistoricaService $capturaHistorica,
+        private LecturaCreditoService $lecturas,
+    ) {}
 
     /** @return array<int, CommunicationEventType> */
     public function all(): array
@@ -138,10 +169,12 @@ final class CommunicationEventCatalog
         $keys = match ($event) {
             CommunicationEventType::PaymentReceived => ['nombre', 'fecha_pago', 'folio_credito'],
             CommunicationEventType::UpcomingDue => ['nombre', 'fecha_vencimiento', 'folio_credito'],
+            CommunicationEventType::CreditDisbursed => ['nombre', 'fecha_desembolso', 'folio_credito'],
+            CommunicationEventType::CreditSettled => ['nombre', 'fecha_liquidacion', 'folio_credito'],
         };
 
-        // Política de privacidad: {monto} solo está disponible por correo en eventos transaccionales.
-        if ($event->isTransactional() && $channel === 'email') {
+        // {monto} está disponible de forma uniforme en todos los canales para eventos transaccionales.
+        if ($event->isTransactional()) {
             $keys[] = 'monto';
         }
 
@@ -184,11 +217,9 @@ final class CommunicationEventCatalog
         $allowedKeys = $this->allowedVariableKeys($eventType, $channel);
 
         if (! in_array('monto', $allowedKeys, true) && preg_match('/\{monto\}/u', $text) === 1) {
-            $message = $channel !== 'email'
-                ? 'Por privacidad, la variable {monto} solo está disponible para el canal de correo en eventos transaccionales.'
-                : 'La variable {monto} solo está disponible en eventos transaccionales por correo.';
-
-            throw ValidationException::withMessages([$field => $message]);
+            throw ValidationException::withMessages([
+                $field => 'La variable {monto} solo está disponible en eventos con operación confirmada (pago recibido, crédito desembolsado o crédito liquidado).',
+            ]);
         }
 
         $allowedList = implode(', ', array_map(static fn (string $key): string => '{'.$key.'}', $allowedKeys));
@@ -226,7 +257,7 @@ final class CommunicationEventCatalog
     }
 
     /**
-     * @return array<int, array{clave: string, nombre: string, origen: string, formato: string, requerida: bool, ejemplo: string}>
+     * @return array<int, array{clave: string, nombre: string, origen: string, formato: string, requerida: bool, ejemplo: string, consumo_aproximado: string}>
      */
     public function allowedVariables(?string $eventType, string $channel): array
     {
@@ -238,10 +269,6 @@ final class CommunicationEventCatalog
 
     public function isAmountRestrictedFor(?string $eventType, string $channel): bool
     {
-        if ($channel !== 'email') {
-            return true;
-        }
-
         $event = $this->find($eventType);
 
         return $event === null || ! $event->isTransactional();
@@ -288,11 +315,27 @@ final class CommunicationEventCatalog
 
         $type = $this->find($event->event_type);
         if ($type === CommunicationEventType::PaymentReceived) {
-            $pago = $event->source_pago_id ? CreditoPago::find($event->source_pago_id) : null;
+            $pago = $event->source_pago_id
+                ? CreditoPago::whereKey($event->source_pago_id)
+                    ->when($credit !== null, fn ($query) => $query->where('credito_id', $credit->id))
+                    ->first()
+                : null;
             $variables['fecha_pago'] = $pago?->fecha_efectiva?->format('d/m/Y') ?? '';
             $variables['monto'] = $pago !== null ? '$'.number_format((float) $pago->importe, 2, '.', ',') : '';
         } elseif ($type === CommunicationEventType::UpcomingDue) {
             $variables['fecha_vencimiento'] = $event->due_date?->format('d/m/Y') ?? '';
+        } elseif ($type === CommunicationEventType::CreditDisbursed) {
+            $desembolso = $credit?->desembolso()->first();
+            $variables['fecha_desembolso'] = $desembolso?->fecha_efectiva?->format('d/m/Y') ?? '';
+            $variables['monto'] = $desembolso !== null ? '$'.number_format((float) $desembolso->importe, 2, '.', ',') : '';
+        } elseif ($type === CommunicationEventType::CreditSettled) {
+            $pago = $event->source_pago_id
+                ? CreditoPago::whereKey($event->source_pago_id)
+                    ->when($credit !== null, fn ($query) => $query->where('credito_id', $credit->id))
+                    ->first()
+                : null;
+            $variables['fecha_liquidacion'] = $pago?->fecha_efectiva?->format('d/m/Y') ?? '';
+            $variables['monto'] = $pago !== null ? '$'.number_format((float) $pago->importe, 2, '.', ',') : '';
         }
 
         return $variables;
@@ -310,6 +353,51 @@ final class CommunicationEventCatalog
                 && $event->source_pago_id
                 && CreditoPago::whereKey($event->source_pago_id)->where('credito_id', $credit->id)->exists()
                 && ! CreditoPago::where('reversa_de', $event->source_pago_id)->exists();
+        }
+
+        if ($type === CommunicationEventType::CreditDisbursed) {
+            if (! $event->created_at?->greaterThanOrEqualTo(now()->subHours(config('comunicaciones.payment_event_validity_hours')))
+                || ! $this->capturaHistorica->permiteAvisosFinancieros($credit)
+                || $credit->estado !== 'activo') {
+                return false;
+            }
+
+            $desembolso = $credit->desembolso()->first();
+            if (! $desembolso || ! $desembolso->fecha_efectiva || Decimal::compare((string) $desembolso->importe, '0') <= 0) {
+                return false;
+            }
+
+            if (preg_match('/\Adisbursement:(\d+)\z/', (string) $event->event_key, $matches) === 1
+                && (int) $matches[1] !== (int) $desembolso->id) {
+                return false;
+            }
+
+            return true;
+        }
+
+        if ($type === CommunicationEventType::CreditSettled) {
+            if (! $event->created_at?->greaterThanOrEqualTo(now()->subHours(config('comunicaciones.payment_event_validity_hours')))
+                || ! $this->capturaHistorica->permiteAvisosFinancieros($credit)
+                || ! $event->source_pago_id) {
+                return false;
+            }
+
+            $pago = CreditoPago::whereKey($event->source_pago_id)
+                ->where('credito_id', $credit->id)
+                ->first();
+            if (! $pago || ! in_array($pago->tipo, ['pago', 'liquidacion'], true)
+                || CreditoPago::where('reversa_de', $event->source_pago_id)->exists()) {
+                return false;
+            }
+
+            try {
+                $estado = $this->lecturas->estado($credit);
+            } catch (ValidationException) {
+                return false;
+            }
+
+            return ($estado->estado['estado_operativo'] ?? null) === 'liquidado'
+                && $estado->ultimoPagoId === (int) $pago->id;
         }
 
         if ($credit->estado !== 'activo' || ! $event->due_date) {

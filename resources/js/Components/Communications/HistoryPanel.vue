@@ -59,6 +59,7 @@ const reasons = {
     channel_disabled: "El canal fue desactivado.",
     consent_revoked: "La autorización del cliente fue revocada.",
     payment_reversed: "El pago de origen fue reversado.",
+    settlement_reversed: "La liquidación de origen fue reversada.",
     contact_changed: "El contacto autorizado cambió.",
     sending_disabled: "Los envíos a clientes están desactivados en el sistema.",
 };

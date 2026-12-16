@@ -24,27 +24,29 @@ test('el comando prepara solo a tres días y nunca entrega correo aunque exista 
     $this->travelTo($due->subDays(4));
     app(ProyeccionCreditoService::class)->sincronizar($credito);
     $this->artisan('comunicaciones:preparar-vencimientos')->assertSuccessful();
-    $this->assertDatabaseCount('communication_events', 0);
+    expect(CommunicationEvent::where('event_type', 'upcoming_due')->count())->toBe(0);
 
     $this->travelTo($due->subDays(3));
     app(ProyeccionCreditoService::class)->sincronizar($credito);
     $this->artisan('comunicaciones:preparar-vencimientos')->assertSuccessful();
     $this->artisan('comunicaciones:preparar-vencimientos')->assertSuccessful();
-    $this->assertDatabaseCount('communication_events', 1);
-    $event = CommunicationEvent::sole();
+    expect(CommunicationEvent::where('event_type', 'upcoming_due')->count())->toBe(1);
+    $event = CommunicationEvent::where('event_type', 'upcoming_due')->sole();
     expect($event->event_type)->toBe('upcoming_due')
         ->and($event->due_date->toDateString())->toBe($due->toDateString());
 
     $this->travelTo($due->subDays(2));
     app(ProyeccionCreditoService::class)->sincronizar($credito);
     $this->artisan('comunicaciones:preparar-vencimientos')->assertSuccessful();
-    $this->assertDatabaseCount('communication_events', 1);
+    expect(CommunicationEvent::where('event_type', 'upcoming_due')->count())->toBe(1);
     expect($event->fresh()->cancelled_at)->toBeNull();
     Mail::assertNothingSent();
     Mail::assertNothingQueued();
 
-    expect(json_encode(DB::table('communication_events')->first(), JSON_THROW_ON_ERROR))->not->toContain($recipient);
-    $audit = Activity::where('event', ActivityEvent::CommunicationEventPrepared->value)->sole();
+    expect(json_encode(DB::table('communication_events')->where('id', $event->id)->first(), JSON_THROW_ON_ERROR))->not->toContain($recipient);
+    $audit = Activity::where('event', ActivityEvent::CommunicationEventPrepared->value)
+        ->where('subject_id', $event->id)
+        ->sole();
     expect($audit->causer_id)->toBeNull()
         ->and($audit->team_id)->toBe($credito->team_id)
         ->and($audit->sucursal_id)->toBe($credito->sucursal_id)
@@ -61,10 +63,10 @@ test('la preparación no interpreta una lectura invalidada como vencimiento conf
     Mail::fake();
 
     $this->artisan('comunicaciones:preparar-vencimientos')->assertSuccessful();
-    $this->assertDatabaseCount('communication_events', 0);
+    expect(CommunicationEvent::where('event_type', 'upcoming_due')->count())->toBe(0);
     $proyecciones->sincronizar($credito);
     $this->artisan('comunicaciones:preparar-vencimientos')->assertSuccessful();
-    $this->assertDatabaseCount('communication_events', 1);
+    expect(CommunicationEvent::where('event_type', 'upcoming_due')->count())->toBe(1);
     Mail::assertNothingSent();
 });
 
@@ -88,12 +90,12 @@ test('la anticipación de cada regla cambia el día de preparación y el despach
     $this->travelTo($due->subDays(6));
     app(ProyeccionCreditoService::class)->sincronizar($credito);
     $this->artisan('comunicaciones:preparar-vencimientos')->assertSuccessful();
-    $this->assertDatabaseCount('communication_events', 0);
+    expect(CommunicationEvent::where('event_type', 'upcoming_due')->count())->toBe(0);
 
     $this->travelTo($due->subDays(5));
     app(ProyeccionCreditoService::class)->sincronizar($credito);
     $this->artisan('comunicaciones:preparar-vencimientos')->assertSuccessful();
-    expect(CommunicationEvent::sole()->due_date->toDateString())->toBe($due->toDateString());
+    expect(CommunicationEvent::where('event_type', 'upcoming_due')->sole()->due_date->toDateString())->toBe($due->toDateString());
     expect($service->prepare())->toBe(1);
     $rule->update(['lead_days' => 4]);
     expect($service->prepare())->toBe(0);
@@ -123,7 +125,7 @@ test('el valor inicial de anticipación cambia desde configuración sin crear un
     $this->travelTo($due->subDays(5));
     app(ProyeccionCreditoService::class)->sincronizar($credito);
     $this->artisan('comunicaciones:preparar-vencimientos')->assertSuccessful();
-    expect(CommunicationEvent::sole()->due_date->toDateString())->toBe($due->toDateString());
+    expect(CommunicationEvent::where('event_type', 'upcoming_due')->sole()->due_date->toDateString())->toBe($due->toDateString());
 });
 
 test('dos canales pueden preparar el mismo vencimiento en días distintos sin duplicar el evento', function () {
@@ -153,7 +155,7 @@ test('dos canales pueden preparar el mismo vencimiento en días distintos sin du
     app(ProyeccionCreditoService::class)->sincronizar($credito);
     $this->artisan('comunicaciones:preparar-vencimientos')->assertSuccessful();
     expect($service->prepare())->toBe(1);
-    $this->assertDatabaseCount('communication_events', 1);
+    expect(CommunicationEvent::where('event_type', 'upcoming_due')->count())->toBe(1);
     $this->assertDatabaseCount('communication_deliveries', 2);
     $this->assertDatabaseHas('communication_deliveries', ['channel' => 'sms']);
 });

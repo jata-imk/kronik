@@ -102,8 +102,8 @@ un solo código por acción, sin crear catálogos paralelos.
 | `plantillas-notificaciones` | Activar borrador y sustituir activa anterior | `notification_template.activated` | U | Plantilla global; versión en related | Aplicado una vez | Equipo/sucursal originales del actor; recurso global | related, state, result | Q/G | Implementado I3; integración y QA por SHA en Agent Note | NotificationTemplateService::activate | NotificationTemplateTest |
 | `plantillas-notificaciones` | Retirar versión activa explícita o sustituida | `notification_template.retired` | U | Plantilla global; versión en related | Aplicado una vez | Equipo/sucursal originales del actor; recurso global | related, state, result | Q/G | Implementado I3; integración y QA por SHA en Agent Note | NotificationTemplateService::retireLocked | NotificationTemplateTest |
 | `Notificaciones internas` | Operador marca como leído un aviso propio | `operator_notification.read` | U | Aviso interno | Leído una vez | Contexto original del aviso | result | Q | Implementado; integración y QA por SHA en Agent Note | OperatorNotificationService::markRead | OperatorNotificationsTest |
-| `comunicaciones` | Pago QA o vencimiento elegible prepara candidato | `communication.event_prepared` | S; pago iniciador acreditado por evento del crédito | Evento candidato | Preparado | Equipo estable del crédito o null histórico; sucursal del crédito | related, state | Q/G | Implementado; integración y QA por SHA en Agent Note | CommunicationEventService::paymentRecorded/reconcileCreditReminders | CreditoPagosTest, CommunicationReadinessTest |
-| `comunicaciones` | Reverso o lectura desactualizada cancela candidato | `communication.event_cancelled` | S; pago iniciador acreditado por evento del crédito | Evento candidato | Cancelado | Equipo estable del crédito o null histórico; sucursal del crédito | related, state | Q/G | Implementado; integración y QA por SHA en Agent Note | CommunicationEventService::paymentReversed/reconcileCreditReminders | CreditoPagosTest |
+| `comunicaciones` | Pago QA, desembolso vivo, liquidación/cierre o vencimiento elegible prepara candidato | `communication.event_prepared` | S; operación iniciadora acreditada por evento del crédito | Evento candidato | Preparado | Equipo estable del crédito o null histórico; sucursal del crédito (`inheritActorContext: false`) | related, state (`payment_received`/`upcoming_due`/`credit_disbursed`/`credit_settled`) | Q/G | Implementado; ampliado a `credit_disbursed`/`credit_settled` en Entrega 3 | CommunicationEventService::paymentRecorded/creditDisbursed/creditSettled/reconcileCreditReminders | CreditoPagosTest, CommunicationReadinessTest, CommunicationCreditEventsTest |
+| `comunicaciones` | Reverso de pago/liquidación o lectura desactualizada cancela candidato | `communication.event_cancelled` | S; reverso iniciador acreditado por evento del crédito | Evento candidato | Cancelado | Equipo estable del crédito o null histórico; sucursal del crédito (`inheritActorContext: false`) | related, state | Q/G | Implementado; ampliado a reverso de `credit_settled` en Entrega 3 | CommunicationEventService::paymentReversed/reconcileCreditReminders | CreditoPagosTest, CommunicationCreditEventsTest |
 | `comunicaciones` | Operador registra autorización de contacto (4 finalidades: `operational`, `preventive`, `security`, `service_updates`) | `communication.consent_granted` | U | Consentimiento | Registrado | Equipo seleccionado y sucursal del cliente | state | Q | Implementado; ampliado a 4 finalidades en Entrega 2 | CommunicationOrchestrator::grantConsent | CommunicationManagementTest, CommunicationExtensibleBaseTest |
 | `comunicaciones` | Operador revoca autorización y cancela pendientes de los eventos de la finalidad vía catálogo | `communication.consent_revoked` | U | Consentimiento | Revocado | Equipo original y sucursal del cliente | state | Q | Implementado; revocación vía `CommunicationEventCatalog` en Entrega 2 | CommunicationOrchestrator::revokeConsent | CommunicationManagementTest, CommunicationExtensibleBaseTest |
 | `comunicaciones` | Operador configura un canal o cambia su estado | `communication.channel_configured` | U | Canal | Habilitado/deshabilitado; omite registro no-op sin cambios efectivos | Equipo seleccionado y sucursal del actor (`inheritActorContext: false`) | state, provider, changed_fields (solo nombres de campo, sin valores de correo, nombre ni secretos) | Q | Implementado; integración y QA por SHA en Agent Note | CommunicationChannelService::configure/setEnabled | CommunicationManagementTest, LabsMobileConfigurationTest, CommunicationEmailIdentityTest |
@@ -528,3 +528,31 @@ auditoría nuevos ni nuevas acciones de negocio mutables:
   y `{monto}` restringido a Correo en eventos transaccionales) nunca se registran en
   `activity_log`; los metadatos mantienen la lista blanca sin montos, folios, correos ni texto.
 - Evidencia de pruebas: `CommunicationExtensibleBaseTest` y suites existentes de Comunicaciones.
+
+## Eventos de crédito (`credit_disbursed`/`credit_settled`) y UX multicanal de Reglas (Entrega 3) — 16/12/2026
+
+La incorporación de `credit_disbursed` y `credit_settled` y el rediseño agrupado de Reglas
+(`RulePanel.vue`) junto con la alternancia `Editor | Vista previa` en Plantillas no agregan
+nuevos códigos a `ActivityEvent`:
+
+- `DesembolsoService::registrar()` (cuando no es captura histórica pendiente) y
+  `PagoService::registrar()` (cuando `estado_operativo === 'liquidado'` con historia completa)
+  emiten `communication.event_prepared` vía `CommunicationEventService::creditDisbursed()` /
+  `creditSettled()` dentro de la misma transacción y bajo bloqueo de crédito, con actor sistema
+  (`causer_id = null`), `team_id`/`sucursal_id` estables del crédito (`inheritActorContext: false`)
+  y únicamente `related: {type: credito, id}` + `state`. Un fallo de auditoría o de
+  `ProyeccionCreditoService` revierte toda la operación.
+- `PagoService::reversar()` cancela tanto `payment:{id}` (`payment_reversed`) como `settlement:{id}`
+  (`settlement_reversed`) mediante `CommunicationEventService::paymentReversed()` y audita
+  `communication.event_cancelled` en la misma transacción; las salidas ya encoladas se cancelan
+  al revalidar bajo el bloqueo I4 (`communication.delivery_cancelled`).
+- La revocación de consentimiento `operational` cancela pendientes de `payment_received`,
+  `credit_disbursed` y `credit_settled` vía `CommunicationEventCatalog`, sin tocar `upcoming_due`.
+- La habilitación uniforme de `{monto}` en Correo, SMS y WhatsApp para eventos transaccionales
+  (`payment_received`, `credit_disbursed`, `credit_settled`) conserva intacta la lista blanca de
+  auditoría: `activity_log` nunca registra montos, folios, contactos ni contenido renderizado.
+- La vista agrupada por Evento de `RulePanel.vue` y las pestañas `Editor | Vista previa` en
+  `Notifications.vue` / WhatsApp reutilizan `communication.rule_configured` sin añadir mutaciones
+  en consulta ni eventos de lectura adicionales.
+- Evidencia de pruebas: `CommunicationCreditEventsTest`, `CommunicationExtensibleBaseTest`,
+  `CreditoPagosTest`, `CommunicationReadinessTest` y `tests/Concurrency/comunicaciones.php`.
