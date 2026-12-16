@@ -1,6 +1,6 @@
 # Explicación
 
-- [ADR 0058 · Identidad y revisión comercial entre sucursales](adr-0058-identidad-revision-comercial.md).
+- [ADR 0059 · Identidad y revisión comercial entre sucursales](adr-0059-identidad-revision-comercial.md).
 - [ADR 0057: Estandarización de entornos con `APP_ENV` y modelo en 2 capas](adr-0057-estandarizacion-entornos-app-env.md).
 - [ADR 0056: Modo de prueba SMS aislado para pruebas simuladas y reales desde la interfaz](adr-0056-modo-prueba-sms-aislado.md).
 - [ADR 0055: CI por cambios, E2E híbrido fail-safe y particiones aisladas](adr-0055-ci-por-cambios-y-aislamiento.md).

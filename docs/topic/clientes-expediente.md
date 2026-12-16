@@ -21,7 +21,7 @@ consultas SIC se encuentran en el tema relacionado.
 
 ## Decisiones y fuentes
 
-- [ADR de identidad y revisión comercial entre sucursales](../explanation/adr-0058-identidad-revision-comercial.md).
+- [ADR de identidad y revisión comercial entre sucursales](../explanation/adr-0059-identidad-revision-comercial.md).
 
 - [ADR 0003: expediente y KYC](../explanation/adr-0003-expediente-cliente-kyc.md).
 - [ADR 0004: validación RFC local](../explanation/adr-0004-validacion-rfc-local.md).

@@ -50,7 +50,8 @@ Al terminar cada incremento registrar aquí fecha, decisiones, rama, SHA base, c
 ## Incremento 03 · Captura comercial y coincidencias
 
 - Rama `feat/cotizacion-prospectos-03`, desde `8e16462`. [PR #125](https://github.com/jata-imk/kronik/pull/125) en borrador. El seguimiento del 02 se conserva en [PR #124](https://github.com/jata-imk/kronik/pull/124), commit `2b4a15c`.
-- Captura PF/PM y revisión entre sucursales según el [ADR 0058](../explanation/adr-0058-identidad-revision-comercial.md). La sucursal solicitante conserva los datos que capturó. El origen facultado resuelve y la vía institucional cubre excepciones.
+- Captura PF/PM y revisión entre sucursales según el [ADR 0059](../explanation/adr-0059-identidad-revision-comercial.md). La sucursal solicitante conserva los datos que capturó. El origen facultado resuelve y la vía institucional cubre excepciones.
 - Migración aditiva `2026_12_15_120000_create_capturas_comerciales`. Catálogo, permisos y páginas mediante los seeders aditivos habituales. [Contrato y despliegue](../reference/expediente-clientes.md#captura-comercial).
 - La revisión medium de `8e16462...0f2f78f` identificó ajustes de privacidad de categoría, contactos compartidos, reintentos, cambio de sucursal y validación. El siguiente commit agrupa sus correcciones para revisión incremental.
+- En `0cb97e5` pasaron 46 pruebas focales con 479 aserciones en SQLite, tres pruebas de Vitest y la compilación. La concurrencia en MariaDB pasó en CI. El caso móvil pasó en Chromium sobre SQLite y almacenamiento dedicados. La [CI del 03](https://github.com/jata-imk/kronik/actions/runs/49467896974) detectó que el archivo E2E nuevo quedaba fuera del inventario fijo de las suites. El escenario se incorpora a la suite existente de Clientes.
 - Estado: implementación en rama y PR en borrador. La validación manual del 02 y el despliegue del 03 siguen pendientes en QA.

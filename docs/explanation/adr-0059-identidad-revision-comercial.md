@@ -1,4 +1,4 @@
-# ADR 0058 · Identidad y revisión comercial entre sucursales
+# ADR 0059 · Identidad y revisión comercial entre sucursales
 
 ## Contexto
 

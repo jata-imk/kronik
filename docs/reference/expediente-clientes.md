@@ -69,7 +69,7 @@ equipos correspondientes. Requiere que la escritura de identidad del 02 esté
 activa. Probar alta PF y PM, contacto compartido, reutilización de un aval,
 aviso opaco entre sucursales, resolución y acceso directo en móvil. En reversión,
 retirar el acceso comercial y conservar el esquema y las guardas de identidad
-cuando ya existan fichas. [ADR de identidad comercial](../explanation/adr-0058-identidad-revision-comercial.md)
+cuando ya existan fichas. [ADR de identidad comercial](../explanation/adr-0059-identidad-revision-comercial.md)
 
 ## Perfil economico
 
