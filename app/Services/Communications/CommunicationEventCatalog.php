@@ -350,6 +350,7 @@ final class CommunicationEventCatalog
 
         if ($type === CommunicationEventType::PaymentReceived) {
             return $event->created_at?->greaterThanOrEqualTo(now()->subHours(config('comunicaciones.payment_event_validity_hours')))
+                && $this->capturaHistorica->permiteAvisosFinancieros($credit)
                 && $event->source_pago_id
                 && CreditoPago::whereKey($event->source_pago_id)->where('credito_id', $credit->id)->exists()
                 && ! CreditoPago::where('reversa_de', $event->source_pago_id)->exists();
@@ -400,7 +401,8 @@ final class CommunicationEventCatalog
                 && $estado->ultimoPagoId === (int) $pago->id;
         }
 
-        if ($credit->estado !== 'activo' || ! $event->due_date) {
+        if ($credit->estado !== 'activo' || ! $event->due_date
+            || ! $this->capturaHistorica->permiteAvisosFinancieros($credit)) {
             return false;
         }
 

@@ -51,7 +51,7 @@ Se conservan `ChannelTransport` y los tres transportes (`EmailTransport`, `LabsM
 - Declaran clave, etiqueta no técnica, descripción, finalidad de consentimiento, soporte de `lead_days`, carácter transaccional, disparador legible, textos por defecto de regla, verificación de vigencia sobre lecturas financieras y resolución de variables reales y de muestra.
 - Aplican una política declarativa de variables permitidas por `(evento, canal)`:
   - En todos los canales (`email`, `sms`, `whatsapp`): `{nombre}`, la fecha propia del evento (`{fecha_pago}` en `payment_received`, `{fecha_vencimiento}` en `upcoming_due`) y `{folio_credito}`.
-  - `{monto}` queda restringido **únicamente a Correo en eventos transaccionales** (`payment_received`) y **bloqueado en SMS y WhatsApp por privacidad**, evitando exponer importes en notificaciones de pantalla bloqueada o canales menos privados.
+  - `{monto}` quedó inicialmente restringido **únicamente a Correo en eventos transaccionales** (`payment_received`) y bloqueado en SMS y WhatsApp en la Entrega 2 *(actualizado el 16/12/2026 en Entrega 3 para habilitar `{monto}` de forma uniforme en los tres canales; ver Consecuencias más abajo)*.
 - Alimentan tanto la validación PHP (`NotificationContent`, `CommunicationRuleService`, Form Requests y controladores) como las props de Inertia (`communicationCatalog` y `templateCatalog`), eliminando listas duplicadas en Vue sin introducir abstracciones de formularios genéricos.
 
 ### 4. Cuatro finalidades independientes de consentimiento (`CommunicationConsentPurpose`)

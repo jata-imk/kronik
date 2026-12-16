@@ -74,11 +74,20 @@ test('crear editar versionar activar y retirar conserva redacciones exactas e in
     $this->post(route('notificaciones.retire', $v2))->assertSessionHasNoErrors();
     $this->post(route('notificaciones.retire', $v2))->assertSessionHasNoErrors();
     expect(Activity::where('event', 'notification_template.activated')->count())->toBe(2)
-        ->and(Activity::where('event', 'notification_template.retired')->count())->toBe(2);
+        ->and(Activity::where('event', 'notification_template.retired')->count())->toBe(2)
+        ->and(Activity::where('event', 'notification_template.updated')->count())->toBe(2)
+        ->and(Activity::where('event', 'notification_template.versioned')->count())->toBe(1);
     $activity = Activity::where('event', 'notification_template.created')->sole();
     expect($activity->causer_id)->toBe($actor->id)->and($activity->subject_id)->toBe($template->id)
         ->and($activity->team_id)->toBe($actor->current_team_id)->and($activity->sucursal_id)->toBe($actor->current_sucursal_id)
         ->and($activity->properties->toJson())->not->toContain('Hola', 'nombre', 'Institucional');
+    $updated = Activity::where('event', 'notification_template.updated')->first();
+    $versioned = Activity::where('event', 'notification_template.versioned')->sole();
+    expect($updated->causer_id)->toBe($actor->id)->and($updated->subject_id)->toBe($template->id)
+        ->and($updated->team_id)->toBe($actor->current_team_id)->and($updated->sucursal_id)->toBe($actor->current_sucursal_id)
+        ->and($updated->properties->toJson())->not->toContain('Gracias', 'Nueva redacción', 'nombre')
+        ->and($versioned->causer_id)->toBe($actor->id)->and($versioned->subject_id)->toBe($template->id)
+        ->and($versioned->team_id)->toBe($actor->current_team_id)->and($versioned->sucursal_id)->toBe($actor->current_sucursal_id);
 });
 
 test('una instancia antigua no modifica una versión activada ni mezcla pertenencias', function () {

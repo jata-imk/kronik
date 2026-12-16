@@ -6,8 +6,8 @@ use App\Http\Controllers\RegimenFiscalController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('webhooks/comunicaciones/whatsapp/{team}', [\App\Http\Controllers\CommunicationWebhookController::class, 'verifyMeta'])->whereNumber('team')->name('webhooks.comunicaciones.whatsapp.verify');
-Route::post('webhooks/comunicaciones/whatsapp/{team}', [\App\Http\Controllers\CommunicationWebhookController::class, 'meta'])->whereNumber('team')->name('webhooks.comunicaciones.whatsapp');
+Route::get('webhooks/comunicaciones/whatsapp/{team}', [\App\Http\Controllers\CommunicationWebhookController::class, 'verifyMeta'])->whereNumber('team')->middleware('throttle:communication-webhooks')->name('webhooks.comunicaciones.whatsapp.verify');
+Route::post('webhooks/comunicaciones/whatsapp/{team}', [\App\Http\Controllers\CommunicationWebhookController::class, 'meta'])->whereNumber('team')->middleware('throttle:communication-webhooks')->name('webhooks.comunicaciones.whatsapp');
 
 Route::group(['middleware' => ['auth:sanctum', 'active', \App\Http\Middleware\TeamsPermission::class]], function () {
     Route::get('/user', function (Request $request) {

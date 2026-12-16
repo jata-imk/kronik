@@ -12,6 +12,10 @@ final class ConsentClientLookupService
 
     public function search(User $actor, string $search): array
     {
+        if (! $actor->current_sucursal_id) {
+            return [];
+        }
+
         $search = trim($search);
         if (preg_match('/^#?([0-9]+)$/D', $search, $matches)) {
             $id = filter_var(ltrim($matches[1], '0'), FILTER_VALIDATE_INT);
@@ -36,7 +40,7 @@ final class ConsentClientLookupService
 
     public function selected(User $actor, ?int $id): ?array
     {
-        if (! $id || ! $actor->can('manage comunicaciones')) {
+        if (! $id || ! $actor->current_sucursal_id || ! $actor->can('manage comunicaciones')) {
             return null;
         }
         $client = Cliente::where('sucursal_id', $actor->current_sucursal_id)->find($id, self::FIELDS);

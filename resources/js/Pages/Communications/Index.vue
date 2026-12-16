@@ -337,10 +337,7 @@ function selectChannel(value) {
 function selectRule(kind, value) {
     if (
         (kind === "event" && value === selectedEvent.value) ||
-        (kind === "channel" && value === selectedRuleChannel.value) ||
-        (kind === "pair" &&
-            value?.event_type === selectedEvent.value &&
-            value?.channel === selectedRuleChannel.value)
+        (kind === "channel" && value === selectedRuleChannel.value)
     ) {
         return;
     }
@@ -359,11 +356,7 @@ function selectRule(kind, value) {
     }
     revision++;
     confirm.close();
-    if (kind === "pair") {
-        selectedEvent.value = value.event_type;
-        selectedRuleChannel.value = value.channel;
-    } else
-        (kind === "event" ? selectedEvent : selectedRuleChannel).value = value;
+    (kind === "event" ? selectedEvent : selectedRuleChannel).value = value;
     loadRule();
 }
 
