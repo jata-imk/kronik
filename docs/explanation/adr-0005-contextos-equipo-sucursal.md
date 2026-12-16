@@ -15,7 +15,7 @@ El ERP necesita saber con qué permisos trabaja una persona y, por separado, qu�
 - Un equipo representa un departamento o contexto de permisos. Los roles Spatie continúan asignándose por equipo.
 - Una sucursal representa una unidad operativa. Un usuario puede pertenecer a varias sucursales y conserva una sucursal principal y una sucursal actual.
 - `is_super_admin` es una capacidad global explícita y protegida; no depende de un rol Spatie repetido por equipo.
-- Cada cliente pertenece a una sucursal responsable. La consulta de clientes es global para quien tenga `read clientes`; crear y modificar usa la sucursal actual y responsable.
+- Cada cliente pertenece a una sucursal responsable. La consulta global original se restringe a sucursales accesibles según el [ADR 0059](adr-0059-identidad-revision-comercial.md); crear y modificar usa la sucursal actual y responsable.
 - El traslado de clientes es una acción explícita mediante `transfer clientes`, restringida a sucursales asignadas salvo para Super Admin.
 - Usuarios se invitan desde la administración y pasan de `pending` a `active` al establecer su contraseña. No hay autorregistro, borrado de cuenta ni invitaciones paralelas de Jetstream.
 - Usuarios, equipos y sucursales se desactivan conservando historial. Un equipo con usuarios que aún lo tienen como actual y una sucursal con usuarios activos o clientes no pueden desactivarse.

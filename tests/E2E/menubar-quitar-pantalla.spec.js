@@ -52,7 +52,12 @@ test("quitar de esta pantalla: compartido, última asociación, grupo, teclado y
     const confirmar = dialog(page).getByRole("button", { name: "Quitar de esta pantalla", exact: true });
     await expect(confirmar).toBeDisabled();
     const listbox = dialog(page).getByRole("listbox");
+    // PrimeVue ajusta el foco al terminar la transición de apertura del diálogo.
+    await dialog(page).evaluate(async (node) => {
+        await Promise.allSettled(node.getAnimations().map((animation) => animation.finished));
+    });
     await listbox.focus();
+    await expect(listbox).toBeFocused();
     const compartida = listbox.getByRole("option", { name: "Acción compartida E2E", exact: true });
     // Wait for each ArrowDown to re-render the focused option before deciding the next
     // key: reading a stale attribute overshoots the target on slower runners.
@@ -60,7 +65,7 @@ test("quitar de esta pantalla: compartido, última asociación, grupo, teclado y
     const focusedText = async () => ((await focused.count()) ? (await focused.first().textContent()).trim() : "");
     for (let step = 0; step < 20 && (await focusedText()) !== "Acción compartida E2E"; step++) {
         const previous = await focusedText();
-        await page.keyboard.press("ArrowDown");
+        await listbox.press("ArrowDown");
         await expect.poll(focusedText).not.toBe(previous);
     }
     await expect(compartida).toHaveAttribute("data-p-focused", "true");

@@ -135,7 +135,8 @@ test('en revisión muestra los frentes paralelos y orienta según el permiso de 
 
     $otraSucursal = Sucursal::create(['nombre' => 'Sucursal ajena', 'clave' => 'AJ-'.str()->random(6), 'activa' => true]);
     $ajeno = usuarioRecorrido($admin, ['read clientes', 'read solicitudes', 'read evaluacion-solicitudes', 'create evaluacion-solicitudes'], $otraSucursal->id);
-    $this->actingAs($ajeno);
+    $this->actingAs($ajeno)->get($detalle)->assertForbidden();
+    $ajeno->sucursales()->attach($admin->current_sucursal_id);
     expect(pistaRecorrido(recorridoDe($this, $detalle), 'evaluacion')['tipo_accion'])->toBe('consultar');
 });
 

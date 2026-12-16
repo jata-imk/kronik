@@ -12,6 +12,7 @@ describe("Restauración de contexto operativo", () => {
         expect(operationalDestination("/creditos/3/pagos/create")).toBe("/creditos");
         expect(operationalDestination("/consultas-sic/4")).toBe("/clientes/historial-crediticio");
         expect(operationalDestination("/clientes/expedientes?scope=all")).toBe("/clientes/expedientes");
+        expect(operationalDestination("/prospectos?captura=3&modo=revision")).toBe("/prospectos");
         expect(operationalDestination("/mi-trabajo?scope=all&sucursal_id=2&page=3&buscar=Folio")).toBe("/mi-trabajo?buscar=Folio");
         expect(operationalDestination("/productos-crediticios?producto_id=8&page=3")).toBe("/productos-crediticios?producto_id=8&page=3");
         expect(operationalDestination("/admin/roles?team=4", true)).toBe("/dashboard");

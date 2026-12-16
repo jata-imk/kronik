@@ -12,7 +12,7 @@ cliente. El encabezado ya no repite esos botones. El expediente también ofrece
 - **Solicitudes del cliente:** abre `/clientes/{ID}/solicitudes`, la misma bandeja
   de solicitudes filtrada en servidor por el ID exacto del cliente. Requiere lectura
   de clientes y de solicitudes. Conserva estado, búsqueda, orden, paginación y el
-  alcance de sucursal (activa o «Consulta institucional»); el ID viaja en la ruta,
+  sucursal activa o una sucursal autorizada concreta; el ID viaja en la ruta,
   así que un cliente homónimo nunca se mezcla. Desde la bandeja, «Regresar» vuelve
   a la pantalla de origen y «Nueva solicitud» precarga al cliente solo si se opera
   en su sucursal. Si filtras o cambias de página, «Regresar» sigue llevando al
@@ -72,7 +72,7 @@ desde Administración → Menubar.
 10. Con un perfil sin lectura de solicitudes, el acceso no aparece y la URL directa
     devuelve acceso denegado.
 11. Con solicitudes del cliente en otra sucursal, la sucursal activa solo muestra las
-    propias; «Consulta institucional» muestra todas o la sucursal elegida.
+    propias; al elegir otra sucursal se muestran solo las de esa oficina.
 12. Recorre la tira con Tab y abre el acceso con Enter; repite en un ancho de móvil
     con el menú contraído.
 

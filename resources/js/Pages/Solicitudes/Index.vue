@@ -8,18 +8,25 @@ import { solicitudEstados } from "@/Utils/solicitudEstados";
 import "../../../css/originacion.css";
 
 const props = defineProps({ solicitudes: Object, sucursales: Array, filters: Object, miTrabajo: Boolean, puedeCrear: Boolean, bandeja: String, rutaBandeja: String, cliente: { type: Object, default: null } });
-const filters = reactive({ scope: "current", sucursal_id: null, ...props.filters, buscar: props.filters.buscar ?? "", estado: props.filters.estado ?? null, orden: props.filters.orden ?? "recientes", por_pagina: Number(props.filters.por_pagina ?? 25) });
-watch(() => props.filters, value => Object.assign(filters, { scope: "current", sucursal_id: null, buscar: "", estado: null, orden: "recientes", por_pagina: 25, ...value }));
+function filtrosServidor(value) {
+    return {
+        scope: "current", buscar: "", estado: null, orden: "recientes", ...value,
+        sucursal_id: value.sucursal_id ? Number(value.sucursal_id) : null,
+        por_pagina: Number(value.por_pagina ?? 25),
+    };
+}
+const filters = reactive(filtrosServidor(props.filters));
+watch(() => props.filters, value => Object.assign(filters, filtrosServidor(value)));
 const loading = ref(false);
 const estados = [{ label: "Todos", value: null }, ...Object.entries(solicitudEstados).map(([value, { label }]) => ({ label, value }))];
 const titulo = computed(() => props.bandeja ?? (props.cliente ? `Solicitudes de ${props.cliente.nombre}` : props.miTrabajo ? "Mi trabajo" : "Solicitudes"));
 // Without an active branch the server does not search; never present that as an empty client.
 const vacio = computed(() => {
     if (props.cliente && filters.requiereSucursal && filters.scope === "current") {
-        return { titulo: "Selecciona una sucursal activa", detalle: "La consulta de este cliente no se realizó: elige tu sucursal activa o la consulta institucional." };
+        return { titulo: "Selecciona una sucursal activa", detalle: "Elige una sucursal autorizada para consultar las solicitudes de este cliente." };
     }
     return props.cliente
-        ? { titulo: "Este cliente no tiene solicitudes con estos filtros", detalle: "Prueba otro estado o la consulta institucional." }
+        ? { titulo: "Este cliente no tiene solicitudes con estos filtros", detalle: "Prueba otro estado o elige otra sucursal." }
         : { titulo: "Sin solicitudes con estos filtros", detalle: "Prueba otro estado o crea una nueva solicitud." };
 });
 const descripcion = computed(() => props.cliente ? `Solo solicitudes del cliente #${props.cliente.id}, dentro del alcance de sucursal consultado.` : props.miTrabajo ? "Solicitudes bajo tu responsabilidad." : "Seguimiento desde la captura hasta la formalización.");
@@ -49,9 +56,15 @@ function buscar(page = 1) {
         <template #card-content>
             <div class="originacion-content space-y-5 p-4 md:p-6">
                 <Message v-if="bandeja" severity="info" :closable="false">Abre la solicitud para registrar tu dictamen sobre la revisión actual. Esta bandeja no sustituye la política de aprobación ni acredita cumplimiento legal por sí sola.</Message>
-                <p v-if="cliente">Las búsquedas, el orden y la paginación conservan este cliente. Para revisar solicitudes de otras sucursales, elige «Consulta institucional».</p>
+                <p v-if="cliente">Las búsquedas, el orden y la paginación conservan este cliente. Selecciona una sucursal para consultar sus solicitudes.</p>
                 <p v-else>{{ miTrabajo ? "Pendientes bajo tu responsabilidad. Las solicitudes cerradas se consultan con el filtro de estado." : "Captura, revisión, devoluciones y resolución. Aprobar exige políticas y habilitación explícitas; no permite desembolsar." }}</p>
-                <ConsultaSucursalFilter :model-value="filters" :sucursales="sucursales" />
+                <div v-if="cliente" class="flex flex-col gap-1">
+                    <label for="consulta-sucursal">Sucursal consultada</label>
+                    <Select input-id="consulta-sucursal" v-model="filters.sucursal_id" :options="sucursales"
+                        option-label="nombre" option-value="id" placeholder="Selecciona una sucursal"
+                        @change="filters.scope = 'all'" />
+                </div>
+                <ConsultaSucursalFilter v-else :model-value="filters" :sucursales="sucursales" />
                 <form class="flex flex-wrap items-end gap-3" @submit.prevent="buscar()">
                     <div class="flex flex-col gap-1"><label for="buscar">Cliente</label><InputText id="buscar" v-model="filters.buscar" maxlength="100" /></div>
                     <div class="flex flex-col gap-1"><label for="estado">Estado</label><Select input-id="estado" aria-label="Estado" v-model="filters.estado" :options="estados" option-label="label" option-value="value" /></div>

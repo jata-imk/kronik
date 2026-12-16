@@ -41,6 +41,21 @@ la sincronización por separado. Los lotes y la conciliación tienen
 [sus propios eventos](auditoria-eventos.md).
 [Preparar, conciliar y activar la migración](../how-to/migrar-identidad-clientes.md).
 
+## Captura comercial
+
+**Clientes → Prospectos** registra nombre PF o razón social PM y teléfono con
+código de país o correo. Puede identificar por separado a quien atiende por la
+empresa. El contacto exacto solo sugiere identidades.
+
+- `create clientes` permite alta, búsqueda por contacto, captura y consulta de fichas propias. Se muestran solo ID, nombre y tipo compatible. Elegir una identidad para vincularla, confirmar persona distinta para compartir contacto o guardar con identidad por confirmar. Retomar desde la misma oficina. Ante candidatos cambiados, volver a consultar.
+- `read clientes` permite consultar fichas de la sucursal activa, abrir el expediente vinculado y ver o descargar archivos KYC, evidencias y PDF del expediente. Paquetes, firmas y resultados SIC conservan controles específicos.
+- `update clientes` incluye crear y generar documentos del expediente. Editar requiere operar en la responsable. Baja y traslado conservan permisos independientes. El vínculo comercial no cambia la responsabilidad.
+- El filtro de Clientes incluye la responsable y las vinculadas. Todas reúne las asignadas, sin duplicados. El superusuario global consulta todas. Solicitudes y créditos se filtran por la sucursal de la operación.
+
+En QA José aplicará las migraciones aditivas de captura y `2026_12_15_130000_create_persona_sucursal` y actualizará el catálogo con `MenubarItemsSeeder`. Mantener activa la escritura de identidad del 02. No asignar permisos de Prospectos. Revisar qué perfiles leen y editan Clientes antes del despliegue. Los vínculos históricos sin fecha acreditada conservan fecha nula. Probar contacto compartido y pendientes en móvil, acceso directo y traslado. Para revertir, retirar el flujo comercial y conservar esquema, capturas y auditoría.
+
+[Decisión y contrato del borrador del 05](../explanation/adr-0059-identidad-revision-comercial.md)
+
 ## Perfil economico
 
 - `ocupacion`

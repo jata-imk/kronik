@@ -24,7 +24,7 @@ Spatie sigue siendo la fuente para permisos funcionales del sistema, como:
 - `update sucursales`
 - `delete sucursales`
 
-El expediente KYC usa `ClientePolicy` y reutiliza `read clientes` para consulta/descarga y `update clientes` para cambios. No crea un segundo modulo de permisos para los recursos anidados.
+El expediente KYC usa `ClientePolicy` y reutiliza `read clientes` para consulta/descarga y `update clientes` para cambios. En el 03, editar incluye alta y generación de documentos del expediente. Crear permite captura y vinculación directa. Ver [facultades de Clientes](expediente-clientes.md#captura-comercial).
 
 `users.is_super_admin` concede acceso global mediante `Gate::before`. El rol historico llamado `Super Admin` se conserva solo para compatibilidad de migracion y no es la fuente de autorizacion. El permiso `transfer clientes` controla el cambio explicito de sucursal responsable.
 

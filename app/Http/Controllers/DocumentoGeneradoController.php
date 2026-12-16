@@ -24,7 +24,6 @@ class DocumentoGeneradoController extends Controller
     {
         $data = $request->validated();
         $version = DocumentoPlantillaVersion::query()->findOrFail($data['version_id']);
-        $this->authorize('generate', $version);
         $guarantee = isset($data['garantia_id']) ? ClienteGarantia::query()->findOrFail($data['garantia_id']) : null;
         $document = $service->request($cliente, $version, $guarantee, $data['idempotency_key'], $request->user(), (bool) ($data['confirm_duplicate'] ?? false));
 
@@ -35,7 +34,7 @@ class DocumentoGeneradoController extends Controller
     {
         $data = $request->validated();
         $version = DocumentoPlantillaVersion::query()->findOrFail($data['version_id']);
-        $this->authorize('generate', $version);
+        abort_unless(in_array($version->plantilla->tipo, [\App\Enums\DocumentoPlantillaTipo::Garantia, \App\Enums\DocumentoPlantillaTipo::ConsentimientoSic], true), 403);
         $guarantee = isset($data['garantia_id']) ? ClienteGarantia::query()->findOrFail($data['garantia_id']) : null;
 
         if ($version->plantilla()->value('tipo') !== DocumentoPlantillaTipo::Garantia->value) {

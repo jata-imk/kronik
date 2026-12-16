@@ -56,3 +56,30 @@
 Preparar el [incremento 03 de captura comercial y coincidencias](https://app.notion.com/p/42c61db7db7f81bd9b3ae72e15a94673). Acordar con negocio quién resuelve las coincidencias entre sucursales y qué información se puede reutilizar.
 
 Al terminar cada incremento registrar aquí fecha, decisiones, rama, SHA base, commits, PR y merge, migraciones/configuración, pruebas y entorno, revisión medium y resolución de hallazgos, estado de despliegue y QA, pendientes y una sola acción siguiente. Actualizar también el ítem de Notion y la casilla de integración. Al finalizar el 13 ejecutar y registrar el barrido acumulado descrito en el roadmap.
+
+## Incremento 03 · Captura comercial y coincidencias
+
+- Rama `feat/cotizacion-prospectos-03`, desde `8e16462`. [PR #125](https://github.com/jata-imk/kronik/pull/125) en borrador. El seguimiento del 02 se conserva en [PR #124](https://github.com/jata-imk/kronik/pull/124), commit `2b4a15c`.
+- Captura PF/PM y revisión entre sucursales según el [ADR 0059](../explanation/adr-0059-identidad-revision-comercial.md). La sucursal solicitante conserva los datos que capturó. La revisión por origen propuesta hasta `869bfe0` queda sustituida por decisión directa.
+- Migración aditiva `2026_12_15_120000_create_capturas_comerciales`. Nueva migración aditiva de persona_sucursal y menú bajo Clientes. [Contrato y despliegue](../reference/expediente-clientes.md#captura-comercial).
+- La revisión medium de `8e16462...0f2f78f` identificó ajustes de privacidad de categoría, contactos compartidos, reintentos, cambio de sucursal y validación. El siguiente commit agrupa sus correcciones para revisión incremental.
+- En `0cb97e5` pasaron 46 pruebas focales con 479 aserciones en SQLite, tres pruebas de Vitest y la compilación. La concurrencia en MariaDB pasó en CI. El caso móvil pasó en Chromium sobre SQLite y almacenamiento dedicados. La [CI del 03](https://github.com/jata-imk/kronik/actions/runs/49467896974) detectó que el archivo E2E nuevo quedaba fuera del inventario fijo de las suites. El escenario se incorpora a la suite existente de Clientes.
+- Sobre la base `8044638`, la [CI de `3eb50df`](https://github.com/jata-imk/kronik/actions/runs/49705747596) pasó completa. La revisión incremental precisó la política de lectura de Solicitudes, el reinicio de contexto en la misma pestaña y la confirmación de candidatos bajo concurrencia. El caso móvil pasó al escenario habitual de Clientes.
+- La verificación focal posterior cubre ambas variantes de la URL al cambiar de sucursal y una confirmación válida que queda obsoleta al registrarse otra coincidencia. Pasaron siete pruebas de backend con 49 aserciones y el caso móvil habitual en Chromium, con correo distinto por intento.
+- Estado: PR en borrador. La validación manual del 02 y el despliegue del 03 siguen pendientes en QA.
+
+### 15/12/2026 · Ajuste de política previo a integración
+
+Base remota `8044638`, última revisión incremental sin bloqueantes y [CI completa en 869bfe0](https://github.com/jata-imk/kronik/actions/runs/49707989229). La #124 continúa independiente en `2b4a15c`. José confirmó activación y conciliación del 02 en QA. La comprobación manual PF/PM sigue pendiente.
+
+Vinculación directa, identidad por confirmar y alta con contacto compartido. Se reutilizan permisos de Clientes. Todas y los accesos directos respetan sucursales asignadas. El borrador se mantiene en 05. Sin envíos. PR #125 en borrador, pendiente revisar juntos el flujo.
+
+Evidencia local del delta. En SQLite en memoria pasaron los casos de captura, API, filtros y acceso directo, incluida la recuperación de evidencia SIC sin sucursal. Último grupo focal de PDF, restricciones, historial, rollback y vínculo con 5 pruebas y 108 aserciones. Vitest de captura y compilación aprobados. Chromium pasó los tres casos de clientes-rfc-genericos con SQLite dedicada, incluida la ficha móvil pendiente y su confirmación. El lanzador npm incluyó también los dos casos RFC. La concurrencia MariaDB queda para CI.
+
+La revisión incremental medium de \`869bfe0..945715c\` detectó cinco ajustes. Se preserva la conciliación SIC y el PDF contractual por sucursal de origen tras traslado. La bandeja general SIC se acota por sucursal y el historial del cliente conserva la evidencia autorizada. El selector de solicitudes del cliente muestra una sola oficina. El relleno toma fecha e ID de una misma confirmación. Pasaron las tres regresiones de SIC y alcance en SQLite con 76 aserciones.
+
+En \`5e0f062\` pasaron las regresiones del PDF contractual y la fecha de la primera atención, así como ambos E2E de solicitudes del cliente en Chromium. La revisión medium de \`945715c..5e0f062\` pidió conservar la selección visible y omitir enlaces SIC al expediente sin autorización.
+
+La revisión medium incremental de `5e0f062..c0dd9bd` quedó sin hallazgos. En `c0dd9bd` pasaron dos pruebas de SIC con 53 aserciones y el escenario Chromium de homónimos, selección tras búsqueda, paginación, recarga, teclado y móvil. Compilación aprobada. Enlaces locales verificados. Siguiente paso para la #125 en borrador: revisar juntos la atención comercial antes de integrar. Sin despliegue.
+
+La [CI de 5a132e9](https://github.com/jata-imk/kronik/actions/runs/49723063171) aprobó concurrencia MariaDB, compilación, documentación, frontend y PDF. Dos pruebas de backend suponían lectura sin asignación y el E2E del menú perdió foco al abrir el diálogo. Se ajustaron únicamente las pruebas. Pasaron ambos casos en SQLite en memoria (37 aserciones) y los dos escenarios del menú en Chromium aislado. Sin nuevas acciones auditables.

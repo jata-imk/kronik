@@ -45,6 +45,9 @@ class ClienteService
     public function store(array $data)
     {
         return DB::transaction(function () use ($data) {
+            if (config('identidad-clientes.escritura_habilitada')) {
+                ContactoComercial::bloquear();
+            }
             app(EmpresaOperacionService::class)->exigir(\App\Enums\OperacionEmpresa::Capturar, Auth::user());
             $sucursalId = Auth::user()?->current_sucursal_id;
             if (! $sucursalId || ! Auth::user()?->currentSucursal?->activa) {
@@ -107,6 +110,9 @@ class ClienteService
     public function update(Cliente $cliente, array $data)
     {
         return DB::transaction(function () use ($cliente, $data) {
+            if (config('identidad-clientes.escritura_habilitada')) {
+                ContactoComercial::bloquear();
+            }
             $cliente = Cliente::query()->lockForUpdate()->findOrFail($cliente->id);
             $cliente->fill($data);
             $changed = $cliente->isDirty();
@@ -173,6 +179,7 @@ class ClienteService
     public function destroy(Cliente $cliente)
     {
         return DB::transaction(function () use ($cliente) {
+            ContactoComercial::bloquear();
             $cliente = Cliente::query()->lockForUpdate()->findOrFail($cliente->id);
             if ($cliente->sicQueries()->exists()) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
@@ -221,6 +228,7 @@ class ClienteService
     public function transferir(Cliente $cliente, int $targetId, \App\Models\User $actor): void
     {
         DB::transaction(function () use ($cliente, $targetId, $actor) {
+            ContactoComercial::bloquear();
             $cliente = Cliente::whereKey($cliente->id)->lockForUpdate()->firstOrFail();
             $sourceId = $cliente->sucursal_id;
             if (! $actor->is_super_admin) {
@@ -230,11 +238,17 @@ class ClienteService
             if ($sourceId === $targetId) {
                 return;
             }
+            SucursalesPersona::retirarResponsabilidad($cliente);
             $cliente->update(['sucursal_id' => $targetId]);
-            $this->activityLog->log(ActivityEvent::ClientTransferred, 'Cliente trasladado de sucursal', $cliente,
+            SucursalesPersona::responsable($cliente);
+            $this->identidadService->exigirAuditoriaTransaccional();
+            $registro = $this->activityLog->log(ActivityEvent::ClientTransferred, 'Cliente trasladado de sucursal', $cliente,
                 ['changed_fields' => ['sucursal_id'], 'related' => ['type' => 'sucursal', 'id' => $targetId],
                     'state' => "from-sucursal:{$sourceId}"],
                 $actor, $actor->current_team_id, $sourceId, inheritActorContext: false);
+            if (! $registro) {
+                throw new AuditoriaIdentidadNoDisponible;
+            }
         });
     }
 

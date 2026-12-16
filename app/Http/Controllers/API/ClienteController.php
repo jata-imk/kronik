@@ -31,7 +31,7 @@ class ClienteController extends Controller
             return ClienteResource::collection($query->orderBy('id')->paginate($data['por_pagina'] ?? 25)->withQueryString());
         }
 
-        return ClienteResource::collection($clienteService->readAll());
+        return ClienteResource::collection(\App\Services\SucursalesPersona::visibles($clienteService->query(), $request->user())->get());
     }
 
     public function store(StoreClienteRequest $request, ClienteService $clienteService)

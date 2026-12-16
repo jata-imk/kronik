@@ -7,6 +7,7 @@ export function operationalDestination(href, teamChanged = false) {
     if (teamChanged) return "/dashboard";
     const url = new URL(href, window.location.origin);
     const path = url.pathname;
+    if (path === "/prospectos" || path.startsWith("/prospectos/")) return "/prospectos";
     if (path.startsWith("/clientes/") && path.includes("historial-crediticio") || path.startsWith("/consultas-sic")) return "/clientes/historial-crediticio";
     for (const root of ["solicitudes", "creditos", "clientes"]) {
         if (path === `/${root}` || path.startsWith(`/${root}/`)) {

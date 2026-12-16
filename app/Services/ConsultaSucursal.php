@@ -19,9 +19,15 @@ final class ConsultaSucursal
         $scope = $filters['scope'] ?? ($request->filled('sucursal_id') ? 'all' : $default);
         $active = $request->user()->currentSucursal;
 
+        $actor = $request->user();
+        $selected = $scope === 'current' ? ($active?->activa ? $active->id : null) : ($filters['sucursal_id'] ?? null);
+        if ($selected && ! $actor->is_super_admin) {
+            abort_unless($actor->sucursales()->whereKey($selected)->exists(), 403);
+        }
+
         return [
             'scope' => $scope,
-            'sucursal_id' => $scope === 'current' ? ($active?->activa ? $active->id : null) : ($filters['sucursal_id'] ?? null),
+            'sucursal_id' => $selected,
             'requiereSucursal' => $scope === 'current' && ! $active?->activa,
         ];
     }
@@ -32,12 +38,22 @@ final class ConsultaSucursal
             return $query->whereRaw('1 = 0');
         }
 
+        $actor = auth()->user();
+        if ($actor && $query->getModel() instanceof \App\Models\Cliente) {
+            return SucursalesPersona::visibles($query, $actor, $scope['sucursal_id']);
+        }
+        if ($actor && ! $actor->is_super_admin) {
+            $query->whereIn($column, $actor->sucursales()->select('sucursales.id'));
+        }
+
         return $query->when($scope['sucursal_id'], fn ($query, $id) => $query->where($column, $id));
     }
 
     public function opciones(): mixed
     {
-        // Institutional read is authorized by each caller, not by branch membership.
-        return Sucursal::orderBy('nombre')->get(['id', 'nombre', 'activa']);
+        $actor = auth()->user();
+
+        return ($actor->is_super_admin ? Sucursal::query() : $actor->sucursales()->getQuery())
+            ->orderBy('nombre')->get(['sucursales.id', 'nombre', 'activa']);
     }
 }

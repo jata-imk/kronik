@@ -74,7 +74,7 @@ function buscar(page = 1) {
                     <Column field="id" header="Consulta" />
                     <Column header="Resultado"><template #body="{ data }"><Link :href="route('consultas-sic.show', volverSolicitud ? { consulta: data.id, solicitud: volverSolicitud.id } : data.id)" :aria-label="`Ver consulta #${data.id}`" class="k-action-link whitespace-nowrap">Ver</Link></template></Column>
                     <Column header="Cliente">
-                        <template #body="{ data }"><Link :href="route('clientes.historial-crediticio.show', data.cliente_id)" class="text-primary underline">{{ nombre(data.cliente) }}</Link></template>
+                        <template #body="{ data }"><Link v-if="data.puede_ver_expediente" :href="route('clientes.historial-crediticio.show', data.cliente_id)" class="text-primary underline">{{ nombre(data.cliente) }}</Link><span v-else>{{ nombre(data.cliente) }}</span></template>
                     </Column>
                     <Column header="Sucursal original"><template #body="{ data }">{{ data.sucursal?.nombre ?? "Sin sucursal histórica" }}</template></Column>
                     <Column header="Proveedor"><template #body="{ data }">{{ data.sic?.nombre ?? "Sin proveedor" }}</template></Column>

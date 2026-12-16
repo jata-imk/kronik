@@ -26,6 +26,7 @@ class ClienteIdentidadService
     /** El cliente debe estar bloqueado o haberse creado en la transacción actual. */
     public function sincronizar(Cliente $cliente): ?bool
     {
+        ContactoComercial::bloquear();
         $persona = Persona::where('cliente_origen_id', $cliente->id)->first();
         if ($cliente->persona_id !== null && $cliente->persona_id != $persona?->id) {
             return null;
@@ -50,7 +51,7 @@ class ClienteIdentidadService
         }
         foreach ($contactos as $tipo => $datos) {
             $contacto = $persona->contactos()->firstOrNew(['origen' => self::ORIGEN_CONTACTO, 'tipo' => $tipo]);
-            $contacto->fill($datos);
+            $contacto->fill($datos + ['clave_busqueda' => ContactoComercial::clave($tipo, $datos['valor'], $datos['codigo_pais'])]);
             if ($contacto->isDirty()) {
                 $contacto->save();
                 $cambio = true;
@@ -60,8 +61,9 @@ class ClienteIdentidadService
         if ($cliente->persona_id === null) {
             Cliente::withoutTimestamps(fn () => $cliente->forceFill(['persona_id' => $persona->id])->saveQuietly());
 
-            return true;
+            $cambio = true;
         }
+        SucursalesPersona::responsable($cliente);
 
         return $cambio;
     }
@@ -82,7 +84,14 @@ class ClienteIdentidadService
     public function retirarCopia(Cliente $cliente): void
     {
         if ($cliente->persona_id !== null) {
-            Persona::whereKey($cliente->persona_id)->where('cliente_origen_id', $cliente->id)->delete();
+            SucursalesPersona::retirarResponsabilidad($cliente);
+            $persona = Persona::whereKey($cliente->persona_id)->where('cliente_origen_id', $cliente->id)->first();
+            if ($persona && \App\Models\CapturaComercial::where('persona_id', $persona->id)->exists()) {
+                $persona->contactos()->where('origen', self::ORIGEN_CONTACTO)->delete();
+                $persona->forceFill(['cliente_origen_id' => null])->save();
+            } else {
+                $persona?->delete();
+            }
         }
     }
 

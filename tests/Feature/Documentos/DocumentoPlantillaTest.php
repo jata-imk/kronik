@@ -114,9 +114,11 @@ test('generación es idempotente trazable y produce un PDF privado', function ()
     Queue::fake();
     $user = actingAsSuperAdmin();
     activarEmpresaPrueba();
-    $client = Cliente::factory()->create(['primer_nombre' => 'María', 'apellido_paterno' => 'Prueba']);
+    $client = Cliente::factory()->create(['sucursal_id' => $user->current_sucursal_id, 'primer_nombre' => 'María', 'apellido_paterno' => 'Prueba']);
     $template = app(DocumentoPlantillaVersionService::class)->create(plantillaDocumentoPayload(), $user->id);
     $version = app(DocumentoPlantillaVersionService::class)->activate($template->versiones()->first());
+    $user->forceFill(['is_super_admin' => false])->save();
+    grantTeamPermissions($user, $user->currentTeam, ['read clientes', 'update clientes']);
     $key = (string) str()->uuid();
 
     $this->actingAs($user)->post(route('documentos-generados.store', $client), ['version_id' => $version->id, 'idempotency_key' => $key])->assertRedirect()->assertSessionHasNoErrors();

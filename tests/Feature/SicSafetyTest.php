@@ -16,7 +16,7 @@ test('SIC history uses its own permission in addition to client access', functio
     $user = actingAsSuperAdmin();
     $user->forceFill(['is_super_admin' => false])->save();
     $user->givePermissionTo('read clientes');
-    $cliente = Cliente::factory()->create();
+    $cliente = Cliente::factory()->create(['sucursal_id' => $user->current_sucursal_id]);
 
     $this->actingAs($user)->get(route('clientes.historial-crediticio.index'))->assertForbidden();
     $this->get(route('clientes.historial-crediticio.show', $cliente))->assertForbidden();

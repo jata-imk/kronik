@@ -4,13 +4,17 @@ require __DIR__.'/../../vendor/autoload.php';
 $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
+use App\Models\Activity;
+use App\Models\CapturaComercial;
 use App\Models\Cliente;
 use App\Models\EmpresaConfiguracion;
 use App\Models\Persona;
 use App\Models\Sucursal;
 use App\Models\User;
+use App\Services\CapturaComercialService;
 use App\Services\ClienteIdentidadService;
 use App\Services\ClienteService;
+use App\Services\ContactoComercial;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +31,26 @@ if (($argv[1] ?? null) === 'worker') {
     [, , $directorio, $accion, $clienteId, $actorId, $correo] = $argv;
     config(['identidad-clientes.escritura_habilitada' => true]);
     Auth::setUser(User::findOrFail($actorId));
+    if (in_array($accion, ['capturar', 'resolver'], true)) {
+        touch($directorio.'/'.$accion.'-'.$actorId);
+        $servicio = app(CapturaComercialService::class);
+        if ($accion === 'capturar') {
+            try {
+                $servicio->crear(Auth::user(), [
+                    'tipo_persona' => 'fisica', 'nombre' => 'Persona sintética', 'email' => $correo,
+                    'operacion' => (string) Str::uuid(),
+                ]);
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                $servicio->crear(Auth::user(), ['tipo_persona' => 'fisica', 'nombre' => 'Persona sintética', 'email' => $correo, 'pendiente' => true, 'operacion' => (string) Str::uuid()]);
+            }
+        } else {
+            $captura = CapturaComercial::findOrFail($clienteId);
+            $actor = User::findOrFail($captura->capturista_id);
+            $revision = $servicio->buscar($actor, $captura->getAttributes())['revision'];
+            $servicio->resolver($actor, (int) $clienteId, ['accion' => 'distinta', 'revision' => $revision]);
+        }
+        exit(0);
+    }
     $servicio = app(ClienteService::class);
     touch($directorio.'/'.$accion);
     if ($accion === 'relleno' || $accion === 'reintento') {
@@ -86,6 +110,50 @@ try {
         throw new RuntimeException('El alta, edición y relleno concurrentes deben conservar ambos expedientes y sus identidades.');
     }
     echo "Concurrencia de identidad aprobada: alta, edición y dos rellenos sobre MariaDB.\n";
+
+    $revisores = collect(range(1, 2))->map(function () {
+        $sucursal = Sucursal::factory()->create(['activa' => true]);
+        $usuario = User::factory()->withPersonalTeam()->create(['is_super_admin' => true, 'current_sucursal_id' => $sucursal->id]);
+        $usuario->forceFill(['current_team_id' => $usuario->ownedTeams()->firstOrFail()->id])->save();
+
+        return $usuario;
+    });
+    $correoCaptura = Str::uuid().'@example.test';
+    $correr = function (string $accion, int $capturaId) use ($revisores, $directorio, $correoCaptura, &$procesos) {
+        $trabajos = DB::transaction(function () use ($accion, $capturaId, $revisores, $directorio, $correoCaptura, &$procesos) {
+            ContactoComercial::bloquear();
+            $trabajos = $revisores->map(function ($actor) use ($accion, $capturaId, $directorio, $correoCaptura, &$procesos) {
+                $trabajo = new Process([PHP_BINARY, __FILE__, 'worker', $directorio, $accion, (string) $capturaId, (string) $actor->id, $correoCaptura], base_path());
+                $trabajo->setTimeout(60);
+                $trabajo->start();
+                $procesos[] = $trabajo;
+
+                return $trabajo;
+            });
+            $limite = microtime(true) + 20;
+            while (count(glob($directorio.'/'.$accion.'-*')) < $revisores->count()) {
+                if (microtime(true) >= $limite) {
+                    throw new RuntimeException('Los procesos no alcanzaron la barrera comercial.');
+                }
+                usleep(10000);
+            }
+
+            return $trabajos;
+        });
+        foreach ($trabajos as $trabajo) {
+            if ($trabajo->wait() !== 0) {
+                throw new RuntimeException($trabajo->getErrorOutput().$trabajo->getOutput());
+            }
+        }
+    };
+    $correr('capturar', 0);
+    $captura = CapturaComercial::where('email', $correoCaptura)->where('estado', 'pendiente')->sole();
+    $correr('resolver', $captura->id);
+    if (CapturaComercial::where('email', $correoCaptura)->whereNotNull('persona_id')->distinct()->count('persona_id') !== 2
+        || Activity::where('event', 'prospecto.vinculacion.resuelta')->where('subject_id', $captura->id)->count() !== 1) {
+        throw new RuntimeException('Las capturas concurrentes deben resolver una sola vez y conservar identidades distintas.');
+    }
+    echo "Concurrencia comercial aprobada: captura entre sucursales y resolución idempotente.\n";
 } catch (Throwable $error) {
     fwrite(STDERR, $error->getMessage()."\n");
     exit(1);

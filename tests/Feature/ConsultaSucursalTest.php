@@ -96,7 +96,7 @@ test('historial SIC filtra la sucursal almacenada y audita evidencia remota sin 
         ->assertInertia(fn (Assert $page) => $page->where('consultas.total', 1)
             ->where('consultas.data.0.id', $queries[0]->id));
     $this->get(route('clientes.historial-crediticio.index', ['scope' => 'all']))
-        ->assertInertia(fn (Assert $page) => $page->where('consultas.total', 3));
+        ->assertInertia(fn (Assert $page) => $page->where('consultas.total', 2));
     $this->get(route('clientes.historial-crediticio.show', $cliente))
         ->assertInertia(fn (Assert $page) => $page->where('consultas.total', 3));
     $this->get(route('consultas-sic.show', $queries[1]))->assertOk();
@@ -164,7 +164,7 @@ test('fallo de auditoría revierte traslado conservando sucursal de origen', fun
 test('selector institucional del expediente busca fuera de sus primeras opciones y autoriza acceso directo', function () {
     [$actor, $branches] = operadorSucursal();
     $cliente = Cliente::factory()->create(['sucursal_id' => $branches[0]->id]);
-    Cliente::factory()->count(24)->create(['primer_nombre' => 'Anterior']);
+    Cliente::factory()->count(24)->create(['primer_nombre' => 'Anterior', 'sucursal_id' => $branches[0]->id]);
     $target = Cliente::factory()->create(['primer_nombre' => 'ObjetivoVinculo', 'sucursal_id' => $branches[1]->id]);
     $this->actingAs($actor)->get(route('clientes.expediente.show', $cliente))->assertInertia(fn (Assert $page) => $page->has('clientesDisponibles', 20));
     $this->getJson(route('clientes.expediente.clientes', [$cliente, 'buscar' => 'ObjetivoVinculo']))->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $target->id);
@@ -204,4 +204,20 @@ test('una preferencia histórica de sucursal inactiva no permite capturar ni mod
     $this->actingAs($actor->fresh());
     expect(fn () => app(\App\Services\ClienteService::class)->store([]))->toThrow(\Illuminate\Validation\ValidationException::class, 'Selecciona una sucursal activa');
     expect(Activity::where('event', ActivityEvent::ClientCreated->value)->count())->toBe(0);
+});
+
+test('el PDF contractual sigue la sucursal original aunque se traslade el expediente', function () {
+    [$actor,$sucursales,$team] = operadorSucursal();
+    grantTeamPermissions($actor, $team, ['read clientes', 'read solicitudes', 'read documentos']);
+    $cliente = Cliente::factory()->create(['sucursal_id' => Sucursal::factory()->create()->id]);
+    $solicitud = new Solicitud(['cliente_id' => $cliente->id, 'sucursal_id' => $sucursales[0]->id]);
+    setPermissionsTeamId($team->id);
+    $paquete = (new \App\Models\SolicitudPaquete)->setRelation('solicitud', $solicitud);
+    $documento = (new \App\Models\DocumentoGenerado(['cliente_id' => $cliente->id, 'documentable_type' => $paquete->getMorphClass()]))
+        ->setRelation('documentable', $paquete)->setRelation('cliente', $cliente);
+    expect($actor->can('view', $cliente))->toBeFalse()
+        ->and($actor->can('view', $documento))->toBeTrue()
+        ->and($actor->can('download', $documento))->toBeFalse();
+    $actor->sucursales()->detach($sucursales[0]->id);
+    expect($actor->can('view', $documento))->toBeFalse();
 });

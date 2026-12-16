@@ -33,7 +33,7 @@ class ResetDevelopmentDataService
         'producto_version_usos', 'originacion_politicas', 'producto_version_comisiones',
         'producto_version_reglas', 'producto_version_periodicidades', 'producto_versiones', 'productos_crediticios',
         'cliente_consentimientos_sic', 'cliente_garantias', 'cliente_vinculos', 'cliente_referencias', 'cliente_documentos',
-        'direcciones', 'clientes_datos_fiscales', 'clientes', 'persona_contactos', 'personas',
+        'direcciones', 'clientes_datos_fiscales', 'persona_sucursal', 'capturas_comerciales', 'clientes', 'persona_contactos', 'personas',
         'personal_access_tokens', 'team_invitations', 'team_user', 'sucursal_user',
         'menubar_item_module', 'menubar_items',
         'sessions', 'password_reset_tokens', 'user_invitation_tokens', 'jobs', 'failed_jobs', 'job_batches', 'cache', 'cache_locks',
@@ -65,7 +65,7 @@ class ResetDevelopmentDataService
         }
         $tables = [...self::TABLES, config('activitylog.table_name', 'activity_log'),
             config('permission.table_names.model_has_roles'), config('permission.table_names.model_has_permissions')];
-        $preserved = [...self::CATALOGS, 'migrations', 'development_data_resets', 'modules',
+        $preserved = [...self::CATALOGS, 'migrations', 'development_data_resets', 'modules', 'capturas_comerciales_control',
             'sics', 'sic_apis', 'conceptos_comision', 'folio_ambitos', 'folio_secuencias', 'folio_prefijos', 'folio_asignaciones',
             ...array_values(config('permission.table_names')), 'users', 'teams', 'sucursales', 'empresa_configuraciones', 'calendario_crediticio_versiones'];
         $unknown = array_diff(Schema::getTableListing(), $tables, $preserved);

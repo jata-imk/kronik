@@ -40,7 +40,10 @@ class HistorialCrediticioController extends Controller
         ]);
         $consultaSucursal = app(\App\Services\ConsultaSucursal::class);
         $scope = $consultaSucursal->resolver($request, $cliente ? 'all' : 'current');
-        $queries = $consultaSucursal->aplicar(SicQuery::query(), $scope)
+        // El detalle por cliente conserva su historial autorizado, incluso previo a un traslado.
+        $base = $cliente && $scope['scope'] === 'all' && ! $scope['sucursal_id']
+            ? SicQuery::query() : $consultaSucursal->aplicar(SicQuery::query(), $scope);
+        $queries = $base
             ->select(['id', 'cliente_id', 'sic_id', 'sic_api_id', 'fecha_consulta', 'status', 'sucursal_id', 'ambiente', 'escenario_clave', 'procedencia'])
             ->with([
                 'cliente:id,primer_nombre,apellido_paterno,apellido_materno',
@@ -56,6 +59,10 @@ class HistorialCrediticioController extends Controller
                     ->orWhere('apellido_materno', 'like', '%'.$buscar.'%'))))
             ->orderByDesc('fecha_consulta')->orderByDesc('id')
             ->paginate($filters['por_pagina'] ?? 25)->withQueryString();
+
+        $visibles = \App\Services\SucursalesPersona::visibles(Cliente::query(), $request->user())
+            ->whereKey($queries->getCollection()->pluck('cliente_id')->all())->pluck('id')->flip();
+        $queries->through(fn (SicQuery $consulta) => $consulta->setAttribute('puede_ver_expediente', $visibles->has($consulta->cliente_id)));
 
         $volverSolicitud = $cliente ? $this->resolverSolicitudContexto($request, $cliente->id) : null;
 
@@ -73,7 +80,9 @@ class HistorialCrediticioController extends Controller
     public function detalle(Request $request, SicQuery $consulta, \App\Services\SICs\SicOperacionService $service)
     {
         Gate::authorize('read historial-crediticio');
-        Gate::authorize('view', $consulta->cliente);
+        Gate::authorize('viewAny', Cliente::class);
+        $expedienteVisible = Gate::allows('view', $consulta->cliente);
+        abort_unless($expedienteVisible || ($consulta->sucursal_id && $request->user()->sucursales()->whereKey($consulta->sucursal_id)->exists()), 403);
         $consulta->loadMissing([
             'cliente:id,primer_nombre,apellido_paterno,apellido_materno',
             'api:id,clave,nombre',
@@ -92,7 +101,7 @@ class HistorialCrediticioController extends Controller
         $evolucion = [];
         $evolucionModelo = null;
         $modelo = $resultado['scores'][0]['modelo'] ?? null;
-        if (! $consulta->escenario_clave && $consulta->ambiente === 'qa' && $modelo && ! in_array($modelo, ['Modelo no informado', 'Valor heredado sin modelo acreditado'], true)) {
+        if ($expedienteVisible && ! $consulta->escenario_clave && $consulta->ambiente === 'qa' && $modelo && ! in_array($modelo, ['Modelo no informado', 'Valor heredado sin modelo acreditado'], true)) {
             $evolucionModelo = $modelo;
             foreach (SicQuery::where('cliente_id', $consulta->cliente_id)->where('sic_api_id', $consulta->sic_api_id)
                 ->whereNull('escenario_clave')->where('ambiente', 'qa')->where('estado_operacion', 'completada')->orderByDesc('fecha_consulta')->orderByDesc('id')->limit(20)->get()->reverse() as $q) {
@@ -109,6 +118,7 @@ class HistorialCrediticioController extends Controller
 
         return Inertia::render('HistorialCrediticio/Show', [
             'resumen' => $resultado ? app(\App\Services\SICs\SicResumen::class)->construir($resultado, $consulta->ambiente !== null) : null,
+            'puedeVerExpediente' => $expedienteVisible,
             'puedeConciliar' => $consulta->ambiente === 'qa' && $consulta->estado_operacion === 'incierta'
                 && Gate::allows('reconcile circulo-credito') && Gate::allows('create circulo-credito') && app(\App\Services\SICs\SicOperacionService::class)->puedeConciliar($consulta, $request->user()),
             'evolucion' => $evolucion,
@@ -156,7 +166,7 @@ class HistorialCrediticioController extends Controller
     public function conciliar(Request $request, SicQuery $consulta, \App\Services\SICs\SicOperacionService $service)
     {
         Gate::authorize('reconcile circulo-credito');
-        Gate::authorize('view', $consulta->cliente);
+        abort_unless($service->puedeConciliar($consulta, $request->user()), 403);
         $data = $request->validate(['motivo' => ['required', 'string', 'min:20', 'max:1000'],
             'referencia' => ['required', 'string', 'max:100'], 'confirmacion_revision' => ['accepted']],
             ['confirmacion_revision.accepted' => 'Confirma que revisaste el intento con el proveedor y que no hay un resultado acreditable.'],

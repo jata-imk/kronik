@@ -28,6 +28,9 @@ class SolicitudController extends Controller
         }
         $consulta = app(\App\Services\ConsultaSucursal::class);
         $scope = $consulta->resolver($request);
+        if ($cliente && ! $scope['sucursal_id']) {
+            $scope = ['scope' => 'current', 'sucursal_id' => $request->user()->currentSucursal?->activa ? $request->user()->current_sucursal_id : null, 'requiereSucursal' => ! $request->user()->currentSucursal?->activa];
+        }
         $mine = $request->routeIs('solicitudes.trabajo');
         $bandeja = null;
         if ($request->routeIs('cumplimiento.index')) {

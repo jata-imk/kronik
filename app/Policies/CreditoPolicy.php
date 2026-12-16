@@ -14,7 +14,7 @@ class CreditoPolicy
 
     public function view(User $user, Credito $credito): bool
     {
-        return $this->viewAny($user);
+        return $this->viewAny($user) && $user->sucursales()->whereKey($credito->sucursal_id)->exists();
     }
 
     public function pay(User $user, Credito $credito): bool

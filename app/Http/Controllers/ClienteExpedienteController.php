@@ -51,9 +51,9 @@ class ClienteExpedienteController extends Controller
                 isset($ids['documento']) ? ClienteDocumento::findOrFail($ids['documento']) : null);
         }
         $pestana = request()->query('pestana');
-        $solicitud = request()->integer('solicitud') ? Solicitud::find(request()->integer('solicitud'), ['id', 'folio', 'cliente_id']) : null;
+        $solicitud = request()->integer('solicitud') ? Solicitud::find(request()->integer('solicitud'), ['id', 'folio', 'cliente_id', 'sucursal_id']) : null;
         // Return link only for an authorized request of this same client (link from the request stepper).
-        $volver = $solicitud && $solicitud->cliente_id === $cliente->id && Gate::allows('view', $solicitud)
+        $volver = $solicitud && $solicitud->cliente_id === $cliente->id && $solicitud->sucursal_id == request()->user()->current_sucursal_id && Gate::allows('view', $solicitud)
             ? ['url' => route('solicitudes.show', ['solicitud' => $solicitud, 'enfocar' => 'requisitos']), 'folio' => $solicitud->folio ?? 'SOL-'.$solicitud->id]
             : null;
 
@@ -130,9 +130,9 @@ class ClienteExpedienteController extends Controller
             'datosFiscales.regimenFiscal',
             'documentos.revisor:id,name',
             'referencias',
-            'vinculos.vinculado.datosFiscales',
-            'vinculosEntrantes.cliente.datosFiscales',
-            'garantias.propietario.datosFiscales',
+            'vinculos' => fn ($q) => $q->whereHas('vinculado', fn ($v) => \App\Services\SucursalesPersona::visibles($v, request()->user()))->with('vinculado.datosFiscales'),
+            'vinculosEntrantes' => fn ($q) => $q->whereHas('cliente', fn ($v) => \App\Services\SucursalesPersona::visibles($v, request()->user()))->with('cliente.datosFiscales'),
+            'garantias' => fn ($q) => $q->with(['propietario' => fn ($v) => \App\Services\SucursalesPersona::visibles($v->getQuery(), request()->user())->with('datosFiscales')]),
             'consentimientosSic.registrador:id,name',
         ]);
 
@@ -201,26 +201,26 @@ class ClienteExpedienteController extends Controller
             ],
             'can' => [
                 'update' => request()->user()->can('update', $cliente),
-                'generate_document' => request()->user()->can('generate documentos') && request()->user()->can('update', $cliente),
-                'read_documents' => request()->user()->can('read documentos'),
-                'download_documents' => request()->user()->can('download documentos'),
+                'generate_document' => request()->user()->can('update', $cliente),
+                'read_documents' => request()->user()->can('view', $cliente),
+                'download_documents' => request()->user()->can('view', $cliente),
             ],
-            'documentosGenerados' => fn () => request()->user()->can('read documentos')
+            'documentosGenerados' => fn () => request()->user()->can('view', $cliente)
                 ? $cliente->documentosGenerados()
                     ->where(fn ($q) => $q->whereNull('documentable_type')->orWhere('documentable_type', '!=', 'solicitud_paquetes'))
-                    ->with('version.plantilla')
+                    ->with(['version:id,documento_plantilla_id,numero', 'version.plantilla:id,nombre'])
                     ->latest('solicitado_en')
-                    ->paginate(10, ['*'], 'documentos_page')
+                    ->paginate(10, ['id', 'documento_plantilla_version_id', 'estado', 'nombre_archivo', 'solicitado_en', 'generado_en', 'error_mensaje'], 'documentos_page')
                     ->withQueryString()
                 : DocumentoGenerado::query()
                     ->whereRaw('1 = 0')
-                    ->paginate(10, ['*'], 'documentos_page'),
-            'plantillasDocumentos' => fn () => request()->user()->can('generate documentos')
+                    ->paginate(10, ['id', 'documento_plantilla_version_id', 'estado', 'nombre_archivo', 'solicitado_en', 'generado_en', 'error_mensaje'], 'documentos_page'),
+            'plantillasDocumentos' => fn () => request()->user()->can('update', $cliente)
                 ? DocumentoPlantilla::query()
                     ->whereIn('tipo', [DocumentoPlantillaTipo::ConsentimientoSic->value, DocumentoPlantillaTipo::Garantia->value])
                     ->where('activa', true)
-                    ->with(['versiones' => fn ($query) => $query->where('estado', DocumentoPlantillaVersionEstado::Activa)->latest('numero')])
-                    ->orderBy('nombre')->get()->filter(fn ($plantilla) => $plantilla->versiones->isNotEmpty())->values()
+                    ->with(['versiones' => fn ($query) => $query->select('id', 'documento_plantilla_id', 'numero')->where('estado', DocumentoPlantillaVersionEstado::Activa)->latest('numero')])
+                    ->orderBy('nombre')->get(['id', 'nombre', 'tipo'])->filter(fn ($plantilla) => $plantilla->versiones->isNotEmpty())->values()
                 : [],
         ]);
     }
@@ -235,7 +235,7 @@ class ClienteExpedienteController extends Controller
 
     private function candidatos(Cliente $cliente, string $buscar)
     {
-        return Cliente::query()->whereKeyNot($cliente->id)
+        return \App\Services\SucursalesPersona::visibles(Cliente::query(), request()->user())->whereKeyNot($cliente->id)
             ->with('datosFiscales:id,cliente_id,rfc')
             ->when($buscar !== '', fn ($query) => $query->where(function ($query) use ($buscar) {
                 foreach (preg_split('/\s+/u', trim($buscar), -1, PREG_SPLIT_NO_EMPTY) as $term) {

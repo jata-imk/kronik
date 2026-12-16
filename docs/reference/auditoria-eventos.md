@@ -82,6 +82,7 @@ destino; crear un equipo no duplica este evento de preferencia.
 
 ## Matriz por acción
 
+
 El tablero financiero mantiene los eventos de desembolso/pago/reverso y cierre
 de captura histórica en su
 transacción, junto con las lecturas derivadas. Consulta y avance temporal no
@@ -208,6 +209,10 @@ un solo código por acción, sin crear catálogos paralelos.
 | `clientes` | Lote de enlace o sincronización de identidades | `cliente.identidad.lote` | S; ejecución Artisan | Ejecución en related | Aplicado, sin cambios, con incidencias o fallido | Global, sin equipo ni sucursal | related, state (rango de IDs), result | G | Implementado; evidencia en Agent Note | RellenarIdentidadClientes | Clientes/IdentidadClienteTest |
 | `clientes` | Captura o comparación de referencia privada | `cliente.identidad.conciliada` | S; ejecución Artisan | Ejecución en related | Capturada, coincide, con diferencias, referencia incompatible o fallida | Global, sin equipo ni sucursal | related, state (modalidad y UUID de referencia), result | G | Implementado; evidencia en Agent Note | ConciliarIdentidadClientes | Clientes/IdentidadClienteTest |
 | `clientes` | Edición que sincroniza una identidad con el expediente intacto | `cliente.identidad.reparada` | U | Cliente, persona en related | Cambio aplicado | R | related, result | Q | Implementado; evidencia en Agent Note | ClienteService::update | Clientes/IdentidadClienteTest |
+| `clientes` | Guardar ficha comercial | `prospecto.capturado` | Capturista | Captura | Registrada, vinculada o pendiente | Equipo y sucursal de atención | state, related persona si existe | Q | Implementado | CapturaComercialService::crear | CapturaComercialTest |
+| `clientes` | Primera vinculación comercial a otra sucursal | `prospecto.vinculado` | Capturista facultado | Captura | Vinculada | Equipo y sucursal de atención | state, related persona | Q | Implementado | CapturaComercialService::confirmar | CapturaComercialTest |
+| `clientes` | Confirmar persona distinta | `prospecto.identidad.distinta` | Capturista facultado | Captura | Registrada | Equipo y sucursal de atención | state, related persona | Q | Implementado | CapturaComercialService::confirmar | CapturaComercialTest |
+| `clientes` | Confirmar identidad pendiente | `prospecto.vinculacion.resuelta` | Resolutor facultado | Captura | Vinculada o registrada | Equipo y sucursal de resolución | state, related persona | Q | Implementado | CapturaComercialService::resolver | CapturaComercialTest |
 | `clientes` | Perfil KYC actualizado | `cliente.kyc.updated` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteExpedienteService::updateProfile | AuditDomainCoverageTest |
 | `clientes` | Referencia de cliente creada | `cliente.referencia.created` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteExpedienteService::storeReferencia | AuditDomainCoverageTest |
 | `clientes` | Referencia de cliente actualizada | `cliente.referencia.updated` | U | Cliente | Cambio aplicado | R | changed_fields, related, state, result | Q | Implementado; validar entrega en Agent Note | ClienteExpedienteService::updateReferencia | AuditDomainCoverageTest |
