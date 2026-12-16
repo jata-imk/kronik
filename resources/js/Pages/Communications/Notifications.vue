@@ -44,6 +44,8 @@ const textEditor = ref(null);
 const htmlEditor = ref(null);
 const subjectInput = ref(null);
 const activeField = ref("body");
+const contentTab = ref("editor");
+const previewPanel = ref(null);
 const subjectSelection = ref({ start: 0, end: 0 });
 const selectionRevision = ref(0);
 const paginationRevision = ref({ page: 0, versiones_page: 0 });
@@ -108,6 +110,16 @@ const eventOptions = computed(() =>
 const variables = computed(() =>
     findEventVariables(eventOptions.value, form.event_type, form.channel),
 );
+const sampleEstimatedLength = computed(() => {
+    let rendered = form.body || "";
+    for (const variable of variables.value) {
+        rendered = rendered.replaceAll(
+            `{${variable.clave}}`,
+            variable.ejemplo ?? "",
+        );
+    }
+    return rendered.length;
+});
 const channelLabel = (channel) =>
     labelFromCatalog(channelOptions.value, channel, channel);
 const eventLabel = (eventType) =>
@@ -151,6 +163,7 @@ function load() {
     form.reset();
     form.clearErrors();
     activeField.value = "body";
+    contentTab.value = "editor";
 }
 let loadedIdentity = null;
 function syncFromServer() {
@@ -251,7 +264,10 @@ function save() {
         onSuccess: () => {
             if (original === identity.value && editable.value) form.defaults();
         },
-        onError: async () => {
+        onError: async (errors) => {
+            if (errors?.subject || errors?.body) {
+                contentTab.value = "editor";
+            }
             await nextTick();
             document
                 .querySelector(".notification-form [aria-invalid='true']")
@@ -295,8 +311,40 @@ function rememberSubject() {
         end: input?.selectionEnd ?? 0,
     };
 }
+function switchContentTab(nextTab) {
+    if (nextTab === contentTab.value) return;
+    contentTab.value = nextTab;
+    if (nextTab === "preview") {
+        nextTick(() => previewPanel.value?.refresh?.());
+    }
+}
+function onContentTabKeydown(event, tabKey) {
+    const order = ["editor", "preview"];
+    const currentIndex = order.indexOf(tabKey);
+    let nextIndex = null;
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        nextIndex = (currentIndex + 1) % order.length;
+    } else if (event.key === "Home") {
+        nextIndex = 0;
+    } else if (event.key === "End") {
+        nextIndex = order.length - 1;
+    } else if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        switchContentTab(tabKey);
+        return;
+    }
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const target = order[nextIndex];
+    nextTick(() =>
+        document.getElementById(`notification-content-tab-${target}`)?.focus(),
+    );
+}
 function insertVariable(variable) {
     if (!editable.value) return;
+    if (contentTab.value !== "editor") {
+        contentTab.value = "editor";
+    }
     if (activeField.value === "subject") {
         const token = `{${variable.clave}}`;
         const { start, end } = subjectSelection.value;
@@ -792,37 +840,143 @@ const stateLabel = (state) =>
                                     redactarlo desde cero.</small
                                 >
                             </div>
-                            <label
-                                v-if="form.channel === 'email'"
-                                class="grid gap-1 text-sm"
-                                >Asunto<InputText
-                                    ref="subjectInput"
-                                    v-model="form.subject"
-                                    :invalid="!!form.errors.subject"
-                                    :readonly="!editable"
-                                    class="w-full"
-                                    maxlength="160"
-                                    @focus="activeField = 'subject'"
-                                    @select="rememberSubject"
-                                    @keyup="rememberSubject"
-                                    @blur="rememberSubject"
-                            /></label>
-                            <div @focusin="activeField = 'body'">
-                                <DocumentEditor
-                                    v-if="form.format === 'html'"
-                                    :key="identity + ':html'"
-                                    ref="htmlEditor"
-                                    v-model="form.body"
-                                    section="contenido_html"
-                                    profile="notification"
-                                    :readonly="!editable"
-                                />
-                                <PlainTextTemplateEditor
-                                    v-else
-                                    :key="identity + ':text'"
-                                    ref="textEditor"
-                                    v-model="form.body"
-                                    :readonly="!editable"
+                            <div
+                                class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200 pb-3 dark:border-surface-700"
+                            >
+                                <span class="text-sm font-medium">
+                                    Contenido del aviso
+                                </span>
+                                <div
+                                    role="tablist"
+                                    aria-label="Modo de vista del contenido"
+                                    class="inline-flex rounded-lg border border-surface-200 bg-surface-100 p-1 dark:border-surface-700 dark:bg-surface-800"
+                                >
+                                    <button
+                                        id="notification-content-tab-editor"
+                                        type="button"
+                                        role="tab"
+                                        :aria-selected="contentTab === 'editor'"
+                                        aria-controls="notification-content-panel-editor"
+                                        :tabindex="
+                                            contentTab === 'editor' ? 0 : -1
+                                        "
+                                        class="rounded-md px-3 py-1.5 text-sm font-medium transition-colors"
+                                        :class="
+                                            contentTab === 'editor'
+                                                ? 'bg-surface-0 text-primary shadow-sm dark:bg-surface-900'
+                                                : 'text-surface-600 hover:text-surface-900 dark:text-surface-300 dark:hover:text-surface-0'
+                                        "
+                                        @click="switchContentTab('editor')"
+                                        @keydown="
+                                            onContentTabKeydown($event, 'editor')
+                                        "
+                                    >
+                                        Editor
+                                    </button>
+                                    <button
+                                        id="notification-content-tab-preview"
+                                        type="button"
+                                        role="tab"
+                                        :aria-selected="
+                                            contentTab === 'preview'
+                                        "
+                                        aria-controls="notification-content-panel-preview"
+                                        :tabindex="
+                                            contentTab === 'preview' ? 0 : -1
+                                        "
+                                        class="rounded-md px-3 py-1.5 text-sm font-medium transition-colors"
+                                        :class="
+                                            contentTab === 'preview'
+                                                ? 'bg-surface-0 text-primary shadow-sm dark:bg-surface-900'
+                                                : 'text-surface-600 hover:text-surface-900 dark:text-surface-300 dark:hover:text-surface-0'
+                                        "
+                                        @click="switchContentTab('preview')"
+                                        @keydown="
+                                            onContentTabKeydown(
+                                                $event,
+                                                'preview',
+                                            )
+                                        "
+                                    >
+                                        Vista previa
+                                    </button>
+                                </div>
+                            </div>
+                            <div
+                                v-show="contentTab === 'editor'"
+                                id="notification-content-panel-editor"
+                                role="tabpanel"
+                                aria-labelledby="notification-content-tab-editor"
+                                class="space-y-4"
+                            >
+                                <label
+                                    v-if="form.channel === 'email'"
+                                    class="grid gap-1 text-sm"
+                                    >Asunto<InputText
+                                        ref="subjectInput"
+                                        v-model="form.subject"
+                                        :invalid="!!form.errors.subject"
+                                        :readonly="!editable"
+                                        class="w-full"
+                                        maxlength="160"
+                                        @focus="activeField = 'subject'"
+                                        @select="rememberSubject"
+                                        @keyup="rememberSubject"
+                                        @blur="rememberSubject"
+                                /></label>
+                                <div @focusin="activeField = 'body'">
+                                    <DocumentEditor
+                                        v-if="form.format === 'html'"
+                                        :key="identity + ':html'"
+                                        ref="htmlEditor"
+                                        v-model="form.body"
+                                        section="contenido_html"
+                                        profile="notification"
+                                        :readonly="!editable"
+                                    />
+                                    <PlainTextTemplateEditor
+                                        v-else
+                                        :key="identity + ':text'"
+                                        ref="textEditor"
+                                        v-model="form.body"
+                                        :readonly="!editable"
+                                    />
+                                </div>
+                                <div
+                                    data-testid="template-length-guide"
+                                    class="rounded-lg border border-surface-200 bg-surface-50 p-3 text-xs text-surface-600 dark:border-surface-700 dark:bg-surface-800/60 dark:text-surface-300"
+                                >
+                                    <template v-if="form.channel === 'sms'">
+                                        <p class="font-medium text-surface-800 dark:text-surface-100">
+                                            Escrito: {{ (form.body || "").length }} caracteres · Estimado con datos de ejemplo: {{ sampleEstimatedLength }} caracteres.
+                                        </p>
+                                        <p class="mt-1">
+                                            Límite SMS: máximo 2 segmentos al sustituir los datos reales (hasta 306 caracteres estándar o 134 con acentos o símbolos especiales). Revisa el consumo aproximado de cada variable en el panel lateral; si se supera el límite, el envío se cancela sin recortarse.
+                                        </p>
+                                    </template>
+                                    <template v-else-if="form.format === 'text'">
+                                        <p>
+                                            Asunto: {{ (form.subject || "").length }} / 160 caracteres · Contenido: {{ (form.body || "").length }} / 2,000 caracteres.
+                                        </p>
+                                    </template>
+                                    <template v-else>
+                                        <p>
+                                            Asunto: {{ (form.subject || "").length }} / 160 caracteres · Correo con formato de texto, sin imágenes privadas ni saltos de página.
+                                        </p>
+                                    </template>
+                                </div>
+                            </div>
+                            <div
+                                v-show="contentTab === 'preview'"
+                                id="notification-content-panel-preview"
+                                role="tabpanel"
+                                aria-labelledby="notification-content-tab-preview"
+                            >
+                                <TemplatePreview
+                                    ref="previewPanel"
+                                    :key="identity"
+                                    :source="source"
+                                    :identity="identity"
                                 />
                             </div>
                             <label class="grid gap-1 text-sm"
@@ -846,11 +1000,6 @@ const stateLabel = (state) =>
                                 :loading="form.processing"
                                 >Guardar borrador</Button
                             >
-                            <TemplatePreview
-                                :key="identity"
-                                :source="source"
-                                :identity="identity"
-                            />
                         </div>
                         <TemplateVariablesPanel
                             :key="identity"

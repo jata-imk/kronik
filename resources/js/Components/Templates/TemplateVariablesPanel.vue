@@ -1,16 +1,38 @@
 <script setup>
 import { computed, ref } from "vue";
 
-const props = defineProps({ variables: { type: Array, default: () => [] }, readonly: Boolean, document: Boolean });
+const props = defineProps({
+    variables: { type: Array, default: () => [] },
+    readonly: Boolean,
+    document: Boolean,
+});
 const emit = defineEmits(["insert"]);
 const query = ref("");
-const tokenLabel = (item) => item.token ?? (props.document ? "{{" + item.clave + "}}" : "{" + item.clave + "}");
+const tokenLabel = (item) =>
+    item.token ?? (props.document ? `{{${item.clave}}}` : `{${item.clave}}`);
 const groups = computed(() => {
     const map = new Map();
     for (const item of props.variables) {
-        if (query.value && !`${item.nombre} ${item.clave} ${item.origen}`.toLocaleLowerCase("es-MX").includes(query.value.toLocaleLowerCase("es-MX"))) continue;
+        if (
+            query.value &&
+            !`${item.nombre} ${item.clave} ${item.origen}`
+                .toLocaleLowerCase("es-MX")
+                .includes(query.value.toLocaleLowerCase("es-MX"))
+        )
+            continue;
         const key = props.document ? item.clave.split(".")[0] : "notificacion";
-        if (!map.has(key)) map.set(key, { key, label: ({ documento: "Documento", empresa: "Empresa", cliente: "Cliente", garantia: "Garantía" })[key] ?? "Notificación", items: [] });
+        if (!map.has(key))
+            map.set(key, {
+                key,
+                label:
+                    {
+                        documento: "Documento",
+                        empresa: "Empresa",
+                        cliente: "Cliente",
+                        garantia: "Garantía",
+                    }[key] ?? "Notificación",
+                items: [],
+            });
         map.get(key).items.push(item);
     }
     return [...map.values()];
@@ -29,7 +51,15 @@ const groups = computed(() => {
                     <span class="block text-sm font-medium">{{ item.nombre }}</span>
                     <code class="block break-all text-xs">{{ tokenLabel(item) }}</code>
                     <span class="block text-xs">{{ item.origen }} · {{ item.formato }}</span>
-                    <span v-if="item.requerida" class="block text-xs text-amber-700">{{ document ? "Requerida para generar si se utiliza." : "Requiere un dato del evento si se utiliza." }}</span>
+                    <span
+                        v-if="item.consumo_aproximado || item.ejemplo"
+                        class="mt-0.5 block text-xs text-surface-600 dark:text-surface-300"
+                    >
+                        <template v-if="item.ejemplo">Ej. {{ item.ejemplo }}</template>
+                        <template v-if="item.ejemplo && item.consumo_aproximado"> · </template>
+                        <template v-if="item.consumo_aproximado">{{ item.consumo_aproximado }}</template>
+                    </span>
+                    <span v-if="item.requerida" class="block text-xs text-amber-700 dark:text-amber-400">{{ document ? "Requerida para generar si se utiliza." : "Requiere un dato del evento si se utiliza." }}</span>
                 </button>
             </section>
             <p v-if="!groups.length" class="text-sm">No hay variables que coincidan con la búsqueda.</p>

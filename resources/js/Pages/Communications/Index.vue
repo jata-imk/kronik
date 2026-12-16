@@ -335,12 +335,23 @@ function selectChannel(value) {
     loadChannel();
 }
 function selectRule(kind, value) {
+    if (
+        (kind === "event" && value === selectedEvent.value) ||
+        (kind === "channel" && value === selectedRuleChannel.value) ||
+        (kind === "pair" &&
+            value?.event_type === selectedEvent.value &&
+            value?.channel === selectedRuleChannel.value)
+    ) {
+        return;
+    }
     if (!confirmFormDiscard(ruleForm)) {
         ruleSelectionRevision.value++;
         nextTick(() =>
             document
                 .getElementById(
-                    kind === "event" ? "rule-event" : "rule-channel",
+                    kind === "event"
+                        ? `rule-event-${selectedEvent.value}`
+                        : `rule-channel-tab-${selectedRuleChannel.value}`,
                 )
                 ?.focus(),
         );

@@ -360,24 +360,44 @@ it("actualiza el panel de variables según (evento, canal) desde templateCatalog
 
     w.vm.create();
     await nextTick();
-    // Default: payment_received + sms -> sin {monto}
-    expect(w.vm.variables.map((item) => item.clave)).toEqual([
-        "nombre",
-        "fecha_pago",
-        "folio_credito",
-    ]);
-
-    // Cambiar a email en payment_received -> aparece {monto}
-    w.vm.changeChannel("email");
-    await nextTick();
+    // Default: payment_received + sms -> incluye {monto} y metadato de consumo aproximado
     expect(w.vm.variables.map((item) => item.clave)).toEqual([
         "nombre",
         "fecha_pago",
         "folio_credito",
         "monto",
     ]);
+    expect(w.text()).toContain("Límite SMS: máximo 2 segmentos");
+
+    // Alternar entre Editor y Vista previa conserva captura y actualiza tab activo
+    expect(w.vm.contentTab).toBe("editor");
+    w.vm.form.body = "Hola {nombre}, pago de {monto}.";
+    w.vm.switchContentTab("preview");
+    await nextTick();
+    expect(w.vm.contentTab).toBe("preview");
+    expect(w.vm.form.body).toBe("Hola {nombre}, pago de {monto}.");
+
+    // Cambiar evento a credit_disbursed y credit_settled -> variables propias + {monto}
+    w.vm.form.event_type = "credit_disbursed";
+    await nextTick();
+    expect(w.vm.variables.map((item) => item.clave)).toEqual([
+        "nombre",
+        "fecha_desembolso",
+        "folio_credito",
+        "monto",
+    ]);
+
+    w.vm.form.event_type = "credit_settled";
+    await nextTick();
+    expect(w.vm.variables.map((item) => item.clave)).toEqual([
+        "nombre",
+        "fecha_liquidacion",
+        "folio_credito",
+        "monto",
+    ]);
 
     // Cambiar evento a upcoming_due en email -> {fecha_vencimiento}, sin {monto}
+    w.vm.changeChannel("email");
     w.vm.form.event_type = "upcoming_due";
     await nextTick();
     expect(w.vm.variables.map((item) => item.clave)).toEqual([

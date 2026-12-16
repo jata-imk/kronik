@@ -30,45 +30,55 @@ describe("communicationCatalogDefaults", () => {
         );
     });
 
-    it("aplica la política de variables por (evento, canal) restringiendo monto solo a Correo en pago recibido", () => {
-        const paymentEmail = findEventVariables(
-            DEFAULT_EVENTS,
+    it("expone los 4 eventos y aplica variables uniformes en Correo, SMS y WhatsApp con consumo aproximado", () => {
+        expect(DEFAULT_EVENTS.map((item) => item.value)).toEqual([
             "payment_received",
-            "email",
-        ).map((item) => item.clave);
-        const paymentSms = findEventVariables(
-            DEFAULT_EVENTS,
-            "payment_received",
-            "sms",
-        ).map((item) => item.clave);
-        const paymentWhatsapp = findEventVariables(
-            DEFAULT_EVENTS,
-            "payment_received",
-            "whatsapp",
-        ).map((item) => item.clave);
-        const dueEmail = findEventVariables(
-            DEFAULT_EVENTS,
             "upcoming_due",
-            "email",
-        ).map((item) => item.clave);
+            "credit_disbursed",
+            "credit_settled",
+        ]);
 
-        expect(paymentEmail).toEqual([
-            "nombre",
-            "fecha_pago",
-            "folio_credito",
-            "monto",
-        ]);
-        expect(paymentSms).toEqual(["nombre", "fecha_pago", "folio_credito"]);
-        expect(paymentWhatsapp).toEqual([
-            "nombre",
-            "fecha_pago",
-            "folio_credito",
-        ]);
-        expect(dueEmail).toEqual([
-            "nombre",
-            "fecha_vencimiento",
-            "folio_credito",
-        ]);
+        for (const channel of ["email", "sms", "whatsapp"]) {
+            expect(
+                findEventVariables(
+                    DEFAULT_EVENTS,
+                    "payment_received",
+                    channel,
+                ).map((item) => item.clave),
+            ).toEqual(["nombre", "fecha_pago", "folio_credito", "monto"]);
+            expect(
+                findEventVariables(
+                    DEFAULT_EVENTS,
+                    "credit_disbursed",
+                    channel,
+                ).map((item) => item.clave),
+            ).toEqual(["nombre", "fecha_desembolso", "folio_credito", "monto"]);
+            expect(
+                findEventVariables(
+                    DEFAULT_EVENTS,
+                    "credit_settled",
+                    channel,
+                ).map((item) => item.clave),
+            ).toEqual([
+                "nombre",
+                "fecha_liquidacion",
+                "folio_credito",
+                "monto",
+            ]);
+            expect(
+                findEventVariables(DEFAULT_EVENTS, "upcoming_due", channel).map(
+                    (item) => item.clave,
+                ),
+            ).toEqual(["nombre", "fecha_vencimiento", "folio_credito"]);
+        }
+
+        const amountMeta = findEventVariables(
+            DEFAULT_EVENTS,
+            "credit_disbursed",
+            "sms",
+        ).find((item) => item.clave === "monto");
+        expect(amountMeta?.consumo_aproximado).toBe("~8–14 caracteres");
+
         expect(
             formatVariableTokens(
                 findEventVariables(
@@ -77,6 +87,6 @@ describe("communicationCatalogDefaults", () => {
                     "whatsapp",
                 ),
             ),
-        ).toBe("{nombre}, {fecha_pago} y {folio_credito}");
+        ).toBe("{nombre}, {fecha_pago}, {folio_credito} y {monto}");
     });
 });

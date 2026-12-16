@@ -112,8 +112,13 @@ final class PagoService
                         'snapshot_hash' => $this->hash($previa['snapshot']['cronograma'])]);
                 }
                 app(ProyeccionCreditoService::class)->sincronizar($credito, $data['fecha_pago']);
-                app(\App\Services\CommunicationEventService::class)->paymentRecorded($credito, $pago);
-                app(\App\Services\CommunicationEventService::class)->reconcileCreditReminders($credito);
+                $communicationEvents = app(\App\Services\CommunicationEventService::class);
+                $communicationEvents->paymentRecorded($credito, $pago);
+                if (($previa['snapshot']['despues']['estado_operativo'] ?? null) === 'liquidado'
+                    && app(CapturaHistoricaService::class)->permiteAvisosFinancieros($credito)) {
+                    $communicationEvents->creditSettled($credito, $pago);
+                }
+                $communicationEvents->reconcileCreditReminders($credito);
                 app(ActivityLogService::class)->log(ActivityEvent::CreditPaymentRecorded, 'Pago manual QA registrado', $credito,
                     ['related' => ['type' => 'credito_pago', 'id' => $pago->id]], $actor, sucursalId: $credito->sucursal_id);
 
