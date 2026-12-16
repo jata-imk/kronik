@@ -8,8 +8,15 @@ import { solicitudEstados } from "@/Utils/solicitudEstados";
 import "../../../css/originacion.css";
 
 const props = defineProps({ solicitudes: Object, sucursales: Array, filters: Object, miTrabajo: Boolean, puedeCrear: Boolean, bandeja: String, rutaBandeja: String, cliente: { type: Object, default: null } });
-const filters = reactive({ scope: "current", sucursal_id: null, ...props.filters, buscar: props.filters.buscar ?? "", estado: props.filters.estado ?? null, orden: props.filters.orden ?? "recientes", por_pagina: Number(props.filters.por_pagina ?? 25) });
-watch(() => props.filters, value => Object.assign(filters, { scope: "current", sucursal_id: null, buscar: "", estado: null, orden: "recientes", por_pagina: 25, ...value }));
+function filtrosServidor(value) {
+    return {
+        scope: "current", buscar: "", estado: null, orden: "recientes", ...value,
+        sucursal_id: value.sucursal_id ? Number(value.sucursal_id) : null,
+        por_pagina: Number(value.por_pagina ?? 25),
+    };
+}
+const filters = reactive(filtrosServidor(props.filters));
+watch(() => props.filters, value => Object.assign(filters, filtrosServidor(value)));
 const loading = ref(false);
 const estados = [{ label: "Todos", value: null }, ...Object.entries(solicitudEstados).map(([value, { label }]) => ({ label, value }))];
 const titulo = computed(() => props.bandeja ?? (props.cliente ? `Solicitudes de ${props.cliente.nombre}` : props.miTrabajo ? "Mi trabajo" : "Solicitudes"));

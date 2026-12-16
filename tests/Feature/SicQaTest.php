@@ -322,7 +322,8 @@ test('conciliar un cliente trasladado exige la sucursal original del intento', f
     $actor->sucursales()->sync([$original]);
     grantTeamPermissions($actor, $actor->currentTeam, ['read clientes', 'update clientes', 'read historial-crediticio', 'create circulo-credito', 'reconcile circulo-credito']);
     $this->actingAs($actor->fresh())->get(route('clientes.show', $cliente))->assertForbidden();
-    $this->get(route('consultas-sic.show', $q))->assertOk();
+    $this->get(route('consultas-sic.show', $q))->assertInertia(fn ($page) => $page->where('puedeVerExpediente', false));
+    $this->get(route('clientes.historial-crediticio.index'))->assertInertia(fn ($page) => $page->where('consultas.data.0.puede_ver_expediente', false));
     $this->post(route('consultas-sic.conciliar', $q), ['motivo' => 'Revisión sintética del intento original.', 'referencia' => 'QA-TRASLADO', 'confirmacion_revision' => true])->assertRedirect()->assertSessionHasNoErrors();
     $log = \App\Models\Activity::where('event', \App\Enums\ActivityEvent::SicAttemptReconciled->value)->sole();
     expect($q->fresh()->sucursal_id)->toBe($original)->and($log->sucursal_id)->toBe($original);

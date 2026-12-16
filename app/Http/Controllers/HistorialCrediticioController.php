@@ -60,6 +60,10 @@ class HistorialCrediticioController extends Controller
             ->orderByDesc('fecha_consulta')->orderByDesc('id')
             ->paginate($filters['por_pagina'] ?? 25)->withQueryString();
 
+        $visibles = \App\Services\SucursalesPersona::visibles(Cliente::query(), $request->user())
+            ->whereKey($queries->getCollection()->pluck('cliente_id')->all())->pluck('id')->flip();
+        $queries->through(fn (SicQuery $consulta) => $consulta->setAttribute('puede_ver_expediente', $visibles->has($consulta->cliente_id)));
+
         $volverSolicitud = $cliente ? $this->resolverSolicitudContexto($request, $cliente->id) : null;
 
         return Inertia::render('HistorialCrediticio/Index', [
@@ -114,6 +118,7 @@ class HistorialCrediticioController extends Controller
 
         return Inertia::render('HistorialCrediticio/Show', [
             'resumen' => $resultado ? app(\App\Services\SICs\SicResumen::class)->construir($resultado, $consulta->ambiente !== null) : null,
+            'puedeVerExpediente' => $expedienteVisible,
             'puedeConciliar' => $consulta->ambiente === 'qa' && $consulta->estado_operacion === 'incierta'
                 && Gate::allows('reconcile circulo-credito') && Gate::allows('create circulo-credito') && app(\App\Services\SICs\SicOperacionService::class)->puedeConciliar($consulta, $request->user()),
             'evolucion' => $evolucion,

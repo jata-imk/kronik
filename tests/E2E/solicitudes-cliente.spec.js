@@ -39,6 +39,7 @@ test("solicitudes del cliente: homónimos, filtros, sucursal, teclado y móvil",
     await expect(page.getByText(`Solo solicitudes del cliente #${ids.primera}`)).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("solicitudes-cliente-escritorio.png"), fullPage: true });
 
+    const sucursalInicial = await page.locator("#consulta-sucursal").innerText();
     // Ten per page: the second page keeps the exact client and the active branch scope.
     const paginator = page.locator(".p-paginator");
     await paginator.locator(".p-select").click();
@@ -48,12 +49,17 @@ test("solicitudes del cliente: homónimos, filtros, sucursal, teclado y móvil",
     await expect(page).toHaveURL(new RegExp(`/clientes/${ids.primera}/solicitudes\\?.*page=2`));
     await expect(page.locator(".k-desktop-records tbody tr")).toHaveCount(2);
 
+    await expect(page.locator("#consulta-sucursal")).toHaveText(sucursalInicial);
     // Consultar exclusivamente las dos solicitudes de Norte.
     await page.locator("#consulta-sucursal").click();
     await page.getByRole("option", { name: "Sucursal Norte", exact: true }).click();
     await page.getByRole("button", { name: "Buscar", exact: true }).click();
     await expect(page).toHaveURL(new RegExp('/clientes/' + ids.primera + '/solicitudes\\?.*scope=all'));
     await expect(page.locator(".k-desktop-records tbody tr")).toHaveCount(2);
+
+    await expect(page.locator("#consulta-sucursal")).toContainText("Sucursal Norte");
+    await page.reload();
+    await expect(page.locator("#consulta-sucursal")).toContainText("Sucursal Norte");
 
     // The homonym only sees its own three solicitudes.
     await page.goto(`/clientes/${ids.segunda}`);

@@ -23,6 +23,7 @@ const props = defineProps({
     resultado: { type: Object, default: null },
     resumen: { type: Object, default: null },
     eventos: { type: Array, default: () => [] },
+    puedeVerExpediente: Boolean,
     puedeConciliar: { type: Boolean, default: false },
     evolucion: { type: Array, default: () => [] },
     evolucionModelo: { type: String, default: null },
@@ -61,7 +62,7 @@ const procedenciaMeta = computed(() => procedenciaConsulta(props.consulta, props
 const scoresConEscala = computed(() => normalizarScoresConFallback(props.resultado, props.resumen));
 
 const historialHref = computed(() =>
-    props.volverSolicitud
+    !props.puedeVerExpediente ? route("clientes.historial-crediticio.index") : props.volverSolicitud
         ? route("clientes.historial-crediticio.show", {
               cliente: props.consulta.cliente.id,
               solicitud: props.volverSolicitud.id,
@@ -137,6 +138,7 @@ watch(
                             "eventos",
                             "evolucion",
                             "evolucionModelo",
+                            "puedeVerExpediente",
                             "puedeConciliar",
                         ],
                         preserveScroll: true,
@@ -167,13 +169,14 @@ onUnmounted(() => clearInterval(timer));
                         Volver a {{ volverSolicitud.folio }}
                     </Link>
                     <Link
+                        v-if="puedeVerExpediente"
                         :href="route('clientes.expediente.show', consulta.cliente.id)"
                         class="text-primary underline"
                     >
                         Expediente del cliente
                     </Link>
                     <Link :href="historialHref" class="k-action-link">
-                        Volver al historial
+                        {{ puedeVerExpediente ? "Volver al historial" : "Volver a consultas SIC" }}
                     </Link>
                 </template>
             </PageHeader>
