@@ -49,6 +49,7 @@ test('el expediente web y API conserva sus contratos al sincronizar la identidad
 })->with([['', false], ['api.', true]]);
 
 test('una edición sin cambios legados audita la sincronización de identidad una sola vez', function () {
+    config(['identidad-clientes.escritura_habilitada' => false]);
     $catalogos = clienteFiscalCatalogs();
     $actor = actingAsSuperAdmin();
     $this->actingAs($actor)->postJson(route('api.clientes.store'), clientePayload($catalogos))->assertCreated();
@@ -68,6 +69,7 @@ test('una edición sin cambios legados audita la sincronización de identidad un
 });
 
 test('el alta, reparación y baja de identidades revierten si falta la auditoría', function () {
+    config(['identidad-clientes.escritura_habilitada' => false]);
     $payload = clientePayload(clienteFiscalCatalogs());
     $this->actingAs(actingAsSuperAdmin())->postJson(route('api.clientes.store'), $payload)->assertCreated();
     $cliente = Cliente::sole();
@@ -200,6 +202,7 @@ test('un lote fallido revierte la identidad y se reanuda desde el último confir
 });
 
 test('la reversión conserva el vínculo y permite recuperar cambios capturados con la bandera apagada', function () {
+    config(['identidad-clientes.escritura_habilitada' => false]);
     $catalogos = clienteFiscalCatalogs();
     $this->actingAs(actingAsSuperAdmin())->postJson(route('api.clientes.store'), clientePayload($catalogos))->assertCreated();
     $cliente = Cliente::sole();
