@@ -42,10 +42,7 @@ final class ConsultaSucursal
         if ($actor && $query->getModel() instanceof \App\Models\Cliente) {
             return SucursalesPersona::visibles($query, $actor, $scope['sucursal_id']);
         }
-        if ($actor && $query->getModel() instanceof \App\Models\SicQuery) {
-            // El historial SIC conserva la evidencia sin sucursal previa al traslado.
-            $query->whereIn('cliente_id', SucursalesPersona::visibles(\App\Models\Cliente::query(), $actor)->select('clientes.id'));
-        } elseif ($actor && ! $actor->is_super_admin) {
+        if ($actor && ! $actor->is_super_admin) {
             $query->whereIn($column, $actor->sucursales()->select('sucursales.id'));
         }
 

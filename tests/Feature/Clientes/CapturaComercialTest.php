@@ -142,3 +142,23 @@ test('el vínculo abre el expediente sin exponer operaciones ni conceder edició
     $this->get(route('creditos.index', ['sucursal_id' => $cliente->sucursal_id]))->assertForbidden();
     expect($cliente->fresh()->sucursal_id)->toBe($origen->current_sucursal_id);
 });
+
+test('la primera atención histórica usa la fecha e identificador de la misma confirmación', function () {
+    if (\Illuminate\Support\Facades\DB::getDriverName() !== 'sqlite' || \Illuminate\Support\Facades\DB::getDatabaseName() !== ':memory:') {
+        $this->markTestSkipped('Recreación limitada a SQLite en memoria.');
+    }
+    $actor = actingAsSuperAdmin();
+    $persona = Persona::create(['nombre' => 'Persona histórica', 'tipo_persona' => 'fisica']);
+    foreach (['2026-12-15', '2026-12-13'] as $fecha) {
+        $primera = CapturaComercial::create(datosComerciales('Persona histórica') + [
+            'capturista_id' => $actor->id, 'team_id' => $actor->current_team_id, 'sucursal_id' => $actor->current_sucursal_id,
+            'persona_id' => $persona->id, 'estado' => 'vinculada', 'created_at' => '2026-12-10', 'resuelta_at' => $fecha.' 00:00:00',
+        ]);
+    }
+    $migration = require database_path('migrations/2026_12_15_130000_create_persona_sucursal.php');
+    $migration->down();
+    $migration->up();
+    $this->assertDatabaseCount('persona_sucursal', 1)->assertDatabaseHas('persona_sucursal', [
+        'primera_captura_id' => $primera->id, 'created_at' => '2026-12-13 00:00:00',
+    ]);
+});

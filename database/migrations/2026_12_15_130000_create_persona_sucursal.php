@@ -17,12 +17,14 @@ return new class extends Migration
             $table->primary(['persona_id', 'sucursal_id']);
             $table->index(['sucursal_id', 'persona_id']);
         });
+        $confirmadas = DB::table('capturas_comerciales')->whereNotNull('persona_id')
+            ->selectRaw('persona_id, sucursal_id, id, coalesce(resuelta_at, created_at) as fecha,
+                row_number() over (partition by persona_id, sucursal_id order by coalesce(resuelta_at, created_at), id) as posicion');
         DB::table('persona_sucursal')->insertUsing(['persona_id', 'sucursal_id', 'primera_captura_id', 'created_at'],
-            DB::table('capturas_comerciales')->whereNotNull('persona_id')
-                ->selectRaw('persona_id, sucursal_id, min(id), min(coalesce(resuelta_at,created_at))')->groupBy('persona_id', 'sucursal_id'));
+            DB::query()->fromSub($confirmadas, 'confirmadas')->where('posicion', 1)->select('persona_id', 'sucursal_id', 'id', 'fecha'));
         DB::table('persona_sucursal')->insertUsing(['persona_id', 'sucursal_id'],
             DB::table('clientes as c')->whereNotNull('c.persona_id')->whereNotNull('c.sucursal_id')
-                ->whereNotExists(fn ($q) => $q->from('persona_sucursal')->whereColumn('persona_id', 'c.persona_id')->whereColumn('sucursal_id', 'c.sucursal_id'))
+                ->leftJoin('persona_sucursal as ps', fn ($join) => $join->on('ps.persona_id', 'c.persona_id')->on('ps.sucursal_id', 'c.sucursal_id'))->whereNull('ps.persona_id')
                 ->select('c.persona_id', 'c.sucursal_id'));
     }
 

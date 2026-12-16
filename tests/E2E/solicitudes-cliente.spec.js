@@ -48,13 +48,12 @@ test("solicitudes del cliente: homónimos, filtros, sucursal, teclado y móvil",
     await expect(page).toHaveURL(new RegExp(`/clientes/${ids.primera}/solicitudes\\?.*page=2`));
     await expect(page.locator(".k-desktop-records tbody tr")).toHaveCount(2);
 
-    // Institutional scope adds the client's other-branch solicitudes, still only this client.
-    await page.locator("#consulta-alcance").click();
-    await page.getByRole("option", { name: "Consulta institucional", exact: true }).click();
+    // Consultar exclusivamente las dos solicitudes de Norte.
+    await page.locator("#consulta-sucursal").click();
+    await page.getByRole("option", { name: "Sucursal Norte", exact: true }).click();
     await page.getByRole("button", { name: "Buscar", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/clientes/${ids.primera}/solicitudes\\?.*scope=all`));
-    await expect(page.locator(".k-desktop-records tbody tr")).toHaveCount(10);
-    await expect(page.locator(".p-paginator")).toContainText("2");
+    await expect(page).toHaveURL(new RegExp('/clientes/' + ids.primera + '/solicitudes\\?.*scope=all'));
+    await expect(page.locator(".k-desktop-records tbody tr")).toHaveCount(2);
 
     // The homonym only sees its own three solicitudes.
     await page.goto(`/clientes/${ids.segunda}`);

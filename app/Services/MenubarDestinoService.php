@@ -124,7 +124,7 @@ class MenubarDestinoService
             return ($documento = $model('documento', DocumentoGenerado::class)) && $gate->allows('view', $documento);
         }
         if ($name === 'consultas-sic.show') {
-            return $all(['read clientes', 'read historial-crediticio']) && ($consulta = $model('consulta', SicQuery::class)) && $gate->allows('view', $consulta->cliente);
+            return $all(['read clientes', 'read historial-crediticio']) && ($consulta = $model('consulta', SicQuery::class)) && ($gate->allows('view', $consulta->cliente) || ($consulta->sucursal_id && $actor->sucursales()->whereKey($consulta->sucursal_id)->exists()));
         }
         if (str_starts_with($name, 'circulo-credito.')) {
             $cliente = $model('cliente', Cliente::class);

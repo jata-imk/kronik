@@ -10,17 +10,18 @@ class DocumentoGeneradoPolicy
 {
     public function view(User $user, DocumentoGenerado $documento): bool
     {
-        return $user->can('view', $documento->cliente) && $this->canReadPackage($user, $documento);
+        if ($documento->documentable_type === (new SolicitudPaquete)->getMorphClass()) {
+            $solicitud = $documento->documentable?->solicitud;
+
+            return $solicitud && $solicitud->cliente_id === $documento->cliente_id && $user->can('viewPackage', $solicitud);
+        }
+
+        return $user->can('view', $documento->cliente);
     }
 
     public function download(User $user, DocumentoGenerado $documento): bool
     {
-        return ($documento->documentable_type !== (new SolicitudPaquete)->getMorphClass() || $user->can('download documentos')) && $user->can('view', $documento->cliente) && $this->canReadPackage($user, $documento);
-    }
-
-    private function canReadPackage(User $user, DocumentoGenerado $documento): bool
-    {
-        return $documento->documentable_type !== (new SolicitudPaquete)->getMorphClass()
-            || ($documento->documentable && $user->can('viewPackage', $documento->documentable->solicitud));
+        return $this->view($user, $documento) && ($documento->documentable_type !== (new SolicitudPaquete)->getMorphClass()
+            || $user->can('download documentos'));
     }
 }

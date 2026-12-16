@@ -141,7 +141,7 @@ test('la bandeja del cliente respeta el alcance de sucursal', function () {
         ->assertInertia(fn (Assert $inertia) => $inertia->where('filters.scope', 'current')
             ->where('solicitudes.data', fn ($rows) => $ids($rows) === $activa));
     $this->get(route('clientes.solicitudes.index', ['cliente' => $ana->id, 'scope' => 'all']))
-        ->assertInertia(fn (Assert $inertia) => $inertia->where('solicitudes.total', 5));
+        ->assertInertia(fn (Assert $inertia) => $inertia->where('filters.scope', 'current')->where('solicitudes.total', 2));
     $this->get(route('clientes.solicitudes.index', ['cliente' => $ana->id, 'scope' => 'all', 'sucursal_id' => $branches[1]->id]))
         ->assertInertia(fn (Assert $inertia) => $inertia->where('solicitudes.data', fn ($rows) => $ids($rows) === $otra));
 

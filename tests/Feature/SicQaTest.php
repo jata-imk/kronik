@@ -1,11 +1,9 @@
 <?php
 
-use App\Models\Cliente;
 use App\Models\SicQuery;
 use App\Services\SICs\SicOperacionService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 test('SIC QA conserva el RFC genérico y sus requisitos usando transporte simulado', function (string $api, string $rfc) {
@@ -320,7 +318,12 @@ test('conciliar un cliente trasladado exige la sucursal original del intento', f
     $actor->forceFill(['current_sucursal_id' => $target->id])->save();
     expect($service->puedeConciliar($q->fresh(), $actor->fresh()))->toBeFalse();
     $actor->forceFill(['current_sucursal_id' => $original])->save();
-    $service->conciliar($q->fresh(), ['motivo' => 'Revisión sintética del intento original.', 'referencia' => 'QA-TRASLADO'], $actor->fresh());
+    $actor->forceFill(['is_super_admin' => false])->save();
+    $actor->sucursales()->sync([$original]);
+    grantTeamPermissions($actor, $actor->currentTeam, ['read clientes', 'update clientes', 'read historial-crediticio', 'create circulo-credito', 'reconcile circulo-credito']);
+    $this->actingAs($actor->fresh())->get(route('clientes.show', $cliente))->assertForbidden();
+    $this->get(route('consultas-sic.show', $q))->assertOk();
+    $this->post(route('consultas-sic.conciliar', $q), ['motivo' => 'Revisión sintética del intento original.', 'referencia' => 'QA-TRASLADO', 'confirmacion_revision' => true])->assertRedirect()->assertSessionHasNoErrors();
     $log = \App\Models\Activity::where('event', \App\Enums\ActivityEvent::SicAttemptReconciled->value)->sole();
     expect($q->fresh()->sucursal_id)->toBe($original)->and($log->sucursal_id)->toBe($original);
     Http::assertNothingSent();
