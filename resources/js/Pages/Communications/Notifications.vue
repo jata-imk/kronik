@@ -1,4 +1,12 @@
 <script setup>
+import SystemMailCatalogPanel from "@/Components/Communications/SystemMailCatalogPanel.vue";
+import {
+    DEFAULT_EVENTS,
+    DEFAULT_TEMPLATE_CHANNELS,
+    findEventVariables,
+    labelFromCatalog,
+    resolveCatalogList,
+} from "@/Components/Communications/communicationCatalogDefaults";
 import DocumentEditor from "@/Components/Documents/DocumentEditor.vue";
 import PlainTextTemplateEditor from "@/Components/Templates/PlainTextTemplateEditor.vue";
 import TemplatePreview from "@/Components/Templates/TemplatePreview.vue";
@@ -12,6 +20,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 
 const props = defineProps({
     dataContext: Object,
+    templateCatalog: { type: Object, default: null },
     canReadCommunications: Boolean,
     templates: Object,
     selected: Object,
@@ -19,6 +28,9 @@ const props = defineProps({
     version: Object,
     filters: Object,
     mode: String,
+    origin: { type: String, default: "plantillas" },
+    selectedSystemMail: { type: String, default: "invitacion" },
+    systemMails: { type: Array, default: () => [] },
     permissions: Object,
 });
 const page = usePage();
@@ -58,8 +70,12 @@ const contextReady = computed(
             props.dataContext.sucursal_id ===
                 page.props.contextoOperativo?.sucursal_id),
 );
+const activeOrigin = computed(() =>
+    props.origin === "sistema" ? "sistema" : "plantillas",
+);
 const editable = computed(
     () =>
+        activeOrigin.value === "plantillas" &&
         contextReady.value &&
         !!props.permissions.read &&
         (creating.value
@@ -80,27 +96,31 @@ const identity = computed(() =>
         selectionRevision.value,
     ].join(":"),
 );
-const variables = [
-    {
-        clave: "nombre",
-        nombre: "Primer nombre",
-        origen: "Cliente titular",
-        formato: "Texto",
-        requerida: true,
-    },
-    {
-        clave: "fecha_vencimiento",
-        nombre: "Fecha del evento",
-        origen: "Evento original",
-        formato: "dd/mm/aaaa",
-        requerida: true,
-    },
-];
+const channelOptions = computed(() =>
+    resolveCatalogList(
+        props.templateCatalog?.channels,
+        DEFAULT_TEMPLATE_CHANNELS,
+    ),
+);
+const eventOptions = computed(() =>
+    resolveCatalogList(props.templateCatalog?.events, DEFAULT_EVENTS),
+);
+const variables = computed(() =>
+    findEventVariables(eventOptions.value, form.event_type, form.channel),
+);
+const channelLabel = (channel) =>
+    labelFromCatalog(channelOptions.value, channel, channel);
+const eventLabel = (eventType) =>
+    labelFromCatalog(eventOptions.value, eventType, eventType);
 function load() {
     selectionRevision.value++;
     form.cancel();
     creating.value = false;
-    if (!props.permissions.read || !contextReady.value) {
+    if (
+        !props.permissions.read ||
+        !contextReady.value ||
+        activeOrigin.value === "sistema"
+    ) {
         form.defaults({
             key: "",
             name: "",
@@ -135,6 +155,7 @@ function load() {
 let loadedIdentity = null;
 function syncFromServer() {
     const current = JSON.stringify([
+        activeOrigin.value,
         props.selected?.id,
         props.version?.id,
         props.mode,
@@ -155,6 +176,7 @@ function syncFromServer() {
 }
 watch(
     () => [
+        activeOrigin.value,
         props.selected,
         props.version,
         props.mode,
@@ -165,7 +187,12 @@ watch(
     { immediate: true, deep: true },
 );
 function create() {
-    if (!props.permissions.read || !props.permissions.create) return;
+    if (
+        activeOrigin.value !== "plantillas" ||
+        !props.permissions.read ||
+        !props.permissions.create
+    )
+        return;
     if (!confirmFormDiscard(form)) return;
     load();
     form.defaults({
@@ -249,6 +276,12 @@ function changeChannel(channel) {
     form.body = "";
     activeField.value = "body";
 }
+function changeEventType(eventType) {
+    if (!editable.value || !creating.value || eventType === form.event_type)
+        return;
+    form.event_type = eventType;
+    form.clearErrors();
+}
 function changeFormat(format) {
     if (!editable.value || format === form.format) return;
     form.format = format;
@@ -265,7 +298,7 @@ function rememberSubject() {
 function insertVariable(variable) {
     if (!editable.value) return;
     if (activeField.value === "subject") {
-        const token = "{" + variable.clave + "}";
+        const token = `{${variable.clave}}`;
         const { start, end } = subjectSelection.value;
         form.subject =
             form.subject.slice(0, start) + token + form.subject.slice(end);
@@ -276,7 +309,7 @@ function insertVariable(variable) {
     } else if (form.format === "html")
         htmlEditor.value?.insertVariable({
             ...variable,
-            token: "{" + variable.clave + "}",
+            token: `{${variable.clave}}`,
         });
     else textEditor.value?.insertVariable(variable);
 }
@@ -313,7 +346,7 @@ function action(kind) {
                 return;
             router.post(
                 route(
-                    "notificaciones." + kind,
+                    `notificaciones.${kind}`,
                     kind === "duplicate"
                         ? [props.selected.id, props.version.id]
                         : props.version.id,
@@ -345,14 +378,38 @@ const source = computed(() => {
               url: route("notificaciones.preview", props.version.id),
           };
 });
-const channelOptions = [
-    { label: "SMS", value: "sms" },
-    { label: "Correo", value: "email" },
-];
-const eventOptions = [
-    { label: "Pago recibido", value: "payment_received" },
-    { label: "Próximo vencimiento", value: "upcoming_due" },
-];
+const systemIdentity = computed(() =>
+    [
+        page.props.contextoOperativo?.team_id,
+        page.props.contextoOperativo?.sucursal_id,
+        props.permissions?.read,
+        props.selectedSystemMail,
+    ].join(":"),
+);
+function switchOrigin(nextOrigin) {
+    if (nextOrigin === activeOrigin.value) return;
+    if (!confirmFormDiscard(form)) return;
+    confirm.close();
+    form.cancel();
+    creating.value = false;
+    router.get(
+        route("notificaciones.index"),
+        nextOrigin === "sistema"
+            ? {
+                  origen: "sistema",
+                  correo_sistema: props.selectedSystemMail || "invitacion",
+              }
+            : {},
+        { preserveScroll: true },
+    );
+}
+function selectSystemMail(key) {
+    router.get(
+        route("notificaciones.index"),
+        { origen: "sistema", correo_sistema: key },
+        { preserveScroll: true },
+    );
+}
 const stateLabel = (state) =>
     ({ draft: "Borrador", active: "Activa", retired: "Retirada" })[state] ??
     state;
@@ -367,20 +424,79 @@ const stateLabel = (state) =>
         <ConfirmDialog />
         <template #actions
             ><Button
-                v-if="permissions.read && permissions.create && contextReady"
+                v-if="
+                    activeOrigin === 'plantillas' &&
+                    permissions.read &&
+                    permissions.create &&
+                    contextReady
+                "
                 type="button"
                 label="Nueva plantilla"
                 icon="pi pi-plus"
                 @click="create"
         /></template>
         <div v-if="contextReady && permissions.read" class="space-y-5">
-            <div>
-                <h2 class="text-lg font-semibold">Plantillas globales</h2>
-                <p class="mt-1 text-sm text-surface-500 dark:text-surface-400">
-                    Redacta una vez y utiliza las versiones aprobadas en las
-                    reglas de cada equipo.
-                </p>
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-semibold">
+                        {{
+                            activeOrigin === "sistema"
+                                ? "Correos del sistema"
+                                : "Plantillas globales"
+                        }}
+                    </h2>
+                    <p
+                        class="mt-1 text-sm text-surface-500 dark:text-surface-400"
+                    >
+                        {{
+                            activeOrigin === "sistema"
+                                ? "Consulta los correos automáticos de acceso y seguridad de la plataforma en modo solo lectura."
+                                : "Redacta una vez y utiliza las versiones aprobadas en las reglas de cada equipo."
+                        }}
+                    </p>
+                </div>
+                <div
+                    v-if="systemMails.length"
+                    class="flex flex-wrap gap-2"
+                    role="group"
+                    aria-label="Sección de plantillas"
+                >
+                    <Button
+                        type="button"
+                        label="Plantillas de clientes"
+                        size="small"
+                        :severity="
+                            activeOrigin === 'plantillas'
+                                ? 'primary'
+                                : 'secondary'
+                        "
+                        :outlined="activeOrigin !== 'plantillas'"
+                        :aria-pressed="activeOrigin === 'plantillas'"
+                        @click="switchOrigin('plantillas')"
+                    />
+                    <Button
+                        type="button"
+                        label="Correos del sistema"
+                        size="small"
+                        :severity="
+                            activeOrigin === 'sistema'
+                                ? 'primary'
+                                : 'secondary'
+                        "
+                        :outlined="activeOrigin !== 'sistema'"
+                        :aria-pressed="activeOrigin === 'sistema'"
+                        @click="switchOrigin('sistema')"
+                    />
+                </div>
             </div>
+            <SystemMailCatalogPanel
+                v-if="activeOrigin === 'sistema'"
+                :mails="systemMails"
+                :selectedKey="selectedSystemMail"
+                :identity="systemIdentity"
+                @select="selectSystemMail"
+            />
+            <template v-else>
             <Message
                 v-if="page.props.flash?.success"
                 severity="success"
@@ -455,17 +571,10 @@ const stateLabel = (state) =>
                                         item.name
                                     }}</strong
                                     ><span class="text-sm"
-                                        >{{
-                                            item.channel === "sms"
-                                                ? "SMS"
-                                                : "Correo"
-                                        }}
+                                        >{{ channelLabel(item.channel) }}
                                         ·
                                         {{
-                                            item.event_type ===
-                                            "payment_received"
-                                                ? "Pago recibido"
-                                                : "Próximo vencimiento"
+                                            eventLabel(item.event_type)
                                         }}</span
                                     ><span class="block text-xs">{{
                                         item.active_version
@@ -643,11 +752,12 @@ const stateLabel = (state) =>
                                     ><Select
                                         inputId="template-event"
                                         aria-label="Evento de la plantilla"
-                                        v-model="form.event_type"
+                                        :modelValue="form.event_type"
                                         :disabled="!editable || !creating"
                                         :options="eventOptions"
                                         optionLabel="label"
                                         optionValue="value"
+                                        @update:modelValue="changeEventType"
                                     />
                                 </div>
                             </div>
@@ -758,6 +868,7 @@ const stateLabel = (state) =>
                     }}
                 </p>
             </div>
+            </template>
         </div>
         <div v-else role="status">
             <p>Actualizando las plantillas…</p>

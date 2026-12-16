@@ -62,10 +62,12 @@ y salida se revalidan bajo bloqueos; estado y auditoría comparten transacción.
 
 ## Texto, HTML y variables
 
-SMS persiste texto plano; correo elige texto o HTML. Solo se admiten `{nombre}`
-(primer nombre del titular) y `{fecha_vencimiento}` (fecha del evento original).
+SMS persiste texto plano; correo elige texto o HTML. Las variables permitidas se resuelven dinámicamente por `(evento, canal)` desde `CommunicationEventCatalog` (y se reflejan en el panel lateral de variables del editor):
+- **Todos los canales (`email`, `sms`):** `{nombre}` (primer nombre del titular), la fecha propia del evento (`{fecha_pago}` en pago recibido o `{fecha_vencimiento}` en próximo vencimiento) y `{folio_credito}` (folio del crédito).
+- **Solo Correo en eventos transaccionales (`payment_received`):** `{monto}` (importe confirmado de la operación). Por privacidad, `{monto}` queda bloqueado en SMS (y WhatsApp) y en eventos no transaccionales como `upcoming_due`.
+
 No se habilita el catálogo documental, expresiones ni propiedades arbitrarias.
-Una variable utilizada sin dato produce un error legible.
+Una variable utilizada sin dato produce un error legible en español.
 
 Texto conserva acentos, saltos y entidades literales. HTML se sanea mediante el
 compilador documental y sustituye valores escapados. El correo HTML admite formato
@@ -92,6 +94,14 @@ la consulta no concede acceso adicional a la biblioteca. Las respuestas no se
 almacenan en caché. Cambiar contenido, selección, modo, permisos o contexto limpia
 la previa, aborta peticiones y descarta respuestas tardías.
 
+### Correos del sistema (solo lectura)
+
+Dentro de **Comunicaciones → Plantillas**, el selector secundario **Correos del sistema** (`?origen=sistema&correo_sistema=invitacion|recuperacion|verificacion`) permite consultar en modo estrictamente solo lectura los correos transaccionales fijos de acceso y seguridad activos en Kronik (`SystemMailCatalog` sobre `AccountMailFactory`): **Invitación de cuenta**, **Recuperación de contraseña** y **Verificación de correo**.
+
+- Exige únicamente `read plantillas-notificaciones` y nunca ofrece controles de creación, edición o envío.
+- Sirve su vista previa mediante `GET /comunicaciones/notificaciones/sistema/{key}/previsualizar` (`Cache-Control: private, no-store`), alternando **Diseño visual (HTML)** en `iframe` sandboxed con la misma CSP estricta (`TemplateHtmlView::withStrictCsp`) y **Texto plano**, con datos ficticios y enlaces no utilizables (`preview.example.invalid`, `SOLO-VISTA-PREVIA`) sin consultar usuarios ni emitir tokens reales.
+- Estos correos conservan su motor transaccional independiente (exentos de `COMMUNICATIONS_SEND_ENABLED` y de consentimientos de clientes). El código heredado inactivo de invitaciones de equipo de Jetstream (`team-invitation.blade.php` y `InviteTeamMember`) fue retirado; las rutas históricas `team-invitations/*` conservan su bloqueo `404`.
+
 ## Migración y límites
 
 `2026_11_26_100000` añade catálogo/versiones y referencias nullable a reglas/salidas.
@@ -102,5 +112,6 @@ antiguo. Las tablas se clasifican en el reinicio QA. No se ejecuta limpieza oper
 La doble barrera SMS y general permanece cerrada. I2 conserva únicamente su núcleo
 interno; recepción autenticada, cuenta/ruta y piloto siguen pendientes. No se
 implementa Integraciones. Ver [canales](canales-comunicacion.md),
-[seguimiento SMS](seguimiento-sms.md), [decisión I3](../explanation/adr-0051-notificaciones-globales-y-previas-html.md)
+[seguimiento SMS](seguimiento-sms.md), [decisión I3](../explanation/adr-0051-notificaciones-globales-y-previas-html.md),
+[arquitectura extensible](../explanation/adr-0058-arquitectura-extensible-comunicaciones.md)
 y [procedimiento de edición](../how-to/editar-notificaciones.md).

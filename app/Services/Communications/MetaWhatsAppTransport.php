@@ -44,7 +44,12 @@ final class MetaWhatsAppTransport implements ChannelTransport
         if (! $template) {
             return ['status' => 'failed', 'message_id' => null];
         }
-        preg_match_all('/\{(nombre|fecha_vencimiento)\}/u', $rule->body, $matches);
+        $allowedKeys = app(CommunicationEventCatalog::class)->allowedVariableKeys($rule->event_type, 'whatsapp');
+        $matches = [[], []];
+        if ($allowedKeys !== []) {
+            $pattern = '/\{('.implode('|', array_map(static fn (string $key): string => preg_quote($key, '/'), $allowedKeys)).')\}/u';
+            preg_match_all($pattern, $rule->body, $matches);
+        }
         $expectedBody = $rule->body;
         foreach ($matches[0] as $index => $placeholder) {
             $position = strpos($expectedBody, $placeholder);

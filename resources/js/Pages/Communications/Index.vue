@@ -10,6 +10,13 @@ import {
     canCheckChannelConnection,
     isEmailTestReady,
 } from "@/Components/Communications/channelFormConfig";
+import {
+    DEFAULT_CHANNELS,
+    DEFAULT_EVENTS,
+    DEFAULT_PURPOSES,
+    findCatalogItem,
+    resolveCatalogList,
+} from "@/Components/Communications/communicationCatalogDefaults";
 import { useGuardedForm } from "@/Composables/useGuardedForm";
 import CommunicationsLayout from "@/Layouts/CommunicationsLayout.vue";
 import { confirmFormDiscard } from "@/Utils/unsavedChanges";
@@ -19,6 +26,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 
 const props = defineProps({
     dataContext: { type: Object, default: null },
+    communicationCatalog: { type: Object, default: null },
     consentClient: { type: Object, default: null },
     channelStates: { type: Array, default: () => [] },
     noticeSeverity: { type: String, default: "success" },
@@ -39,6 +47,7 @@ const props = defineProps({
     emailConfiguration: { type: Object, default: () => ({}) },
     smsConfiguration: { type: Object, required: true },
     testRecipient: String,
+    emailTest: { type: Object, default: null },
     smsTest: { type: Object, default: null },
     smsTestResult: { type: Object, default: null },
     filters: { type: Object, required: true },
@@ -46,6 +55,21 @@ const props = defineProps({
     notice: String,
 });
 const page = usePage();
+
+const catalog = computed(() => ({
+    channels: resolveCatalogList(
+        props.communicationCatalog?.channels,
+        DEFAULT_CHANNELS,
+    ),
+    events: resolveCatalogList(
+        props.communicationCatalog?.events,
+        DEFAULT_EVENTS,
+    ),
+    purposes: resolveCatalogList(
+        props.communicationCatalog?.purposes,
+        DEFAULT_PURPOSES,
+    ),
+}));
 
 const confirm = useConfirm();
 const channelEditing = ref(false);
@@ -99,15 +123,94 @@ const selectedChannelData = computed(() =>
 const selectedChannelState = computed(() =>
     props.channelStates.find((item) => item.channel === selectedChannel.value),
 );
+const effectiveEmailRecipient = computed(
+    () => props.emailTest?.recipient ?? props.testRecipient,
+);
 const emailTestReady = computed(() =>
     isEmailTestReady({
         controlledTestsEnabled: props.controlledTestsEnabled,
-        testRecipient: props.testRecipient,
+        testRecipient: effectiveEmailRecipient.value,
         channelRecord: props.channels.find((item) => item.channel === "email"),
         channelState: props.channelStates.find(
             (item) => item.channel === "email",
         ),
+        emailTest: props.emailTest,
     }),
+);
+const testSourceMode = ref("default");
+const testTemplateId = ref(null);
+const testRenderMode = ref("sample");
+const testWhatsappEventType = ref("");
+const testPreviewState = ref({
+    loading: false,
+    error: "",
+    exceedsSmsLimit: false,
+    available: true,
+});
+const testPreviewIdentity = computed(() =>
+    [
+        props.contextoOperativo.team_id,
+        props.contextoOperativo.sucursal_id,
+        selectedChannel.value,
+        revision,
+    ].join(":"),
+);
+const testContentReady = computed(
+    () =>
+        testSourceMode.value !== "template" ||
+        (!!testTemplateId.value &&
+            !testPreviewState.value.loading &&
+            !testPreviewState.value.error),
+);
+function resetTestContent() {
+    testSourceMode.value = "default";
+    testTemplateId.value = null;
+    testRenderMode.value = "sample";
+    testWhatsappEventType.value = "";
+    testPreviewState.value = {
+        loading: false,
+        error: "",
+        exceedsSmsLimit: false,
+        available: true,
+    };
+}
+function updateTestSourceMode(mode) {
+    testSourceMode.value = mode;
+    if (mode !== "template") {
+        testTemplateId.value = null;
+    }
+}
+watch(
+    () => [props.notificationTemplates, selectedChannel.value],
+    () => {
+        if (
+            testTemplateId.value &&
+            !(props.notificationTemplates || []).some(
+                (item) =>
+                    item.id === testTemplateId.value &&
+                    item.channel === selectedChannel.value,
+            )
+        ) {
+            testTemplateId.value = null;
+        }
+    },
+    { deep: true },
+);
+watch(
+    () => props.rules,
+    () => {
+        if (
+            testWhatsappEventType.value &&
+            !(props.rules || []).some(
+                (item) =>
+                    item.channel === "whatsapp" &&
+                    item.event_type === testWhatsappEventType.value,
+            )
+        ) {
+            testWhatsappEventType.value = "";
+        }
+    },
+    { deep: true },
 );
 const selectedRuleData = computed(() =>
     props.rules.find(
@@ -179,6 +282,10 @@ function loadRule() {
     ruleForm.cancel();
     ruleForm.clearErrors();
     const item = selectedRuleData.value;
+    const eventMeta = findCatalogItem(
+        catalog.value.events,
+        selectedEvent.value,
+    );
     const defaults = {
         notification_template_id: item?.notification_template_id ?? null,
         event_type: selectedEvent.value,
@@ -198,14 +305,11 @@ function loadRule() {
             : props.ruleDefaults.dailyLimit,
         subject: item
             ? (item.subject ?? "")
-            : selectedEvent.value === "payment_received"
-              ? "Pago recibido"
-              : "Recordatorio de vencimiento",
+            : (eventMeta?.default_subject ?? "Pago recibido"),
         body: item
             ? (item.body ?? "")
-            : selectedEvent.value === "payment_received"
-              ? "Hola {nombre}, registramos tu pago."
-              : "Hola {nombre}, tu próximo vencimiento es el {fecha_vencimiento}.",
+            : (eventMeta?.default_body ??
+              "Hola {nombre}, registramos tu pago."),
         external_template_name: item?.external_template_name || "",
         external_template_locale: item
             ? (item.external_template_locale ?? "")
@@ -224,6 +328,9 @@ function selectChannel(value) {
     confirm.close();
     smsTestForm.cancel();
     smsTestForm.clearErrors();
+    testForm.cancel();
+    testForm.clearErrors();
+    resetTestContent();
     selectedChannel.value = value;
     loadChannel();
 }
@@ -294,6 +401,7 @@ watch(
             form.reset();
             form.clearErrors();
         }
+        resetTestContent();
         confirm.close();
     },
 );
@@ -422,10 +530,10 @@ function goToTests() {
         channel: selectedChannel.value,
     });
 }
-function goToSmsChannel() {
+function goToChannel(channel = "sms") {
     router.get(route("comunicaciones.index"), {
         tab: "channels",
-        channel: "sms",
+        channel,
     });
 }
 watch(
@@ -632,16 +740,24 @@ function sendTest() {
         !contextReady.value ||
         !props.canTest ||
         !emailTestReady.value ||
+        !testContentReady.value ||
         testForm.processing ||
         selectedChannel.value !== "email"
     )
         return;
     const originalScope = scope();
-    const recipient = props.testRecipient;
+    const recipient = effectiveEmailRecipient.value;
+    const sourceMode = testSourceMode.value;
+    const templateId = sourceMode === "template" ? testTemplateId.value : null;
+    const renderMode = testRenderMode.value;
+    const selectedTemplate = templateId
+        ? props.notificationTemplates.find((item) => item.id === templateId)
+        : null;
     confirm.require({
         header: "Enviar prueba de correo",
-        message:
-            "Se enviará un correo de prueba al destinatario autorizado, sin datos de clientes. No activa los avisos automáticos.",
+        message: selectedTemplate
+            ? `Se enviará un correo de prueba usando la plantilla «${selectedTemplate.name}» al destinatario autorizado, sin datos reales de clientes. No activa los avisos automáticos.`
+            : "Se enviará un correo de prueba al destinatario autorizado, sin datos de clientes. No activa los avisos automáticos.",
         acceptLabel: "Enviar prueba",
         rejectLabel: "Cancelar",
         accept: () => {
@@ -649,13 +765,26 @@ function sendTest() {
                 !contextReady.value ||
                 !props.canTest ||
                 !emailTestReady.value ||
+                !testContentReady.value ||
                 testForm.processing ||
                 originalScope !== scope() ||
-                recipient !== props.testRecipient ||
-                selectedChannel.value !== "email"
+                recipient !== effectiveEmailRecipient.value ||
+                selectedChannel.value !== "email" ||
+                sourceMode !== testSourceMode.value ||
+                templateId !==
+                    (testSourceMode.value === "template"
+                        ? testTemplateId.value
+                        : null) ||
+                renderMode !== testRenderMode.value
             )
                 return;
-            testForm.transform((data) => ({ ...data, recipient }));
+            testForm.transform((data) => ({
+                ...data,
+                team_id: props.contextoOperativo.team_id,
+                recipient,
+                notification_template_id: templateId,
+                render_mode: renderMode,
+            }));
             testForm.post(route("comunicaciones.test"), {
                 preserveScroll: true,
                 onError: focusErrors,
@@ -670,12 +799,20 @@ function runSmsTest(mode) {
         selectedChannel.value !== "sms" ||
         smsTestForm.processing ||
         checkForm.processing ||
-        !props.smsTest
+        !props.smsTest ||
+        !testContentReady.value ||
+        testPreviewState.value.exceedsSmsLimit
     )
         return;
 
     const teamId = props.contextoOperativo.team_id;
     const recipientKey = selectedSmsRecipientKey.value || null;
+    const sourceMode = testSourceMode.value;
+    const templateId = sourceMode === "template" ? testTemplateId.value : null;
+    const renderMode = testRenderMode.value;
+    const selectedTemplate = templateId
+        ? props.notificationTemplates.find((item) => item.id === templateId)
+        : null;
 
     if (mode === "simulated") {
         if (!props.smsTest.can_simulate) return;
@@ -685,6 +822,8 @@ function runSmsTest(mode) {
                 team_id: teamId,
                 mode: "simulated",
                 recipient_key: null,
+                notification_template_id: templateId,
+                render_mode: renderMode,
             }))
             .post(route("comunicaciones.test.sms"), {
                 preserveScroll: true,
@@ -705,7 +844,9 @@ function runSmsTest(mode) {
     const originalScope = scope();
     confirm.require({
         header: "Confirmar envío real de SMS",
-        message: `Se enviará un SMS real al teléfono terminado en ${recipient.last4} (${recipient.label}). Esta prueba puede consumir saldo del servicio y no activa los avisos automáticos. ¿Deseas continuar?`,
+        message: selectedTemplate
+            ? `Se enviará un SMS real con la plantilla «${selectedTemplate.name}» al teléfono terminado en ${recipient.last4} (${recipient.label}). Esta prueba puede consumir saldo del servicio y no activa los avisos automáticos. ¿Deseas continuar?`
+            : `Se enviará un SMS real al teléfono terminado en ${recipient.last4} (${recipient.label}). Esta prueba puede consumir saldo del servicio y no activa los avisos automáticos. ¿Deseas continuar?`,
         acceptLabel: "Sí, enviar SMS de prueba",
         rejectLabel: "Cancelar",
         accept: () => {
@@ -716,8 +857,16 @@ function runSmsTest(mode) {
                 smsTestForm.processing ||
                 checkForm.processing ||
                 !props.smsTest?.can_send_real ||
+                !testContentReady.value ||
+                testPreviewState.value.exceedsSmsLimit ||
                 originalScope !== scope() ||
-                selectedSmsRecipientKey.value !== recipientKey
+                selectedSmsRecipientKey.value !== recipientKey ||
+                sourceMode !== testSourceMode.value ||
+                templateId !==
+                    (testSourceMode.value === "template"
+                        ? testTemplateId.value
+                        : null) ||
+                renderMode !== testRenderMode.value
             )
                 return;
             smsTestForm.mode = "real";
@@ -726,6 +875,8 @@ function runSmsTest(mode) {
                     team_id: props.contextoOperativo.team_id,
                     mode: "real",
                     recipient_key: recipientKey,
+                    notification_template_id: templateId,
+                    render_mode: renderMode,
                 }))
                 .post(route("comunicaciones.test.sms"), {
                     preserveScroll: true,
@@ -806,6 +957,7 @@ function clearConsentFilter() {
             />
             <RulePanel
                 v-if="tab === 'rules'"
+                :catalog="catalog"
                 :rules="rules"
                 :form="ruleForm"
                 :defaults="ruleDefaults"
@@ -824,6 +976,7 @@ function clearConsentFilter() {
             />
             <ConsentPanel
                 v-if="tab === 'consents'"
+                :catalog="catalog"
                 :consents="consents"
                 :form="consentForm"
                 :canManage="canManage"
@@ -839,6 +992,7 @@ function clearConsentFilter() {
             />
             <HistoryPanel
                 v-if="tab === 'history'"
+                :catalog="catalog"
                 :deliveries="deliveries"
                 :filters="historyFilters"
                 :appliedFilters="filters"
@@ -847,25 +1001,40 @@ function clearConsentFilter() {
             />
             <TestPanel
                 v-if="tab === 'tests'"
+                :catalog="catalog"
                 :selected="selectedChannel"
                 :channels="channels"
                 :states="channelStates"
+                :rules="rules"
+                :templates="notificationTemplates"
                 :canManage="canManage"
                 :canTest="canTest"
+                :canReadTemplates="canReadNotifications"
                 :form="testForm"
                 :checkForm="checkForm"
                 :smsTestForm="smsTestForm"
                 :controlledTestsEnabled="controlledTestsEnabled"
                 :testRecipient="testRecipient"
+                :emailTest="emailTest"
                 :smsTest="smsTest"
                 :smsTestResult="currentSmsTestResult"
                 :smsRecipientKey="selectedSmsRecipientKey"
+                :sourceMode="testSourceMode"
+                :templateId="testTemplateId"
+                :renderMode="testRenderMode"
+                :whatsappEventType="testWhatsappEventType"
+                :previewIdentity="testPreviewIdentity"
                 @select="selectChannel"
                 @check="checkConnection"
                 @send="sendTest"
                 @update:smsRecipientKey="selectedSmsRecipientKey = $event"
+                @update:sourceMode="updateTestSourceMode"
+                @update:templateId="testTemplateId = $event"
+                @update:renderMode="testRenderMode = $event"
+                @update:whatsappEventType="testWhatsappEventType = $event"
+                @previewState="testPreviewState = $event"
                 @runSmsTest="runSmsTest"
-                @goToChannels="goToSmsChannel"
+                @goToChannels="goToChannel"
             />
         </div>
         <div v-else class="space-y-4" role="status">

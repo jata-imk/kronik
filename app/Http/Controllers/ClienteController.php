@@ -125,6 +125,12 @@ class ClienteController extends Controller implements HasMiddleware
                     ->map(fn ($item) => $item->only(['id', 'channel', 'purpose', 'granted_at', 'revoked_at'])
                         + ['effective_status' => app(\App\Services\Communications\CommunicationOrchestrator::class)->consentStatus($item, $cliente)])
                 : null,
+            'communicationCatalog' => Gate::allows('read comunicaciones')
+                ? [
+                    'channels' => app(\App\Services\Communications\ChannelRegistry::class)->labels(),
+                    'purposes' => \App\Enums\CommunicationConsentPurpose::labels(),
+                ]
+                : null,
             'canManageCommunications' => Gate::allows('manage comunicaciones') && Gate::allows('update', $cliente),
             'paises' => $paises,
             'sexos' => $sexos,

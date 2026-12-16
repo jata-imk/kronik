@@ -7,7 +7,6 @@ use App\Actions\Jetstream\AddTeamMember;
 use App\Actions\Jetstream\CreateTeam;
 use App\Actions\Jetstream\DeleteTeam;
 use App\Actions\Jetstream\DeleteUser;
-use App\Actions\Jetstream\InviteTeamMember;
 use App\Actions\Jetstream\RemoveTeamMember;
 use App\Actions\Jetstream\UpdateTeamName;
 use App\Enums\ActivityEvent;
@@ -80,7 +79,6 @@ class JetstreamServiceProvider extends ServiceProvider
         Jetstream::createTeamsUsing(CreateTeam::class);
         Jetstream::updateTeamNamesUsing(UpdateTeamName::class);
         Jetstream::addTeamMembersUsing(AddTeamMember::class);
-        Jetstream::inviteTeamMembersUsing(InviteTeamMember::class);
         Jetstream::removeTeamMembersUsing(RemoveTeamMember::class);
         $this->app->bind(\Laravel\Jetstream\Actions\UpdateTeamMemberRole::class, \App\Actions\Jetstream\UpdateTeamMemberRole::class);
         Jetstream::deleteTeamsUsing(DeleteTeam::class);

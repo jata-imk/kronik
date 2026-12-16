@@ -18,6 +18,11 @@ I1 retiró Infobip y utiliza LabsMobile; el resto de la decisión se conserva.
 I2 mantiene pendiente la recepción externa autenticada, según su
 [contrato de seguimiento](../reference/seguimiento-sms.md).
 
+Evolución de extensibilidad, 15/12/2026: la capa de adaptadores por canal (`ChannelRegistry` + `ChannelDriver`),
+el catálogo tipado de eventos y variables por `(evento, canal)`, las cuatro finalidades de consentimiento
+y la frontera con correos del sistema e Integraciones se documentan en
+[ADR 0058: arquitectura extensible de Comunicaciones](adr-0058-arquitectura-extensible-comunicaciones.md).
+
 ## Contexto
 
 La nota de producto requiere correo, SMS y WhatsApp, consentimiento por prestamista y finalidad, salida idempotente y seguimiento honesto. Los créditos anteriores no guardaban un equipo estable y los proveedores requieren elegibilidad y credenciales externas. Los avisos internos y eventos candidatos ya existen. La decisión de [ADR 0053](adr-0053-eventos-candidatos-comunicacion.md) conserva estos eventos separados de los transportes.
