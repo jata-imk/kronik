@@ -63,6 +63,9 @@ test('un contacto compartido en la sucursal admite otra persona tras confirmaci�
     $this->postJson(route('prospectos.store'), $moral + ['confirmar_distinta' => true, 'revision_local' => str_repeat('a', 64)])
         ->assertJsonValidationErrors('nombre');
     $this->post(route('prospectos.store'), $moral + ['confirmar_distinta' => true, 'revision_local' => $revision])->assertRedirect();
+    $this->postJson(route('prospectos.store'), datosComerciales('Persona tres') + [
+        'confirmar_distinta' => true, 'revision_local' => $revision,
+    ])->assertJsonValidationErrors('nombre');
     $this->assertDatabaseCount('personas', 2)->assertDatabaseCount('persona_contactos', 2);
 });
 
@@ -106,12 +109,12 @@ test('valida el mínimo comercial en español y normaliza el prefijo antes de pe
     expect(CapturaComercial::sole()->codigo_pais)->toBe('1234');
 });
 
-test('cambiar de sucursal desde una ficha devuelve a Prospectos sin la selección anterior', function () {
+test('cambiar de sucursal desde una ficha devuelve a Prospectos sin la selección anterior', function (string $ruta) {
     $actor = actingAsSuperAdmin();
     $sucursal = \App\Models\Sucursal::factory()->create(['activa' => true]);
 
     $this->actingAs($actor)
-        ->from(route('prospectos.index', ['captura' => 5, 'modo' => 'revision']))
+        ->from(url('/').$ruta.'?captura=5&modo=revision')
         ->put(route('current-sucursal.update'), ['sucursal_id' => $sucursal->id])
         ->assertRedirect(route('prospectos.index'));
-});
+})->with(['/prospectos', '/prospectos/']);

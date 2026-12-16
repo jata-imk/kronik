@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { failOnConsoleErrors, login } from "./support/auth.js";
 
 for (const [tipo, generic, own] of [["Fisica", "XAXX010101000", "GALA910418AB8"], ["Moral", "XEXX010101000", "KDE260101AB1"]]) {
@@ -69,11 +70,12 @@ for (const [tipo, generic, own] of [["Fisica", "XAXX010101000", "GALA910418AB8"]
 
 test("guarda una captura comercial y la recupera por ID en móvil", async ({ page }, testInfo) => {
     test.setTimeout(120_000);
+    const correo = `prospecto-${randomUUID()}@example.test`;
     await page.setViewportSize({ width: 390, height: 844 });
     await login(page);
     await page.goto("/prospectos");
     await page.getByLabel("Nombre", { exact: true }).fill("Persona comercial de prueba");
-    await page.getByLabel("Correo electrónico").fill("prospecto-movil@example.test");
+    await page.getByLabel("Correo electrónico").fill(correo);
     const [busqueda] = await Promise.all([
         page.waitForResponse((response) => response.url().endsWith("/prospectos/coincidencias")),
         page.getByRole("button", { name: "Buscar coincidencias" }).click(),
@@ -84,7 +86,7 @@ test("guarda una captura comercial y la recupera por ID en móvil", async ({ pag
     await expect(page).toHaveURL(/prospectos\?captura=\d+/);
     await page.reload();
     await expect(page.getByRole("heading", { name: "Persona comercial de prueba" })).toBeVisible();
-    await expect(page.getByText("prospecto-movil@example.test")).toBeVisible();
+    await expect(page.getByText(correo, { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await testInfo.attach("ficha-movil", { body: await page.screenshot(), contentType: "image/png" });
 });
