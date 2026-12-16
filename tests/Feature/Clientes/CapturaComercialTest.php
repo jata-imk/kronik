@@ -34,7 +34,7 @@ test('la coincidencia externa es opaca y el origen resuelve una sola vez', funct
     $persona = Persona::sole();
     $datos = datosComerciales('Nombre aportado');
     $this->actingAs($solicitante)->postJson(route('prospectos.buscar'), $datos)
-        ->assertExactJson(['locales' => [], 'requiere_confirmar_distinta' => false, 'aviso_externo' => true]);
+        ->assertExactJson(['locales' => [], 'requiere_confirmar_distinta' => false, 'aviso_externo' => true, 'revision_local' => null]);
     $this->postJson(route('prospectos.store'), $datos + ['persona_id' => $persona->id])->assertUnprocessable();
     $this->post(route('prospectos.store'), $datos)->assertRedirect();
     $this->post(route('prospectos.store'), $datos)->assertRedirect();
@@ -59,7 +59,10 @@ test('un contacto compartido en la sucursal admite otra persona tras confirmaci�
     $this->actingAs($actor)->post(route('prospectos.store'), datosComerciales('Persona uno'))->assertRedirect();
     $moral = array_replace(datosComerciales('Empresa dos'), ['tipo_persona' => 'moral', 'atendio' => 'Representante']);
     $this->postJson(route('prospectos.store'), $moral)->assertJsonValidationErrors('nombre');
-    $this->post(route('prospectos.store'), $moral + ['confirmar_distinta' => true])->assertRedirect();
+    $revision = $this->postJson(route('prospectos.buscar'), $moral)->assertOk()->json('revision_local');
+    $this->postJson(route('prospectos.store'), $moral + ['confirmar_distinta' => true, 'revision_local' => str_repeat('a', 64)])
+        ->assertJsonValidationErrors('nombre');
+    $this->post(route('prospectos.store'), $moral + ['confirmar_distinta' => true, 'revision_local' => $revision])->assertRedirect();
     $this->assertDatabaseCount('personas', 2)->assertDatabaseCount('persona_contactos', 2);
 });
 
@@ -101,4 +104,14 @@ test('valida el mínimo comercial en español y normaliza el prefijo antes de pe
         'codigo_pais' => '+1234', 'telefono' => '0123456',
     ])->assertRedirect();
     expect(CapturaComercial::sole()->codigo_pais)->toBe('1234');
+});
+
+test('cambiar de sucursal desde una ficha devuelve a Prospectos sin la selección anterior', function () {
+    $actor = actingAsSuperAdmin();
+    $sucursal = \App\Models\Sucursal::factory()->create(['activa' => true]);
+
+    $this->actingAs($actor)
+        ->from(route('prospectos.index', ['captura' => 5, 'modo' => 'revision']))
+        ->put(route('current-sucursal.update'), ['sucursal_id' => $sucursal->id])
+        ->assertRedirect(route('prospectos.index'));
 });

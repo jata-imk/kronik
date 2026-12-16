@@ -43,9 +43,10 @@ class CapturaComercialService
         [$locales, $externas] = $this->separar($this->coincidencias($this->claves($datos)), $sucursal);
 
         return [
-            'locales' => $actor->can('reuse prospectos') ? $this->opciones($locales, $datos['nombre'], $datos['tipo_persona'], $actor->can('read solicitudes')) : [],
+            'locales' => $actor->can('reuse prospectos') ? $this->opciones($locales, $datos['nombre'], $datos['tipo_persona'], $actor->can('viewAny', \App\Models\Solicitud::class)) : [],
             'requiere_confirmar_distinta' => $locales->isNotEmpty(),
             'aviso_externo' => $externas->isNotEmpty(),
+            'revision_local' => $locales->isEmpty() ? null : $this->revisionLocal($actor, $locales),
         ];
     }
 
@@ -71,11 +72,12 @@ class CapturaComercialService
                 $persona = $this->seleccionar($locales, $seleccion, $datos['tipo_persona']);
             }
             $pendiente = $persona === null && $externas->isNotEmpty();
-            if ($persona === null && $locales->isNotEmpty() && empty($datos['confirmar_distinta'])) {
-                throw ValidationException::withMessages(['nombre' => 'Revisa las coincidencias y confirma si se trata de otra persona.']);
+            if ($persona === null && $locales->isNotEmpty() && (empty($datos['confirmar_distinta'])
+                || ! hash_equals($this->revisionLocal($actor, $locales), $datos['revision_local'] ?? ''))) {
+                throw ValidationException::withMessages(['nombre' => 'Vuelve a buscar las coincidencias y confirma que se trata de otra persona.']);
             }
 
-            unset($datos['persona_id'], $datos['confirmar_distinta']);
+            unset($datos['persona_id'], $datos['confirmar_distinta'], $datos['revision_local']);
             $captura = CapturaComercial::create([
                 ...$datos, ...$claves, ...$contexto,
                 'persona_id' => $pendiente ? null : ($persona ?? $this->crearPersona($datos, $claves))->id,
@@ -209,6 +211,13 @@ class CapturaComercialService
     private function huellaLocal(Collection $locales): ?string
     {
         return $locales->isEmpty() ? null : hash('sha256', $locales->pluck('persona_id')->unique()->sort()->implode(','));
+    }
+
+    private function revisionLocal(User $actor, Collection $locales): string
+    {
+        $contexto = [$actor->id, $actor->current_team_id, $actor->current_sucursal_id, $this->huellaLocal($locales)];
+
+        return hash_hmac('sha256', implode(':', $contexto), config('app.key'));
     }
 
     private function seleccionar(Collection $opciones, int $id, string $tipo): Persona

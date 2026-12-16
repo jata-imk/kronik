@@ -32,6 +32,7 @@ class CapturaComercialRequest extends FormRequest
             'codigo_pais' => ['nullable', 'required_with:telefono', 'regex:/^[1-9]\d{0,3}$/'],
             'persona_id' => ['nullable', 'integer', 'min:1'],
             'confirmar_distinta' => ['nullable', 'boolean'],
+            'revision_local' => ['nullable', 'string', 'size:64'],
             'operacion' => [$this->routeIs('prospectos.store') ? 'required' : 'nullable', 'uuid'],
             'contexto' => ['sometimes', 'array', 'size:2'],
             'contexto.*' => ['integer', 'min:1'],

@@ -44,7 +44,7 @@ class CapturaComercialController extends Controller
             'capturas' => $consulta->latest('id')->paginate(20, ['id', 'nombre', 'tipo_persona', 'estado', 'created_at'])->withQueryString(),
             'seleccion' => $seleccion?->only(self::CAMPOS),
             'candidatos' => $puedeResolver
-                ? $service->opciones($service->candidatosRevision($actor, $seleccion), $seleccion->nombre, $seleccion->tipo_persona, $actor->can('read solicitudes')) : [],
+                ? $service->opciones($service->candidatosRevision($actor, $seleccion), $seleccion->nombre, $seleccion->tipo_persona, $actor->can('viewAny', \App\Models\Solicitud::class)) : [],
             'modo' => $modo,
             'contexto' => [$actor->current_team_id, $sucursal],
             'puedeCapturar' => $actor->can('create prospectos') && config('identidad-clientes.escritura_habilitada'),

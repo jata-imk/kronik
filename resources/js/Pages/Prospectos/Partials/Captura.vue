@@ -23,6 +23,7 @@ const form = useForm({
     telefono: "",
     persona_id: null,
     confirmar_distinta: false,
+    revision_local: null,
 });
 const revision = useForm({ accion: null, persona_id: null, contexto: props.contexto });
 const coincidencias = ref(null);
@@ -38,6 +39,7 @@ function limpiarBusqueda() {
     errorBusqueda.value = "";
     form.persona_id = null;
     form.confirmar_distinta = false;
+    form.revision_local = null;
 }
 
 watch([
@@ -77,6 +79,7 @@ async function buscar() {
 function guardar() {
     if (!coincidencias.value || buscando.value || form.processing) return;
     form.operacion ??= globalThis.crypto.randomUUID();
+    form.revision_local = coincidencias.value.revision_local ?? null;
     form.post(route("prospectos.store"));
 }
 

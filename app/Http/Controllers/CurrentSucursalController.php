@@ -38,6 +38,7 @@ class CurrentSucursalController extends Controller
             $path === '/evaluacion-solicitudes' => 'evaluacion-solicitudes.index',
             $path === '/cumplimiento' => 'cumplimiento.index',
             $path === '/clientes/expedientes' => 'clientes.expedientes.index',
+            $path === '/prospectos' => 'prospectos.index',
             str_starts_with($path, '/solicitudes') => 'solicitudes.index',
             str_starts_with($path, '/creditos') => 'creditos.index',
             str_starts_with($path, '/consultas-sic'), str_contains($path, 'historial-crediticio') => 'clientes.historial-crediticio.index',
