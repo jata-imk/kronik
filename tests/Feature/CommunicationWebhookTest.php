@@ -83,3 +83,21 @@ test('un webhook adelantado se asocia después con el envío sin perder el estad
     expect($delivery->fresh()->status)->toBe('read')->and($delivery->fresh()->delivered_at)->not->toBeNull()
         ->and(DB::table('communication_webhook_events')->where('communication_delivery_id', $delivery->id)->count())->toBe(1);
 });
+
+test('los webhooks Meta devuelven 403 uniforme sin canal configurado y cuentan con limitador', function () {
+    $this->call('GET', route('webhooks.comunicaciones.whatsapp.verify', 999999), [
+        'hub.mode' => 'subscribe',
+        'hub.verify_token' => 'invalid',
+        'hub.challenge' => '1234',
+    ])->assertForbidden();
+
+    $this->call('POST', route('webhooks.comunicaciones.whatsapp', 999999), [], [], [], [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_X_HUB_SIGNATURE_256' => 'sha256=invalid',
+    ], '{}')->assertForbidden();
+
+    foreach (['webhooks.comunicaciones.whatsapp.verify', 'webhooks.comunicaciones.whatsapp'] as $routeName) {
+        expect(\Illuminate\Support\Facades\Route::getRoutes()->getByName($routeName)->gatherMiddleware())
+            ->toContain('throttle:communication-webhooks');
+    }
+});

@@ -50,11 +50,13 @@ no acredita las migraciones posteriores ni completa la revisión SQL.
 
 Si ocurre, revisar los archivos pendientes y su evidencia de instalación real
 aislada; no usar seeders generales, modificar tablas ni marcar migraciones como
-ejecutadas para completar la simulación. Tras revisar esos efectos, con respaldo
-y ambas barreras cerradas, aplicar `php artisan migrate --force` y comprobar
-`php artisan migrate:status`. Si falla la ejecución real, conservar toda la salida
-y revisar antes de repetir o revertir: el DDL de MariaDB puede quedar aplicado
-parcialmente.
+ejecutadas para completar la simulación. Antes de migrar tras actualizar código,
+limpiar la caché de rutas (`php artisan route:clear`) para que los seeders de
+menú invocados por migraciones históricas lean las rutas vigentes. Tras revisar
+esos efectos, con respaldo y `COMMUNICATIONS_SEND_ENABLED=false`, aplicar
+`php artisan migrate --force` y comprobar `php artisan migrate:status`. Si falla
+la ejecución real, conservar toda la salida y revisar antes de repetir o
+revertir: el DDL de MariaDB puede quedar aplicado parcialmente.
 
 Revisar la salida antes de aplicar `php artisan migrate --force`. Las adiciones
 SMS I1/I2 y Notificaciones I3 no hacen backfill ni convierten textos desechables.
@@ -189,7 +191,7 @@ worker antes de probar salidas automáticas. No purgar colas compartidas.
 ## Prueba controlada inicial de correo
 
 1. Confirmar `APP_ENV=qa`, `MAIL_MAILER=smtp`, una dirección verificada en `MAIL_FROM_ADDRESS` (distinta de `hello@example.com`) y mantener `COMMUNICATIONS_SEND_ENABLED=false` (ya no hace falta abrir tráfico automático para enviar un correo de prueba autorizado). No usar datos de acreditados reales.
-2. Con permisos `read/manage/send test comunicaciones`, abrir **Comunicaciones → Canales → Correo** y verificar que el Paso 1 (**Conexión**) aparezca completado automáticamente; opcionalmente personalizar **Nombre visible del remitente** y **Correo para respuestas (`Reply-To`)**, registrar elegibilidad aprobada con su referencia y activar el canal en el equipo.
+2. Con permisos `read/manage/send test comunicaciones`, abrir **Comunicaciones → Canales → Correo** y verificar que el Paso 1 (**Conexión**) aparezca completado automáticamente; opcionalmente personalizar **Nombre visible del remitente** y **Correo para respuestas (`Reply-To`)**, y guardar el canal en estado **En preparación para pruebas** (`testing`) o **Aprobado** (`approved`) (para pruebas controladas en `local`/`qa`, en paridad con SMS, no hace falta activar el canal del equipo ni abrir tráfico automático).
 3. Configurar `COMMUNICATIONS_TEST_RECIPIENT` con el correo personal autorizado,
    regenerar caché de configuración (`php artisan config:cache`) y recargar workers si aplica.
 4. En **Comunicaciones → Pruebas → Correo**, usar **Enviar correo de prueba** con ese mismo destinatario. El endpoint solo

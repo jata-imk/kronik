@@ -291,6 +291,7 @@ function changeChannel(channel) {
     form.subject = "";
     form.body = "";
     activeField.value = "body";
+    form.clearErrors();
 }
 function changeEventType(eventType) {
     if (!editable.value || !creating.value || eventType === form.event_type)

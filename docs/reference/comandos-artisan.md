@@ -150,6 +150,6 @@ instancia con datos reales.
 `php artisan comunicaciones:limpiar-sms-prueba` muestra conteos sin escribir.
 `--apply --confirm-qa` aplica la retirada de configuración, callbacks y jobs
 anteriores inequívocamente identificados, invalida salidas y desactiva reglas SMS.
-Exige ambas barreras cerradas; fuera de local/testing exige mantenimiento.
+Exige `COMMUNICATIONS_SEND_ENABLED=false`; fuera de `local`/`testing` exige mantenimiento y `--confirm-qa`, y está bloqueado en `production`.
 No purga colas compartidas ni modifica correo/Meta. Revisar el
 [procedimiento y sus límites](../how-to/limpiar-sms-prueba.md).

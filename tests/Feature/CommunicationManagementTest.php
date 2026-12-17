@@ -342,3 +342,38 @@ test('permite desactivar reglas sin versión activa pero impide volver a habilit
     Http::assertNothingSent();
     Mail::assertNothingSent();
 })->with(['sms', 'email'])->with([true, false]);
+
+test('sin sucursal activa no expone clientes ni consentimientos con sucursal nula y protege endpoints salientes con throttle', function () {
+    $actor = actingAsSuperAdmin();
+    $orphanClient = \App\Models\Cliente::factory()->create(['sucursal_id' => null, 'primer_nombre' => 'Huerfano']);
+    \App\Models\CommunicationConsent::create([
+        'team_id' => $actor->current_team_id,
+        'cliente_id' => $orphanClient->id,
+        'channel' => 'email',
+        'purpose' => 'operational',
+        'contact_hash' => hash('sha256', 'huerfano@example.test'),
+        'source' => 'expediente',
+        'evidence_reference' => 'EXP-NULL',
+        'recorded_by' => $actor->id,
+        'granted_at' => now(),
+    ]);
+
+    $actor->forceFill(['current_sucursal_id' => null])->save();
+
+    $this->actingAs($actor)
+        ->get(route('comunicaciones.index', ['cliente_id' => $orphanClient->id]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('consents', [])
+            ->where('deliveries.data', [])
+            ->where('consentClient', null));
+
+    $this->getJson(route('comunicaciones.consents.clients', ['buscar' => 'Huerfano']))
+        ->assertOk()
+        ->assertExactJson([]);
+
+    foreach (['comunicaciones.test', 'comunicaciones.connection.check'] as $routeName) {
+        expect(\Illuminate\Support\Facades\Route::getRoutes()->getByName($routeName)->gatherMiddleware())
+            ->toContain('throttle:communication-outbound-test');
+    }
+});

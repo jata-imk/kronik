@@ -42,6 +42,7 @@ class CommunicationController extends Controller
     {
         Gate::authorize('read comunicaciones');
         $teamId = $request->user()->current_team_id;
+        $sucursalId = $request->user()->current_sucursal_id;
         abort_unless($teamId, 403);
         $filters = $request->validate([
             'channel' => ['nullable', Rule::in($channels->keys())],
@@ -54,7 +55,7 @@ class CommunicationController extends Controller
         ]);
         $versionSummary = fn ($query) => $query->select('notification_template_versions.id', 'notification_template_versions.notification_template_id', 'notification_template_versions.number', 'notification_template_versions.state');
         $history = CommunicationDelivery::with('notificationVersion:id,notification_template_id,number,state')->where('team_id', $teamId)
-            ->whereHas('event', fn ($query) => $query->where('sucursal_id', $request->user()->current_sucursal_id)
+            ->whereHas('event', fn ($query) => ($sucursalId !== null ? $query->where('sucursal_id', $sucursalId) : $query->whereRaw('1 = 0'))
                 ->when($filters['event_type'] ?? null, fn ($query, $event) => $query->where('event_type', $event)))
             ->when($filters['channel'] ?? null, fn ($query, $channel) => $query->where('channel', $channel))
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
@@ -93,12 +94,14 @@ class CommunicationController extends Controller
                 'dailyLimit' => config('comunicaciones.default_daily_limit'),
                 'maxDailyLimit' => config('comunicaciones.max_daily_limit'),
             ],
-            'consents' => CommunicationConsent::with('cliente:id,sucursal_id,email,telefono_codigo_pais,telefono')->where('team_id', $teamId)->whereHas('cliente',
-                fn ($query) => $query->where('sucursal_id', $request->user()->current_sucursal_id))
-                ->when($filters['cliente_id'] ?? null, fn ($query, $client) => $query->where('cliente_id', $client))
-                ->latest()->limit(30)->get()->map(fn ($item) => $item->only(['id', 'cliente_id', 'channel', 'purpose', 'source', 'granted_at', 'revoked_at'])
-                    + ['effective_status' => app(CommunicationOrchestrator::class)->consentStatus($item),
-                        'can_revoke' => $request->user()->can('manage comunicaciones') && Gate::forUser($request->user())->allows('update', $item->cliente)]),
+            'consents' => $sucursalId === null
+                ? collect()
+                : CommunicationConsent::with('cliente:id,sucursal_id,email,telefono_codigo_pais,telefono')->where('team_id', $teamId)->whereHas('cliente',
+                    fn ($query) => $query->where('sucursal_id', $sucursalId))
+                    ->when($filters['cliente_id'] ?? null, fn ($query, $client) => $query->where('cliente_id', $client))
+                    ->latest()->limit(30)->get()->map(fn ($item) => $item->only(['id', 'cliente_id', 'channel', 'purpose', 'source', 'granted_at', 'revoked_at'])
+                        + ['effective_status' => app(CommunicationOrchestrator::class)->consentStatus($item),
+                            'can_revoke' => $request->user()->can('manage comunicaciones') && Gate::forUser($request->user())->allows('update', $item->cliente)]),
             'deliveries' => $history->paginate(20)->withQueryString()->through(fn ($item) => $item->only(['id', 'communication_event_id',
                 'cliente_id', 'credito_id', 'channel', 'status', 'reason', 'attempted_at', 'accepted_at', 'delivered_at',
                 'read_at', 'queued_at', 'created_at', 'provider_message_id', 'provider', 'provider_correlation_id', 'template_version', 'notification_template_version_id']) + ['notification_version' => $item->notificationVersion, 'event_type' => $item->event?->event_type]),

@@ -42,7 +42,7 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Database\Connection::resolverFor('mysql', fn (...$args) => new \App\Database\MySqlConnection(...$args));
         \Illuminate\Database\Connection::resolverFor('mariadb', fn (...$args) => new \App\Database\MariaDbConnection(...$args));
         $this->app->bind(\App\Services\SICs\SicGateway::class, \App\Services\SICs\CirculoSandboxGateway::class);
-        if ($this->app->environment('e2e') && filter_var(env('E2E_SIC_FIXTURES'), FILTER_VALIDATE_BOOL)) {
+        if ($this->app->environment('e2e') && config('sic.e2e_fixtures')) {
             $this->app->bind(\App\Services\SICs\SicGateway::class, \Tests\Support\SicFixtureGateway::class);
         }
         $this->app->bind(HttpClientInterface::class, function () {
@@ -71,6 +71,11 @@ class AppServiceProvider extends ServiceProvider
             \Illuminate\Support\Facades\RateLimiter::for($limiter, fn ($request) => \Illuminate\Cache\RateLimiting\Limit::perMinute(10)->by($request->user()?->id ?? $request->ip())
                 ->response(fn ($request, $headers) => response()->json(['message' => 'Ha realizado demasiadas solicitudes. Espere un minuto e inténtelo nuevamente.'], 429, $headers)));
         }
+        \Illuminate\Support\Facades\RateLimiter::for('communication-outbound-test', fn ($request) => \Illuminate\Cache\RateLimiting\Limit::perMinute(10)->by($request->user()?->id ?? $request->ip())
+            ->response(fn ($request, $headers) => $request->expectsJson()
+                ? response()->json(['message' => 'Ha realizado demasiadas solicitudes. Espere un minuto e inténtelo nuevamente.'], 429, $headers)
+                : response('Ha realizado demasiadas solicitudes. Espere un minuto e inténtelo nuevamente.', 429, $headers)));
+        \Illuminate\Support\Facades\RateLimiter::for('communication-webhooks', fn ($request) => \Illuminate\Cache\RateLimiting\Limit::perMinute(120)->by($request->ip()));
         Gate::policy(ProductoCrediticio::class, ProductoCrediticioPolicy::class);
         Gate::policy(ProductoVersion::class, ProductoVersionPolicy::class);
         Gate::policy(DocumentoPlantilla::class, DocumentoPlantillaPolicy::class);

@@ -62,6 +62,12 @@ const reasons = {
     settlement_reversed: "La liquidación de origen fue reversada.",
     contact_changed: "El contacto autorizado cambió.",
     sending_disabled: "Los envíos a clientes están desactivados en el sistema.",
+    timing_changed:
+        "El horario o límite de la regla impidió enviarlo en este momento.",
+    interrupted:
+        "El envío se interrumpió antes de recibir confirmación del proveedor.",
+    queue_delayed: "La cola de envíos presentó retraso y se reprogramó.",
+    rate_limited: "Esperando disponibilidad del proveedor para continuar.",
 };
 const label = (options, value) =>
     labelFromCatalog(options, value, "Dato histórico no disponible");

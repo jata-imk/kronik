@@ -15,7 +15,9 @@ return new class extends Migration
         // Historical ownership is recovered only from the original disbursement audit.
         DB::table('creditos')->select('id')->orderBy('id')->chunkById(100, function ($credits) {
             foreach ($credits as $credit) {
-                $teams = DB::table('activity_log')->where('event', 'credito.disbursed')
+                $teams = DB::connection(config('activitylog.database_connection'))
+                    ->table(config('activitylog.table_name', 'activity_log'))
+                    ->where('event', 'credito.disbursed')
                     ->where('subject_type', App\Models\Credito::class)->where('subject_id', $credit->id)
                     ->whereNotNull('team_id')->distinct()->pluck('team_id');
                 if ($teams->count() === 1) {

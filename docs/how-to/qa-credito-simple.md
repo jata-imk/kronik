@@ -87,8 +87,9 @@ instalación con datos reales.
 
 > **Solo QA.** El paquete y la revisión de firma son documentos/evidencias de
 > prueba sin validación contractual; el desembolso y los pagos son registros
-> internos y no mueven dinero. `ORIGINACION_*_QA_HABILITADOS=true` abre esas
-> funciones de QA, no las convierte en operaciones productivas. No uses un cliente
+> internos y no mueven dinero. `APP_ENV=qa` (o `local`) abre esas funciones de
+> QA (ver [ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md)),
+> no las convierte en operaciones productivas. No uses un cliente
 > real, una cuenta bancaria, una transferencia ni referencias reales. Si el sitio
 > se llama “producción” pero actualmente solo aloja pruebas, comprueba que base,
 > archivos, usuarios, correos e integraciones no atiendan operaciones reales.

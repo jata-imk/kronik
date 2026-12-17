@@ -10,9 +10,9 @@ class CommunicationWebhookController extends Controller
 {
     public function verifyMeta(Request $request, int $team)
     {
-        $channel = CommunicationChannel::where('team_id', $team)->where('channel', 'whatsapp')->firstOrFail();
-        $settings = json_decode($channel->secret ?? '{}', true);
-        abort_unless(is_array($settings) && filled($settings['verify_token'] ?? null)
+        $channel = CommunicationChannel::where('team_id', $team)->where('channel', 'whatsapp')->first();
+        $settings = $channel ? json_decode($channel->secret ?? '{}', true) : null;
+        abort_unless($channel && is_array($settings) && filled($settings['verify_token'] ?? null)
             && ($request->query('hub.mode') ?? $request->query('hub_mode')) === 'subscribe'
             && hash_equals($settings['verify_token'], (string) ($request->query('hub.verify_token') ?? $request->query('hub_verify_token'))), 403);
 
@@ -21,10 +21,10 @@ class CommunicationWebhookController extends Controller
 
     public function meta(Request $request, int $team, CommunicationWebhookService $service)
     {
-        $channel = CommunicationChannel::where('team_id', $team)->where('channel', 'whatsapp')->firstOrFail();
-        $settings = json_decode($channel->secret ?? '{}', true);
+        $channel = CommunicationChannel::where('team_id', $team)->where('channel', 'whatsapp')->first();
+        $settings = $channel ? json_decode($channel->secret ?? '{}', true) : null;
         $signature = $request->header('X-Hub-Signature-256', '');
-        abort_unless(is_array($settings) && filled($settings['app_secret'] ?? null)
+        abort_unless($channel && is_array($settings) && filled($settings['app_secret'] ?? null)
             && hash_equals('sha256='.hash_hmac('sha256', $request->getContent(), $settings['app_secret']), $signature), 403);
         foreach ($request->input('entry', []) as $entry) {
             foreach ($entry['changes'] ?? [] as $change) {

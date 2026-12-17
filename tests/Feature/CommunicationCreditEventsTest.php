@@ -564,5 +564,47 @@ test('variables uniformes en Correo, SMS y WhatsApp para los 4 eventos con valid
         'render_mode' => 'sample',
     ]);
     expect($waPreview['available'])->toBeTrue()
+        ->and($waPreview['render_mode'])->toBe('sample')
         ->and($waPreview['body'])->toContain('María', '$1,500.00', '30/11/2026', 'CR-2026-0001');
+});
+
+test('captura_historica_pendiente excluye también payment_received y upcoming_due en emisión y vigencia', function () {
+    [$actor, $credito, $data] = creditoPagableQa($this);
+    $this->actingAs($actor);
+
+    $credito->capturaHistorica()->create([
+        'iniciada_por' => $actor->id,
+        'team_id' => $credito->team_id,
+        'sucursal_id' => $credito->sucursal_id,
+    ]);
+    $credito->refresh();
+    $data['previa_hash'] = $this->postJson(route('creditos.pagos.preview', $credito), $data)->assertOk()->json('previa_hash');
+    $this->post(route('creditos.pagos.store', $credito), $data)->assertSessionHasNoErrors();
+
+    $pago = CreditoPago::sole();
+    expect(CommunicationEvent::where('credito_id', $credito->id)->whereIn('event_type', ['payment_received', 'upcoming_due'])->count())->toBe(0)
+        ->and(app(\App\Services\CommunicationEventService::class)->reconcileDueReminders())->toBe(0);
+
+    $catalog = app(CommunicationEventCatalog::class);
+    $paymentEvent = CommunicationEvent::create([
+        'event_type' => 'payment_received',
+        'event_key' => 'payment:'.$pago->id,
+        'team_id' => $credito->team_id,
+        'credito_id' => $credito->id,
+        'cliente_id' => $credito->cliente_id,
+        'sucursal_id' => $credito->sucursal_id,
+        'source_pago_id' => $pago->id,
+    ]);
+    $dueEvent = CommunicationEvent::create([
+        'event_type' => 'upcoming_due',
+        'event_key' => 'due:'.$credito->id.':'.now()->addDays(3)->toDateString(),
+        'team_id' => $credito->team_id,
+        'credito_id' => $credito->id,
+        'cliente_id' => $credito->cliente_id,
+        'sucursal_id' => $credito->sucursal_id,
+        'due_date' => now()->addDays(3)->toDateString(),
+    ]);
+
+    expect($catalog->isEventCurrent($paymentEvent, $credito->fresh()))->toBeFalse()
+        ->and($catalog->isEventCurrent($dueEvent, $credito->fresh()))->toBeFalse();
 });

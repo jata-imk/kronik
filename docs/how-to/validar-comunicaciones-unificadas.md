@@ -1,7 +1,7 @@
 # Validar la experiencia unificada de Comunicaciones
 
-Recorrido de uso para José después de la entrega. Emplear un entorno QA con
-datos sintéticos y ambas barreras de envío cerradas. La preparación corresponde
+Recorrido de uso para José después de la entrega. Emplear un entorno QA (`APP_ENV=qa`) con
+datos sintéticos y el envío automático cerrado (`COMMUNICATIONS_SEND_ENABLED=false`). La preparación corresponde
 al responsable técnico; el recorrido no requiere conocer la configuración del servidor.
 No ejecutar conexiones a proveedores ni envíos reales para completarlo.
 
@@ -30,11 +30,11 @@ No ejecutar conexiones a proveedores ni envíos reales para completarlo.
    reservados. El contacto cambiado debe indicar que requiere nueva autorización.
 6. En **Pruebas**, distingue **Correo de prueba**, **Comprobar conexión**
    SMS/WhatsApp y **Prueba de envío SMS** (**Simular envío** sin costo frente a
-   **Enviar SMS a mi teléfono de prueba**). Con las barreras y el modo de prueba
-   SMS cerrados, **Simular envío** funciona sin salir al proveedor y el envío
-   real debe permanecer deshabilitado explicando con claridad qué falta, sin
-   textos internos ni menciones a roles. Con las barreras cerradas no debe
-   parecer que se puede enviar correo.
+   **Enviar SMS a mi teléfono de prueba**). Cuando no hay destinatarios de prueba
+   autorizados o el canal no está listo, **Simular envío** funciona sin salir al
+   proveedor y el envío real debe permanecer deshabilitado explicando con claridad
+   qué falta, sin textos internos ni menciones a roles; en `production` las pruebas
+   controladas quedan bloqueadas por completo.
 7. En **Historial**, filtra por canal y fecha. Un listado vacío debe explicarlo.
    Cuando haya registros sintéticos, distingue aceptación del proveedor, entrega
    y lectura. Abre la versión exacta enlazada, sin sustituirla por la versión actual.

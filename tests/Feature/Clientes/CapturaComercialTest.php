@@ -46,6 +46,11 @@ test('vincula directamente o después desde la sucursal de atención sin duplica
     }
     $this->assertDatabaseCount('persona_sucursal', 2)->assertDatabaseCount('personas', 1);
     expect($captura->fresh()->persona_id)->toBe($id);
+    $capturado = Activity::where('event', ActivityEvent::CommercialCaptured->value)->first();
+    expect($capturado)->not->toBeNull()
+        ->and($capturado->causer_id)->toBe($origen->id)
+        ->and($capturado->sucursal_id)->toBe($origen->current_sucursal_id)
+        ->and($capturado->properties->toJson())->not->toContain('compartido@example.test');
     $evento = Activity::where('event', ActivityEvent::CommercialLinked->value)->sole();
     expect($evento->causer_id)->toBe($actor->id)->and($evento->sucursal_id)->toBe($actor->current_sucursal_id)
         ->and($evento->properties['related']['id'])->toBe($id)

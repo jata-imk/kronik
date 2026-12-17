@@ -112,7 +112,7 @@ No convierte textos desechables ni rellena salidas anteriores. Las reglas SMS/co
 sin selección necesitan elegir una plantilla activa; no hay fallback al texto
 antiguo. Las tablas se clasifican en el reinicio QA. No se ejecuta limpieza operativa.
 
-La doble barrera SMS y general permanece cerrada. I2 conserva únicamente su núcleo
+El freno global `COMMUNICATIONS_SEND_ENABLED=false` permanece cerrado (ver [ADR 0057](../explanation/adr-0057-estandarizacion-entornos-app-env.md)). I2 conserva únicamente su núcleo
 interno; recepción autenticada, cuenta/ruta y piloto siguen pendientes. No se
 implementa Integraciones. Ver [canales](canales-comunicacion.md),
 [seguimiento SMS](seguimiento-sms.md), [decisión I3](../explanation/adr-0051-notificaciones-globales-y-previas-html.md),

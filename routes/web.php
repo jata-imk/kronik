@@ -68,10 +68,10 @@ Route::middleware([
     Route::patch('comunicaciones/canales', [\App\Http\Controllers\CommunicationController::class, 'setChannelEnabled'])->name('comunicaciones.channels.enabled');
     Route::put('comunicaciones/reglas', [\App\Http\Controllers\CommunicationController::class, 'configureRule'])->name('comunicaciones.rules.update');
     Route::patch('comunicaciones/reglas', [\App\Http\Controllers\CommunicationController::class, 'setRuleEnabled'])->name('comunicaciones.rules.enabled');
-    Route::post('comunicaciones/prueba', [\App\Http\Controllers\CommunicationController::class, 'sendTest'])->name('comunicaciones.test');
+    Route::post('comunicaciones/prueba', [\App\Http\Controllers\CommunicationController::class, 'sendTest'])->middleware('throttle:communication-outbound-test')->name('comunicaciones.test');
     Route::post('comunicaciones/prueba/previsualizar', [\App\Http\Controllers\CommunicationController::class, 'previewTest'])->middleware('throttle:document-preview')->name('comunicaciones.test.preview');
     Route::post('comunicaciones/prueba-sms', [\App\Http\Controllers\CommunicationController::class, 'sendSmsTest'])->name('comunicaciones.test.sms');
-    Route::post('comunicaciones/comprobar-conexion', [\App\Http\Controllers\CommunicationController::class, 'checkConnection'])->name('comunicaciones.connection.check');
+    Route::post('comunicaciones/comprobar-conexion', [\App\Http\Controllers\CommunicationController::class, 'checkConnection'])->middleware('throttle:communication-outbound-test')->name('comunicaciones.connection.check');
     Route::post('clientes/{cliente}/comunicaciones/consentimientos', [\App\Http\Controllers\CommunicationController::class, 'grantConsent'])->name('comunicaciones.consents.store');
     Route::patch('clientes/{cliente}/comunicaciones/consentimientos/{consent}/revocar', [\App\Http\Controllers\CommunicationController::class, 'revokeConsent'])->name('comunicaciones.consents.revoke');
 

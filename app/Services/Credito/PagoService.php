@@ -113,9 +113,11 @@ final class PagoService
                 }
                 app(ProyeccionCreditoService::class)->sincronizar($credito, $data['fecha_pago']);
                 $communicationEvents = app(\App\Services\CommunicationEventService::class);
-                $communicationEvents->paymentRecorded($credito, $pago);
-                if (($previa['snapshot']['despues']['estado_operativo'] ?? null) === 'liquidado'
-                    && app(CapturaHistoricaService::class)->permiteAvisosFinancieros($credito)) {
+                $permiteAvisos = app(CapturaHistoricaService::class)->permiteAvisosFinancieros($credito);
+                if ($permiteAvisos) {
+                    $communicationEvents->paymentRecorded($credito, $pago);
+                }
+                if (($previa['snapshot']['despues']['estado_operativo'] ?? null) === 'liquidado' && $permiteAvisos) {
                     $communicationEvents->creditSettled($credito, $pago);
                 }
                 $communicationEvents->reconcileCreditReminders($credito);

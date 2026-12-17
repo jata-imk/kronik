@@ -139,7 +139,7 @@ final class CommunicationEventService
 
     private function isEligible(Credito $credito, string $today, string $due): ?bool
     {
-        if ($credito->estado !== 'activo') {
+        if ($credito->estado !== 'activo' || ! app(\App\Services\Credito\CapturaHistoricaService::class)->permiteAvisosFinancieros($credito)) {
             return false;
         }
         $reading = DB::table('credito_lecturas')->where('credito_id', $credito->id)

@@ -35,7 +35,7 @@ class CleanSmsTestData extends Command
 
             return self::SUCCESS;
         } catch (Throwable) {
-            $this->error('No se completó la limpieza. Verifica las barreras desactivadas, la disponibilidad de BD y la configuración de QA; no se imprimen datos sensibles.');
+            $this->error('No se completó la limpieza. Verifica que COMMUNICATIONS_SEND_ENABLED esté desactivado, la disponibilidad de BD y la configuración de QA; no se imprimen datos sensibles.');
 
             return self::FAILURE;
         }

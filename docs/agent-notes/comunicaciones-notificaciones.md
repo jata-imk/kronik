@@ -1,5 +1,29 @@
 # Comunicaciones y notificaciones
 
+## Barrido conjunto final contra `main` y PR de endurecimiento — 16/12/2026
+
+- **Iniciativa en Notion:** [3fe61db7db7f81e4af50c4f0f3ab7e41](https://app.notion.com/p/3fe61db7db7f81e4af50c4f0f3ab7e41) («Kronik · Comunicaciones por canales, envíos y seguimiento»).
+- **Base funcional evaluada:** `origin/main` (`48eabfd869acf070708c39e847ff095fbcd21f4e`) ... `feat/comunicaciones-notificaciones` (`bdd5ee6ae769031cb402dda7ccbfd60be884d284`) — 161 commits (0 detrás de `main`), 434 archivos y 13 migraciones.
+- **Inventario acumulado de PR incluidas en `feat/comunicaciones-notificaciones` contra `main`:**
+  - Comunicaciones y entorno: PRs #93–#98 (I0–I4), #118 (experiencia PrimeVue), #119 (pulido UX), #120 (pruebas SMS), #122 (estandarización `APP_ENV`, ADR 0057), #123 (remitente institucional ZeptoMail), #126 (Entrega 1 previsualización unificada y correos del sistema), #127 (Entrega 2 base extensible ADR 0058) y #128 (Entrega 3 `credit_disbursed`/`credit_settled`, `{monto}` uniforme y UX multicanal de Reglas).
+  - Cambios transversales también integrados en la rama: PRs #113, #114, #115, #116 (optimización CI), #117 (roadmap cotización) y #121/#124/#125 (identidad de clientes / Personas / Captura comercial, con `CLIENTES_IDENTIDAD_ESCRITURA_HABILITADA=false` por defecto).
+- **Rama de cierre del barrido:** `fix/comunicaciones-cierre-barrido` → PR hacia `feat/comunicaciones-notificaciones`.
+- **Hallazgos del barrido conjunto resueltos antes de `main`:**
+  - **P1 — Exclusión uniforme de `captura_historica_pendiente`:** alineados `PagoService::registrar()`, `CommunicationEventService::isEligible()` y `CommunicationEventCatalog::isEventCurrent()` para que `payment_received` y `upcoming_due` respeten `CapturaHistoricaService::permiteAvisosFinancieros()` igual que `credit_disbursed` y `credit_settled`.
+  - **P2 — Webhooks Meta y endpoints salientes:** `throttle:communication-webhooks` (120/min por IP) en `routes/api.php`, respuesta `403` uniforme en `CommunicationWebhookController` (sin oráculo `404` vs `403`), y `throttle:communication-outbound-test` (10/min por usuario/IP con mensaje 429 en español) en `POST comunicaciones/prueba` y `POST comunicaciones/comprobar-conexion`.
+  - **P2 — Contexto sin sucursal activa:** `CommunicationController::index()` y `ConsentClientLookupService` devuelven historial/consentimientos/clientes vacíos cuando `current_sucursal_id === null`, sin empatar filas con `sucursal_id IS NULL`.
+  - **P2 — Configuración y migraciones:** eliminado `env('E2E_SIC_FIXTURES')` de `AppServiceProvider` vía `config('sic.e2e_fixtures')`, normalizado `filter_var(..., FILTER_VALIDATE_BOOLEAN)` en `config/identidad-clientes.php`, usada conexión/tabla configurable de `activitylog` en `2026_11_20_100000_create_communication_delivery_tables.php`, y documentado `php artisan route:clear` previo a `migrate` en [preparar-comunicaciones-vps.md](../how-to/preparar-comunicaciones-vps.md).
+  - **P2 — Pruebas de auditoría y limpieza documental:** añadidas aserciones explícitas de persistencia para `notification_template.updated`, `notification_template.versioned` (`NotificationTemplateTest`) y `prospecto.capturado` (`CapturaComercialTest`); limpiadas menciones obsoletas previas a PR #122/#126 en guías activas, CLI `CleanSmsTestData`, [adr-0056-modo-prueba-sms-aislado.md](../explanation/adr-0056-modo-prueba-sms-aislado.md), [adr-0058-arquitectura-extensible-comunicaciones.md](../explanation/adr-0058-arquitectura-extensible-comunicaciones.md) y emisores completos de `communication.delivery_cancelled` en [auditoria-eventos.md](../reference/auditoria-eventos.md).
+  - **P3 — Pulido:** añadidos textos en español para `timing_changed`, `interrupted`, `queue_delayed` y `rate_limited` en `HistoryPanel.vue`, `form.clearErrors()` en `changeChannel()` de `Notifications.vue`, retiro de rama `pair` sin uso en `Index.vue` y `render_mode` en `CommunicationTestPreviewService::previewForWhatsApp()`.
+- **Evidencia local del barrido y PR de cierre (16/12/2026):**
+  - **Revisión `/review medium` de la PR de cierre:** `PASS` (**0 P0, 0 P1, 0 P2**).
+  - **Backend focal (11 archivos de prueba):** **153/153 pruebas aprobadas** (incluidas nuevas regresiones en `CommunicationCreditEventsTest`, `CommunicationWebhookTest`, `CommunicationManagementTest`, `NotificationTemplateTest` y `CapturaComercialTest`).
+  - **Frontend (`npm run test:unit`):** suite completa sobre `bdd5ee6` **99/99 archivos · 374/374 pruebas aprobadas** + revalidación focal post-edición **3/3 archivos · 33/33 pruebas aprobadas**.
+  - **Formato, lint y build:** Pint (`--dirty --test`) **PASS (20/20 archivos)**, Biome **0 errores** (3/3 archivos Vue), `npm run build` **PASS** (1 m 26 s).
+  - **Documentación y enlaces:** **916/916 enlaces locales** verificados en 80 archivos Markdown del diff acumulado contra `main` (**0 rotos**, 36/36 documentos nuevos cubiertos en índice Diátaxis y `docs/topic/`), más **101/101 enlaces** en los documentos editados de esta PR.
+- **Pendientes reales fuera de esta iniciativa (entregas independientes posteriores):** `COMMUNICATIONS_SEND_ENABLED` permanece en `false`; I2 externo autenticado (LabsMobile), webhooks de rebotes ZeptoMail y `Configuración → Integraciones`.
+- **Siguiente paso:** aprobar CI remoto de la PR de cierre, integrarla en `feat/comunicaciones-notificaciones` y abrir la PR final hacia `main`.
+
 ## Entrega 3 — Nuevos eventos de crédito (`credit_disbursed`/`credit_settled`), `{monto}` uniforme y UX multicanal de Reglas — 16/12/2026
 
 - **Tarea en Notion:** [43661db7db7f81e3915cca36544d8700](https://app.notion.com/p/43661db7db7f81e3915cca36544d8700) (subtarea de [3fe61db7db7f81e4af50c4f0f3ab7e41](https://app.notion.com/p/3fe61db7db7f81e4af50c4f0f3ab7e41), cerrada en `Done` el 16/12/2026 tras despliegue y validación QA confirmados por José).

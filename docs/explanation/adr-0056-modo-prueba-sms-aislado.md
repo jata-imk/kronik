@@ -1,9 +1,15 @@
 # ADR 0056: Modo de prueba SMS aislado para pruebas simuladas y reales desde la interfaz
 
-Estado: implementado en la rama `feat/comunicaciones-pruebas-sms` el 2026-12-07.
+Estado: implementado en la rama `feat/comunicaciones-pruebas-sms` el 2026-12-07;
+**parcialmente sustituido** por [ADR 0057](adr-0057-estandarizacion-entornos-app-env.md)
+(14/12/2026), que retiró `COMMUNICATIONS_SMS_TEST_ENABLED` y
+`COMMUNICATIONS_SMS_SEND_ENABLED` para derivar la habilitación de pruebas
+controladas directamente de `APP_ENV` (`local`/`qa`) y consolidar el tráfico
+automático en `COMMUNICATIONS_SEND_ENABLED=false`.
 Base funcional: `feat/comunicaciones-notificaciones` tras la PR #119.
-Relacionado con [ADR 0049](adr-0049-orquestacion-comunicaciones-externas.md) y
-[ADR 0050](adr-0050-proveedor-sms-labsmobile.md).
+Relacionado con [ADR 0049](adr-0049-orquestacion-comunicaciones-externas.md),
+[ADR 0050](adr-0050-proveedor-sms-labsmobile.md) y
+[ADR 0057](adr-0057-estandarizacion-entornos-app-env.md).
 
 ## Contexto
 
