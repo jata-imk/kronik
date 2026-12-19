@@ -53,7 +53,7 @@
 
 ## Siguiente paso
 
-Completar la revisión del [04 · Expediente diferenciado PM](https://app.notion.com/p/40561db7db7f81f684fef6872bff0641) contra la rama funcional.
+Iniciar el [05 · Borrador mínimo y primera conversión](https://app.notion.com/p/42c61db7db7f817d9f8cd0987c77319e) en una rama limpia desde el remoto vigente de `feat/comunicaciones-notificaciones` (tras la integración del 04 en `e96d9f6`).
 
 Al terminar cada incremento registrar aquí fecha, decisiones, rama, SHA base, commits, PR y merge, migraciones/configuración, pruebas y entorno, revisión medium y resolución de hallazgos, estado de despliegue y QA, pendientes y una sola acción siguiente. Actualizar también el ítem de Notion y la casilla de integración. Al finalizar el 13 ejecutar y registrar el barrido acumulado descrito en el roadmap.
 
@@ -103,3 +103,10 @@ La [CI de 5a132e9](https://github.com/jata-imk/kronik/actions/runs/49723063171) 
 - Primera revisión incremental medium (`a35a99a..4f79371`): detectó tres casos (migración aditiva para `codigo_pais` en bases que ya aplicaron `2026_12_18_120000_expediente_personas_morales`, validación `string` de teléfonos numéricos en JSON y normalización de `null` en ambos lados al comparar constitución). Corregidos en `1bdb50b` con `2026_12_18_121000_prefijo_participaciones`.
 - Segunda revisión incremental independiente (`4f79371..1bdb50b`, realizada con subagente revisor de Antigravity por límite de cuota de Codex): confirmó la resolución de los tres hallazgos sin defectos bloqueantes (`0` P0/P1/P2; dos notas cosméticas menores no bloqueantes). En `1bdb50b` pasaron 46 pruebas focales Pest (511 aserciones en `ExpedienteMoralTest` y `ResetDevelopmentDataMinimalTest`), 17 pruebas Vitest (`ExpedienteNavigation.test.js`), 13 pruebas de contratos CI y la compilación de Vite. En `e972fc4` el pre-push completo aprobó 1487 pruebas Pest (2 omitidas, 54577 aserciones), 375 pruebas Vitest y Vite.
 - Primera ejecución de CI de la [PR #130](https://github.com/jata-imk/kronik/pull/130) sobre `e972fc4` ([run `50447781385`](https://github.com/jata-imk/kronik/actions/runs/50447781385), intento 1): aprobaron `documentation`, `frontend`, `concurrency` (MariaDB), `build`, `pdf`, `backend (1/2)` y `e2e (2/3/4/5/6)`. Falló `e2e (1)` en `expediente-tema.spec.js` porque al ocultar `Guardar perfil` para lectores (`v-if="can.update"`) el spec seguía buscando ese botón deshabilitado. Se amplió el estilo de contraste de controles deshabilitados a los campos del perfil en `Expediente.vue` y se actualizó el spec para verificar ausencia del botón y contraste ≥ 4.5 en `Actividad económica` deshabilitada; `expediente-tema.spec.js` aprobó en Chromium aislado (58.3 s) y `ExpedienteNavigation.test.js` (17/17). Sin acciones nuevas auditables.
+- Tercera revisión incremental independiente (`e972fc4..aeacff3`, subagente revisor de Antigravity): aprobada sin hallazgos bloqueantes (`0` P0/P1/P2; dos notas cosméticas menores no bloqueantes).
+
+### Integración del 19/12/2026
+
+- [PR #130](https://github.com/jata-imk/kronik/pull/130) integrada en `feat/comunicaciones-notificaciones` mediante [e96d9f6](https://github.com/jata-imk/kronik/commit/e96d9f6c8e9035eb6db3e0b0cd06d6e9b1f34df0) (head final `aeacff3`, base `9cab8eb`). [CI final aprobada 15/15](https://github.com/jata-imk/kronik/actions/runs/50451518232) (2 particiones backend MariaDB, concurrencia MariaDB, frontend, build, PDF, documentación y 6 particiones E2E).
+- Casilla de integración marcada en el checklist transversal de Notion y evidencia registrada en el ítem 04.
+- Pendientes: validación manual PF/PM del 02, y despliegue y validación QA en VPS del 03 y del 04 (José opera la VPS). Siguiente incremento: 05 · Borrador mínimo y primera conversión.
