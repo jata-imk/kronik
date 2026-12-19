@@ -20,7 +20,7 @@ const readOnly = computed(() => Boolean(page.props.readOnly));
 const cliente = ref(page.props.cliente);
 
 const formDatosFiscales = reactive({
-    tipo_persona: cliente.value?.datos_fiscales?.tipo_persona ?? "",
+    tipo_persona: cliente.value?.datos_fiscales?.tipo_persona ?? page.props.titularSolicitud?.tipo_persona ?? "",
     regimen_fiscal_id: cliente.value?.datos_fiscales?.regimen_fiscal_id ?? null,
     curp: cliente.value?.datos_fiscales?.curp ?? "",
     rfc: cliente.value?.datos_fiscales?.rfc ?? "",
@@ -231,7 +231,7 @@ const onSubmit = () => {
                 toast.add({
                     severity: "error",
                     summary: "No se pudo guardar el cliente",
-                    detail: errors.cliente ?? `${Object.keys(errors).length} campo(s) requieren atención.`,
+                    detail: errors.solicitud ?? errors.cliente_id ?? errors.cliente ?? `${Object.keys(errors).length} campo(s) requieren atención.`,
                     life: 5000,
                 });
             },
@@ -246,11 +246,13 @@ const onSubmit = () => {
             @submit.prevent="onSubmit"
             class="grid gap-4"
         >
+            <Message v-if="page.props.titularSolicitud" severity="info">Completa el expediente de {{ page.props.titularSolicitud.nombre }} para la solicitud seleccionada.</Message>
+            <Message v-if="form.errors.solicitud || form.errors.cliente_id" severity="error">{{ form.errors.solicitud || form.errors.cliente_id }}</Message>
             <Fieldset legend="Datos Fiscales" :toggleable="true" :collapsed="false">
                 <FormularioDatosFiscales
                     :form="formDatosFiscales"
                     :formErrors="formDatosFiscalesErrors"
-                    :bloquearTipo="Boolean(cliente)"
+                    :bloquearTipo="Boolean(cliente || page.props.origenSolicitud)"
                     :initialLoad="initialLoadFormDatosFiscales"
                     :readOnly="readOnly"
                 />

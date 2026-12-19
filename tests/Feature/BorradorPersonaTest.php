@@ -28,6 +28,7 @@ test('convierte una vez y conserva identidad al cancelar y solicitar de nuevo', 
     expect($solicitud->cliente_id)->toBeNull()->and($solicitud->persona->categoria)->toBe('cliente');
     $this->get(route('solicitudes.show', $solicitud))->assertOk();
     $this->get(route('solicitudes.edit', $solicitud))->assertOk();
+    $this->get(route('solicitudes.paquete.show', $solicitud))->assertNotFound();
     $this->post(route('solicitudes.resolver', $solicitud), ['accion' => 'cancelar', 'lock_version' => 0,
         'motivo' => 'Cancelación de prueba'])->assertSessionHasNoErrors();
     expect(Persona::sole()->categoria)->toBe('cliente');
@@ -95,4 +96,34 @@ test('la sucursal de atención conserva la solicitud aunque el expediente sea de
     expect($otra->sucursal_id)->toBe($actor->current_sucursal_id)->and($otra->cliente_id)->toBe($primera->fresh()->cliente_id)
         ->and($otra->cliente->sucursal_id)->toBe($primera->sucursal_id)
         ->and(Activity::where('event', ActivityEvent::ApplicationCreated->value)->where('subject_id', $otra->id)->sole()->sucursal_id)->toBe($actor->current_sucursal_id);
+});
+
+test('vincula desde otra solicitud de la misma persona una vez y audita el contexto', function () {
+    $this->actor->sucursales()->detach();
+    $this->post(route('solicitudes.store'), $this->datos)->assertSessionHasNoErrors();
+    $primera = Solicitud::sole();
+    $this->post(route('solicitudes.store'), [...$this->datos, 'clave_creacion' => (string) Str::uuid()])->assertSessionHasNoErrors();
+    $otra = Solicitud::latest('id')->first();
+    $this->post(route('clientes.store', ['solicitud' => $primera->id, 'version' => 0]), clientePayload(clienteFiscalCatalogs()))->assertSessionHasNoErrors();
+    $datos = ['cliente_id' => $primera->fresh()->cliente_id, 'lock_version' => 0];
+    $this->post(route('solicitudes.vincular', $otra), $datos)->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.vincular', $otra), $datos)->assertSessionHasErrors('solicitud');
+    $evento = Activity::where('event', ActivityEvent::ApplicationLinked->value)->where('subject_id', $otra->id)->sole();
+    expect($evento->causer_id)->toBe($this->actor->id)->and($evento->sucursal_id)->toBe($otra->sucursal_id)
+        ->and($otra->fresh()->cliente_id)->toBe($datos['cliente_id']);
+});
+
+test('exige autorización, escritura activa y captura confirmada de la oficina', function () {
+    $this->actor->forceFill(['is_super_admin' => false])->save();
+    grantTeamPermissions($this->actor, $this->actor->currentTeam, ['read solicitudes', 'read clientes']);
+    $this->post(route('solicitudes.store'), $this->datos)->assertForbidden();
+    grantTeamPermissions($this->actor, $this->actor->currentTeam, ['create solicitudes']);
+    config(['identidad-clientes.escritura_habilitada' => false]);
+    $this->post(route('solicitudes.store'), $this->datos)->assertForbidden();
+    config(['identidad-clientes.escritura_habilitada' => true]);
+    $captura = CapturaComercial::sole();
+    $captura->update(['estado' => 'pendiente', 'persona_id' => null]);
+    $this->post(route('solicitudes.store'), $this->datos)->assertSessionHasErrors('captura_id');
+    $this->actingAs(actingAsSuperAdmin())->post(route('solicitudes.store'), $this->datos)->assertNotFound();
+    expect(Solicitud::count())->toBe(0);
 });

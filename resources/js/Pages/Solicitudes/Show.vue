@@ -40,6 +40,11 @@ async function irA(seccion) {
 watch([() => props.enfocar, estadoSolicitud], ([seccion, estado]) => {
     if (seccion && estado) irA(seccion);
 }, { flush: "post" });
+const vinculo = useForm({ cliente_id: null, lock_version: null });
+function vincular() {
+    if (!props.vinculable || vinculo.processing) return;
+    vinculo.transform(() => ({ cliente_id: props.vinculable, lock_version: props.solicitud.lock_version })).post(route("solicitudes.vincular", props.solicitud.id), { preserveState: "errors" });
+}
 const envio = useForm({ lock_version: props.solicitud.lock_version });
 const assignment = useForm({ lock_version: props.solicitud.lock_version, responsable_id: props.solicitud.responsable_id });
 const choices = useOpcionesRemotas(() => [...(props.responsables ?? []), ...(props.solicitud.responsable ? [props.solicitud.responsable] : [])], () => route("solicitudes.responsables.index", props.solicitud.id), () => assignment.responsable_id);
@@ -69,7 +74,7 @@ function actualizar() {
         onFinish: () => { actualizando.value = false; if (!actualizacion.value) actualizacion.value = "La actualización no se completó. Intenta nuevamente."; },
     });
 }
-const eventos = { creada: "Solicitud creada", borrador_actualizado: "Captura actualizada", enviada: "Enviada a revisión", asignada: "Responsable asignado", devuelta: "Devuelta para corrección", rechazada: "Solicitud rechazada", cancelada: "Solicitud cancelada", dictamen_registrado: "Revisión especializada registrada", aprobada: "Solicitud aprobada", paquete_preparado: "Contrato y tabla de pagos preparados", paquete_reintentado: "Generación del contrato QA reintentada", firma_recibida: "Copia firmada recibida", firma_rechazada: "Copia firmada rechazada", formalizada_qa: "Firma aceptada · formalización QA", desembolso_qa: "Desembolso QA registrado" };
+const eventos = { expediente_vinculado: "Expediente vinculado", creada: "Solicitud creada", borrador_actualizado: "Captura actualizada", enviada: "Enviada a revisión", asignada: "Responsable asignado", devuelta: "Devuelta para corrección", rechazada: "Solicitud rechazada", cancelada: "Solicitud cancelada", dictamen_registrado: "Revisión especializada registrada", aprobada: "Solicitud aprobada", paquete_preparado: "Contrato y tabla de pagos preparados", paquete_reintentado: "Generación del contrato QA reintentada", firma_recibida: "Copia firmada recibida", firma_rechazada: "Copia firmada rechazada", formalizada_qa: "Firma aceptada · formalización QA", desembolso_qa: "Desembolso QA registrado" };
 function enviar() {
     envio.lock_version = props.solicitud.lock_version;
     envio.post(route("solicitudes.enviar", props.solicitud.id), { preserveScroll: true });
@@ -103,7 +108,8 @@ function asignar() {
                         <Message v-for="texto in preparacion.faltantes" :key="texto" severity="warn">{{ texto }}</Message>
                         <Message v-for="texto in preparacion.avisos" :key="texto" severity="info">{{ texto }}</Message>
                         <Link v-if="completar" :href="route('clientes.create', { solicitud: solicitud.id })" class="text-primary underline">Completar expediente</Link>
-                        <Link v-if="vinculable" as="button" method="post" :href="route('solicitudes.vincular', solicitud.id)" :data="{ cliente_id: vinculable, lock_version: solicitud.lock_version }" class="text-primary underline">Vincular expediente</Link>
+                        <Button v-if="vinculable" v-empresa-operacion="'capturar'" label="Vincular expediente" :loading="vinculo.processing" @click="vincular" />
+                        <Message v-for="error in vinculo.errors" :key="error" severity="error">{{ error }}</Message>
                     </div>
                     <Link v-if="solicitud.cliente_id" :href="route('clientes.expediente.show', solicitud.cliente_id)" class="text-primary underline">Expediente y documentos del cliente</Link>
                     <Link v-if="can.sic && solicitud.cliente_id" :href="route('clientes.historial-crediticio.show', { cliente: solicitud.cliente_id, solicitud: solicitud.id })" class="text-primary underline">Historial SIC</Link>

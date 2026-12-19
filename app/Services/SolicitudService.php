@@ -46,10 +46,11 @@ class SolicitudService
             $actual = User::query()->lockForUpdate()->findOrFail($actor->id);
             $oficina = $actual->current_sucursal_id;
             abort_unless($actual->current_team_id === $actor->current_team_id && $oficina && $actual->operaEnSucursal($oficina)
-                && $actual->sucursales()->whereKey($oficina)->exists(), 403);
+                && $actual->belongsToSucursal($actual->currentSucursal), 403);
             $this->sucursal($oficina, $actor);
             if (isset($data['captura_id'])) {
                 abort_unless(config('identidad-clientes.escritura_habilitada') && ! isset($data['cliente_id']), 403);
+                app(CapturaComercialService::class)->contexto($actual);
                 $captura = \App\Models\CapturaComercial::where('sucursal_id', $oficina)->lockForUpdate()->findOrFail($data['captura_id']);
                 if (! $captura->persona_id || $captura->estado === 'pendiente') {
                     $this->error('captura_id', 'Confirma la identidad antes de iniciar una solicitud.');

@@ -85,11 +85,16 @@ class ClienteController extends Controller implements HasMiddleware
             $solicitud = \App\Models\Solicitud::findOrFail($request->integer('solicitud'));
             abort_unless($request->user()->can('update', $solicitud) && $request->user()->can('create', Cliente::class)
                 && ! $solicitud->cliente_id && $solicitud->persona_id && $solicitud->estado->editable(), 403);
+            abort_unless(config('identidad-clientes.escritura_habilitada') && $request->user()->operaEnSucursal($solicitud->sucursal_id), 403);
+            if (Cliente::where('persona_id', $solicitud->persona_id)->exists()) {
+                return redirect()->route('solicitudes.show', $solicitud);
+            }
             $origen = ['solicitud' => $solicitud->id, 'version' => $solicitud->lock_version];
         }
 
         return Inertia::render('Clientes/Create', [
             'origenSolicitud' => $origen,
+            'titularSolicitud' => $origen ? $solicitud->persona->only(['nombre', 'tipo_persona']) : null,
             'paises' => $paises,
             'sexos' => $sexos,
             'tiposPersona' => $tiposPersona,

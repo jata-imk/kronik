@@ -165,7 +165,7 @@ class SolicitudController extends Controller
                 'evaluate' => auth()->user()->operaEnSucursal($solicitud->sucursal_id) && Gate::allows('evaluate', $solicitud),
                 'compliance' => auth()->user()->operaEnSucursal($solicitud->sucursal_id) && Gate::allows('compliance', $solicitud),
                 'approve' => auth()->user()->operaEnSucursal($solicitud->sucursal_id) && Gate::allows('approve', $solicitud),
-                'paquete' => Gate::allows('viewPackage', $solicitud),
+                'paquete' => $solicitud->cliente_id && Gate::allows('viewPackage', $solicitud),
                 'desembolso' => Gate::allows('viewAny', \App\Models\Credito::class) && Gate::allows('viewPackage', $solicitud),
                 'politica' => Gate::allows('read productos-crediticios'),
             ],
