@@ -80,7 +80,16 @@ class ClienteController extends Controller implements HasMiddleware
 
         $regimenesFiscales = $regimenFiscalService->readAll(['id', 'clave', 'descripcion', 'fisica', 'moral']);
 
+        $origen = null;
+        if ($request->has('solicitud')) {
+            $solicitud = \App\Models\Solicitud::findOrFail($request->integer('solicitud'));
+            abort_unless($request->user()->can('update', $solicitud) && $request->user()->can('create', Cliente::class)
+                && ! $solicitud->cliente_id && $solicitud->persona_id && $solicitud->estado->editable(), 403);
+            $origen = ['solicitud' => $solicitud->id, 'version' => $solicitud->lock_version];
+        }
+
         return Inertia::render('Clientes/Create', [
+            'origenSolicitud' => $origen,
             'paises' => $paises,
             'sexos' => $sexos,
             'tiposPersona' => $tiposPersona,
@@ -91,6 +100,13 @@ class ClienteController extends Controller implements HasMiddleware
 
     public function store(StoreClienteRequest $request, ClienteService $clienteService)
     {
+        if ($request->has('solicitud')) {
+            $datos = $request->validate(['solicitud' => 'required|integer|min:1', 'version' => 'required|integer|min:0']);
+            $solicitud = \App\Models\Solicitud::findOrFail($datos['solicitud']);
+            $clienteService->completarSolicitud($request->validated(), $solicitud, $datos['version']);
+
+            return redirect()->route('solicitudes.show', $solicitud);
+        }
         $cliente = $clienteService->store($request->validated());
 
         return response()->redirectToRoute('clientes.expediente.show', ['cliente' => $cliente->id]);

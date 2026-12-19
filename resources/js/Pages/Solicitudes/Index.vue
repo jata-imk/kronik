@@ -78,7 +78,7 @@ function buscar(page = 1) {
                 <DataTable class="k-desktop-records" :value="solicitudes.data" :loading="loading" striped-rows scrollable data-key="id">
                     <template #empty>{{ cliente ? `${vacio.titulo}. ${vacio.detalle}` : "No hay solicitudes con estos filtros. Puedes crear una o consultar todas las solicitudes." }}</template>
                     <Column header="Solicitud"><template #body="{ data }"><Link :href="route('solicitudes.show', data.id)" class="text-primary underline">{{ data.folio ?? `SOL-${data.id}` }}</Link></template></Column>
-                    <Column header="Cliente"><template #body="{ data }">{{ data.cliente.razon_social || [data.cliente.primer_nombre, data.cliente.apellido_paterno].filter(Boolean).join(" ") }}</template></Column>
+                    <Column header="Cliente"><template #body="{ data }">{{ data.cliente?.razon_social || data.persona?.nombre || [data.cliente?.primer_nombre, data.cliente?.apellido_paterno].filter(Boolean).join(" ") }}</template></Column>
                     <Column header="Estado"><template #body="{ data }">{{ solicitudEstados[data.estado]?.label }}</template></Column>
                     <Column field="responsable.name" header="Responsable" />
                     <Column field="sucursal.nombre" header="Sucursal" />

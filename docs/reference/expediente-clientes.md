@@ -224,3 +224,7 @@ para alcance actual/institucional, paginación en servidor y conservación del
 contexto histórico. La entrega transversal sigue en progreso; su
 [Agent Note](../agent-notes/contexto-sucursal-transversal.md) distingue implementación,
 regresión local y pendientes, sin acreditar integración ni despliegue.
+
+## Primera solicitud propia
+
+Una captura confirmada permite iniciar un [borrador por identidad](originacion-solicitudes.md#borrador-por-identidad-y-envío-del-incremento-05). La categoría cliente se acredita por solicitud propia de la persona o por la referencia legada de su expediente. Rechazar o cancelar conserva la categoría y el historial. Completar desde la solicitud reutiliza la identidad y mantiene las atenciones confirmadas. La vinculación no reasigna la responsabilidad del expediente.

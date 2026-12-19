@@ -35,6 +35,8 @@ class CapturaComercialController extends Controller
             'seleccion' => $seleccion?->only(self::CAMPOS),
             'candidatos' => $busqueda['candidatos'] ?? [],
             'revision' => $busqueda['revision'] ?? null,
+            'puedeSolicitar' => $seleccion?->persona_id && $seleccion->estado !== 'pendiente'
+                && config('identidad-clientes.escritura_habilitada') && $actor->can('create', \App\Models\Solicitud::class),
             'clienteId' => $cliente && $actor->can('view', $cliente) ? $cliente->id : null,
             'contexto' => [$actor->current_team_id, $sucursal],
             'puedeCapturar' => $puedeCapturar,

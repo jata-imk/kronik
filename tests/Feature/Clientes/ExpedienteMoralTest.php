@@ -211,3 +211,23 @@ test('la ampliación de prefijo conserva participantes previos en SQLite', funct
     $fila = DB::table('cliente_participaciones')->find($id);
     expect($fila->nombre)->toBe($this->participante['nombre'])->and($fila->codigo_pais)->toBeNull();
 });
+
+test('envía PM integrada con RFC genérico y bloquea expediente incompleto', function () {
+    activarEmpresaPrueba();
+    $pm = altaPmPrueba($this->datos);
+    $this->postJson(route('clientes.moral', [$pm, 'constitucion']), ['fecha' => '2010-01-01', 'lugar' => 'México', 'sin_socios' => true])->assertRedirect();
+    $this->post(route('clientes.documentos.store', $pm), archivoPmPrueba('acta'))->assertSessionHasNoErrors();
+    $doc = $pm->documentos()->sole();
+    foreach (['Una', 'Otra'] as $nombre) {
+        $id = vinculoPmPrueba($pm, ['nombre' => $nombre] + $this->participante);
+        $this->postJson(route('clientes.moral', [$pm, 'poder']), ['participacion_id' => $id, 'documento_id' => $doc->id, 'desde' => '2020-01-01', 'facultades' => 'Actos de administración'])->assertRedirect();
+    }
+    $datos = solicitudDatos($pm, solicitudProducto($this->actor->id));
+    $this->post(route('solicitudes.store'), $datos)->assertSessionHasNoErrors();
+    $solicitud = \App\Models\Solicitud::sole();
+    $this->post(route('solicitudes.enviar', $solicitud), ['lock_version' => 0])->assertSessionHasErrors('expediente');
+    expect($solicitud->revisiones()->count())->toBe(0);
+    $this->patchJson(route('clientes.documentos.estado.update', [$pm, $doc]), ['estado' => 'validado'])->assertRedirect();
+    $this->post(route('solicitudes.enviar', $solicitud), ['lock_version' => 0])->assertSessionHasNoErrors();
+    expect($solicitud->revisiones()->sole()->snapshot['avisos_expediente'])->toContain('RFC genérico: identidad fiscal propia pendiente.');
+});

@@ -104,6 +104,7 @@ Route::middleware([
     Route::post('solicitudes/{solicitud}/firmas/{firma}/revisar', [\App\Http\Controllers\SolicitudFirmaController::class, 'review'])->name('solicitudes.firmas.review');
     Route::get('solicitudes/{solicitud}/firmas/{firma}/archivo', [\App\Http\Controllers\SolicitudFirmaController::class, 'file'])->name('solicitudes.firmas.view');
     Route::get('solicitudes/{solicitud}/firmas/{firma}/descargar', [\App\Http\Controllers\SolicitudFirmaController::class, 'file'])->name('solicitudes.firmas.download');
+    Route::post('solicitudes/{solicitud}/expediente', [\App\Http\Controllers\SolicitudController::class, 'vincular'])->name('solicitudes.vincular');
     Route::post('solicitudes/{solicitud}/enviar', [\App\Http\Controllers\SolicitudController::class, 'enviar'])->name('solicitudes.enviar');
     Route::post('solicitudes/{solicitud}/resolver', [\App\Http\Controllers\SolicitudController::class, 'resolver'])->name('solicitudes.resolver');
     Route::post('solicitudes/{solicitud}/dictaminar', [\App\Http\Controllers\SolicitudController::class, 'dictaminar'])->name('solicitudes.dictaminar');

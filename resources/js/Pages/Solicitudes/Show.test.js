@@ -29,6 +29,15 @@ function render(overrides = {}, can = { update: true, assign: true, sic: true },
 }
 
 describe("Detalle de solicitud", () => {
+    it("permite completar un expediente pendiente sin ofrecer SIC ni enlaces vacíos", () => {
+        const wrapper = render({ cliente: null, cliente_id: null, persona: { nombre: "Ana" } }, { update: true, sic: true }, {
+            completar: true, preparacion: { faltantes: ["Expediente pendiente"], avisos: [] },
+        });
+        expect(wrapper.text()).toContain("Expediente pendiente");
+        expect(wrapper.text()).toContain("Completar expediente");
+        expect(wrapper.text()).not.toContain("Historial SIC");
+        expect(wrapper.text()).not.toContain("Expediente y documentos del cliente");
+    });
     it("enfoca la sección pedida por el recorrido y conserva la acción documental en el checklist", async () => {
         const accion = { ruta: "solicitudes.documentos.show", parametros: {}, etiqueta: "Ver comprobante de domicilio" };
         const wrapper = render({ estado: "en_revision" }, {}, {

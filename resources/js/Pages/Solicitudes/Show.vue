@@ -12,7 +12,7 @@ import SolicitudAprobacion from "@/Components/Solicitudes/SolicitudAprobacion.vu
 import SolicitudRecorrido from "@/Components/Solicitudes/SolicitudRecorrido.vue";
 import "../../../css/originacion.css";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
-const props = defineProps({ solicitud: Object, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
+const props = defineProps({ preparacion: Object, vinculable: Number, completar: Boolean, solicitud: Object, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
 const estadoSolicitud = ref(null);
 const checklist = ref(null);
 const evaluacionPanel = ref(null);
@@ -83,7 +83,7 @@ function asignar() {
 <template>
     <AppLayout :title="`Solicitud ${solicitud.folio ?? `SOL-${solicitud.id}`}`">
         <template #card-header>
-            <PageHeader eyebrow="Operación · Originación" :title="`Solicitud ${solicitud.folio ?? `SOL-${solicitud.id}`}`" :description="`${solicitud.cliente.razon_social || [solicitud.cliente.primer_nombre, solicitud.cliente.apellido_paterno].filter(Boolean).join(' ')} · ${solicitud.sucursal.nombre}`">
+            <PageHeader eyebrow="Operación · Originación" :title="`Solicitud ${solicitud.folio ?? `SOL-${solicitud.id}`}`" :description="`${solicitud.cliente?.razon_social || solicitud.persona?.nombre || [solicitud.cliente?.primer_nombre, solicitud.cliente?.apellido_paterno].filter(Boolean).join(' ')} · ${solicitud.sucursal.nombre}`">
                 <template #actions><Link :href="route('solicitudes.index')" class="text-primary underline">Volver a solicitudes</Link></template>
                 <SolicitudRecorrido v-if="recorrido" :recorrido="recorrido" @enfocar="irA" />
             </PageHeader>
@@ -99,8 +99,14 @@ function asignar() {
                 </section>
                 <div class="flex flex-wrap gap-4">
                     <Link v-if="can.paquete" :href="route('solicitudes.paquete.show', solicitud.id)" class="text-primary underline"><i class="pi pi-file-pdf mr-2" aria-hidden="true" />Contrato y tabla de pagos</Link>
-                    <Link :href="route('clientes.expediente.show', solicitud.cliente_id)" class="text-primary underline">Expediente y documentos del cliente</Link>
-                    <Link v-if="can.sic" :href="route('clientes.historial-crediticio.show', { cliente: solicitud.cliente_id, solicitud: solicitud.id })" class="text-primary underline">Historial SIC</Link>
+                    <div v-if="preparacion" class="space-y-2">
+                        <Message v-for="texto in preparacion.faltantes" :key="texto" severity="warn">{{ texto }}</Message>
+                        <Message v-for="texto in preparacion.avisos" :key="texto" severity="info">{{ texto }}</Message>
+                        <Link v-if="completar" :href="route('clientes.create', { solicitud: solicitud.id })" class="text-primary underline">Completar expediente</Link>
+                        <Link v-if="vinculable" as="button" method="post" :href="route('solicitudes.vincular', solicitud.id)" :data="{ cliente_id: vinculable, lock_version: solicitud.lock_version }" class="text-primary underline">Vincular expediente</Link>
+                    </div>
+                    <Link v-if="solicitud.cliente_id" :href="route('clientes.expediente.show', solicitud.cliente_id)" class="text-primary underline">Expediente y documentos del cliente</Link>
+                    <Link v-if="can.sic && solicitud.cliente_id" :href="route('clientes.historial-crediticio.show', { cliente: solicitud.cliente_id, solicitud: solicitud.id })" class="text-primary underline">Historial SIC</Link>
                     <Link v-if="can.politica && solicitud.producto_version_id" :href="route('originacion-politicas.show', solicitud.producto_version_id)" class="text-primary underline">Configurar política de originación</Link>
                     <Link v-if="can.update && solicitudEditable(solicitud.estado)" :href="route('solicitudes.edit', solicitud.id)" class="text-primary underline">{{ solicitud.estado === 'devuelta' ? 'Corregir solicitud' : 'Editar solicitud' }}</Link>
                     <span v-else-if="can.update" v-tooltip.top="motivoEdicion" class="inline-flex" tabindex="0" aria-describedby="sol-edicion-motivo"><Button label="Editar solicitud" icon="pi pi-pencil" outlined disabled class="pointer-events-none" /></span>
@@ -116,7 +122,7 @@ function asignar() {
                     <Message v-for="(error, key) in envio.errors" :key="key" severity="error" :closable="false">{{ error }}</Message>
                     <Message v-if="originacion?.estado === 'pendiente' && originacion.version_retirada" severity="warn" :closable="false" class="mb-3">La versión del producto está retirada y no admite una política nueva. Corrige la solicitud para elegir una versión vigente antes de enviarla.</Message>
                     <Message v-else-if="originacion?.estado === 'pendiente'" severity="warn" :closable="false" class="mb-3">Este producto aún no tiene política de originación. Puedes enviar, pero después de configurarla habrá que devolver y reenviar la solicitud para incorporar la política a una nueva revisión antes de aprobar.</Message>
-                    <Button ref="envioBoton" v-empresa-operacion="'originar'" label="Enviar a revisión" :loading="envio.processing" @click="enviar" />
+                    <Button ref="envioBoton" v-empresa-operacion="'originar'" :disabled="Boolean(preparacion?.faltantes?.length)" label="Enviar a revisión" :loading="envio.processing" @click="enviar" />
                     <p class="mt-2 text-sm">Al enviar, los datos quedan guardados para revisión. Para cambiarlos después, devuelve la solicitud para corrección.</p>
                 </section>
                 <form v-if="can.assign && !['rechazada', 'cancelada'].includes(solicitud.estado)" class="flex flex-wrap items-end gap-3 rounded-2xl border border-surface-200 p-4 dark:border-surface-700" @submit.prevent="asignar">

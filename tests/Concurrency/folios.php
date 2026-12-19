@@ -75,6 +75,7 @@ try {
     $sucursal = Sucursal::create(['nombre' => 'Concurrencia sintética', 'clave' => 'CONC'.strtoupper(Str::random(8)),
         'prefijo_folio' => 'T'.strtoupper(Str::random(8)), 'activa' => true]);
     $actor = User::factory()->create(['is_super_admin' => true, 'current_sucursal_id' => $sucursal->id]);
+    $actor->sucursales()->attach($sucursal);
     $cliente = Cliente::factory()->create(['sucursal_id' => $sucursal->id]);
     $inicio = microtime(true) + 2;
     $procesos = [];

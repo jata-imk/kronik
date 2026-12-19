@@ -198,7 +198,7 @@ const onSubmit = () => {
     form[updating ? "patch" : "post"](
         route(
             page.props.action ?? "clientes.store",
-            page.props.action === "clientes.store" ? null : cliente.value?.id,
+            page.props.origenSolicitud ?? (page.props.action === "clientes.store" ? null : cliente.value?.id),
         ),
         {
             preserveScroll: true,

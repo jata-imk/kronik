@@ -18,7 +18,9 @@ class GuardarSolicitudRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'cliente_id' => $this->isMethod('post') ? 'required|integer|exists:clientes,id' : 'prohibited',
+            'cliente_id' => $this->isMethod('post') ? 'nullable|required_without:captura_id|prohibits:captura_id|integer|exists:clientes,id' : 'prohibited',
+            'captura_id' => $this->isMethod('post') ? 'nullable|integer|min:1' : 'prohibited',
+            'persona_id' => 'prohibited',
             'clave_creacion' => $this->isMethod('post') ? 'required|uuid' : 'prohibited',
             'lock_version' => $this->isMethod('post') ? 'prohibited' : 'required|integer|min:0',
             'producto_version_id' => 'nullable|integer|exists:producto_versiones,id',
@@ -34,6 +36,10 @@ class GuardarSolicitudRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'cliente_id.required_without' => 'Selecciona un cliente o una captura confirmada.',
+            'cliente_id.prohibits' => 'Usa solo una entrada para la solicitud.',
+            'captura_id.*' => 'Selecciona una captura válida.',
+            'persona_id.*' => 'No se puede sustituir la identidad.',
             'monto.regex' => 'Escribe un monto positivo con máximo dos decimales.',
             'cliente_id.prohibited' => 'No se puede cambiar el cliente de una solicitud.',
             'lock_version.required' => 'Actualiza la solicitud antes de guardar.',

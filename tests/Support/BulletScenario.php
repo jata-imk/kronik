@@ -66,6 +66,7 @@ final class BulletScenario
             'sucursal_id' => $actor->current_sucursal_id]);
         $regimen = RegimenFiscal::firstOrCreate(['clave' => '612'], ['descripcion' => 'Régimen sintético', 'fisica' => true,
             'moral' => false, 'fecha_inicio_vigencia' => '2020-01-01', 'fecha_fin_vigencia' => '2099-12-31']);
+        \Tests\Support\DomicilioSolicitud::crear($cliente);
         $cliente->datosFiscales()->create(['tipo_persona' => 'fisica', 'regimen_fiscal_id' => $regimen->id,
             'curp' => 'GODE561231HDFRRN09', 'rfc' => 'GODE561231GR8', 'razon_social' => 'Persona sintética Bullet']);
         $path = 'bullet-fixtures/'.Str::uuid().'.txt';

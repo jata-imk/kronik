@@ -23,6 +23,11 @@ class Solicitud extends Model
         'lock_version' => 'integer',
     ];
 
+    public function persona()
+    {
+        return $this->belongsTo(Persona::class);
+    }
+
     public function cliente()
     {
         return $this->belongsTo(Cliente::class);

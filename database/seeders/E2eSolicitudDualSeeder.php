@@ -44,6 +44,7 @@ class E2eSolicitudDualSeeder extends Seeder
             $usuarios[$perfil] = $user;
         }
         $cliente = Cliente::factory()->create(['primer_nombre' => 'Escenario', 'apellido_paterno' => 'Dual', 'sucursal_id' => $admin->current_sucursal_id]);
+        \Tests\Support\DomicilioSolicitud::crear($cliente);
         $cliente->datosFiscales()->create(['tipo_persona' => 'fisica', 'regimen_fiscal_id' => RegimenFiscal::where('fisica', true)->firstOrFail()->id,
             'curp' => 'GODE561231HDFRRN09', 'rfc' => 'GODE561231GR8', 'razon_social' => 'Escenario dual sintético']);
         // Isolated test disk: no writing to the installation's document store.

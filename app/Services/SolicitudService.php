@@ -42,29 +42,57 @@ class SolicitudService
 
         return DB::transaction(function () use ($data, $actor) {
             app(EmpresaOperacionService::class)->exigir(\App\Enums\OperacionEmpresa::Capturar, $actor);
-            User::query()->lockForUpdate()->findOrFail($actor->id);
-            $cliente = Cliente::query()->lockForUpdate()->findOrFail($data['cliente_id']);
-            $this->sucursal($cliente->sucursal_id, $actor);
-            $hash = hash('sha256', json_encode(Arr::only($data, ['cliente_id', ...self::CAMPOS]), JSON_THROW_ON_ERROR));
+            ContactoComercial::bloquear();
+            $actual = User::query()->lockForUpdate()->findOrFail($actor->id);
+            $oficina = $actual->current_sucursal_id;
+            abort_unless($actual->current_team_id === $actor->current_team_id && $oficina && $actual->operaEnSucursal($oficina)
+                && $actual->sucursales()->whereKey($oficina)->exists(), 403);
+            $this->sucursal($oficina, $actor);
+            if (isset($data['captura_id'])) {
+                abort_unless(config('identidad-clientes.escritura_habilitada') && ! isset($data['cliente_id']), 403);
+                $captura = \App\Models\CapturaComercial::where('sucursal_id', $oficina)->lockForUpdate()->findOrFail($data['captura_id']);
+                if (! $captura->persona_id || $captura->estado === 'pendiente') {
+                    $this->error('captura_id', 'Confirma la identidad antes de iniciar una solicitud.');
+                }
+                abort_unless(DB::table('persona_sucursal')->where('persona_id', $captura->persona_id)
+                    ->where('sucursal_id', $oficina)->whereNotNull('primera_captura_id')->exists(), 403);
+                $persona = \App\Models\Persona::lockForUpdate()->findOrFail($captura->persona_id);
+                $cliente = Cliente::where('persona_id', $persona->id)->lockForUpdate()->first();
+            } else {
+                $cliente = Cliente::query()->lockForUpdate()->findOrFail($data['cliente_id']);
+                $this->sucursal($cliente->sucursal_id, $actor);
+                $persona = $cliente->persona()->lockForUpdate()->first();
+            }
+            $hash = hash('sha256', json_encode(Arr::only($data, ['cliente_id', 'captura_id', ...self::CAMPOS]), JSON_THROW_ON_ERROR));
             $existing = Solicitud::where('creada_por', $actor->id)->where('clave_creacion', $data['clave_creacion'])->first();
             if ($existing) {
-                if (! hash_equals($existing->creacion_hash, $hash)) {
+                if ((int) $existing->sucursal_id !== (int) $oficina || ! hash_equals($existing->creacion_hash, $hash)) {
                     $this->error('clave_creacion', 'Esta operación ya se registró con otros datos. Abre una nueva solicitud.');
                 }
 
                 return $existing;
             }
             $this->productoDisponible($data['producto_version_id'] ?? null);
+            $convertir = $persona && $persona->categoria !== 'cliente';
+            if ($convertir) {
+                app(ClienteIdentidadService::class)->exigirAuditoriaTransaccional();
+            }
             $solicitud = Solicitud::create([
                 ...Arr::only($data, self::CAMPOS),
-                'cliente_id' => $cliente->id,
-                'sucursal_id' => $cliente->sucursal_id,
+                'cliente_id' => $cliente?->id,
+                'persona_id' => $persona?->id,
+                'sucursal_id' => $oficina,
                 'creada_por' => $actor->id,
                 'responsable_id' => $actor->id,
                 'clave_creacion' => $data['clave_creacion'],
                 'creacion_hash' => $hash,
                 'estado' => SolicitudEstado::Borrador,
             ]);
+            if ($convertir && ! $this->actividad->log(ActivityEvent::PersonConverted, ActivityEvent::PersonConverted->label(),
+                $persona, ['related' => ['type' => 'solicitud', 'id' => $solicitud->id]], $actor,
+                teamId: $actor->current_team_id, sucursalId: $oficina, inheritActorContext: false)) {
+                $this->error('solicitud', 'No se pudo registrar la conversión.');
+            }
             $this->evento($solicitud, $actor, 'creada', ActivityEvent::ApplicationCreated);
 
             return $solicitud;
@@ -92,6 +120,66 @@ class SolicitudService
         });
     }
 
+    public function vincular(Solicitud $solicitud, int $version, int $clienteId, User $actor): void
+    {
+        DB::transaction(function () use ($solicitud, $version, $clienteId, $actor) {
+            ContactoComercial::bloquear();
+            app(EmpresaOperacionService::class)->exigir(\App\Enums\OperacionEmpresa::Capturar, $actor, $solicitud);
+            $solicitud = $this->bloquear($solicitud, $actor, 'update', $version);
+            $cliente = Cliente::lockForUpdate()->findOrFail($clienteId);
+            if (! $solicitud->estado->editable() || $solicitud->cliente_id || ! $solicitud->persona_id
+                || $cliente->persona_id != $solicitud->persona_id) {
+                $this->error('cliente_id', 'El expediente no corresponde a la persona del borrador o ya está vinculado.');
+            }
+            Gate::forUser($actor)->authorize('view', $cliente);
+            app(ClienteIdentidadService::class)->exigirAuditoriaTransaccional();
+            $solicitud->update(['cliente_id' => $clienteId, 'lock_version' => $version + 1]);
+            $this->evento($solicitud, $actor, 'expediente_vinculado', ActivityEvent::ApplicationLinked, ['cliente_id' => $clienteId]);
+        });
+    }
+
+    public function preparacion(Solicitud $solicitud, ?Cliente $cliente): array
+    {
+        $faltantes = $avisos = [];
+        if (! $cliente) {
+            $faltantes[] = 'Expediente pendiente. Completa o vincula el expediente antes de enviar.';
+        } elseif ($solicitud->persona_id && $cliente->persona_id != $solicitud->persona_id) {
+            $faltantes[] = 'El expediente no corresponde a la persona de la solicitud.';
+        } elseif ($cliente->datosFiscales()->count() !== 1 || ! in_array($cliente->datosFiscales->tipo_persona, ['fisica', 'moral'], true)) {
+            $faltantes[] = 'Revisa la identidad fiscal del cliente.';
+        } else {
+            $fiscal = $cliente->datosFiscales;
+            $moral = $fiscal->tipo_persona === 'moral';
+            if ($moral) {
+                $integracion = app(IntegracionMoralService::class)->leer($cliente, $this->fecha->hoy()->toDateString());
+                $faltantes = $integracion['faltantes'];
+                $avisos = $integracion['avisos'];
+            } else {
+                foreach (['primer_nombre' => 'nombre', 'apellido_paterno' => 'apellido paterno', 'fecha_nacimiento' => 'fecha de nacimiento',
+                    'pais_nacimiento_id' => 'país de nacimiento', 'sexo' => 'sexo', 'telefono' => 'teléfono', 'email' => 'correo'] as $campo => $nombre) {
+                    if (blank($cliente->$campo)) {
+                        $faltantes[] = "Completa el dato de {$nombre}.";
+                    }
+                }
+                if (blank($fiscal->curp)) {
+                    $faltantes[] = 'Completa la CURP.';
+                }
+                if (in_array($fiscal->rfc, \App\Rules\Rfc::genericos(), true)) {
+                    $avisos[] = 'RFC genérico: identidad fiscal propia pendiente.';
+                }
+            }
+            if (blank($fiscal->rfc)) {
+                $faltantes[] = 'Completa el RFC.';
+            }
+            if (! $cliente->direcciones->contains(fn ($d) => (! $moral || $d->tipo === 'fiscal') && filled($d->linea_uno)
+                && $d->division_admin_uno_id && $d->division_admin_dos_id && $d->division_admin_tres_id)) {
+                $faltantes[] = $moral ? 'Completa el domicilio fiscal.' : 'Completa el domicilio.';
+            }
+        }
+
+        return compact('faltantes', 'avisos');
+    }
+
     public function enviar(Solicitud $solicitud, int $version, User $actor): Solicitud
     {
         return DB::transaction(function () use ($solicitud, $version, $actor) {
@@ -105,8 +193,11 @@ class SolicitudService
                     $this->error($field, 'Completa este dato antes de enviar la solicitud a revisión.');
                 }
             }
-            // Same client -> product lock order as creation and deletion flows.
-            $cliente = Cliente::query()->lockForUpdate()->findOrFail($solicitud->cliente_id);
+            $cliente = Cliente::query()->lockForUpdate()->find($solicitud->cliente_id);
+            $preparacion = $this->preparacion($solicitud, $cliente);
+            if ($preparacion['faltantes']) {
+                $this->error('expediente', implode(' ', $preparacion['faltantes']));
+            }
             $producto = $this->productoDisponible($solicitud->producto_version_id);
             // A contractual date is not a UTC instant. Rebuild it in the
             // lender's zone instead of converting Eloquent's midnight cast.
@@ -121,6 +212,8 @@ class SolicitudService
             $snapshot = [
                 'formato' => 1,
                 'politica_originacion' => $politica?->only(['id', 'numero', 'condiciones', 'snapshot_hash']),
+                'persona_id' => $solicitud->persona_id ?? $cliente->persona_id,
+                'avisos_expediente' => $preparacion['avisos'],
                 'identidad_cliente' => app(SolicitudExpedienteService::class)->identidad($cliente),
                 'condiciones' => $solicitud->only(self::CAMPOS),
                 'cliente_id' => $solicitud->cliente_id,
@@ -355,7 +448,9 @@ class SolicitudService
     private function evento(Solicitud $solicitud, User $actor, string $tipo, ActivityEvent $event, array $datos = []): void
     {
         $solicitud->eventos()->create(['actor_id' => $actor->id, 'tipo' => $tipo, 'datos' => $datos]);
-        $this->actividad->log($event, $event->label(), $solicitud, ['state' => $solicitud->estado->value], $actor, sucursalId: $solicitud->sucursal_id);
+        if (! $this->actividad->log($event, $event->label(), $solicitud, ['state' => $solicitud->estado->value], $actor, sucursalId: $solicitud->sucursal_id)) {
+            $this->error('solicitud', 'No se pudo registrar la actividad de la solicitud.');
+        }
     }
 
     private function error(string $field, string $message): never

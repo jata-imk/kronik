@@ -99,8 +99,20 @@ function solicitudProducto(int $userId, bool $fiscalidad = true, bool $pagos = f
     return app(ProductoVersionService::class)->activar($producto->versiones()->first(), app(FechaEmpresa::class)->hoy()->toDateString());
 }
 
+function completarExpedienteSolicitudPrueba(Cliente $cliente): void
+{
+    if (! $cliente->datosFiscales()->exists()) {
+        $regimen = \App\Models\RegimenFiscal::firstOrCreate(['clave' => '612'], ['descripcion' => 'Prueba', 'fisica' => true,
+            'moral' => false, 'fecha_inicio_vigencia' => '2020-01-01', 'fecha_fin_vigencia' => '2099-12-31']);
+        $cliente->datosFiscales()->create(['tipo_persona' => 'fisica', 'regimen_fiscal_id' => $regimen->id,
+            'curp' => 'GODE561231HDFRRN09', 'rfc' => 'GODE561231GR8']);
+    }
+    \Tests\Support\DomicilioSolicitud::crear($cliente);
+}
+
 function solicitudDatos(Cliente $cliente, ProductoVersion $producto): array
 {
+    completarExpedienteSolicitudPrueba($cliente);
     return [
         'cliente_id' => $cliente->id, 'clave_creacion' => (string) Str::uuid(),
         'producto_version_id' => $producto->id, 'monto' => '10000.00',

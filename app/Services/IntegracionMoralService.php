@@ -17,8 +17,10 @@ final class IntegracionMoralService
         $participantes = DB::table('cliente_participaciones')->where('cliente_id', $cliente->id)->orderByDesc('id')->get()
             ->keyBy('id');
         $poderes = DB::table('cliente_poderes')->whereIn('participacion_id', $participantes->keys())->orderByDesc('id')->get();
-        $validos = $cliente->documentos->filter(fn ($d) => $d->es_actual && $d->archivo_disponible && ! $d->fecha_vencida
-            && $d->estado === ClienteDocumentoEstado::Validado)->keyBy('id');
+        $documentos = app(ClienteDocumentoService::class);
+        $validos = $cliente->documentos->filter(fn ($d) => $d->es_actual && $d->estado === ClienteDocumentoEstado::Validado
+            && ($d->archivo_disponible ?? $documentos->archivoDisponible($d))
+            && ! ($d->fecha_vencida ?? ! $documentos->vigente($d, $hoy)))->keyBy('id');
         foreach ($poderes as $poder) {
             $poder->datos = json_decode($poder->datos, true);
             $poder->vigente = ! $participantes[$poder->participacion_id]->hasta && ! $poder->finalizado_en

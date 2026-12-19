@@ -110,3 +110,9 @@ La [CI de 5a132e9](https://github.com/jata-imk/kronik/actions/runs/49723063171) 
 - [PR #130](https://github.com/jata-imk/kronik/pull/130) integrada en `feat/comunicaciones-notificaciones` mediante [e96d9f6](https://github.com/jata-imk/kronik/commit/e96d9f6c8e9035eb6db3e0b0cd06d6e9b1f34df0) (head final `aeacff3`, base `9cab8eb`). [CI final aprobada 15/15](https://github.com/jata-imk/kronik/actions/runs/50451518232) (2 particiones backend MariaDB, concurrencia MariaDB, frontend, build, PDF, documentación y 6 particiones E2E).
 - Casilla de integración marcada en el checklist transversal de Notion y evidencia registrada en el ítem 04.
 - Pendientes: validación manual PF/PM del 02, y despliegue y validación QA en VPS del 03 y del 04 (José opera la VPS). Siguiente incremento: 05 · Borrador mínimo y primera conversión.
+
+## Incremento 05 · 19/12/2026
+
+Rama `feat/05-borrador-minimo-conversion` desde `8a5381a` hacia `feat/comunicaciones-notificaciones`. Borrador desde captura, primera conversión y alta o vínculo de expediente. José confirmó envío PM con integración incluso con avisos y RFC genérico PF/PM con aviso. [Contrato y migración](../reference/originacion-solicitudes.md#borrador-por-identidad-y-envío-del-incremento-05). Sin cambios financieros, seeders operativos ni variables nuevas.
+
+En rama. Chromium local con SQLite dedicada aprobó los tres casos de clientes-rfc-genericos, con creación y recarga del borrador móvil. Revisión, CI e integración en curso. Sin despliegue ni QA en VPS.
