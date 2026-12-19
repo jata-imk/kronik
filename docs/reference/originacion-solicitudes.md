@@ -574,3 +574,15 @@ En el detalle, completar el expediente mediante el alta de Clientes o vincular e
 Al enviar o reenviar, el servidor comprueba identidad, datos fiscales, domicilio y condiciones. El RFC genérico válido permite enviar con aviso de identidad fiscal propia pendiente. Una PM requiere [expediente integrado](expediente-clientes.md#expediente-de-persona-moral), con o sin avisos. Enviar a revisión no habilita la aprobación PM. Las condiciones de evaluación por política manual y los participantes por operación quedan en sus incrementos respectivos.
 
 La migración `2026_12_19_120000_solicitudes_persona` conserva referencias y revisiones anteriores. Verificar respaldo, entorno y conciliación de identidades antes del despliegue. El retroceso de esquema se bloquea si existen solicitudes sin expediente. Se reutiliza la bandera de escritura institucional. No requiere seeders ni variables nuevas.
+
+## Participantes por operación
+
+En el detalle del borrador o devolución con expediente, elegir **Agregar participante**. La acreditada queda fijada por la solicitud. Un aval u obligado solidario debe ser PF confirmada en la sucursal, incluso sin expediente. Elegir representante es opcional y exige relación activa con instrumento vigente de la PM. La representación por sí sola no compromete personalmente al firmante.
+
+El aportante conserva la propiedad del bien del expediente o aporta una garantía exclusiva de esta solicitud. Para esta última elegir a la solicitante o una identidad PF/PM confirmada en la sucursal. Cada compromiso requiere seleccionar evidencia privada validada, disponible y vigente de la solicitante. Las facultades se acreditan con su instrumento.
+
+La ruta web de participantes bajo la solicitud ofrece opciones mediante GET, alta y sustitución mediante POST y retiro mediante DELETE con ID. Requiere edición en sucursal activa, lectura del expediente y versión vigente. En política dual estas acciones cuentan como captura. Si cambia la selección o vence la evidencia, devolver, sustituir o retirar y reenviar antes de continuar hasta desembolso.
+
+La consulta GET de `solicitudes/{solicitud}/revisiones/{revision}/participantes` usa lectura de solicitud y el ID exacto. Verificar dos revisiones tras modificar el expediente. Las versiones anteriores sin registro conservan ese estado. El anexo QA muestra la selección aprobada y el crédito guarda referencias. No genera saldos adicionales.
+
+Aplicar la migración aditiva de participantes tras verificar entorno y respaldo. Mantener la escritura institucional del 02 y las migraciones del 05. Sin permisos, seeders ni configuración adicionales. Para reversión conservar ambas tablas si existen participaciones. [ADR 0061](../explanation/adr-0061-participantes-operacion.md).

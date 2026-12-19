@@ -17,8 +17,11 @@ test("equipo muestra tarjetas cuadradas, acciones horizontales y bitácora filtr
     await expect(page.getByText("Actividad reciente", { exact: true })).toHaveCount(0);
     const checkSquares = async () => {
         for (const card of await roles.locator("li").all()) {
-            const box = await card.boundingBox();
-            expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(2);
+            await expect.poll(async () => {
+                const box = await card.boundingBox();
+                if (!box || box.width <= 0 || box.height <= 0) return Number.POSITIVE_INFINITY;
+                return Math.abs(box.width - box.height);
+            }).toBeLessThanOrEqual(2);
         }
     };
     await checkSquares();

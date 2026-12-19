@@ -5,7 +5,7 @@ import PageHeader from "@/Components/PageHeader.vue";
 import CapturaHistoricaPanel from "@/Components/Creditos/CapturaHistoricaPanel.vue";
 import SimulationTaxSummary from "@/Components/Products/SimulationTaxSummary.vue";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
-defineProps({ credito: Object, desembolso: Object, cronograma: Object, cronogramas: Array, movimientos: Object, pagos: Object, situacion: Object, puedePagar: Boolean, puedeAnticipar: Boolean, puedeVerContrato: Boolean, capturaHistorica: Object, puedeCompletarCaptura: Boolean });
+defineProps({ revisionParticipantes: Number, credito: Object, desembolso: Object, cronograma: Object, cronogramas: Array, movimientos: Object, pagos: Object, situacion: Object, puedePagar: Boolean, puedeAnticipar: Boolean, puedeVerContrato: Boolean, capturaHistorica: Object, puedeCompletarCaptura: Boolean });
 const fecha = value => value?.slice(0, 10);
 const tipos = { capital_inicial: "Capital inicial", devengo: "Concepto devengado", impuesto: "Impuesto generado", pago_concepto: "Abono a concepto", pago_impuesto: "Abono a impuesto", reverso: "Reverso compensatorio" };
 </script>
@@ -15,7 +15,7 @@ const tipos = { capital_inicial: "Capital inicial", devengo: "Concepto devengado
         <template #card-content>
             <Message v-if="credito.folio_historico" severity="info" :closable="false">Folio asignado posteriormente. El contrato y las condiciones conservadas no fueron modificados.</Message>
             <div class="space-y-6 p-4 md:p-6">
-                <nav class="flex flex-wrap gap-4 text-sm" aria-label="Contexto del crédito"><Link :href="route('creditos.index')" class="text-primary hover:underline"><i class="pi pi-arrow-left mr-2" />Créditos</Link><Link :href="route('solicitudes.show', credito.solicitud_id)" class="text-primary hover:underline">Solicitud SOL-{{ credito.solicitud_id }}</Link><Link :href="route('clientes.expediente.show', credito.cliente_id)" class="text-primary hover:underline">Expediente del cliente</Link><Link v-if="puedeVerContrato" :href="route('solicitudes.paquete.show', credito.solicitud_id)" class="text-primary hover:underline">Contrato y firma</Link></nav>
+                <nav class="flex flex-wrap gap-4 text-sm" aria-label="Contexto del crédito"><Link :href="route('creditos.index')" class="text-primary hover:underline"><i class="pi pi-arrow-left mr-2" />Créditos</Link><Link :href="route('solicitudes.show', credito.solicitud_id)" class="text-primary hover:underline">Solicitud SOL-{{ credito.solicitud_id }}</Link><Link :href="route('clientes.expediente.show', credito.cliente_id)" class="text-primary hover:underline">Expediente del cliente</Link><Link v-if="puedeVerContrato" :href="route('solicitudes.paquete.show', credito.solicitud_id)" class="text-primary hover:underline">Contrato y firma</Link><Link v-if="revisionParticipantes" class="text-primary underline" :href="route('solicitudes.show', { solicitud: credito.solicitud_id, revision_participantes: revisionParticipantes })">Participantes del crédito</Link></nav>
                 <CapturaHistoricaPanel :credito-id="credito.id" :captura="capturaHistorica" :puede-completar="puedeCompletarCaptura" />
                 <section class="k-feature p-6" aria-label="Resumen del crédito">
                     <Tag :value="`${situacion?.resumen?.estado_operativo === 'liquidado' ? 'Liquidado' : situacion?.error ? 'Por revisar' : 'Activo'} · QA`" severity="success" /><h2 class="mt-4 text-xl font-semibold text-white">Desembolso registrado</h2>

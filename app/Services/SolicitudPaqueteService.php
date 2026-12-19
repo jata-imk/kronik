@@ -87,7 +87,7 @@ class SolicitudPaqueteService
             if ($version->estado !== DocumentoPlantillaVersionEstado::Activa || ! $version->plantilla->activa || $version->plantilla->tipo !== DocumentoPlantillaTipo::Contrato) {
                 $this->error('version_id', 'Selecciona una versión activa de una plantilla de contrato.');
             }
-            $revision = $solicitud->revisiones()->latest('numero')->firstOrFail();
+            $revision = $solicitud->revisiones()->findOrFail($resolucion->solicitud_revision_id);
             $compiler = app(CompiladorPlantillaDocumento::class);
             $folioContrato = app(FolioService::class)->siguiente(\App\Enums\TipoFolio::Contrato, $solicitud->sucursal);
             $resolved = app(ResolverVariablesDocumento::class)->resolve(
@@ -96,6 +96,7 @@ class SolicitudPaqueteService
             $snapshot = [
                 'formato' => 2, 'modo' => 'qa', 'fiscalidad' => 'proyeccion', 'solicitud_id' => $solicitud->id,
                 'solicitud_folio' => $solicitud->folio, 'contrato_folio' => $folioContrato,
+                ...array_intersect_key($revision->snapshot, array_flip(['participantes','acreditada'])),
                 'revision_id' => $revision->id, 'revision_hash' => $revision->snapshot_hash,
                 'condiciones' => $revision->snapshot['condiciones'], 'producto' => $revision->snapshot['producto'],
                 'tabla' => $this->tablaFiscal($solicitud),

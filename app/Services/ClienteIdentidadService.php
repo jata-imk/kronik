@@ -87,6 +87,7 @@ class ClienteIdentidadService
             SucursalesPersona::retirarResponsabilidad($cliente);
             $persona = Persona::whereKey($cliente->persona_id)->where('cliente_origen_id', $cliente->id)->first();
             if ($persona && (\App\Models\CapturaComercial::where('persona_id', $persona->id)->exists()
+                || DB::table('solicitud_participantes')->where('persona_id', $persona->id)->exists()
                 || DB::table('cliente_participaciones')->where('persona_id',$persona->id)->exists())) {
                 $persona->contactos()->where('origen', self::ORIGEN_CONTACTO)->delete();
                 $persona->forceFill(['cliente_origen_id' => null])->save();

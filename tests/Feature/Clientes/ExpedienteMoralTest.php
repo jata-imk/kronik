@@ -231,3 +231,21 @@ test('envía PM integrada con RFC genérico y bloquea expediente incompleto', fu
     $this->post(route('solicitudes.enviar', $solicitud), ['lock_version' => 0])->assertSessionHasNoErrors();
     expect($solicitud->revisiones()->sole()->snapshot['avisos_expediente'])->toContain('RFC genérico: identidad fiscal propia pendiente.');
 });
+
+test('firmante seleccionado representa solo a su empresa y no asume aval',function(){
+ activarEmpresaPrueba();
+ $pm=altaPmPrueba($this->datos);
+ $this->postJson(route('clientes.moral',[$pm,'constitucion']),['fecha'=>'2010-01-01','lugar'=>'México','sin_socios'=>true])->assertRedirect();
+ $this->post(route('clientes.documentos.store',$pm),archivoPmPrueba('acta'))->assertSessionHasNoErrors();
+ $doc=$pm->documentos()->sole();
+ $id=vinculoPmPrueba($pm,$this->participante);
+ $this->postJson(route('clientes.moral',[$pm,'poder']),['participacion_id'=>$id,'documento_id'=>$doc->id,'desde'=>'2020-01-01','facultades'=>'Administración'])->assertRedirect();
+ $this->patchJson(route('clientes.documentos.estado.update',[$pm,$doc]),['estado'=>'validado'])->assertRedirect();
+ $this->post(route('solicitudes.store'),solicitudDatos($pm,solicitudProducto($this->actor->id)))->assertSessionHasNoErrors();
+ $s=\App\Models\Solicitud::whereClienteId($pm->id)->sole();
+ $p=$this->getJson(route('participantes.opciones',$s))->assertOk()->json('poderes.0');
+ $this->post(route('participantes.guardar',$s),['rol'=>'representante','poder_id'=>$p['id'],'persona_id'=>$p['persona_id'],'documento_id'=>$doc->id,'lock_version'=>0])->assertSessionHasNoErrors();
+ $this->post(route('solicitudes.enviar',$s),['lock_version'=>1])->assertSessionHasNoErrors();
+ $foto=$s->revisiones()->sole()->snapshot;
+ expect(array_column($foto['participantes'],'rol'))->toBe(['representante'])->and($foto['acreditada']['persona_id'])->toBe($pm->persona_id);
+});

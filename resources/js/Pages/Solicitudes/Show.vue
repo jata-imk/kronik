@@ -1,4 +1,5 @@
 <script setup>
+import Participantes from "./Participantes.vue";
 import { useOpcionesRemotas } from "@/Composables/useOpcionesRemotas";
 import PageHeader from "@/Components/PageHeader.vue";
 import { Link, router } from "@inertiajs/vue3";
@@ -12,7 +13,7 @@ import SolicitudAprobacion from "@/Components/Solicitudes/SolicitudAprobacion.vu
 import SolicitudRecorrido from "@/Components/Solicitudes/SolicitudRecorrido.vue";
 import "../../../css/originacion.css";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
-const props = defineProps({ preparacion: Object, vinculable: Number, completar: Boolean, solicitud: Object, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
+const props = defineProps({ participantes: Array, historial: Array, preparacion: Object, vinculable: Number, completar: Boolean, solicitud: Object, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
 const estadoSolicitud = ref(null);
 const checklist = ref(null);
 const evaluacionPanel = ref(null);
@@ -74,7 +75,7 @@ function actualizar() {
         onFinish: () => { actualizando.value = false; if (!actualizacion.value) actualizacion.value = "La actualización no se completó. Intenta nuevamente."; },
     });
 }
-const eventos = { expediente_vinculado: "Expediente vinculado", creada: "Solicitud creada", borrador_actualizado: "Captura actualizada", enviada: "Enviada a revisión", asignada: "Responsable asignado", devuelta: "Devuelta para corrección", rechazada: "Solicitud rechazada", cancelada: "Solicitud cancelada", dictamen_registrado: "Revisión especializada registrada", aprobada: "Solicitud aprobada", paquete_preparado: "Contrato y tabla de pagos preparados", paquete_reintentado: "Generación del contrato QA reintentada", firma_recibida: "Copia firmada recibida", firma_rechazada: "Copia firmada rechazada", formalizada_qa: "Firma aceptada · formalización QA", desembolso_qa: "Desembolso QA registrado" };
+const eventos = { participante_alta: "Participante registrado", participante_retiro: "Participante retirado", participante_sustitucion: "Participante sustituido", expediente_vinculado: "Expediente vinculado", creada: "Solicitud creada", borrador_actualizado: "Captura actualizada", enviada: "Enviada a revisión", asignada: "Responsable asignado", devuelta: "Devuelta para corrección", rechazada: "Solicitud rechazada", cancelada: "Solicitud cancelada", dictamen_registrado: "Revisión especializada registrada", aprobada: "Solicitud aprobada", paquete_preparado: "Contrato y tabla de pagos preparados", paquete_reintentado: "Generación del contrato QA reintentada", firma_recibida: "Copia firmada recibida", firma_rechazada: "Copia firmada rechazada", formalizada_qa: "Firma aceptada · formalización QA", desembolso_qa: "Desembolso QA registrado" };
 function enviar() {
     envio.lock_version = props.solicitud.lock_version;
     envio.post(route("solicitudes.enviar", props.solicitud.id), { preserveScroll: true });
@@ -96,6 +97,7 @@ function asignar() {
         <template #card-content>
             <Message v-if="solicitud.folio_historico" severity="info" :closable="false">Folio asignado posteriormente. Los documentos y evidencias históricos conservan su contenido original.</Message>
             <div class="originacion-content space-y-6 p-4 md:p-6">
+                <Participantes v-if="historial" :key="[solicitud.id, solicitud.lock_version, can.update, !!preparacion].join('-')" :solicitud="solicitud" :editable="!!(preparacion && can.update && solicitud.cliente_id)" :lista="participantes" :historial="historial" />
                 <section class="rounded border border-surface-200 p-4 dark:border-surface-700">
                     <h2 ref="estadoSolicitud" tabindex="-1" class="text-lg font-semibold">{{ solicitudEstados[solicitud.estado]?.label }}</h2>
                     <p>Responsable: {{ solicitud.responsable.name }}</p>

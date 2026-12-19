@@ -148,6 +148,8 @@ class SolicitudController extends Controller
             'solicitud' => $solicitud,
             'enfocar' => is_string($enfocar) && in_array($enfocar, SolicitudRecorridoService::ENFOQUES, true) ? $enfocar : null,
             'recorrido' => app(SolicitudRecorridoService::class)->construir($solicitud, auth()->user(), 'detalle', $evaluacion),
+            'participantes' => app(\App\Services\ParticipantesService::class)->lista($solicitud),
+            'historial' => $solicitud->revisiones()->latest('numero')->get(['id', 'numero']),
             'revision' => $revision,
             'dictamenes' => $dictamenes,
             'aprobacion' => collect($evaluacion)->only(['requisitos', 'puede_aprobar', 'politica']),

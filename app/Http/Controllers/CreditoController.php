@@ -93,6 +93,7 @@ class CreditoController extends Controller
             'puedeAnticipar' => request()->user()->operaEnSucursal($credito->sucursal_id) && (Gate::allows('prepay', $credito) || Gate::allows('settle', $credito)) && ($situacion['resumen']['estado_operativo'] ?? null) === 'activo',
             'capturaHistorica' => app(\App\Services\Credito\CapturaHistoricaService::class)->resumen($credito),
             'puedeCompletarCaptura' => request()->user()->operaEnSucursal($credito->sucursal_id) && Gate::allows('pay', $credito) && ! app()->isProduction() && config('originacion.qa_habilitado') === true && app(\App\Services\Credito\CapturaHistoricaService::class)->estado($credito) === \App\Enums\EstadoCapturaHistorica::Pendiente,
+            'revisionParticipantes' => Gate::allows('view', $credito->solicitud) ? ($credito->condiciones['revision_id'] ?? null) : null,
             'puedeVerContrato' => Gate::allows('viewPackage', $credito->solicitud),
         ]);
     }

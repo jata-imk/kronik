@@ -210,7 +210,15 @@ class SolicitudService
                 PeriodicidadCredito::from($solicitud->periodicidad), $solicitud->plazo,
                 MetodoAmortizacion::from($solicitud->metodo), $fecha);
             $politica = app(OriginacionPoliticaService::class)->vigente($producto->id);
+            $participantes = app(ParticipantesService::class)->lista($solicitud);
+            if ($participantes) {
+                app(ClienteIdentidadService::class)->exigirAuditoriaTransaccional();
+            }
+            app(ParticipantesService::class)->validar($solicitud, $cliente, $participantes, true);
             $snapshot = [
+                'participantes' => $participantes,
+                'acreditada' => ['persona_id' => $cliente->persona_id, 'cliente_id' => $cliente->id,
+                    'nombre' => $cliente->esMoral() ? $cliente->datosFiscales->razon_social : trim(implode(' ',array_filter($cliente->only(['primer_nombre','segundo_nombre','apellido_paterno','apellido_materno']))))],
                 'formato' => 1,
                 'politica_originacion' => $politica?->only(['id', 'numero', 'condiciones', 'snapshot_hash']),
                 'persona_id' => $solicitud->persona_id ?? $cliente->persona_id,

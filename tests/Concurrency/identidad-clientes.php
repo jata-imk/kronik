@@ -31,6 +31,19 @@ if (($argv[1] ?? null) === 'worker') {
     [, , $directorio, $accion, $clienteId, $actorId, $correo] = $argv;
     config(['identidad-clientes.escritura_habilitada' => true]);
     Auth::setUser(User::findOrFail($actorId));
+    if ($accion === 'aval') {
+        $s = \App\Models\Solicitud::findOrFail($clienteId);
+        touch($directorio.'/'.$accion.'-'.$actorId);
+        try {
+            app(\App\Services\ParticipantesService::class)->cambiar($s, Auth::user(), [
+                'rol'=>'aval', 'persona_id'=>Persona::where('nombre','Aval de concurrencia')->sole()->id,
+                'documento_id'=>$s->cliente->documentos()->sole()->id, 'lock_version'=>0,
+            ],null,false);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            if ($s->fresh()->lock_version !== 1) throw $e;
+        }
+        exit(0);
+    }
     if ($accion === 'convertir') {
         touch($directorio.'/'.$accion.'-'.$actorId);
         $datos = ['captura_id' => $clienteId, 'clave_creacion' => (string) Str::uuid()];
@@ -195,6 +208,19 @@ try {
     if (\App\Models\Solicitud::where('persona_id', $captura->persona_id)->count() !== $revisores->count()
         || Activity::where('event', 'persona.convertida')->where('subject_id', $captura->persona_id)->count() !== 1) {
         throw new RuntimeException('Debe existir una sola conversión concurrente.');
+    }
+    $s = \App\Models\Solicitud::where('persona_id',$captura->persona_id)->firstOrFail();
+    $titular = Cliente::factory()->create(['persona_id'=>$s->persona_id,'sucursal_id'=>$s->sucursal_id]);
+    $s->update(['cliente_id'=>$titular->id]);
+    $aval=Persona::create(['tipo_persona'=>'fisica','nombre'=>'Aval de concurrencia']);
+    \App\Services\SucursalesPersona::vincular($aval->id,$s->sucursal_id);
+    $path='testing/concurrencia/'.Str::uuid().'.pdf';
+    \Illuminate\Support\Facades\Storage::disk('local')->put($path,'fixture');
+    $titular->documentos()->create(['tipo'=>'adicional','version'=>1,'estado'=>'validado','es_actual'=>true,'disk'=>'local','path'=>$path]);
+    $correr('aval',$s->id);
+    if (DB::table('solicitud_participantes')->where('solicitud_id',$s->id)->count() !== 1 ||
+        Activity::where('event','solicitud.participante_alta')->where('subject_id',$s->id)->count() !== 1) {
+        throw new RuntimeException('La participación debe confirmarse una sola vez.');
     }
     echo "Concurrencia comercial aprobada: captura entre sucursales y resolución idempotente.\n";
 } catch (Throwable $error) {
