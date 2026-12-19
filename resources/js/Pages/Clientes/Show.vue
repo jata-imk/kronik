@@ -25,6 +25,7 @@ const consentPurposeLabel = (purpose) =>
     defaultPurposeLabels[purpose] ??
     purpose;
 const nombreCompleto = computed(() =>
+    page.props.cliente.datos_fiscales?.tipo_persona === "moral" ? (page.props.cliente.datos_fiscales.razon_social || "Razón social pendiente") :
     [
         page.props.cliente.primer_nombre,
         page.props.cliente.segundo_nombre,

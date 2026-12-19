@@ -27,7 +27,9 @@ for (const [tipo, generic, own] of [["Fisica", "XAXX010101000", "GALA910418AB8"]
             await page.locator("input[type=tel]").press("Tab");
             await page.locator("#tipo_persona").click();
             await page.getByRole("option", { name: tipo, exact: true }).click();
-            await page.locator("#curp").fill("GALA910418MDFRPN01");
+            if (tipo === "Moral") {
+                await expect(page.locator("#curp, #primer_nombre, #sexo")).toHaveCount(0);
+            } else await page.locator("#curp").fill("GALA910418MDFRPN01");
             await page.locator("#rfc").fill(generic.toLowerCase());
             await expect(page.locator("#rfc")).toHaveValue(generic);
             await expect(page.getByText("RFC genérico: identidad fiscal propia pendiente.", { exact: true })).toBeVisible();
@@ -42,6 +44,20 @@ for (const [tipo, generic, own] of [["Fisica", "XAXX010101000", "GALA910418AB8"]
             return page.url().match(/\/clientes\/(\d+)\//)[1];
         }
         const first = await createClient(1);
+        if (tipo === "Moral") {
+            await page.getByRole("button", { name: "Constitución y socios" }).click();
+            await page.getByRole("button", { name: "Añadir participante" }).click();
+            await page.getByLabel("Nombre completo", { exact: true }).fill("Representante sintética de prueba");
+            await page.getByRole("button", { name: "Buscar coincidencias" }).click();
+            await page.getByRole("button", { name: "Guardar participante" }).click();
+            await expect(page.getByText(/Representante sintética de prueba · #/)).toBeVisible();
+            await page.goto(`/clientes/${first}/expediente?pestana=sociedad`);
+            await expect(page.getByText(/Representante sintética de prueba · #/)).toBeVisible();
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.screenshot({ path: testInfo.outputPath("sociedad-movil.png"), fullPage: true });
+            await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+            await page.setViewportSize({ width: 1280, height: 900 });
+        }
         const second = await createClient(2);
         expect(second).not.toBe(first);
         await page.goto(`/clientes/${second}/edit`);

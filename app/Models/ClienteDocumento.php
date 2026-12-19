@@ -14,6 +14,8 @@ class ClienteDocumento extends Model
 
     protected $fillable = [
         'cliente_id',
+        'participacion_id',
+        'clase_pm',
         'reemplaza_documento_id',
         'tipo',
         'nombre',

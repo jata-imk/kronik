@@ -12,7 +12,7 @@ import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/prod
 import "../../../css/originacion.css";
 
 const props = defineProps({ solicitud: { type: Object, default: null }, productos: Array, capacidadesCredito: { type: Object, required: true }, clienteInicial: { type: Object, default: null }, fechaEstimadaInicial: { type: String, default: "" }, recorrido: { type: Object, default: null } });
-const selectedClient = ref(props.clienteInicial ? { ...props.clienteInicial, label: [props.clienteInicial.primer_nombre, props.clienteInicial.apellido_paterno, props.clienteInicial.apellido_materno].filter(Boolean).join(" ") } : null);
+const selectedClient = ref(props.clienteInicial ? { ...props.clienteInicial, label: props.clienteInicial.razon_social || [props.clienteInicial.primer_nombre, props.clienteInicial.apellido_paterno, props.clienteInicial.apellido_materno].filter(Boolean).join(" ") } : null);
 const suggestions = ref([]);
 const searchError = ref("");
 let sequence = 0;
@@ -61,7 +61,7 @@ async function search({ query }) {
     try {
         const { data } = await axios.get(route("solicitudes.clientes"), { params: { buscar: query } });
         if (current !== sequence) return;
-        suggestions.value = data.map((c) => ({ ...c, label: [c.primer_nombre, c.apellido_paterno, c.apellido_materno].filter(Boolean).join(" ") }));
+        suggestions.value = data.map((c) => ({ ...c, label: c.razon_social || [c.primer_nombre, c.apellido_paterno, c.apellido_materno].filter(Boolean).join(" ") }));
     } catch {
         if (current === sequence) { suggestions.value = []; searchError.value = "No se pudo buscar. Intenta nuevamente."; }
     }
@@ -87,7 +87,7 @@ function save() {
                 <Message v-if="Object.keys(form.errors).length" severity="error" :closable="false">
                     <ul aria-live="polite"><li v-for="(error, key) in form.errors" :key="key">{{ error }}</li></ul>
                 </Message>
-                <div v-if="solicitud">Cliente: {{ solicitud.cliente.primer_nombre }} {{ solicitud.cliente.apellido_paterno }} · {{ solicitud.sucursal.nombre }}</div>
+                <div v-if="solicitud">Cliente: {{ solicitud.cliente.razon_social || [solicitud.cliente.primer_nombre, solicitud.cliente.apellido_paterno].filter(Boolean).join(" ") }} · {{ solicitud.sucursal.nombre }}</div>
                 <div v-else class="flex flex-col gap-1">
                     <label for="sol-cliente">Cliente (obligatorio)</label>
                     <AutoComplete input-id="sol-cliente" v-model="selectedClient" :suggestions="suggestions" option-label="label" force-selection :min-length="2" :delay="300" fluid empty-search-message="No encontramos clientes en esta sucursal. Prueba otro nombre o apellido." @complete="search" placeholder="Buscar por nombre o apellido">
@@ -98,7 +98,7 @@ function save() {
                     <Link :href="route('clientes.index')" class="text-primary underline">Consultar clientes y expedientes</Link>
                 </div>
                 <div class="grid gap-4 md:grid-cols-2">
-                    <section class="rounded-2xl border border-surface-200 bg-surface-50 p-5 dark:border-surface-700 dark:bg-surface-900"><h2 class="font-semibold"><i class="pi pi-user mr-2 text-primary" aria-hidden="true" />Cliente seleccionado</h2><template v-if="solicitud || selectedClient?.id"><p class="mt-2 text-lg">{{ solicitud ? `${solicitud.cliente.primer_nombre} ${solicitud.cliente.apellido_paterno}` : selectedClient.label }}</p><p class="text-sm text-surface-500">Cliente #{{ solicitud?.cliente_id ?? selectedClient.id }} · Su expediente se conserva; no necesitas capturarlo otra vez.</p></template><p v-else class="mt-2 text-surface-500">Busca un cliente para comenzar. Es el único dato requerido para guardar un borrador.</p></section>
+                    <section class="rounded-2xl border border-surface-200 bg-surface-50 p-5 dark:border-surface-700 dark:bg-surface-900"><h2 class="font-semibold"><i class="pi pi-user mr-2 text-primary" aria-hidden="true" />Cliente seleccionado</h2><template v-if="solicitud || selectedClient?.id"><p class="mt-2 text-lg">{{ solicitud ? `${solicitud.cliente.razon_social || [solicitud.cliente.primer_nombre, solicitud.cliente.apellido_paterno].filter(Boolean).join(' ')}` : selectedClient.label }}</p><p class="text-sm text-surface-500">Cliente #{{ solicitud?.cliente_id ?? selectedClient.id }} · Su expediente se conserva; no necesitas capturarlo otra vez.</p></template><p v-else class="mt-2 text-surface-500">Busca un cliente para comenzar. Es el único dato requerido para guardar un borrador.</p></section>
                     <section class="rounded-2xl border border-surface-200 bg-surface-50 p-5 dark:border-surface-700 dark:bg-surface-900"><h2 class="font-semibold"><i class="pi pi-wallet mr-2 text-primary" aria-hidden="true" />Producto seleccionado</h2><template v-if="selectedProduct"><p class="mt-2 text-lg">{{ selectedProduct.producto.nombre }} · v{{ selectedProduct.numero }}</p><p>{{ money(selectedProduct.monto_minimo) }} a {{ money(selectedProduct.monto_maximo) }} MXN</p><p class="text-sm text-surface-500">Sus reglas determinan los plazos y métodos disponibles.</p></template><p v-else class="mt-2 text-surface-500">Selecciona una versión vigente para definir las condiciones.</p></section>
                 </div>
                 <Message v-if="!productos.length" severity="warn" :closable="false">No hay productos vigentes. Puedes guardar el borrador; un administrador de productos debe activar una versión antes del envío.</Message>

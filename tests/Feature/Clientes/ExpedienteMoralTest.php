@@ -1,0 +1,158 @@
+<?php
+
+use App\Models\Cliente;
+use App\Models\Persona;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function () {
+    config(['identidad-clientes.escritura_habilitada' => true]);
+    $this->actingAs($this->actor = actingAsSuperAdmin());
+    $this->datos = Arr::only(clientePayload(clienteFiscalCatalogs(), [
+        'tipo_persona' => 'moral', 'regimen_fiscal_id' => null, 'rfc' => 'XAXX010101000', 'razon_social' => 'Sociedad Sintética',
+    ]), ['email', 'telefono', 'direcciones', 'datos_fiscales']);
+    unset($this->datos['datos_fiscales']['curp']);
+    $this->participante = ['nombre' => 'Representante de prueba', 'tipo_persona' => 'fisica', 'rol' => 'representante'];
+    Storage::fake('local');
+});
+
+function altaPmPrueba(array $datos): Cliente
+{
+    test()->postJson(route('api.clientes.store'), $datos)->assertCreated()->assertJsonPath('data.nombre_completo', $datos['datos_fiscales']['razon_social']);
+
+    return Cliente::latest('id')->first();
+}
+
+function vinculoPmPrueba(Cliente $pm, array $datos): int
+{
+    $busqueda = test()->postJson(route('clientes.moral', [$pm, 'buscar']), $datos)->assertOk()->json();
+    test()->postJson(route('clientes.moral', [$pm, 'participacion']), $datos + [
+        'persona_id' => $busqueda['candidatos'][0]['id'] ?? null, 'revision' => $busqueda['revision'],
+    ])->assertRedirect();
+
+    return DB::table('cliente_participaciones')->max('id');
+}
+
+function archivoPmPrueba(string $clase, ?int $titular = null): array
+{
+    return ['tipo' => 'adicional', 'clase_pm' => $clase, 'participacion_id' => $titular, 'nombre' => 'Prueba',
+        'archivo' => UploadedFile::fake()->createWithContent('prueba.pdf', "%PDF-1.4\n% prueba\n%%EOF")];
+}
+
+test('alta empresarial sin campos de PF y edición sin reconversión ni pérdida de domicilios', function () {
+    $datos = $this->datos;
+    unset($datos['datos_fiscales']['razon_social']);
+    $this->postJson(route('clientes.store'), $datos)->assertJsonValidationErrors('datos_fiscales.razon_social')->assertDontSee('validation.');
+    $this->datos['direcciones'][] = ['tipo' => 'operativo'] + $this->datos['direcciones'][0];
+    $pm = altaPmPrueba($this->datos);
+    expect($pm->primer_nombre)->toBeNull()->and($pm->sexo)->toBeNull()->and($pm->datosFiscales->curp)->toBeNull()
+        ->and($pm->documentos)->toBeEmpty()->and($pm->direcciones)->toHaveCount(2);
+    $this->patchJson(route('api.clientes.update', $pm), ['datos_fiscales' => ['tipo_persona' => 'fisica']])->assertJsonValidationErrors('datos_fiscales.tipo_persona');
+    $this->patchJson(route('api.clientes.update', $pm), ['nombre_comercial' => 'Ejemplo'])->assertOk();
+    expect($pm->fresh()->nombre_comercial)->toBe('Ejemplo');
+});
+
+test('representante reutilizable, doble rol y porcentajes declarados sin apertura de expediente personal', function () {
+    $pm = altaPmPrueba($this->datos);
+    $otra = altaPmPrueba($this->datos);
+    $consulta = $this->postJson(route('clientes.moral', [$pm, 'buscar']), $this->participante)->json();
+    vinculoPmPrueba($pm, $this->participante);
+    $this->postJson(route('clientes.moral', [$pm, 'participacion']), $this->participante + ['revision' => $consulta['revision']])->assertJsonValidationErrors('revision');
+    vinculoPmPrueba($otra, $this->participante);
+    vinculoPmPrueba($otra, ['rol' => 'accionista', 'porcentaje' => 20] + $this->participante);
+    expect(Cliente::count())->toBe(2)->and(Persona::count())->toBe(3)
+        ->and(DB::table('cliente_participaciones')->distinct()->count('persona_id'))->toBe(1);
+    assertDomainAudit(['cliente.participacion.creada'], $this->actor, $pm->sucursal_id, ['Representante de prueba']);
+});
+
+test('el acta validada acredita a varios representantes y conserva versiones sin reasignar poderes', function () {
+    $pm = altaPmPrueba($this->datos);
+    $this->postJson(route('clientes.moral', [$pm, 'constitucion']), ['fecha' => '2010-01-01', 'lugar' => 'México', 'sin_socios' => true])->assertRedirect();
+    $this->post(route('clientes.documentos.store', $pm), archivoPmPrueba('acta'))->assertSessionHasNoErrors();
+    $doc = $pm->documentos()->sole();
+    foreach (['Una', 'Otra'] as $nombre) {
+        $id = vinculoPmPrueba($pm, ['nombre' => $nombre] + $this->participante);
+        $this->postJson(route('clientes.moral', [$pm, 'poder']), ['participacion_id' => $id, 'documento_id' => $doc->id, 'desde' => '2020-01-01', 'facultades' => 'Actos de administración'])->assertRedirect();
+    }
+    $url = route('clientes.expediente.show', $pm);
+    $this->get($url)->assertInertia(fn (Assert $p) => $p->where('sociedad.estado', 'Incompleto'));
+    $this->patchJson(route('clientes.documentos.estado.update', [$pm, $doc]), ['estado' => 'validado'])->assertRedirect();
+    $this->postJson(route('clientes.moral', [$pm, 'finalizar-participacion']), ['id' => $id])->assertRedirect();
+    $this->get($url)->assertInertia(fn (Assert $p) => $p->where('sociedad.estado', 'Integrado con avisos')->has('sociedad.poderes', 2)->where('sociedad.poderes.0.vigente', false));
+    $this->post(route('clientes.documentos.store', $pm), archivoPmPrueba('acta') + ['reemplaza_documento_id' => $doc->id])->assertSessionHasNoErrors();
+    $this->get($url)->assertInertia(fn (Assert $p) => $p->where('sociedad.estado', 'Incompleto'));
+    expect($doc->fresh()->es_actual)->toBeFalse()->and(DB::table('cliente_poderes')->where('documento_id', $doc->id)->count())->toBe(2);
+    assertDomainAudit(['cliente.constitucion.actualizada', 'cliente.poder.creado', 'cliente.participacion.finalizada'], $this->actor, $pm->sucursal_id, ['Actos de administración']);
+});
+
+test('la sustitución no cruza titulares y el acceso directo exige permiso de edición', function () {
+    $pm = altaPmPrueba($this->datos);
+    $a = vinculoPmPrueba($pm, $this->participante);
+    $b = vinculoPmPrueba($pm, ['nombre' => 'Otra persona'] + $this->participante);
+    $url = route('clientes.documentos.store', $pm);
+    $this->post($url, archivoPmPrueba('identificacion', $a))->assertSessionHasNoErrors();
+    $doc = $pm->documentos()->sole();
+    $this->post($url, archivoPmPrueba('identificacion', $b) + ['reemplaza_documento_id' => $doc->id])->assertSessionHasErrors('archivo');
+    expect($doc->fresh()->es_actual)->toBeTrue();
+    $this->actor->forceFill(['is_super_admin' => false])->save();
+    $this->postJson(route('clientes.moral', [$pm, 'finalizar-participacion']), ['id' => $a])->assertForbidden();
+    $this->postJson(route('clientes.moral', [$pm, 'buscar']), $this->participante)->assertForbidden();
+});
+
+test('consulta desde vinculada sin editar ni extender acceso a personas relacionadas', function () {
+    $pm = altaPmPrueba($this->datos);
+    $rol = vinculoPmPrueba($pm, $this->participante);
+    $lector = actingAsSuperAdmin();
+    $lector->forceFill(['is_super_admin' => false])->save();
+    grantTeamPermissions($lector, $lector->currentTeam, ['read clientes', 'update clientes']);
+    $this->actingAs($lector);
+    $url = route('clientes.expediente.show', [$pm, 'pestana' => 'sociedad']);
+    $this->get($url)->assertForbidden();
+    \App\Services\SucursalesPersona::vincular($pm->persona_id, $lector->current_sucursal_id);
+    $this->get($url)->assertOk()->assertInertia(fn (Assert $p) => $p->where('can.update', false)->where('sociedad.participantes.0.id', $rol));
+    $this->postJson(route('clientes.moral', [$pm, 'finalizar-participacion']), ['id' => $rol])->assertForbidden();
+    expect(DB::table('persona_sucursal')->where('persona_id', DB::table('cliente_participaciones')->find($rol)->persona_id)->exists())->toBeFalse();
+});
+
+test('la falla de auditoría revierte la nueva identidad y su relación', function () {
+    $pm = altaPmPrueba($this->datos);
+    $revision = $this->postJson(route('clientes.moral', [$pm, 'buscar']), $this->participante)->json('revision');
+    $this->mock(\App\Services\ActivityLogService::class)->shouldReceive('log')->once()->andReturnNull();
+    $this->postJson(route('clientes.moral', [$pm, 'participacion']), $this->participante + ['revision' => $revision])->assertStatus(503);
+    expect(Persona::count())->toBe(1)->and(DB::table('cliente_participaciones')->count())->toBe(0);
+});
+
+test('valida vigencia inclusiva, finalización de poder y ausencia de escrituras repetidas', function () {
+    $pm = altaPmPrueba($this->datos);
+    $id = vinculoPmPrueba($pm, $this->participante);
+    $this->post(route('clientes.documentos.store', $pm), archivoPmPrueba('poder', $id))->assertSessionHasNoErrors();
+    $doc = $pm->documentos()->sole();
+    $this->patchJson(route('clientes.documentos.estado.update', [$pm, $doc]), ['estado' => 'validado'])->assertRedirect();
+    $hoy = app(\App\Services\FechaEmpresa::class)->hoy();
+    $datos = ['participacion_id' => $id, 'documento_id' => $doc->id, 'desde' => $hoy->toDateString(), 'hasta' => $hoy->toDateString(), 'facultades' => 'Facultad de prueba'];
+    $url = route('clientes.moral', [$pm, 'poder']);
+    $this->postJson($url, $datos)->assertRedirect();
+    $this->postJson($url, $datos)->assertJsonValidationErrors('documento_id');
+    $this->postJson($url, ['hasta' => '2010-01-01'] + $datos)->assertJsonValidationErrors('hasta')->assertDontSee('validation.');
+    $doc->refresh()->setAttribute('archivo_disponible', true);
+    $doc->setAttribute('fecha_vencida', false);
+    $pm->setRelation('documentos', collect([$doc]));
+    $servicio = app(\App\Services\IntegracionMoralService::class);
+    expect($servicio->leer($pm, $hoy->toDateString())['poderes']->first()->acreditado)->toBeTrue()
+        ->and($servicio->leer($pm, $hoy->copy()->addDay()->toDateString())['poderes']->first()->acreditado)->toBeFalse();
+    $this->postJson(route('clientes.moral', [$pm, 'finalizar-poder']), ['id' => DB::table('cliente_poderes')->value('id')])->assertRedirect();
+    assertDomainAudit(['cliente.poder.finalizado'], $this->actor, $pm->sucursal_id, ['Facultad de prueba']);
+});
+
+test('la edición de una PM legada no atribuye datos físicos ni destruye la evidencia anterior', function () {
+    $pm = altaPmPrueba($this->datos);
+    $pm->update(['primer_nombre' => 'Nombre legado', 'sexo' => 'femenino']);
+    $pm->datosFiscales()->update(['curp' => 'CURP LEGADA']);
+    $this->patchJson(route('api.clientes.update', $pm), ['primer_nombre' => 'Nuevo', 'datos_fiscales' => ['curp' => 'nueva', 'razon_social' => 'Empresa regularizada']])
+        ->assertOk()->assertJsonPath('data.primer_nombre',null)->assertJsonPath('data.datos_fiscales.curp',null);
+    expect($pm->fresh()->primer_nombre)->toBe('Nombre legado')->and($pm->fresh()->datosFiscales->curp)->toBe('CURP LEGADA');
+    $this->getJson(route('api.clientes.index',['buscar' => 'regularizada']))->assertOk()->assertJsonPath('data.0.nombre_completo','Empresa regularizada');
+});

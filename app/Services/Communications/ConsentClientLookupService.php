@@ -27,13 +27,14 @@ final class ConsentClientLookupService
         $query = Cliente::query()->where('sucursal_id', $actor->current_sucursal_id);
         foreach (preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) as $word) {
             $query->where(function ($query) use ($word) {
+                $query->whereHas('datosFiscales', fn ($q) => $q->where('tipo_persona', 'moral')->where('razon_social', 'like', '%'.$word.'%'));
                 foreach (array_slice(self::FIELDS, 2) as $field) {
                     $query->orWhere($field, 'like', '%'.$word.'%');
                 }
             });
         }
 
-        return $query->orderBy('primer_nombre')->orderBy('id')->limit(20)->get(self::FIELDS)
+        return $query->with('datosFiscales')->orderBy('primer_nombre')->orderBy('id')->limit(20)->get(self::FIELDS)
             ->filter(fn ($client) => Gate::forUser($actor)->allows('update', $client))
             ->map(fn ($client) => $this->option($client))->values()->all();
     }
@@ -50,7 +51,7 @@ final class ConsentClientLookupService
 
     private function option(Cliente $client): array
     {
-        $name = implode(' ', array_filter($client->only(array_slice(self::FIELDS, 2))));
+        $name = $client->denominacion();
 
         return ['id' => $client->id, 'label' => "#{$client->id} · {$name}"];
     }

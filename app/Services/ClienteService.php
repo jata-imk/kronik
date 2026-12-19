@@ -59,9 +59,8 @@ class ClienteService
             $data['sucursal_id'] = $sucursalId;
             $cliente = Cliente::create($data);
 
-            $this->expedienteService->initializeChecklist($cliente);
-
             $cliente->datosFiscales()->create($data['datos_fiscales']);
+            $this->expedienteService->initializeChecklist($cliente);
 
             foreach ($data['direcciones'] as $direccion) {
                 $direccion['entidad_id'] = $cliente->id;
@@ -69,6 +68,10 @@ class ClienteService
 
                 $direccion = $this->completePostalData($direccion);
 
+                if (($direccion['tipo'] ?? null) === 'operativo' && $cliente->esMoral()) {
+                    // El catálogo físico conserva las claves históricas personal y fiscal.
+                    $direccion['tipo'] = 'personal';
+                }
                 if (! isset($direccion['tipo'])) {
                     $direccion['tipo'] = 'personal';
                 }
@@ -114,6 +117,12 @@ class ClienteService
                 ContactoComercial::bloquear();
             }
             $cliente = Cliente::query()->lockForUpdate()->findOrFail($cliente->id);
+            if ($cliente->esMoral()) {
+                \Illuminate\Support\Facades\Gate::authorize('update', $cliente);
+            }
+            if (isset($data['datos_fiscales']) && $cliente->datosFiscales()->count() > 1) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['datos_fiscales.tipo_persona' => 'Hay varios registros fiscales. Concilia la identidad antes de modificarla.']);
+            }
             $cliente->fill($data);
             $changed = $cliente->isDirty();
             $cliente->save();
@@ -130,6 +139,10 @@ class ClienteService
 
                     $direccion = $this->completePostalData($direccion);
 
+                    if (($direccion['tipo'] ?? null) === 'operativo' && $cliente->esMoral()) {
+                        // El catálogo físico conserva las claves históricas personal y fiscal.
+                        $direccion['tipo'] = 'personal';
+                    }
                     if (! isset($direccion['tipo'])) {
                         $direccion['tipo'] = 'personal';
                     }
@@ -190,6 +203,11 @@ class ClienteService
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'cliente' => 'No se puede eliminar un cliente con solicitudes. Su expediente debe conservarse.',
                 ]);
+            }
+            if (DB::table('cliente_participaciones')->where('cliente_id', $cliente->id)->exists()
+                || DB::table('cliente_constituciones')->where('cliente_id', $cliente->id)->exists()
+                || $cliente->documentos()->whereNotNull('clase_pm')->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['cliente' => 'El expediente conserva historial societario y no puede eliminarse.']);
             }
             $tieneIdentidad = $cliente->persona_id !== null;
             if ($tieneIdentidad) {

@@ -30,6 +30,23 @@ class ClienteDocumentoService
             return DB::transaction(function () use ($cliente, $data, $file, $disk, $path, $accionSolicitud, $verificarSolicitud) {
                 $verificarSolicitud?->__invoke();
                 $cliente = Cliente::query()->lockForUpdate()->findOrFail($cliente->id);
+                $clase = $data['clase_pm'] ?? null;
+                $titular = $data['participacion_id'] ?? null;
+                if ($cliente->esMoral()) {
+                    \Illuminate\Support\Facades\Gate::authorize('update', $cliente);
+                    app(ClienteIdentidadService::class)->exigirAuditoriaTransaccional();
+                }
+                if ($clase || $titular) {
+                    if (! $cliente->esMoral() || ! $clase || $data['tipo'] !== 'adicional' || $accionSolicitud !== null) {
+                        throw ValidationException::withMessages(['tipo' => 'Selecciona un documento válido del expediente empresarial.']);
+                    }
+                    $relacion = $titular ? DB::table('cliente_participaciones')->where('cliente_id', $cliente->id)->whereNull('hasta')->find($titular) : null;
+                    if (($titular && ! $relacion) || ($titular && in_array($clase, ['acta', 'reforma']))
+                        || ($clase === 'identificacion' && $relacion?->tipo_persona !== 'fisica')
+                        || ($clase === 'poder' && $titular && $relacion->rol !== 'representante')) {
+                        throw ValidationException::withMessages(['participacion_id' => 'Selecciona el titular correspondiente dentro de esta empresa.']);
+                    }
+                }
                 $tipo = ClienteDocumentoTipo::from($data['tipo']);
                 $reemplazaId = $data['reemplaza_documento_id'] ?? null;
                 if ($accionSolicitud !== null) {
@@ -43,6 +60,13 @@ class ClienteDocumentoService
                     $reemplaza = $this->findReplacement($cliente, $tipo, $reemplazaId);
                 }
 
+                if ($reemplaza && ($reemplaza->participacion_id != $titular || $reemplaza->clase_pm !== $clase)) {
+                    throw ValidationException::withMessages(['archivo' => 'La sustitución debe conservar la clase y el titular del documento.']);
+                }
+                if (! $reemplaza && $clase === 'acta' && $cliente->documentos()->where('clase_pm', 'acta')->where('es_actual', true)->exists()) {
+                    throw ValidationException::withMessages(['archivo' => 'Ya existe un acta. Utiliza la opción de sustituir.']);
+                }
+
                 if ($reemplaza && $reemplaza->estado === ClienteDocumentoEstado::Pendiente && ! $reemplaza->path) {
                     $reemplaza->update($this->fileAttributes($data, $file, $disk, $path));
                     $documento = $reemplaza->refresh();
@@ -54,13 +78,15 @@ class ClienteDocumentoService
                     $documento = $cliente->documentos()->create([
                         ...$this->fileAttributes($data, $file, $disk, $path),
                         'tipo' => $tipo->value,
+                        'clase_pm' => $clase,
+                        'participacion_id' => $titular,
                         'version' => ($reemplaza?->version ?? 0) + 1,
                         'reemplaza_documento_id' => $reemplaza?->id,
                         'es_actual' => true,
                     ]);
                 }
 
-                $this->activityLog->log(
+                $actividad = $this->activityLog->log(
                     event: ActivityEvent::ClientDocumentReceived,
                     description: 'Documento de cliente recibido',
                     subject: $cliente,
@@ -74,6 +100,10 @@ class ClienteDocumentoService
                     inheritActorContext: false,
                 );
 
+                if ($cliente->esMoral() && ! $actividad) {
+                    throw new \App\Exceptions\AuditoriaIdentidadNoDisponible;
+                }
+
                 return $documento;
             });
         } catch (\Throwable $exception) {
@@ -84,7 +114,7 @@ class ClienteDocumentoService
 
     public function actual(Cliente $cliente, string $tipo, bool $bloquear = false): ?ClienteDocumento
     {
-        return $cliente->documentos()->where('tipo', $tipo)->where('es_actual', true)
+        return $cliente->documentos()->whereNull('clase_pm')->where('tipo', $tipo)->where('es_actual', true)
             ->when($bloquear, fn ($query) => $query->lockForUpdate())
             ->latest('version')->latest('id')->first();
     }
@@ -129,6 +159,10 @@ class ClienteDocumentoService
         return DB::transaction(function () use ($documento, $estado, $reviewer, $reason, $verificarSolicitud) {
             $verificarSolicitud?->__invoke();
             $cliente = Cliente::query()->lockForUpdate()->findOrFail($documento->cliente_id);
+            if ($cliente->esMoral()) {
+                \Illuminate\Support\Facades\Gate::authorize('update', $cliente);
+                app(ClienteIdentidadService::class)->exigirAuditoriaTransaccional();
+            }
             $documento = ClienteDocumento::query()->lockForUpdate()->findOrFail($documento->id);
 
             if ($verificarSolicitud && $documento->es_actual && ($this->actual($cliente, $documento->tipo->value, bloquear: true)?->id !== $documento->id
@@ -170,7 +204,7 @@ class ClienteDocumentoService
             'motivo_rechazo' => $estado === ClienteDocumentoEstado::Rechazado ? $reason : null,
         ]);
 
-        $this->activityLog->log(
+        $actividad = $this->activityLog->log(
             event: ActivityEvent::ClientDocumentStatusUpdated,
             description: 'Estado documental actualizado',
             subject: $documento->cliente,
@@ -183,6 +217,10 @@ class ClienteDocumentoService
             sucursalId: $documento->cliente->sucursal_id,
             inheritActorContext: false,
         );
+
+        if ($documento->cliente->esMoral() && ! $actividad) {
+            throw new \App\Exceptions\AuditoriaIdentidadNoDisponible;
+        }
 
         return $documento->refresh();
     }

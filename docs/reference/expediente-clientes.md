@@ -10,13 +10,39 @@ y oscuro. La navegación documental desde solicitudes se describe abajo.
 
 ## Flujo
 
-1. Crear el cliente con identidad, datos fiscales y domicilio.
+1. Crear el cliente con identidad, datos fiscales y domicilio. Para empresa consultar [expediente PM](#expediente-de-persona-moral).
 2. El sistema redirige a `clientes/{cliente}/expediente`.
 3. Completar perfil economico, documentos, referencias, vinculados, garantias y consentimiento SIC por secciones independientes.
 
 El alta admite [RFC genéricos](validacion-rfc.md#genéricos-en-clientes) repetibles
 con aviso de identidad fiscal propia pendiente, para física y moral. Esto no
 amplía los tipos de persona que pueden aprobarse ni habilita integraciones.
+
+## Expediente de persona moral
+
+El alta web y API requiere tipo moral, razón social, RFC, teléfono, correo y domicilio fiscal. El nombre comercial y el domicilio operativo son opcionales. Copiar toma una fotografía editable de los valores. El domicilio operativo usa el tipo de entrada `operativo` y conserva la clave física histórica `personal`. Identificar direcciones por tipo. La razón social identifica a la empresa en consulta. CURP, nacimiento, nombres personales, sexo y ocupación se excluyen de las escrituras PM. Conservar las columnas antiguas como evidencia. El tipo no cambia en edición. Una contradicción fiscal requiere conciliación.
+
+### Integración calculada
+
+| Área | Requisito o aviso |
+| --- | --- |
+| Alta | Identidad, contacto y domicilio fiscal. Los RFC genéricos siguen admitidos y generan aviso. |
+| Constitución | Fecha, lugar (país, entidad y localidad) y acta validada. Figura, nacionalidad, giro, objeto, escritura, inscripción y fedatario son opcionales. |
+| Representación | Al menos una PF activa con facultades y vigencia acreditadas por acta o poder. Se admiten varios representantes e instrumentos. Fin programado inclusivo, terminación explícita inmediata. |
+| Socios | PF o PM directa por declaración. Sin socios, avisar salvo «No aplica». Porcentaje opcional mayor que cero y hasta 100. Suma distinta de 100 o porcentaje ausente avisan sin bloquear. |
+| Perfil | Régimen compatible, actividad económica, ingresos, egresos y origen de recursos informativos. |
+
+Mostrar Incompleto si falta un requisito, Integrado con avisos si solo hay pendientes informativos e Integrado si no los hay. No habilita aprobación, firma, desembolso, consulta SIC ni evaluación de PLD. Mantener el flujo PF y su checklist.
+
+### Relaciones y documentos
+
+En Constitución y socios seleccionar tipo y nombre o razón social. RFC propio y contacto son opcionales. Buscar antes de confirmar una persona existente o crear una diferente. El resultado mínimo no da acceso al expediente personal. La relación conserva identidad y declaraciones del momento. Para correcciones de participación o poderes finalizar la anterior y registrar la nueva. Los avales y obligados siguen en Vinculados. No se asumen obligaciones por ser representante o accionista.
+
+La ruta web `POST clientes/{cliente}/expediente/moral/{accion}` admite `buscar`, `constitucion`, `participacion`, `poder`, `finalizar-participacion` y `finalizar-poder`. La búsqueda devuelve candidatos mínimos y revisión. El servidor vuelve a comprobarla bajo bloqueo. La consulta autorizada recibe `sociedad` por Inertia. La pestaña directa es `?pestana=sociedad`.
+
+Los documentos PM usan la serie adicional, clase y participación cuando aplica. El acta pertenece a la empresa. Un poder puede ser común o de un representante concreto. La identificación corresponde a PF. Reformas, composición, comprobantes, constancias y financieros son complementarios. Las sustituciones conservan contexto y cadena por ID. Solo acredita una versión actual, disponible, validada y vigente. Los archivos antiguos sin titular no se asignan por inferencia. No se comparten evidencias entre empresas. Los tipos base del apartado Documentos corresponden al flujo PF.
+
+[ADR 0060](../explanation/adr-0060-expediente-persona-moral.md) · [Migración y QA](../how-to/validar-expediente-pm.md).
 
 ## Identidad compartida durante la migración
 

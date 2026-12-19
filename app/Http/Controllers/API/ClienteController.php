@@ -25,7 +25,9 @@ class ClienteController extends Controller
             }
             $query = app(\App\Services\ConsultaSucursal::class)->aplicar($clienteService->query(), $scope);
             if ($buscar = $data['buscar'] ?? null) {
-                $query->where(fn ($q) => $q->where('primer_nombre', 'like', '%'.$buscar.'%')->orWhere('apellido_paterno', 'like', '%'.$buscar.'%'));
+                $query->where(fn ($q) => $q->where('primer_nombre', 'like', '%'.$buscar.'%')->orWhere('apellido_paterno', 'like', '%'.$buscar.'%')
+                    ->orWhere('nombre_comercial', 'like', '%'.$buscar.'%')
+                    ->orWhereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', 'moral')->where('razon_social', 'like', '%'.$buscar.'%')));
             }
 
             return ClienteResource::collection($query->orderBy('id')->paginate($data['por_pagina'] ?? 25)->withQueryString());

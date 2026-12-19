@@ -31,6 +31,21 @@ if (($argv[1] ?? null) === 'worker') {
     [, , $directorio, $accion, $clienteId, $actorId, $correo] = $argv;
     config(['identidad-clientes.escritura_habilitada' => true]);
     Auth::setUser(User::findOrFail($actorId));
+    if ($accion === 'participar') {
+        $empresa = Cliente::findOrFail($clienteId);
+        $datos = ['nombre'=>'Socio concurrente','tipo_persona'=>'fisica','rol'=>'accionista','email'=>$correo];
+        $service = app(\App\Services\ClienteMoralService::class);
+        $datos['revision'] = $service->buscar($empresa,$datos)['revision'];
+        touch($directorio.'/'.$accion.'-'.$actorId);
+        try {
+            $service->guardar($empresa,'participacion',$datos);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            if (!isset($e->errors()['revision'])) {
+                throw $e;
+            }
+        }
+        exit(0);
+    }
     if (in_array($accion, ['capturar', 'resolver'], true)) {
         touch($directorio.'/'.$accion.'-'.$actorId);
         $servicio = app(CapturaComercialService::class);
@@ -146,6 +161,14 @@ try {
             }
         }
     };
+    $empresa = Cliente::factory()->create(['sucursal_id'=>$sucursal->id]);
+    $empresa->datosFiscales()->create(['tipo_persona'=>'moral','razon_social'=>'Empresa de concurrencia','rfc'=>'XAXX010101000']);
+    $correr('participar',$empresa->id);
+    if (DB::table('cliente_participaciones')->where('cliente_id',$empresa->id)->count() !== 1 ||
+        Activity::where('event','cliente.participacion.creada')->where('subject_id',$empresa->id)->count() !== 1) {
+        throw new RuntimeException('El alta concurrente de socios debe conservar una identidad y una actividad.');
+    }
+
     $correr('capturar', 0);
     $captura = CapturaComercial::where('email', $correoCaptura)->where('estado', 'pendiente')->sole();
     $correr('resolver', $captura->id);

@@ -86,6 +86,7 @@ const resetDivisionOptions = () => {
     tipoLocalidadSeleccionada.value = null;
 };
 
+const emitPostal = defineEmits(["opciones-postales"]);
 const initialLocality = initialLoad.divisionesAdministrativas?.tres?.[0]
     ? {
           codigoPostalId:
@@ -129,6 +130,11 @@ const resetDivisionAdministrativaSelectOptionsAndValue = () =>
 const onChangeLocalidad = ({ value }) => {
     divisionAdminTresSeleccionada.value = value;
     seleccionarLocalidad(value);
+    emitPostal("opciones-postales", {
+        uno: divisionesAdminUno.value,
+        dos: divisionesAdminDos.value,
+        tres: divisionesAdminTres.value.filter((item) => item.id === value),
+    });
 };
 
 const queryGeocoding = computed(() => {
@@ -159,7 +165,7 @@ const queryGeocoding = computed(() => {
 watch(
     () => queryGeocoding.value,
     async () => {
-        if (!queryGeocoding.value) {
+        if (readOnly || !queryGeocoding.value) {
             return;
         }
 
@@ -171,7 +177,7 @@ watch(
 watch(
     () => [geocodingResult.value, geocodingError.value],
     () => {
-        if (!queryGeocoding.value) {
+        if (readOnly || !queryGeocoding.value) {
             return;
         }
 

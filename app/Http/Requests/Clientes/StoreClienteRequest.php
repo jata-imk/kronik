@@ -44,6 +44,10 @@ class StoreClienteRequest extends BaseClienteRequest
             'direcciones.*.division_admin_tres_id' => ['required'],
         ];
 
+        if ($this->input('datos_fiscales.tipo_persona') === 'moral') {
+            $additionalRules = array_diff_key($additionalRules, array_flip(self::PERSONALES));
+        }
+
         return $this->extendRules($baseRules, $additionalRules);
     }
 }

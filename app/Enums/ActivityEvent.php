@@ -114,6 +114,11 @@ enum ActivityEvent: string
     case ClientIdentityBatch = 'cliente.identidad.lote';
     case ClientIdentityReconciled = 'cliente.identidad.conciliada';
     case ClientIdentityRepaired = 'cliente.identidad.reparada';
+    case ConstitucionActualizada = 'cliente.constitucion.actualizada';
+    case ParticipacionCreada = 'cliente.participacion.creada';
+    case ParticipacionFinalizada = 'cliente.participacion.finalizada';
+    case PoderCreado = 'cliente.poder.creado';
+    case PoderFinalizado = 'cliente.poder.finalizado';
     case ClientKycUpdated = 'cliente.kyc.updated';
     case ClientReferenceCreated = 'cliente.referencia.created';
     case ClientReferenceUpdated = 'cliente.referencia.updated';
@@ -273,6 +278,11 @@ enum ActivityEvent: string
             self::ClientIdentityBatch => 'Lote de identidad de clientes procesado',
             self::ClientIdentityReconciled => 'Conciliación de identidad de clientes',
             self::ClientIdentityRepaired => 'Identidad del expediente sincronizada',
+            self::ConstitucionActualizada => 'Constitución y composición actualizadas',
+            self::ParticipacionCreada => 'Participación registrada',
+            self::ParticipacionFinalizada => 'Participación finalizada',
+            self::PoderCreado => 'Poder registrado',
+            self::PoderFinalizado => 'Poder finalizado',
             self::ClientKycUpdated => 'Perfil KYC actualizado',
             self::ClientReferenceCreated => 'Referencia de cliente creada',
             self::ClientReferenceUpdated => 'Referencia de cliente actualizada',

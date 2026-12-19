@@ -2,6 +2,7 @@
 import { computed, watch } from "vue";
 
 const props = defineProps({
+    bloquearTipo: Boolean,
     form: {
         type: Object,
         required: true,
@@ -65,7 +66,7 @@ watch(
             <label class="block text-sm font-medium mb-1" for="tipo_persona">Tipo de persona</label>
             <Select
                 id="tipo_persona" name="tipo_persona"
-                v-model="form.tipo_persona" :disabled="readOnly"
+                v-model="form.tipo_persona" :disabled="readOnly || bloquearTipo"
                 :options="tiposPersona"
                 optionLabel="label"
                 optionValue="value"
@@ -90,7 +91,7 @@ watch(
             </Message>
         </div>
 
-        <div>
+        <div v-if="form.tipo_persona !== 'moral'">
             <label class="block text-sm font-medium mb-1" for="curp">CURP</label>
             <InputText
                 id="curp" name="curp"

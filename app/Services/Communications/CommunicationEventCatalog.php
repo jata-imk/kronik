@@ -309,7 +309,7 @@ final class CommunicationEventCatalog
     {
         $credit ??= $event->credito_id ? Credito::find($event->credito_id) : null;
         $variables = [
-            'nombre' => trim((string) $client->primer_nombre),
+            'nombre' => trim((string) ($client->esMoral() ? $client->datosFiscales->razon_social : $client->primer_nombre)),
             'folio_credito' => trim((string) ($credit?->folio ?? '')),
         ];
 

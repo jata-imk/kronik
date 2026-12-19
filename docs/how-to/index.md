@@ -1,5 +1,7 @@
 # How-to
 
+- [Migrar y validar el expediente PM](validar-expediente-pm.md).
+
 - [Migrar el `.env` de la VPS QA a `APP_ENV=qa` y retirar variables obsoletas](migrar-env-qa-app-env.md).
 - [Validar la experiencia unificada de Comunicaciones](validar-comunicaciones-unificadas.md).
 

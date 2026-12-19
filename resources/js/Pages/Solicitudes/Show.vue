@@ -83,7 +83,7 @@ function asignar() {
 <template>
     <AppLayout :title="`Solicitud ${solicitud.folio ?? `SOL-${solicitud.id}`}`">
         <template #card-header>
-            <PageHeader eyebrow="Operación · Originación" :title="`Solicitud ${solicitud.folio ?? `SOL-${solicitud.id}`}`" :description="`${solicitud.cliente.primer_nombre} ${solicitud.cliente.apellido_paterno} · ${solicitud.sucursal.nombre}`">
+            <PageHeader eyebrow="Operación · Originación" :title="`Solicitud ${solicitud.folio ?? `SOL-${solicitud.id}`}`" :description="`${solicitud.cliente.razon_social || [solicitud.cliente.primer_nombre, solicitud.cliente.apellido_paterno].filter(Boolean).join(' ')} · ${solicitud.sucursal.nombre}`">
                 <template #actions><Link :href="route('solicitudes.index')" class="text-primary underline">Volver a solicitudes</Link></template>
                 <SolicitudRecorrido v-if="recorrido" :recorrido="recorrido" @enfocar="irA" />
             </PageHeader>

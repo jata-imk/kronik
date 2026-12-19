@@ -78,6 +78,8 @@ final class ClienteListadoService
                 foreach (['primer_nombre', 'segundo_nombre', 'apellido_paterno', 'apellido_materno', ...($soloNombre ? [] : ['email', 'telefono'])] as $field) {
                     $q->orWhere($field, 'like', '%'.$word.'%');
                 }
+                $q->orWhereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', 'moral')->where('razon_social', 'like', '%'.$word.'%'))
+                    ->orWhere('nombre_comercial', 'like', '%'.$word.'%');
                 if (! $soloNombre) {
                     $q->orWhere('clientes.id', ctype_digit($word) ? (int) $word : 0)
                         ->orWhereHas('sucursal', fn ($q) => $q->where('nombre', 'like', '%'.$word.'%'))

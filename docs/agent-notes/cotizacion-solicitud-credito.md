@@ -53,7 +53,7 @@
 
 ## Siguiente paso
 
-Iniciar el [04 · Expediente diferenciado PM](https://app.notion.com/p/40561db7db7f81f684fef6872bff0641) desde la rama funcional actualizada. Validar la matriz de campos, evidencias, titulares y etapas con negocio antes de implementar.
+Completar la revisión del [04 · Expediente diferenciado PM](https://app.notion.com/p/40561db7db7f81f684fef6872bff0641) contra la rama funcional.
 
 Al terminar cada incremento registrar aquí fecha, decisiones, rama, SHA base, commits, PR y merge, migraciones/configuración, pruebas y entorno, revisión medium y resolución de hallazgos, estado de despliegue y QA, pendientes y una sola acción siguiente. Actualizar también el ítem de Notion y la casilla de integración. Al finalizar el 13 ejecutar y registrar el barrido acumulado descrito en el roadmap.
 
@@ -89,3 +89,10 @@ La [CI de 5a132e9](https://github.com/jata-imk/kronik/actions/runs/49723063171) 
 - [PR #124](https://github.com/jata-imk/kronik/pull/124) integrada en `feat/comunicaciones-notificaciones` mediante [5d7c18f](https://github.com/jata-imk/kronik/commit/5d7c18f462225dcc1457cf14376159efb6ba135f). Revisión medium de `2b4a15c` sin hallazgos y [CI aprobada](https://github.com/jata-imk/kronik/actions/runs/49466232282).
 - [PR #125](https://github.com/jata-imk/kronik/pull/125) integrada a continuación mediante [fe636f7](https://github.com/jata-imk/kronik/commit/fe636f7d2d6f63f66e4b7c8ea23fb64dd7eb0617). Revisión medium de `c0dd9bd..adba4ba` sin hallazgos y [CI completa aprobada](https://github.com/jata-imk/kronik/actions/runs/49725731174), incluida concurrencia en MariaDB. El árbol integrado coincide con la unión calculada de ambas PR.
 - La comprobación manual del 02 y el despliegue y validación del 03 siguen pendientes. José opera la VPS. El siguiente incremento es el 04.
+
+## Incremento 04 · 18/12/2026
+
+- Siete capturas recibidas. José validó la [matriz de integración](../reference/expediente-clientes.md#expediente-de-persona-moral). [ADR 0060](../explanation/adr-0060-expediente-persona-moral.md). No publicar datos del material de referencia.
+- Rama `feat/04-expediente-personas-morales` desde `9cab8eb`, destino `feat/comunicaciones-notificaciones`. Alta y consulta PM, constitución, relaciones societarias, poderes, versiones, integración, auditoría y selectores. Correcciones de relaciones por finalización y nuevo registro.
+- [Migración compatible y recorrido](../how-to/validar-expediente-pm.md). Sin seeders ni variables nuevas. José opera la VPS. Sin evidencia de despliegue ni QA de negocio.
+- En el árbol local del 04 pasaron 208 pruebas focales Pest con 3462 aserciones en SQLite en memoria y 54 pruebas Vitest de Clientes y Solicitudes. Compilación Vite y dos recorridos Chromium de alta PF/PM con SQLite temporal. Se corrigió el desbordamiento móvil detectado en la primera pasada. La concurrencia del alta de socios se añadió al escenario MariaDB de CI.

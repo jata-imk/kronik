@@ -18,7 +18,7 @@ class ClienteDatosFiscalesResource extends JsonResource
             'id_cliente' => $this->id_cliente,
             'tipo_persona' => $this->tipo_persona,
             'regimen_fiscal' => new RegimenFiscalResource($this->regimenFiscal),
-            'curp' => $this->curp,
+            'curp' => $this->tipo_persona === 'moral' ? null : $this->curp,
             'rfc' => $this->rfc,
             'razon_social' => $this->razon_social
         ];

@@ -18,6 +18,8 @@ class StoreClienteDocumentoRequest extends FormRequest
     {
         return [
             'tipo' => ['required', Rule::enum(ClienteDocumentoTipo::class)],
+            'clase_pm' => ['nullable', 'in:acta,poder,reforma,identificacion,domicilio,fiscal,composicion,financiero,otro'],
+            'participacion_id' => ['nullable', 'integer', 'min:1'],
             'nombre' => ['nullable', 'required_if:tipo,adicional', 'string', 'max:127'],
             'archivo' => ['required', 'file', new ArchivoDocumentoSeguro, 'max:'.config('documentos.max_upload_kb', 10240)],
             'reemplaza_documento_id' => ['nullable', 'integer', 'exists:cliente_documentos,id'],
