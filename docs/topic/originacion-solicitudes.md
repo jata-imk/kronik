@@ -6,6 +6,8 @@ sus documentos específicos.
 
 ## Operación y referencia
 
+- [Borrador por identidad y requisitos de envío PF y PM](../reference/originacion-solicitudes.md#borrador-por-identidad-y-envío-del-incremento-05).
+
 - [Recorrido integral QA](../how-to/qa-credito-simple.md).
 - [Solicitudes, evaluación, aprobación y Mi trabajo](../reference/originacion-solicitudes.md).
 - [Resolver documentos desde el checklist](../reference/originacion-solicitudes.md#resolver-documentos-desde-el-checklist).

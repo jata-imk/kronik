@@ -17,7 +17,8 @@ class Persona extends Model
 
     protected function categoria(): Attribute
     {
-        return Attribute::get(fn (): ?string => $this->cliente_origen_id !== null
-            && Solicitud::where('cliente_id', $this->cliente_origen_id)->exists() ? 'cliente' : null);
+        return Attribute::get(fn (): ?string => $this->exists && Solicitud::where('persona_id', $this->id)
+            ->when($this->cliente_origen_id, fn ($q, $id) => $q->orWhere(fn ($legacy) => $legacy->whereNull('persona_id')->where('cliente_id', $id)))
+            ->exists() ? 'cliente' : null);
     }
 }

@@ -42,9 +42,29 @@ class ClienteService
             ])->withCount(['vinculos', 'vinculosEntrantes']);
     }
 
-    public function store(array $data)
+    public function completarSolicitud(array $data, \App\Models\Solicitud $solicitud, int $version): void
     {
-        return DB::transaction(function () use ($data) {
+        DB::transaction(function () use ($data, $solicitud, $version) {
+            abort_unless(config('identidad-clientes.escritura_habilitada'), 403);
+            ContactoComercial::bloquear();
+            $solicitud = \App\Models\Solicitud::lockForUpdate()->findOrFail($solicitud->id);
+            $actor = Auth::user();
+            abort_unless($actor->can('update', $solicitud) && $actor->operaEnSucursal($solicitud->sucursal_id)
+                && $solicitud->persona_id && ! $solicitud->cliente_id && $solicitud->estado->editable(), 403);
+            $persona = \App\Models\Persona::lockForUpdate()->findOrFail($solicitud->persona_id);
+            if ($persona->cliente_origen_id || $persona->tipo_persona !== $data['datos_fiscales']['tipo_persona']) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'datos_fiscales.tipo_persona' => 'Verifica el tipo de persona y si ya tiene expediente.',
+                ]);
+            }
+            $cliente = $this->store($data, $persona);
+            app(SolicitudService::class)->vincular($solicitud, $version, $cliente->id, $actor);
+        });
+    }
+
+    public function store(array $data, ?\App\Models\Persona $persona = null)
+    {
+        return DB::transaction(function () use ($data, $persona) {
             if (config('identidad-clientes.escritura_habilitada')) {
                 ContactoComercial::bloquear();
             }
@@ -58,6 +78,9 @@ class ClienteService
 
             $data['sucursal_id'] = $sucursalId;
             $cliente = Cliente::create($data);
+            if ($persona) {
+                $persona->forceFill(['cliente_origen_id' => $cliente->id])->save();
+            }
 
             $cliente->datosFiscales()->create($data['datos_fiscales']);
             $this->expedienteService->initializeChecklist($cliente);
@@ -199,7 +222,7 @@ class ClienteService
                     'cliente' => 'No se puede eliminar un cliente con consultas SIC. Su evidencia debe conservarse.',
                 ]);
             }
-            if (\App\Models\Solicitud::where('cliente_id', $cliente->id)->exists()) {
+            if (\App\Models\Solicitud::where('cliente_id', $cliente->id)->when($cliente->persona_id, fn ($q, $id) => $q->orWhere('persona_id', $id))->exists()) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'cliente' => 'No se puede eliminar un cliente con solicitudes. Su expediente debe conservarse.',
                 ]);

@@ -564,3 +564,13 @@ Pruebas: `SolicitudRecorridoTest`, `SolicitudRecorrido.test.js` y
 `tests/E2E/recorrido-solicitud.spec.js` (`E2E_RECORRIDO_SOLICITUD=true`, seeder
 `E2eRecorridoSolicitudSeeder` con un folio sintético por estado y los usuarios
 `operador.recorrido@example.test` y `lector.recorrido@example.test`).
+
+## Borrador por identidad y envío del incremento 05
+
+Desde Prospectos, «Nueva solicitud» guarda el borrador para la captura confirmada de la sucursal activa vinculada. El POST de solicitudes recibe la clave de creación y una sola referencia, sea captura o cliente legado. La repetición por el mismo actor recupera el mismo folio. La solicitud conserva su sucursal incluso si otra oficina tiene el expediente.
+
+En el detalle, completar el expediente mediante el alta de Clientes o vincular el existente. La vinculación usa POST a `solicitudes/{solicitud}/expediente` con `cliente_id` y `lock_version`. La persona permanece fija. Sin expediente se permite guardar o cancelar. El contador de seis condiciones describe el escenario y se consulta junto con los faltantes de expediente.
+
+Al enviar o reenviar, el servidor comprueba identidad, datos fiscales, domicilio y condiciones. El RFC genérico válido permite enviar con aviso de identidad fiscal propia pendiente. Una PM requiere [expediente integrado](expediente-clientes.md#expediente-de-persona-moral), con o sin avisos. Enviar a revisión no habilita la aprobación PM. Las condiciones de evaluación por política manual y los participantes por operación quedan en sus incrementos respectivos.
+
+La migración `2026_12_19_120000_solicitudes_persona` conserva referencias y revisiones anteriores. Verificar respaldo, entorno y conciliación de identidades antes del despliegue. El retroceso de esquema se bloquea si existen solicitudes sin expediente. Se reutiliza la bandera de escritura institucional. No requiere seeders ni variables nuevas.

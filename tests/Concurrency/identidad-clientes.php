@@ -31,6 +31,16 @@ if (($argv[1] ?? null) === 'worker') {
     [, , $directorio, $accion, $clienteId, $actorId, $correo] = $argv;
     config(['identidad-clientes.escritura_habilitada' => true]);
     Auth::setUser(User::findOrFail($actorId));
+    if ($accion === 'convertir') {
+        touch($directorio.'/'.$accion.'-'.$actorId);
+        $datos = ['captura_id' => $clienteId, 'clave_creacion' => (string) Str::uuid()];
+        $servicio = app(\App\Services\SolicitudService::class);
+        $primera = $servicio->crear($datos, Auth::user());
+        if ($primera->id !== $servicio->crear($datos, Auth::user())->id) {
+            throw new RuntimeException('Se duplicó el borrador.');
+        }
+        exit(0);
+    }
     if ($accion === 'participar') {
         $empresa = Cliente::findOrFail($clienteId);
         $datos = ['nombre'=>'Socio concurrente','tipo_persona'=>'fisica','rol'=>'accionista','email'=>$correo];
@@ -175,6 +185,16 @@ try {
     if (CapturaComercial::where('email', $correoCaptura)->whereNotNull('persona_id')->distinct()->count('persona_id') !== 2
         || Activity::where('event', 'prospecto.vinculacion.resuelta')->where('subject_id', $captura->id)->count() !== 1) {
         throw new RuntimeException('Las capturas concurrentes deben resolver una sola vez y conservar identidades distintas.');
+    }
+    $captura->refresh();
+    foreach ($revisores as $usuario) {
+        $usuario->forceFill(['current_sucursal_id' => $captura->sucursal_id])->save();
+        $usuario->sucursales()->syncWithoutDetaching([$captura->sucursal_id]);
+    }
+    $correr('convertir', $captura->id);
+    if (\App\Models\Solicitud::where('persona_id', $captura->persona_id)->count() !== $revisores->count()
+        || Activity::where('event', 'persona.convertida')->where('subject_id', $captura->persona_id)->count() !== 1) {
+        throw new RuntimeException('Debe existir una sola conversión concurrente.');
     }
     echo "Concurrencia comercial aprobada: captura entre sucursales y resolución idempotente.\n";
 } catch (Throwable $error) {

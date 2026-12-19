@@ -55,6 +55,7 @@ class SolicitudController extends Controller
             ->when($mine && empty($filters['estado']), fn ($q) => $q->whereNotIn('estado', [SolicitudEstado::Rechazada, SolicitudEstado::Cancelada, SolicitudEstado::Desembolsada]))
             ->when($filters['estado'] ?? null, fn ($q, $estado) => $q->where('estado', $estado))
             ->when($filters['buscar'] ?? null, fn ($q, $buscar) => $q->where(fn ($b) => $b->where('folio', 'like', '%'.$buscar.'%')
+                ->orWhereHas('persona', fn ($p) => $p->where('nombre', 'like', '%'.$buscar.'%'))
                 ->orWhereHas('cliente', fn ($c) => $c->where(fn ($n) => $n
                     ->where('primer_nombre', 'like', '%'.$buscar.'%')->orWhere('apellido_paterno', 'like', '%'.$buscar.'%')->orWhereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', 'moral')->where('razon_social', 'like', '%'.$buscar.'%'))))))
             ->orderBy('id', ($filters['orden'] ?? 'recientes') === 'antiguas' ? 'asc' : 'desc')
@@ -135,7 +136,15 @@ class SolicitudController extends Controller
                 : null;
         }
 
+        $pendiente = ! $solicitud->cliente_id && $solicitud->persona_id && $solicitud->estado->editable()
+            && auth()->user()->operaEnSucursal($solicitud->sucursal_id) && Gate::allows('update', $solicitud);
+        $disponible = $pendiente ? Cliente::where('persona_id', $solicitud->persona_id)->first() : null;
+
         return Inertia::render('Solicitudes/Show', [
+            'preparacion' => $solicitud->estado->editable()
+                ? app(SolicitudService::class)->preparacion($solicitud, Cliente::find($solicitud->cliente_id)) : null,
+            'vinculable' => $disponible && Gate::allows('view', $disponible) ? $disponible->id : null,
+            'completar' => $pendiente && ! $disponible && config('identidad-clientes.escritura_habilitada') && Gate::allows('create', Cliente::class),
             'solicitud' => $solicitud,
             'enfocar' => is_string($enfocar) && in_array($enfocar, SolicitudRecorridoService::ENFOQUES, true) ? $enfocar : null,
             'recorrido' => app(SolicitudRecorridoService::class)->construir($solicitud, auth()->user(), 'detalle', $evaluacion),
@@ -156,7 +165,7 @@ class SolicitudController extends Controller
                 'evaluate' => auth()->user()->operaEnSucursal($solicitud->sucursal_id) && Gate::allows('evaluate', $solicitud),
                 'compliance' => auth()->user()->operaEnSucursal($solicitud->sucursal_id) && Gate::allows('compliance', $solicitud),
                 'approve' => auth()->user()->operaEnSucursal($solicitud->sucursal_id) && Gate::allows('approve', $solicitud),
-                'paquete' => Gate::allows('viewPackage', $solicitud),
+                'paquete' => $solicitud->cliente_id && Gate::allows('viewPackage', $solicitud),
                 'desembolso' => Gate::allows('viewAny', \App\Models\Credito::class) && Gate::allows('viewPackage', $solicitud),
                 'politica' => Gate::allows('read productos-crediticios'),
             ],
@@ -192,6 +201,15 @@ class SolicitudController extends Controller
         $service->guardar($solicitud, $request->validated(), $request->user());
 
         return redirect()->route('solicitudes.show', $solicitud);
+    }
+
+    public function vincular(Request $request, Solicitud $solicitud, SolicitudService $service)
+    {
+        Gate::authorize('update', $solicitud);
+        $datos = $request->validate(['lock_version' => 'required|integer|min:0', 'cliente_id' => 'required|integer|min:1']);
+        $service->vincular($solicitud, $datos['lock_version'], $datos['cliente_id'], $request->user());
+
+        return back();
     }
 
     public function enviar(Request $request, Solicitud $solicitud, SolicitudService $service)
@@ -247,7 +265,7 @@ class SolicitudController extends Controller
 
     private function relations(): array
     {
-        return ['cliente' => fn ($q) => $q->select(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno'])->conRazonSocial(),
+        return ['persona:id,nombre,tipo_persona', 'cliente' => fn ($q) => $q->select(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno'])->conRazonSocial(),
             'sucursal:id,nombre', 'responsable:id,name', 'productoVersion.producto:id,nombre'];
     }
 }

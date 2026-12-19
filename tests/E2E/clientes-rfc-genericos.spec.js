@@ -129,5 +129,12 @@ test("guarda una captura comercial y la recupera por ID en móvil", async ({ pag
     await expect(page.getByText("Identidad por confirmar. Puedes continuar", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Confirmar que es otra persona" }).click();
     await expect(page.getByRole("button", { name: "Confirmar que es otra persona" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Nueva solicitud para Otra atención" }).press("Enter");
+    await expect(page).toHaveURL(/\/solicitudes\/\d+$/);
+    await expect(page.getByText(/Expediente pendiente/).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Completar expediente" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText(/Expediente pendiente/).first()).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("borrador-movil.png"), fullPage: true });
     await testInfo.attach("ficha-movil", { body: await page.screenshot(), contentType: "image/png" });
 });

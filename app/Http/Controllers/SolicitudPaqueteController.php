@@ -22,6 +22,7 @@ class SolicitudPaqueteController extends Controller
     public function show(Request $request, Solicitud $solicitud, SolicitudPaqueteService $service)
     {
         Gate::authorize('viewPackage', $solicitud);
+        abort_unless($solicitud->cliente_id, 404, 'Completa el expediente para consultar el paquete.');
         $solicitud->load(['cliente', 'sucursal']);
         $resolucionId = $solicitud->resoluciones()->latest('id')->value('id');
         $paquetes = SolicitudPaquete::where('solicitud_id', $solicitud->id)->with('documento')->latest('id')->paginate(10)->withQueryString();

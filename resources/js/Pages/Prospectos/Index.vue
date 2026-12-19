@@ -1,9 +1,11 @@
 <script setup>
-import { Link } from "@inertiajs/vue3";
+import { Link, useForm } from "@inertiajs/vue3";
 import AppLayout from "@sakai-vue/layout/AppLayout.vue";
 import Captura from "./Partials/Captura.vue";
 
-defineProps({
+const solicitud = useForm({});
+const props = defineProps({
+    puedeSolicitar: Boolean,
     capturas: Object,
     seleccion: Object,
     candidatos: Array,
@@ -13,6 +15,14 @@ defineProps({
     puedeCapturar: Boolean,
     puedeResolver: Boolean,
 });
+
+let intento;
+function iniciar() {
+    if (!props.puedeSolicitar || solicitud.processing) return;
+    const id = props.seleccion.id;
+    if (intento?.captura_id !== id) intento = { captura_id: id, clave_creacion: crypto.randomUUID() };
+    solicitud.transform(() => intento).post(route("solicitudes.store"), { onSuccess: () => { intento = null; } });
+}
 
 const estados = {
     registrada: "Registrada",
@@ -26,6 +36,10 @@ const estados = {
     <template #card-content>
     <section class="mx-auto grid max-w-6xl gap-4 p-4">
         <h1 class="text-2xl font-semibold">Prospectos</h1>
+        <div v-if="puedeSolicitar && seleccion">
+            <Button v-empresa-operacion="'capturar'" :loading="solicitud.processing" :label="'Nueva solicitud para ' + seleccion.nombre" @click="iniciar" />
+            <Message v-for="error in solicitud.errors" :key="error" severity="error">{{ error }}</Message>
+        </div>
         <Captura
             :key="JSON.stringify([contexto, seleccion?.id, revision, puedeResolver, puedeCapturar])"
             :seleccion="seleccion" :candidatos="candidatos" :revision="revision" :cliente-id="clienteId"
