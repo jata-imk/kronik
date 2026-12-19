@@ -48,7 +48,7 @@ final class IntegracionMoralService
         if (in_array($cliente->datosFiscales->rfc, Rfc::genericos(), true)) {
             $avisos[] = 'RFC genérico: identidad fiscal propia pendiente.';
         }
-        if (! $cliente->datosFiscales->regimen_fiscal_id) {
+        if (! $cliente->datosFiscales->regimenFiscal?->moral) {
             $avisos[] = 'Régimen fiscal pendiente';
         }
         if (! $cliente->actividad_economica || ! $cliente->origen_recursos || $cliente->ingresos_mensuales === null || $cliente->egresos_mensuales === null) {

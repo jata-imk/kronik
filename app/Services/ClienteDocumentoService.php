@@ -36,6 +36,9 @@ class ClienteDocumentoService
                     \Illuminate\Support\Facades\Gate::authorize('update', $cliente);
                     app(ClienteIdentidadService::class)->exigirAuditoriaTransaccional();
                 }
+                if ($cliente->esMoral() && ! $clase && $accionSolicitud === null && empty($data['reemplaza_documento_id'])) {
+                    throw ValidationException::withMessages(['clase_pm' => 'Selecciona la clase del documento empresarial.']);
+                }
                 if ($clase || $titular) {
                     if (! $cliente->esMoral() || ! $clase || $data['tipo'] !== 'adicional' || $accionSolicitud !== null) {
                         throw ValidationException::withMessages(['tipo' => 'Selecciona un documento válido del expediente empresarial.']);

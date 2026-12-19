@@ -44,7 +44,9 @@ it('preserves one administrator with credentials company catalogs and usable con
     Storage::disk('local')->put('backups/conservar.sql', 'respaldo');
     $globals = DB::table('roles')->whereNull('team_id')->get()->toJson();
     $perms = DB::table('permissions')->get()->toJson();
-    Cliente::factory()->create(['sucursal_id' => $matriz->id, 'email' => 'identidad-qa@example.test']);
+    $empresa = Cliente::factory()->create(['sucursal_id' => $matriz->id, 'email' => 'identidad-qa@example.test']);
+    $empresa->datosFiscales()->create(['tipo_persona' => 'moral', 'razon_social' => 'Empresa QA', 'rfc' => 'XAXX010101000']);
+    DB::table('cliente_constituciones')->insert(['cliente_id' => $empresa->id, 'lugar' => 'México']);
     $this->artisan('clientes:identidad-rellenar')->assertSuccessful();
     $this->assertDatabaseCount('personas', 1);
     $this->assertDatabaseCount('persona_contactos', 2);
@@ -53,6 +55,7 @@ it('preserves one administrator with credentials company catalogs and usable con
     $this->assertDatabaseCount('users', 1);
     $this->assertDatabaseCount('teams', 1);
     $this->assertDatabaseCount('sucursales', 1);
+    $this->assertDatabaseCount('cliente_constituciones', 0);
     $this->assertDatabaseCount('clientes', 0);
     $this->assertDatabaseCount('personas', 0);
     $this->assertDatabaseCount('persona_contactos', 0);

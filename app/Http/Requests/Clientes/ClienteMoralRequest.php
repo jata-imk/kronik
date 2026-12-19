@@ -15,6 +15,10 @@ final class ClienteMoralRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if (is_string($this->telefono) && is_string($this->codigo_pais) && filled($this->telefono)
+            && ! \App\Services\ContactoComercial::clave('telefono', $this->telefono, $this->codigo_pais)) {
+            $this->merge(['codigo_pais' => null]);
+        }
         if (is_string($this->rfc_notario)) {
             $this->merge(['rfc_notario' => mb_strtoupper(trim($this->rfc_notario))]);
         }
@@ -78,9 +82,23 @@ final class ClienteMoralRequest extends FormRequest
         };
     }
 
+    public function attributes(): array
+    {
+        return [
+            'nombre' => 'nombre o razón social', 'tipo_persona' => 'tipo de persona',
+            'rfc_notario' => 'RFC del fedatario', 'codigo_pais' => 'código de país',
+            'persona_id' => 'identidad', 'participacion_id' => 'representante',
+            'fecha_escritura' => 'fecha de escritura', 'fecha_inscripcion' => 'fecha de inscripción',
+            'lugar_inscripcion' => 'lugar de inscripción', 'domicilio_notarial' => 'domicilio notarial',
+            'desde' => 'fecha de inicio', 'hasta' => 'fecha de vencimiento', 'sin_socios' => 'composición no aplicable',
+            'documento_id' => 'documento', 'revision' => 'revisión de coincidencias',
+        ];
+    }
+
     public function messages(): array
     {
         return [
+            'codigo_pais.required_with' => 'Revisa el código de país y el teléfono. Deben sumar entre 8 y 15 dígitos.',
             'revision.required' => 'Busca coincidencias antes de guardar.',
             'porcentaje.decimal' => 'El porcentaje admite hasta seis decimales.',
             'porcentaje.gt' => 'El porcentaje debe ser mayor que cero.',

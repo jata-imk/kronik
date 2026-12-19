@@ -13,20 +13,22 @@ for (const [tipo, generic, own] of [["Fisica", "XAXX010101000", "GALA910418AB8"]
         await login(page);
         async function createClient(number) {
             await page.goto("/clientes/create");
-            await page.locator("#primer_nombre").fill(`Generico ${tipo} ${number}`);
-            await page.locator("#apellido_paterno").fill("Prueba");
-            await page.locator("#fecha_nacimiento input").fill("18-04-1991");
-            await page.locator("#fecha_nacimiento input").press("Tab");
-            await page.locator("#pais_nacimiento_id").click();
-            await page.getByRole("option", { name: /México/ }).click();
-            await page.locator("#sexo").click();
-            await page.getByRole("option", { name: "Femenino", exact: true }).click();
+            await page.locator("#tipo_persona").click();
+            await page.getByRole("option", { name: tipo, exact: true }).click();
+            if (tipo === "Fisica") {
+                await page.locator("#primer_nombre").fill(`Generico ${tipo} ${number}`);
+                await page.locator("#apellido_paterno").fill("Prueba");
+                await page.locator("#fecha_nacimiento input").fill("18-04-1991");
+                await page.locator("#fecha_nacimiento input").press("Tab");
+                await page.locator("#pais_nacimiento_id").click();
+                await page.getByRole("option", { name: /México/ }).click();
+                await page.locator("#sexo").click();
+                await page.getByRole("option", { name: "Femenino", exact: true }).click();
+            }
             await page.locator("#email").fill(`generico-${tipo.toLowerCase()}-${number}@example.test`);
             await expect(page.getByRole("combobox", { name: "País seleccionado", exact: true })).toContainText("México +52");
             await page.locator("input[type=tel]").fill("9991234567");
             await page.locator("input[type=tel]").press("Tab");
-            await page.locator("#tipo_persona").click();
-            await page.getByRole("option", { name: tipo, exact: true }).click();
             if (tipo === "Moral") {
                 await expect(page.locator("#curp, #primer_nombre, #sexo")).toHaveCount(0);
             } else await page.locator("#curp").fill("GALA910418MDFRPN01");
@@ -39,6 +41,13 @@ for (const [tipo, generic, own] of [["Fisica", "XAXX010101000", "GALA910418AB8"]
             await page.getByRole("option", { name: "06000", exact: true }).click();
             await page.locator("#division_admin_tres_id").click();
             await page.getByRole("option").first().click();
+            if (tipo === "Moral" && number === 2) {
+                await page.getByRole("button", { name: "Copiar al operativo" }).click();
+                await expect(page.locator("#linea_uno")).toHaveValue("Calle de prueba 123");
+                await page.locator("#linea_uno").fill("Oficina de prueba 456");
+                await page.getByRole("button", { name: "Domicilio fiscal", exact: true }).click();
+                await expect(page.locator("#linea_uno")).toHaveValue("Calle de prueba 123");
+            }
             await page.getByRole("button", { name: "Guardar Cliente", exact: true }).click();
             await expect(page).toHaveURL(/\/clientes\/\d+\/expediente$/, { timeout: 30_000 });
             return page.url().match(/\/clientes\/(\d+)\//)[1];
@@ -46,6 +55,9 @@ for (const [tipo, generic, own] of [["Fisica", "XAXX010101000", "GALA910418AB8"]
         const first = await createClient(1);
         if (tipo === "Moral") {
             await page.getByRole("button", { name: "Constitución y socios" }).click();
+            await page.getByLabel("Lugar de constitución", { exact: false }).fill("México, Yucatán, Mérida");
+            await page.getByRole("button", { name: "Guardar constitución" }).click();
+            await expect(page.getByText("Cambios guardados en el expediente.")).toBeVisible();
             await page.getByRole("button", { name: "Añadir participante" }).click();
             await page.getByLabel("Nombre completo", { exact: true }).fill("Representante sintética de prueba");
             await page.getByRole("button", { name: "Buscar coincidencias" }).click();
@@ -53,6 +65,7 @@ for (const [tipo, generic, own] of [["Fisica", "XAXX010101000", "GALA910418AB8"]
             await expect(page.getByText(/Representante sintética de prueba · #/)).toBeVisible();
             await page.goto(`/clientes/${first}/expediente?pestana=sociedad`);
             await expect(page.getByText(/Representante sintética de prueba · #/)).toBeVisible();
+            await expect(page.getByLabel("Lugar de constitución", { exact: false })).toHaveValue("México, Yucatán, Mérida");
             await page.setViewportSize({ width: 390, height: 844 });
             await page.screenshot({ path: testInfo.outputPath("sociedad-movil.png"), fullPage: true });
             await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
@@ -62,6 +75,10 @@ for (const [tipo, generic, own] of [["Fisica", "XAXX010101000", "GALA910418AB8"]
         expect(second).not.toBe(first);
         await page.goto(`/clientes/${second}/edit`);
         await expect(page.locator("#rfc")).toHaveValue(generic);
+        if (tipo === "Moral") {
+            await page.getByRole("button", { name: "Domicilio operativo", exact: true }).click();
+            await expect(page.locator("#linea_uno")).toHaveValue("Oficina de prueba 456");
+        }
         await page.locator("#rfc").fill(own);
         await expect(page.getByText("RFC genérico: identidad fiscal propia pendiente.", { exact: true })).toHaveCount(0);
         await page.getByRole("button", { name: "Guardar Cliente", exact: true }).click();

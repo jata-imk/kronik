@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Activity;
 use App\Models\Cliente;
 use App\Models\Persona;
 use Illuminate\Http\UploadedFile;
@@ -152,7 +153,43 @@ test('la edición de una PM legada no atribuye datos físicos ni destruye la evi
     $pm->update(['primer_nombre' => 'Nombre legado', 'sexo' => 'femenino']);
     $pm->datosFiscales()->update(['curp' => 'CURP LEGADA']);
     $this->patchJson(route('api.clientes.update', $pm), ['primer_nombre' => 'Nuevo', 'datos_fiscales' => ['curp' => 'nueva', 'razon_social' => 'Empresa regularizada']])
-        ->assertOk()->assertJsonPath('data.primer_nombre',null)->assertJsonPath('data.datos_fiscales.curp',null);
+        ->assertOk()->assertJsonPath('data.primer_nombre', null)->assertJsonPath('data.datos_fiscales.curp', null);
     expect($pm->fresh()->primer_nombre)->toBe('Nombre legado')->and($pm->fresh()->datosFiscales->curp)->toBe('CURP LEGADA');
-    $this->getJson(route('api.clientes.index',['buscar' => 'regularizada']))->assertOk()->assertJsonPath('data.0.nombre_completo','Empresa regularizada');
+    $this->getJson(route('api.clientes.index', ['buscar' => 'regularizada']))->assertOk()->assertJsonPath('data.0.nombre_completo', 'Empresa regularizada');
+});
+
+test('no crea participaciones si se desactivó la escritura institucional', function () {
+    $pm = altaPmPrueba($this->datos);
+    $revision = $this->postJson(route('clientes.moral', [$pm, 'buscar']), $this->participante)->json('revision');
+    config(['identidad-clientes.escritura_habilitada' => false]);
+    $this->postJson(route('clientes.moral', [$pm, 'participacion']), $this->participante + ['revision' => $revision])
+        ->assertJsonValidationErrors('persona_id')->assertDontSee('validation.');
+    expect(Persona::count())->toBe(1)->and(DB::table('cliente_participaciones')->count())->toBe(0);
+});
+
+test('el contacto de una participación conserva y distingue el prefijo', function () {
+    $pm = altaPmPrueba($this->datos);
+    $datos = $this->participante + ['telefono' => '1234567890', 'codigo_pais' => '52'];
+    $id = vinculoPmPrueba($pm, $datos);
+    expect(DB::table('cliente_participaciones')->find($id)->codigo_pais)->toBe('+52');
+    $url = route('clientes.moral', [$pm, 'buscar']);
+    $this->postJson($url, ['nombre' => 'Otra', 'codigo_pais' => '+1'] + $datos)->assertJsonCount(0, 'candidatos');
+    $this->postJson($url, ['nombre' => 'Otra', 'codigo_pais' => '+52'] + $datos)->assertJsonCount(1, 'candidatos');
+});
+
+test('exige clase en altas documentales y advierte sobre régimen legado incompatible', function () {
+    $pm = altaPmPrueba($this->datos);
+    $this->post(route('clientes.documentos.store', $pm), Arr::except(archivoPmPrueba('otro'), 'clase_pm'))->assertSessionHasErrors('clase_pm');
+    expect($pm->documentos()->count())->toBe(0);
+    $pm->datosFiscales()->update(['regimen_fiscal_id' => DB::table('regimenes_fiscales')->where('moral', false)->value('id')]);
+    $this->get(route('clientes.expediente.show', $pm))->assertInertia(fn (Assert $p) => $p->where('sociedad.avisos', fn ($avisos) => collect($avisos)->contains('Régimen fiscal pendiente')));
+});
+
+test('guardar datos notariales iguales con otro orden no duplica auditoría', function () {
+    $pm = altaPmPrueba($this->datos);
+    $url = route('clientes.moral', [$pm, 'constitucion']);
+    $this->postJson($url, ['figura' => 'SA', 'giro' => 'Servicios'])->assertRedirect();
+    DB::table('cliente_constituciones')->update(['datos' => '{ "giro": "Servicios", "figura": "SA" }']);
+    $this->postJson($url, ['figura' => 'SA', 'giro' => 'Servicios'])->assertRedirect();
+    expect(Activity::where('event', 'cliente.constitucion.actualizada')->count())->toBe(1);
 });

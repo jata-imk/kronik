@@ -96,3 +96,7 @@ La [CI de 5a132e9](https://github.com/jata-imk/kronik/actions/runs/49723063171) 
 - Rama `feat/04-expediente-personas-morales` desde `9cab8eb`, destino `feat/comunicaciones-notificaciones`. Alta y consulta PM, constitución, relaciones societarias, poderes, versiones, integración, auditoría y selectores. Correcciones de relaciones por finalización y nuevo registro.
 - [Migración compatible y recorrido](../how-to/validar-expediente-pm.md). Sin seeders ni variables nuevas. José opera la VPS. Sin evidencia de despliegue ni QA de negocio.
 - En el árbol local del 04 pasaron 208 pruebas focales Pest con 3462 aserciones en SQLite en memoria y 54 pruebas Vitest de Clientes y Solicitudes. Compilación Vite y dos recorridos Chromium de alta PF/PM con SQLite temporal. Se corrigió el desbordamiento móvil detectado en la primera pasada. La concurrencia del alta de socios se añadió al escenario MariaDB de CI.
+
+### Revisión del 04
+
+Revisión completa medium de `9cab8eb...a35a99a`. Los ajustes cubren escritura institucional desactivada, prefijo internacional, clasificación obligatoria de archivos nuevos, régimen compatible y comparación semántica de constitución. Se añadieron regresiones focales y clasificación de las tablas en el reinicio aislado. Captura del [expediente sintético en móvil](../assets/expediente-pm/sociedad-movil.png).

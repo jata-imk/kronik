@@ -170,7 +170,7 @@ function nuevoPoder(id) {
                 <Tag :severity="p.hasta ? 'secondary' : 'info'" :value="p.rol === 'representante' ? 'Representante legal' : 'Accionista'" />
             </div>
             <p>{{ p.tipo_persona === "fisica" ? "Persona física" : "Persona moral" }} · Desde {{ textoFecha(p.desde) }} {{ p.hasta ? " · Finalizó el " + textoFecha(p.hasta) : "" }}</p>
-            <p>{{ [p.rfc, p.email, p.telefono].filter(Boolean).join(" · ") }}</p>
+            <p>{{ [p.rfc, p.email, [p.codigo_pais, p.telefono].filter(Boolean).join(" ")].filter(Boolean).join(" · ") }}</p>
             <p v-if="p.rol === 'accionista'">{{ p.porcentaje == null ? "Porcentaje pendiente" : Number(p.porcentaje) + " %" }}</p>
             <details v-for="a in poderes(p.id)" :key="a.id">
                 <summary>Poder #{{ a.id }} · {{ a.acreditado ? "Acreditado" : a.vigente ? "Revisar evidencia" : "Histórico" }}</summary>
