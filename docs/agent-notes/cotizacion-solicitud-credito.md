@@ -53,7 +53,7 @@
 
 ## Siguiente paso
 
-Iniciar el [05 · Borrador mínimo y primera conversión](https://app.notion.com/p/42c61db7db7f817d9f8cd0987c77319e) en una rama limpia desde el remoto vigente de `feat/comunicaciones-notificaciones` (tras la integración del 04 en `e96d9f6`).
+Iniciar el [06 · Participantes por operación](https://app.notion.com/p/42c61db7db7f8160810cd4a698f4a1f3) desde el remoto vigente de `feat/comunicaciones-notificaciones` tras el merge del 05 en `b3b8d29`. Verificar el SHA antes de crear la rama.
 
 Al terminar cada incremento registrar aquí fecha, decisiones, rama, SHA base, commits, PR y merge, migraciones/configuración, pruebas y entorno, revisión medium y resolución de hallazgos, estado de despliegue y QA, pendientes y una sola acción siguiente. Actualizar también el ítem de Notion y la casilla de integración. Al finalizar el 13 ejecutar y registrar el barrido acumulado descrito en el roadmap.
 
@@ -115,8 +115,15 @@ La [CI de 5a132e9](https://github.com/jata-imk/kronik/actions/runs/49723063171) 
 
 Rama `feat/05-borrador-minimo-conversion` desde `8a5381a` hacia `feat/comunicaciones-notificaciones`. Borrador desde captura, primera conversión y alta o vínculo de expediente. José confirmó envío PM con integración incluso con avisos y RFC genérico PF/PM con aviso. [Contrato y migración](../reference/originacion-solicitudes.md#borrador-por-identidad-y-envío-del-incremento-05). Sin cambios financieros, seeders operativos ni variables nuevas.
 
-En rama. Chromium local con SQLite dedicada aprobó los tres casos de clientes-rfc-genericos, con creación y recarga del borrador móvil. Revisión, CI e integración en curso. Sin despliegue ni QA en VPS.
+Chromium local con SQLite dedicada aprobó los tres casos de clientes-rfc-genericos, con creación y recarga del borrador móvil. Sin despliegue ni QA del 05 en VPS.
 
 Revisión completa medium independiente de Antigravity sobre `8a5381a...e0ae872`. Sesión nueva en modo plan con el diff completo de 34 archivos y contratos en un archivo local de lectura. La CLI no permitió ejecutar comandos en modo no interactivo. Se corrigieron la regresión de Super Admin, guardias y errores de vinculación, nombre móvil, etiqueta del evento, alta en contexto y pruebas de autorización y actividad. También se protegió el acceso al paquete sin expediente. [Captura móvil sintética](../assets/borrador-05-movil.png).
 
 El primer recorrido de Pest completo comenzó antes de terminar los ajustes y pasó 1489 pruebas con dos omitidas. Tras las correcciones pasaron 8 casos focales con 87 aserciones. El escenario Chromium de captura y recarga móvil se repitió tras proteger el paquete. Validación con el harness Playwright y SQLite dedicada.
+
+### Integración del 05 · 19/12/2026
+
+- [PR #131](https://github.com/jata-imk/kronik/pull/131) integrada en `feat/comunicaciones-notificaciones` mediante [b3b8d29](https://github.com/jata-imk/kronik/commit/b3b8d29c4cc63bc40ce6c87d9e59930b1d19418b). Implementación en `e0ae872` y correcciones en `67163c3`.
+- Revisión incremental independiente de Antigravity en sesión limpia, esfuerzo medium, diff `e0ae872..67163c3` y contratos afectados. Sin bloqueantes. Sugerencia cosmética opcional sobre claves de mensajes en Vue.
+- Pre-push de `67163c3` con 1495 pruebas Pest aprobadas, 2 omitidas y 54664 aserciones, 376 Vitest y compilación Vite. [CI de la PR](https://github.com/jata-imk/kronik/actions/runs/50515527539) aprobada al primer intento, 15 controles incluidos los seis grupos E2E y concurrencia MariaDB con conversión única.
+- Despliegue y QA manual pendientes. José opera la VPS. La integración no habilita aprobación PM, ofertas ni operaciones reales.
