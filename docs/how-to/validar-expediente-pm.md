@@ -5,7 +5,7 @@
 José opera la VPS. Confirmar entorno, respaldo recuperable de BD y archivos privados, migraciones previas, escritura de identidad del 02 y auditoría transaccional en la misma conexión. Revisar el [procedimiento de identidad](migrar-identidad-clientes.md).
 
 1. Revisar `php artisan migrate:status` y el alcance del despliegue. Reservar ventana para cambios de nulabilidad de Clientes y datos fiscales.
-2. Aplicar `php artisan migrate --force` en el entorno autorizado antes de activar escrituras nuevas. El cambio es `2026_12_18_120000_expediente_personas_morales`. No requiere seeders ni variables nuevas.
+2. Aplicar `php artisan migrate --force` en el entorno autorizado antes de activar escrituras nuevas. Aplicar en orden `2026_12_18_120000_expediente_personas_morales` y `2026_12_18_121000_prefijo_participaciones`. El segundo cambio conserva los participantes anteriores sin atribuirles un país. No requiere seeders ni variables nuevas.
 3. Desplegar los recursos compilados de la misma revisión. Comparar recuentos de clientes, identidades, documentos y expedientes legados con el respaldo. Confirmar que las versiones antiguas abren por ID. No reclasificar CURP, INE ni nacimientos heredados.
 4. Ante incidencias detener nuevas escrituras y conservar el esquema y la evidencia. La migración rechaza una reversión con pérdida de datos. Evitar desplegar lectores que requieran nombres personales si ya hay empresas con nulos.
 

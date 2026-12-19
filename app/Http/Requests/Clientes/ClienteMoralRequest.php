@@ -35,8 +35,8 @@ final class ClienteMoralRequest extends FormRequest
             'nombre' => 'required|string|max:511',
             'rfc' => ['nullable', 'string', new Rfc($this->tipo_persona)],
             'email' => 'nullable|email|max:127',
-            'telefono' => 'nullable|regex:/^[0-9]{7,15}$/',
-            'codigo_pais' => 'nullable|required_with:telefono|regex:/^\+?[1-9][0-9]{0,3}$/',
+            'telefono' => 'nullable|string|regex:/^[0-9]{7,15}$/',
+            'codigo_pais' => 'nullable|required_with:telefono|string|regex:/^\+?[1-9][0-9]{0,3}$/',
         ];
         $vigencia = [
             'desde' => 'required|date_format:Y-m-d|before_or_equal:'.$hoy,

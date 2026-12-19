@@ -170,6 +170,11 @@ test('no crea participaciones si se desactivó la escritura institucional', func
 test('el contacto de una participación conserva y distingue el prefijo', function () {
     $pm = altaPmPrueba($this->datos);
     $datos = $this->participante + ['telefono' => '1234567890', 'codigo_pais' => '52'];
+    $buscar = route('clientes.moral', [$pm, 'buscar']);
+    $this->postJson($buscar, ['codigo_pais' => 52, 'telefono' => '123456789012345'] + $datos)
+        ->assertJsonValidationErrors('codigo_pais')->assertDontSee('validation.');
+    $this->postJson($buscar, ['telefono' => 123456789012345] + $datos)
+        ->assertJsonValidationErrors('telefono')->assertDontSee('validation.');
     $id = vinculoPmPrueba($pm, $datos);
     expect(DB::table('cliente_participaciones')->find($id)->codigo_pais)->toBe('+52');
     $url = route('clientes.moral', [$pm, 'buscar']);
@@ -189,7 +194,20 @@ test('guardar datos notariales iguales con otro orden no duplica auditoría', fu
     $pm = altaPmPrueba($this->datos);
     $url = route('clientes.moral', [$pm, 'constitucion']);
     $this->postJson($url, ['figura' => 'SA', 'giro' => 'Servicios'])->assertRedirect();
-    DB::table('cliente_constituciones')->update(['datos' => '{ "giro": "Servicios", "figura": "SA" }']);
+    DB::table('cliente_constituciones')->update(['datos' => '{ "giro": "Servicios", "figura": "SA", "folio": null }']);
     $this->postJson($url, ['figura' => 'SA', 'giro' => 'Servicios'])->assertRedirect();
     expect(Activity::where('event', 'cliente.constitucion.actualizada')->count())->toBe(1);
+});
+
+test('la ampliación de prefijo conserva participantes previos en SQLite', function () {
+    if (DB::getDriverName() !== 'sqlite') {
+        $this->markTestSkipped('La prueba de cambio de esquema requiere DDL transaccional.');
+    }
+    $pm = altaPmPrueba($this->datos);
+    $id = vinculoPmPrueba($pm, $this->participante);
+    $migration = require database_path('migrations/2026_12_18_121000_prefijo_participaciones.php');
+    $migration->down();
+    $migration->up();
+    $fila = DB::table('cliente_participaciones')->find($id);
+    expect($fila->nombre)->toBe($this->participante['nombre'])->and($fila->codigo_pais)->toBeNull();
 });

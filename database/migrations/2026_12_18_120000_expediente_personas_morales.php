@@ -41,7 +41,6 @@ return new class extends Migration
             $t->string('nombre', 511);
             $t->string('rfc', 13)->nullable();
             $t->string('email')->nullable();
-            $t->string('codigo_pais', 5)->nullable();
             $t->string('telefono', 15)->nullable();
             $t->decimal('porcentaje', 9, 6)->nullable();
             $t->date('desde');

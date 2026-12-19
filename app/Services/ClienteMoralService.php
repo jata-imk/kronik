@@ -83,6 +83,7 @@ final class ClienteMoralService
         $campos = ['fecha', 'lugar', 'sin_socios'];
         $original = json_decode($anterior->datos ?? '{}', true, flags: JSON_THROW_ON_ERROR);
         $valores = array_filter(array_replace($original, Arr::except($datos, $campos)), fn ($valor) => $valor !== null);
+        $original = array_filter($original, fn ($valor) => $valor !== null);
         ksort($original);
         ksort($valores);
         $fila = array_replace(['fecha' => null, 'lugar' => null, 'sin_socios' => false], Arr::only((array) $anterior, $campos), Arr::only($datos, $campos));
