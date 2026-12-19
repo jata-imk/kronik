@@ -117,6 +117,7 @@ class ProductoCrediticioController extends Controller implements HasMiddleware
             $data['comisiones_opcionales'] ?? [],
             $incluirFormula,
             (bool) ($data['incluir_impuestos'] ?? false),
+            personalizadas: $data['condiciones_personalizadas'] ?? null,
         );
         if (! $request->user()->can(\App\Services\Credito\CalendarioCrediticioService::CONSULTAR)) {
             unset($resultado['calendario_crediticio']);

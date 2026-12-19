@@ -96,9 +96,11 @@ test("recorre catálogo, versiones y simulador de crédito simple", async ({ pag
     await page.getByRole("button", { name: "Simular", exact: true }).click();
     await expect(page.getByText("Simulador de crédito simple", { exact: true })).toBeVisible();
     await expect(page.getByText("Comisiones del escenario", { exact: true })).toBeVisible();
+    await page.locator("#efectiva-tasa_ordinaria_anual").fill("0");
     await page.getByText("Asistencia opcional", { exact: true }).click();
     await page.getByRole("button", { name: "Calcular escenario" }).click();
 
+    await expect(page.getByText(/CAT informativo del escenario efectivo/)).toBeVisible();
     await expect(page.getByText("CAT base del producto", { exact: true })).toBeVisible();
     await expect(page.getByText(/La tabla incluye 1 comisión\(es\) opcional/)).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "Saldo inicial" })).toBeVisible();

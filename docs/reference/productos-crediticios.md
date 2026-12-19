@@ -136,3 +136,35 @@ las respuestas de validación conservan la captura del mismo borrador editable.
 ## Vigencia histórica QA
 
 Un borrador puede activarse con vigencia efectiva pasada mediante confirmación y puerta QA existentes. La activación real y la evidencia congelada se conservan. No se cambia la vigencia de versiones utilizadas ni se selecciona otra versión por fecha. Contrato en [captura histórica](captura-historica-creditos.md).
+
+## Condiciones efectivas del simulador
+
+El POST a producto-versiones/{version}/simular admite el objeto opcional
+`condiciones_personalizadas`. Si se omite conserva la respuesta anterior, incluso
+para solicitudes y paquete fiscal. Ejemplo de campos adicionales sobre una entrada válida:
+
+```json
+{
+    "comisiones_opcionales": [21],
+    "condiciones_personalizadas": {
+        "version_id": 8,
+        "tasa_ordinaria_anual": "18",
+        "tasa_moratoria_anual": "0",
+        "comisiones": [{"id": 21, "importe": "0"}]
+    }
+}
+```
+
+El ID de versión debe coincidir con la ruta. Los valores son cadenas decimales
+no negativas de hasta ocho decimales, tasas hasta 1000 e importes de hasta once enteros.
+Omitir un valor conserva el original. Cada ID identifica una fila de comisión de
+esa versión, una sola vez. Ajustar el importe no selecciona la comisión. El servidor
+conserva unidad, base, modalidad, momento, evento, obligatoriedad y tratamiento fiscal.
+
+La respuesta ampliada añade `condiciones` formato 1 con producto, versión, número,
+huella original si existe, tasas y comisiones con valores base y efectivos, aplicación
+y contingencia. La tabla, impuestos solicitados y diagnóstico usan los valores efectivos.
+La moratoria y los importes por evento o liquidación quedan disponibles sin generar cobros.
+`cat` conserva el producto original y `cat_efectivo` usa tasa y cargos obligatorios
+efectivos bajo las mismas exclusiones y calendario. Ambos son informativos. El simulador
+requiere el permiso habitual de simulación y no genera una oferta ni guarda el cálculo.

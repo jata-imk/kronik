@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Services\Credito\CondicionesSimulacion;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -15,6 +16,7 @@ class SimularCreditoRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...CondicionesSimulacion::reglas(),
             'monto' => ['required', 'decimal:0,4', 'gt:0'],
             'periodicidad' => ['required', Rule::in(\App\Services\Credito\CatalogoCapacidadesCredito::valores('periodicidades'))],
             'plazo' => ['required', 'integer', 'min:1', 'max:600'],
@@ -24,6 +26,11 @@ class SimularCreditoRequest extends FormRequest
             'comisiones_opcionales.*' => ['integer', 'distinct'],
             'incluir_impuestos' => ['sometimes', 'boolean'],
         ];
+    }
+
+    public function messages(): array
+    {
+        return CondicionesSimulacion::mensajes();
     }
 
     public function attributes(): array

@@ -643,3 +643,78 @@ test('activación rechaza fechas pasadas y retiro excluye nuevas originaciones',
         ->and($version->usos()->first()->snapshot)->not->toBeEmpty();
     CarbonImmutable::setTestNow();
 });
+
+test('condiciones efectivas conservan la base y concilian interés e IVA independientes', function (string $metodo) {
+    $actor = actingAsSuperAdmin();
+    $fiscal = fiscalidadPrueba();
+    $fiscal['ordinario'] = ['tratamiento' => 'gravado', 'tasa' => '16', 'base' => 'importe_concepto'];
+    $version = app(ProductoVersionService::class)->crear(productoPayload(['fiscalidad' => $fiscal]), $actor->id)->versiones()->sole();
+    $url = route('productos-crediticios.simular', $version);
+    $entrada = escenarioFiscal(['metodo' => $metodo]);
+    $base = $this->actingAs($actor)->postJson($url, $entrada)->assertOk()->json();
+    $datos = ['version_id' => $version->id];
+    $normal = $this->postJson($url, $entrada + ['condiciones_personalizadas' => $datos])->assertOk()->json();
+    expect(collect($normal)->except(['condiciones', 'cat_efectivo'])->all())->toBe($base);
+    // 10000 × 18% × 31/360 = 155. IVA 16% = 24.80.
+    $datos['tasa_ordinaria_anual'] = '18';
+    $datos['tasa_moratoria_anual'] = '0';
+    $this->postJson($url, $entrada + ['condiciones_personalizadas' => $datos])->assertOk()
+        ->assertJsonPath('tabla.1.interes', '155.00')->assertJsonPath('tabla.1.impuestos', '24.80')
+        ->assertJsonPath('condiciones.tasas.tasa_moratoria_anual.efectiva', '0')->assertJsonPath('cat', $base['cat']);
+    $datos['tasa_ordinaria_anual'] = '0';
+    $this->postJson($url, $entrada + ['condiciones_personalizadas' => $datos])->assertOk()
+        ->assertJsonPath('cat_efectivo', '0.0')->assertJsonPath('total_pagar', '10000.00');
+    foreach ([['version_id' => 999], ['tasa_ordinaria_anual' => '-1'], ['tasa_moratoria_anual' => '0.000000001'],
+        ['comisiones' => [['id' => 999, 'importe' => '1']]], ['moneda' => 'USD']] as $error) {
+        $res = $this->postJson($url, $entrada + ['condiciones_personalizadas' => $error + $datos])->assertUnprocessable();
+        expect(json_encode($res->json('errors')))->not->toContain('validation.');
+    }
+    expect($version->refresh()->tasa_ordinaria_anual)->toBe('36.00000000')->and($version->usos()->count())->toBe(0);
+})->with(['capital_fijo', 'cuota_nivelada']);
+
+test('condiciones efectivas Bullet respetan la exigibilidad y la tabla congelada', function (string $politica) {
+    \Tests\Support\BulletScenario::habilitar();
+    $actor = actingAsSuperAdmin();
+    $version = \Tests\Support\BulletScenario::producto($actor, $politica);
+    $hash = $version->snapshot_hash;
+    $this->actingAs($actor)->postJson(route('productos-crediticios.simular', $version), escenarioFiscal([
+        'metodo' => 'bullet', 'condiciones_personalizadas' => ['version_id' => $version->id, 'tasa_ordinaria_anual' => '18'],
+    ]))->assertOk()->assertJsonPath('total_intereses', '450.00')->assertJsonPath('tabla.3.capital', '10000.00');
+    expect($version->refresh()->snapshot_hash)->toBe($hash);
+})->with(['periodicos', 'al_vencimiento']);
+
+test('condiciones efectivas separan selección, importe y contingencia', function (string $momento, ?string $modalidad, bool $obligatoria, bool $seleccion, string $tipo, string $importe, string $total) {
+    $actor = actingAsSuperAdmin();
+    $concepto = ConceptoComision::create(['clave' => 'PRUEBA', 'nombre' => 'Ejemplo', 'activo' => true]);
+    $version = app(ProductoVersionService::class)->crear(productoPayload(['comisiones' => [[
+        'concepto_comision_id' => $concepto->id, 'tipo_importe' => $tipo, 'importe' => '5',
+        'base_calculo' => $tipo === 'fijo' ? 'no_aplica' : ($momento === 'evento' ? 'capital_anticipado' : 'monto_credito'),
+        'momento_cobro' => $momento, 'modalidad_cobro' => $modalidad, 'obligatoria' => $obligatoria,
+        'evento_cobro' => $momento === 'evento' ? 'prepago' : null,
+    ]]]), $actor->id)->versiones()->sole();
+    $cargo = $version->comisiones()->sole();
+    $antes = \App\Models\Activity::count();
+    $entrada = escenarioFiscal(['incluir_impuestos' => false, 'comisiones_opcionales' => $seleccion ? [$cargo->id] : [],
+        'condiciones_personalizadas' => ['version_id' => $version->id, 'tasa_ordinaria_anual' => '0',
+            'comisiones' => [['id' => $cargo->id, 'importe' => $importe]]]]);
+    $url = route('productos-crediticios.simular', $version);
+    $resultado = $this->actingAs($actor)->postJson($url, $entrada)->assertOk()->assertJsonPath('total_comisiones', $total)
+        ->assertJsonPath('condiciones.comisiones.0.efectiva', $importe)
+        ->assertJsonPath('condiciones.comisiones.0.contingente', $momento === 'evento');
+    if (! $obligatoria || $momento === 'evento' || $importe === '0') {
+        $resultado->assertJsonPath('cat_efectivo', '0.0');
+    }
+    if ($modalidad === 'financiada') {
+        $resultado->assertJsonPath('escenario.saldo_financiado', '10100.00');
+    }
+    $entrada['condiciones_personalizadas']['comisiones'][0]['tipo_importe'] = 'fijo';
+    $this->postJson($url, $entrada)->assertUnprocessable();
+    expect($cargo->refresh()->importe)->toBe('5.00000000')->and(\App\Models\Activity::count())->toBe($antes);
+})->with([
+    ['inicio', 'financiada', true, false, 'porcentaje', '1', '100.00'],
+    ['inicio', 'pago_separado', true, false, 'fijo', '0', '0.00'],
+    ['inicio', 'descuento_desembolso', true, false, 'fijo', '100', '100.00'],
+    ['cada_pago', null, false, true, 'porcentaje', '0.125', '37.50'],
+    ['cada_pago', null, false, false, 'fijo', '20', '0.00'],
+    ['evento', null, true, false, 'porcentaje', '2', '0.00'],
+]);

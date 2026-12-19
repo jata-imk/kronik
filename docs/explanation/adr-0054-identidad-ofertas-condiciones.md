@@ -79,3 +79,11 @@ El modelo comparte motor y recorrido PF/PM. Exige compatibilidad de lectura y es
 ## Precisión aprobada del 19/12/2026 para el 05
 
 La integración del expediente PM del 04 permite enviar a revisión tanto Integrado como Integrado con avisos. El RFC genérico válido permite el envío PF y PM con aviso de identidad fiscal propia pendiente. El 06 seleccionará participantes y el 12 incorporará la política manual PM y la aprobación. La primera conversión se deriva de la solicitud persistida y se audita una vez en su transacción. No se crea un saldo ni una obligación. [Contrato de envío](../reference/originacion-solicitudes.md#borrador-por-identidad-y-envío-del-incremento-05).
+
+## Incremento 07 · Comparación informativa
+
+La personalización se resuelve en memoria sobre la versión exacta. Para conservar
+la referencia original y comparar los cargos negociados, se mantiene el CAT base
+del ADR 0007 y se añade el CAT efectivo con el mismo servicio. El [contrato del
+simulador](../reference/productos-crediticios.md#condiciones-efectivas-del-simulador)
+separa selección y valor. Los textos de emisión siguen diferidos a 08 y 10.

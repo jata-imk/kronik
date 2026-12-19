@@ -26,9 +26,15 @@ final class SimuladorCreditoSimple
     ) {}
 
     /** @return array<string, mixed> */
-    public function simular(ProductoVersion $version, string $monto, PeriodicidadCredito $periodicidad, int $plazo, MetodoAmortizacion $metodo, CarbonImmutable $fecha, array $comisionesOpcionales = [], bool $incluirFormula = false, bool $incluirImpuestos = false, ?array $calendarioCongelado = null, bool $reproducir = false, bool $calcularCat = true): array
+    public function simular(ProductoVersion $version, string $monto, PeriodicidadCredito $periodicidad, int $plazo, MetodoAmortizacion $metodo, CarbonImmutable $fecha, array $comisionesOpcionales = [], bool $incluirFormula = false, bool $incluirImpuestos = false, ?array $calendarioCongelado = null, bool $reproducir = false, bool $calcularCat = true, ?array $personalizadas = null): array
     {
         $version->loadMissing(['periodicidades', 'reglas', 'comisiones.concepto']);
+        $base = $version;
+        $condiciones = null;
+        if ($personalizadas !== null) {
+            $condiciones = CondicionesSimulacion::resolver($base, $personalizadas, $comisionesOpcionales);
+            $version = $condiciones->aplicar($base);
+        }
         $resolucion = $this->resolverComisiones->resolver($version, $comisionesOpcionales);
         $comisiones = $resolucion['aplicadas'];
         if ($incluirImpuestos) {
@@ -140,8 +146,11 @@ final class SimuladorCreditoSimple
 
         [$montoRecibidoCat, $pagosCat] = $this->flujosCatBase($version, $monto, $metodo, $fecha, $resolucion['obligatorias'], $fechas);
         $usaDiasRealesCat = $motor === VersionMotorCredito::Act360Racional && (! $reproducir || $evidencia !== null);
+        if ($condiciones && Decimal::compare($flujoNetoInicial, '0') <= 0) {
+            throw ValidationException::withMessages(['comisiones' => 'Los cargos iniciales deben dejar un flujo neto positivo.']);
+        }
         $cat = $calcularCat && $version->cat_aplica
-            ? $this->catService->calcular($montoRecibidoCat, $pagosCat, $periodicidad,
+            ? $this->catInformativo($montoRecibidoCat, $pagosCat, $periodicidad,
                 $usaDiasRealesCat ? (new DiasReales360)->dias($fecha, end($fechas)) : null)
             : null;
 
@@ -223,7 +232,27 @@ final class SimuladorCreditoSimple
             $respuesta['formula_debug'] = $this->formula($version, $saldoFinanciado, $resultado, $tabla, $evidencia !== null);
         }
 
+        if ($condiciones !== null) {
+            $respuesta['condiciones'] = $condiciones->comparacion;
+            $respuesta['cat_efectivo'] = $cat;
+            $obligatorias = $this->resolverComisiones->resolver($base, $comisionesOpcionales)['obligatorias'];
+            [$recibido, $pagos] = $this->flujosCatBase($base, $monto, $metodo, $fecha, $obligatorias, $fechas);
+            $respuesta['monto_recibido_cat'] = $recibido;
+            $respuesta['cat'] = $calcularCat && $base->cat_aplica
+                ? $this->catInformativo($recibido, $pagos, $periodicidad, $usaDiasRealesCat ? (new DiasReales360)->dias($fecha, end($fechas)) : null)
+                : null;
+        }
+
         return $respuesta;
+    }
+
+    private function catInformativo(string $recibido, array $pagos, PeriodicidadCredito $periodicidad, ?int $dias): string
+    {
+        try {
+            return $this->catService->calcular($recibido, $pagos, $periodicidad, $dias);
+        } catch (\InvalidArgumentException|\RuntimeException $error) {
+            throw ValidationException::withMessages(['cat' => 'No se puede calcular el CAT con estos flujos. Revisa las comisiones y la tasa.']);
+        }
     }
 
     private function validar(ProductoVersion $version, string $saldoFinanciado, PeriodicidadCredito $periodicidad, int $plazo, MetodoAmortizacion $metodo): void
