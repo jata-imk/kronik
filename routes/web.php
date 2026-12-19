@@ -93,6 +93,10 @@ Route::middleware([
     Route::get('evaluacion-solicitudes', [\App\Http\Controllers\SolicitudController::class, 'index'])->name('evaluacion-solicitudes.index');
     Route::get('cumplimiento', [\App\Http\Controllers\SolicitudController::class, 'index'])->name('cumplimiento.index');
     Route::get('solicitudes/clientes', [\App\Http\Controllers\SolicitudController::class, 'clientes'])->name('solicitudes.clientes');
+    Route::get('solicitudes/{solicitud}/participantes', [\App\Http\Controllers\ParticipanteController::class, 'opciones'])->name('participantes.opciones');
+    Route::post('solicitudes/{solicitud}/participantes/{participante?}', [\App\Http\Controllers\ParticipanteController::class, 'guardar'])->whereNumber('participante')->name('participantes.guardar');
+    Route::delete('solicitudes/{solicitud}/participantes/{participante}', [\App\Http\Controllers\ParticipanteController::class, 'guardar'])->whereNumber('participante')->name('participantes.retirar');
+    Route::get('solicitudes/{solicitud}/revisiones/{revision}/participantes', [\App\Http\Controllers\ParticipanteController::class, 'revision'])->whereNumber('revision')->name('participantes.revision');
     Route::get('solicitudes/{solicitud}/responsables', [\App\Http\Controllers\SolicitudController::class, 'responsables'])->name('solicitudes.responsables.index');
     Route::get('solicitudes/{solicitud}/revisiones/{revision}/clientes/{cliente}/documentos/{tipo}/{documento?}', [ClienteExpedienteController::class, 'documentoSolicitud'])->name('solicitudes.documentos.show');
     Route::post('solicitudes/{solicitud}/revisiones/{revision}/clientes/{cliente}/documentos/{tipo}/{documento?}', [ClienteDocumentoController::class, 'storeParaSolicitud'])->name('solicitudes.documentos.store');

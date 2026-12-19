@@ -56,6 +56,9 @@ enum ActivityEvent: string
     case SicAttemptReconciled = 'sic.attempt_reconciled';
     case Login = 'login';
     case PersonConverted = 'persona.convertida';
+    case ParticipantAdded = 'solicitud.participante_alta';
+    case ParticipantRemoved = 'solicitud.participante_retiro';
+    case ParticipantReplaced = 'solicitud.participante_sustitucion';
     case ApplicationLinked = 'solicitud.expediente_vinculado';
     case ApplicationCreated = 'solicitud.created';
     case ApplicationUpdated = 'solicitud.updated';
@@ -241,6 +244,9 @@ enum ActivityEvent: string
             self::CommunicationSmsTestExecuted => 'Prueba SMS ejecutada',
             self::CommunicationSmsTestDataCleaned => 'Datos SMS de prueba retirados',
             self::PersonConverted => 'Primera solicitud propia de la persona',
+            self::ParticipantAdded => 'Participante registrado',
+            self::ParticipantRemoved => 'Participante retirado',
+            self::ParticipantReplaced => 'Participante sustituido',
             self::ApplicationLinked => 'Expediente vinculado a solicitud',
             self::ApplicationCreated => 'Solicitud creada',
             self::ApplicationUpdated => 'Borrador de solicitud actualizado',

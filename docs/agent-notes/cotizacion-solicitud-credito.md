@@ -127,3 +127,7 @@ El primer recorrido de Pest completo comenzó antes de terminar los ajustes y pa
 - Revisión incremental independiente de Antigravity en sesión limpia, esfuerzo medium, diff `e0ae872..67163c3` y contratos afectados. Sin bloqueantes. Sugerencia cosmética opcional sobre claves de mensajes en Vue.
 - Pre-push de `67163c3` con 1495 pruebas Pest aprobadas, 2 omitidas y 54664 aserciones, 376 Vitest y compilación Vite. [CI de la PR](https://github.com/jata-imk/kronik/actions/runs/50515527539) aprobada al primer intento, 15 controles incluidos los seis grupos E2E y concurrencia MariaDB con conversión única.
 - Despliegue y QA manual pendientes. José opera la VPS. La integración no habilita aprobación PM, ofertas ni operaciones reales.
+
+## Incremento 06 · 19/12/2026
+
+Rama feat/06-participantes-operacion desde dec32ff hacia feat/comunicaciones-notificaciones. [Decisiones](../explanation/adr-0061-participantes-operacion.md) y [operación](../reference/originacion-solicitudes.md#participantes-por-operación). Migración aditiva de participantes y garantías. Sin seeders ni variables adicionales. En desarrollo, sin despliegue ni QA. José opera la VPS. [Captura sintética](../assets/participantes-06.png). Pasaron cinco escenarios Pest de participantes con 44 aserciones en SQLite y almacenamiento aislado, incluido el desembolso QA. Vite y la prueba Vitest de lectura histórica aprobados.

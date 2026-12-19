@@ -41,7 +41,7 @@ class SolicitudPaqueteController extends Controller
             $doc = $paquete->documento;
             $ready = $doc?->estado === DocumentoGeneradoEstado::Generado;
 
-            return ['id' => $paquete->id, 'folio' => $paquete->folio, 'folio_historico' => $paquete->folio_historico, 'actual' => $paquete->solicitud_resolucion_id === $resolucionId,
+            return ['revision_id' => $paquete->solicitud_revision_id, 'id' => $paquete->id, 'folio' => $paquete->folio, 'folio_historico' => $paquete->folio_historico, 'actual' => $paquete->solicitud_resolucion_id === $resolucionId,
                 'created_at' => $paquete->created_at, 'snapshot_hash' => $paquete->snapshot_hash,
                 'plantilla' => $paquete->snapshot['plantilla']['nombre'], 'version' => $paquete->snapshot['plantilla']['numero'],
                 'documento' => $doc ? ['id' => $doc->id, 'estado' => $doc->estado->value, 'error_mensaje' => $doc->error_mensaje,

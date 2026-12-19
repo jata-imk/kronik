@@ -46,6 +46,7 @@ final class SolicitudRecorridoService
         'politica_vigente' => 'La política cambió. Devuelve y reenvía para aplicar la vigente.',
         'producto' => 'El producto ya no está vigente para originación. Devuelve para elegir otra versión.',
         'cliente' => 'Los datos del cliente cambiaron. Devuelve y reenvía una nueva revisión.',
+        'participantes' => 'Cambió la evidencia de participantes. Devuelve para corregir.',
         'persona_fisica' => 'Solo se aprueban personas físicas con identidad fiscal registrada.',
         'monto' => 'El monto excede el límite de la política. Devuelve para corregirlo.',
         'fecha' => 'La fecha estimada no es compatible con la versión. Devuelve para corregirla.',

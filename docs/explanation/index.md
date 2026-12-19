@@ -104,3 +104,5 @@
 
 
 - [ADR 0047: Menubar contextual compartido](adr-0047-menubar-contextual-compartido.md).
+
+- [ADR 0061 · Participantes por operación](adr-0061-participantes-operacion.md).

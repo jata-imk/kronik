@@ -62,7 +62,7 @@ class SolicitudRequisitosService
         $problemaFecha = app(FechaOriginacion::class)->problema($solicitud->fecha_estimada?->toDateString(), $versionProducto);
         $add('fecha', $problemaFecha === null, $problemaFecha ?? 'Fecha efectiva compatible con la vigencia conservada.');
         $capturo = $solicitud->eventos()->where('actor_id', $paraPaquete ? $aprobacion?->actor_id : $actor->id)
-            ->whereIn('tipo', ['creada', 'borrador_actualizado', 'enviada'])->exists();
+            ->whereIn('tipo', ['creada', 'borrador_actualizado', 'enviada', 'participante_alta', 'participante_retiro', 'participante_sustitucion'])->exists();
         $add('separacion', $reglas['modalidad'] === 'individual' || ! $capturo, 'En modalidad dual debe aprobar una persona que no haya capturado ni enviado la solicitud.');
         $cliente = Cliente::findOrFail($solicitud->cliente_id);
         $sic = app(\App\Services\SICs\SicRequisito::class)->evaluar($revision->id, $cliente, $reglas,
@@ -71,6 +71,15 @@ class SolicitudRequisitosService
             'La política exige SIC de la revisión vigente. Consulta en QA un servicio permitido, con consentimiento válido, y revisa su resultado. Las políticas antiguas deben definir servicios y tratamiento sin score.');
         if ($reglas['sic'] === 'requerido' && $sic) {
             $evidencia['sic'] = $sic;
+        }
+        if (!empty($revision->snapshot['participantes'])) {
+            try {
+                app(ParticipantesService::class)->validar($solicitud,$cliente,$revision->snapshot['participantes'], \Illuminate\Support\Facades\DB::transactionLevel()>0);
+                $valido = true;
+            } catch (\Illuminate\Validation\ValidationException) {
+                $valido = false;
+            }
+            $add('participantes',$valido,'Cambió la participación o su evidencia. Devuelve y envía una nueva revisión.');
         }
         $identidad = $this->expediente->identidad($cliente);
         $add('persona_fisica', ($identidad['fiscales']['tipo_persona'] ?? null) === 'fisica', 'Esta entrega solo permite aprobar personas físicas con identidad fiscal registrada.');

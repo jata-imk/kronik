@@ -15,6 +15,20 @@
     @if (isset($snapshot['tabla']['calendario_crediticio']['version_id']))
         <p>Calendario crediticio, versión {{ $snapshot['tabla']['calendario_crediticio']['version_id'] }}. Cuando la fecha original es inhábil, el vencimiento y el cierre del periodo se trasladan al siguiente día hábil.</p>
     @endif
+    @isset($snapshot['participantes'])
+        <h2>Participantes de la operación</h2>
+        <p>Acreditada · {{ $snapshot['acreditada']['nombre'] }}</p>
+        @foreach ($snapshot['participantes'] as $parte)
+            <p>{{ $parte['nombre'] }} · {{ str_replace('_', ' ', $parte['rol']) }}
+                · Participación #{{ $parte['id'] }} · Evidencia #{{ $parte['documento_id'] }} v{{ $parte['version'] }}
+                @if ($parte['rol'] === 'aportante')
+                    · {{ ($parte['bien'] ?? $parte['nueva'])['descripcion'] }} · Sin obligación personal por la aportación.
+                @elseif ($parte['rol'] === 'representante')
+                    · Firma en representación, sin obligación personal.
+                @endif
+            </p>
+        @endforeach
+    @endisset
     <p>Monto: ${{ number_format((float) $snapshot['tabla']['monto'], 2) }} MXN · {{ $snapshot['tabla']['plazo'] }} periodos · {{ $snapshot['tabla']['periodicidad'] }} · {{ $snapshot['tabla']['metodo'] }}</p>
     @if (filled($snapshot['condiciones']['destino'] ?? null))
         <p>Destino: {{ $snapshot['condiciones']['destino'] }}</p>

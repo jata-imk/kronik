@@ -1,0 +1,103 @@
+<?php
+
+use App\Models\Cliente;
+use App\Models\Persona;
+use App\Models\Solicitud;
+use App\Services\SucursalesPersona;
+use Illuminate\Support\Facades\Storage;
+
+beforeEach(function () {
+    $this->withoutVite();
+    activarEmpresaPrueba();
+    Storage::fake('local');
+    $this->u = actingAsSuperAdmin();
+    $this->actingAs($this->u);
+    $this->crearParte = function ($nombre) {
+        $p = Persona::create(['tipo_persona' => 'fisica', 'nombre' => $nombre]);
+        SucursalesPersona::vincular($p->id, $this->u->current_sucursal_id);
+
+        return $p;
+    };
+    $this->persona = ($this->crearParte)('Ana Ejemplo');
+    $this->c = Cliente::factory()->create(['sucursal_id' => $this->u->current_sucursal_id, 'persona_id' => ($this->crearParte)('Titular')->id]);
+    $this->post(route('solicitudes.store'), solicitudDatos($this->c, solicitudProducto($this->u->id)))->assertSessionHasNoErrors();
+    $this->s = Solicitud::firstOrFail();
+    $this->url = route('participantes.guardar', $this->s);
+    $this->doc = $this->c->documentos()->create(['tipo' => 'adicional', 'nombre' => 'Convenio', 'version' => 1, 'estado' => 'validado', 'es_actual' => true, 'disk' => 'local', 'path' => 'convenio.pdf', 'mime_type' => 'application/pdf', 'nombre_original' => 'convenio.pdf', 'tamano_bytes' => 10, 'revisado_en' => now(), 'revisado_por' => $this->u->id]);
+    Storage::disk('local')->put('convenio.pdf', 'fixture');
+    $this->datos = ['rol' => 'aval', 'persona_id' => $this->persona->id, 'documento_id' => $this->doc->id, 'lock_version' => 0];
+});
+test('conserva aval expreso y revisión por ID sin conversión', function () {
+    $this->getJson(route('participantes.opciones', $this->s).'?q=Ana')->assertOk();
+    $this->postJson($this->url, $this->datos)->assertRedirect();
+    $this->postJson($this->url, $this->datos)->assertUnprocessable();
+    $this->post(route('solicitudes.enviar', $this->s), ['lock_version' => 1])->assertSessionHasNoErrors();
+    $r = $this->s->revisiones()->firstOrFail();
+    expect($this->persona->categoria)->toBeNull();
+    $this->persona->update(['nombre' => 'Cambio']);
+    $this->getJson(route('participantes.revision', [$this->s, $r]))->assertJsonPath('participantes.0.nombre', 'Ana Ejemplo');
+    $this->assertDatabaseHas('activity_log', ['event' => 'solicitud.participante_alta', 'causer_id' => $this->u->id]);
+});
+test('garantía propia de operación sustituible y retirable sin modificar expediente', function () {
+    $this->post($this->url, array_replace($this->datos, ['rol' => 'aportante', 'nueva' => ['descripcion' => 'Equipo', 'tipo' => 'prendaria', 'moneda' => 'MXN']]))->assertSessionHasNoErrors();
+    $id = DB::table('solicitud_participantes')->value('id');
+    $this->post($this->url.'/'.$id, array_replace($this->datos, ['lock_version' => 1]))->assertSessionHasNoErrors();
+    $this->delete($this->url.'/'.DB::table('solicitud_participantes')->max('id'), ['lock_version' => 2])->assertSessionHasNoErrors();
+    expect($this->c->garantias()->count())->toBe(0);
+    $this->assertDatabaseCount('solicitud_garantias', 1);
+    $this->assertDatabaseHas('activity_log', ['event' => 'solicitud.participante_sustitucion']);
+    $this->assertDatabaseHas('activity_log', ['event' => 'solicitud.participante_retiro']);
+});
+
+test('aval legado queda como antecedente y puede solicitar por cuenta propia', function () {
+    $b = Cliente::factory()->create(['sucursal_id' => $this->u->current_sucursal_id, 'persona_id' => $this->persona->id]);
+    $this->c->vinculos()->create(['cliente_vinculado_id' => $b->id, 'rol' => 'aval']);
+    expect(app(\App\Services\ParticipantesService::class)->lista($this->s))->toBe([]);
+    $this->post($this->url, $this->datos)->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.enviar', $this->s), ['lock_version' => 1])->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.store'), solicitudDatos($b, solicitudProducto($this->u->id)))->assertSessionHasNoErrors();
+    $segunda = Solicitud::whereClienteId($b->id)->firstOrFail();
+    $this->post(route('solicitudes.enviar', $segunda), ['lock_version' => 0])->assertSessionHasNoErrors();
+    $b->update(['primer_nombre' => 'Modificado']);
+    $this->getJson(route('participantes.revision', [$segunda, $segunda->revisiones()->sole()]))->assertJsonPath('titular.persona_id', $this->persona->id)->assertJsonPath('participantes', []);
+    $this->getJson(route('participantes.revision', [$this->s, $this->s->revisiones()->sole()]))->assertJsonPath('participantes.0.rol', 'aval');
+    $this->getJson(route('participantes.revision', [$this->s, $segunda->revisiones()->sole()]))->assertNotFound();
+});
+test('sustitución fallida conserva selección y documento vencido impide envío', function () {
+    $this->post($this->url, $this->datos)->assertSessionHasNoErrors();
+    $id = DB::table('solicitud_participantes')->value('id');
+    $this->postJson($this->url.'/'.$id, array_replace($this->datos, ['documento_id' => 9999, 'lock_version' => 1]))->assertUnprocessable();
+    $this->assertDatabaseHas('solicitud_participantes', ['id' => $id, 'retirado_en' => null]);
+    $this->doc->update(['es_actual' => false]);
+    $this->postJson(route('solicitudes.enviar', $this->s), ['lock_version' => 1])->assertUnprocessable();
+    expect($this->s->revisiones()->count())->toBe(0);
+});
+
+test('la revisión aprobada llega al paquete y al crédito sin modificar los saldos', function () {
+    Queue::fake();
+    config(['originacion.aprobaciones_habilitadas' => true, 'originacion.qa_habilitado' => true, 'documentos.disk' => 'local']);
+    $s = $this->s;
+    $this->c->documentos()->create(['tipo' => 'ine', 'version' => 1, 'estado' => 'validado', 'es_actual' => true, 'disk' => 'local', 'path' => 'convenio.pdf']);
+    app(\App\Services\OriginacionPoliticaService::class)->crear(\App\Models\ProductoVersion::findOrFail($s->producto_version_id), politicaSolicitudDatos(), $this->u);
+    $this->post($this->url, $this->datos)->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.enviar', $s), ['lock_version' => 1])->assertSessionHasNoErrors();
+    $r = $s->revisiones()->sole();
+    $this->post(route('solicitudes.dictaminar', $s), solicitudDictamenDatos(2))->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.dictaminar', $s), [...solicitudDictamenDatos(3, 'pld'), 'resultado' => 'sin_observaciones', 'nivel_riesgo' => 'bajo'])->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.aprobar', $s), ['lock_version' => 4, 'motivo' => 'Prueba de operación con aval'])->assertSessionHasNoErrors();
+    $service = app(\App\Services\Documentos\DocumentoPlantillaVersionService::class);
+    $plantilla = $service->create(['clave' => 'contrato-qa', 'nombre' => 'Contrato de prueba', 'tipo' => 'contrato', 'contenido_html' => '<p>Contrato para {{cliente.nombre_completo}}.</p>', 'presentacion' => []], $this->u->id);
+    $version = $service->activate($plantilla->versiones->first());
+    $this->post(route('solicitudes.paquete.store', $s), ['version_id' => $version->id, 'lock_version' => 5, 'idempotency_key' => (string) Str::uuid(), 'confirmacion_qa' => true])->assertSessionHasNoErrors();
+    $p = \App\Models\SolicitudPaquete::sole();
+    expect($p->snapshot['participantes'])->toBe($r->snapshot['participantes']);
+    $original = "%PDF-1.4\nOriginal QA\n%%EOF";
+    Storage::disk('local')->put('qa/original.pdf', $original);
+    $p->documento->update(['estado' => 'generado', 'disk' => 'local', 'path' => 'qa/original.pdf', 'archivo_hash' => hash('sha256', $original), 'generado_en' => now(), 'nombre_archivo' => 'original.pdf']);
+    $this->post(route('solicitudes.firmas.store', [$s, $p]), ['lock_version' => 6] + datosFirma())->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.firmas.review', [$s, \App\Models\SolicitudFirma::sole()]), ['lock_version' => 7] + datosRevisionFirma())->assertSessionHasNoErrors();
+    $this->travel(7)->days();
+    $data = ['fecha_desembolso' => app(\App\Services\FechaEmpresa::class)->hoy()->toDateString(), 'importe' => $p->snapshot['tabla']['escenario']['efectivo_entregado'], 'referencia' => 'QA-'.Str::uuid(), 'idempotency_key' => (string) Str::uuid(), 'lock_version' => 8, 'confirmacion_qa' => true];
+    $this->post(route('solicitudes.desembolso.store', $s), $data)->assertSessionHasNoErrors();
+    expect($s->credito()->sole()->condiciones['participantes_ids'])->toBe(array_column($r->snapshot['participantes'],'id'));
+});
