@@ -217,3 +217,17 @@ it("descarte rechazado conserva el diálogo y aceptar limpia archivos y captura"
     expect(hasUnsavedChanges()).toBe(false);
     vm.closeEditor("generation");
 });
+
+it("muestra la razón social y conserva titular y clase al sustituir sin mezclar versiones", async () => {
+    const cliente = { id: 8, datos_fiscales: { tipo_persona: "moral", razon_social: "Empresa sintética" }, documentos: [] };
+    const documento = { id: 53, tipo: "adicional", participacion_id: 42, clase_pm: "identificacion" };
+    const vm = render(null, { cliente, sociedad: { participantes: [{ id: 42, nombre: "Titular" }] } });
+    await flushPromises();
+    expect(vm.nombreCompleto).toBe("Empresa sintética");
+    vm.openDocumentUpload(documento);
+    expect(vm.documentForm.participacion_id).toBe(42);
+    expect(vm.documentForm.clase_pm).toBe("identificacion");
+    await wrapper.setProps({ can: { update: false } });
+    expect(vm.documentDialog).toBe(false);
+    expect(vm.puedeCargarDocumento(documento)).toBe(false);
+});

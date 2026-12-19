@@ -1,5 +1,7 @@
 # Explicación
 
+- [ADR 0060 · Expediente empresarial y relaciones societarias](adr-0060-expediente-persona-moral.md).
+
 - [ADR 0059 · Identidad y atención entre sucursales](adr-0059-identidad-revision-comercial.md).
 - [ADR 0058: Arquitectura extensible de Comunicaciones (`ChannelDriver`, catálogo de eventos y finalidades de consentimiento)](adr-0058-arquitectura-extensible-comunicaciones.md).
 - [ADR 0057: Estandarización de entornos con `APP_ENV` y modelo en 2 capas](adr-0057-estandarizacion-entornos-app-env.md).

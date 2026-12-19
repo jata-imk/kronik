@@ -19,3 +19,7 @@ Las pruebas de flujos visibles deben comprobar el texto relevante con `assertSes
 ## Notificaciones globales
 
 Guardar plantillas y previsualizar texto/HTML conservan errores y captura del mismo borrador. Las claves de versión, plantilla, formato y selección global tienen nombres en español; las reglas usan los mensajes generales de integer/in y mensajes de dominio para variables, formato y estado. Regresión: NotificationTemplateTest y Communications/Notifications.test.js; ver [contrato](plantillas-notificaciones.md).
+
+## Clientes empresariales
+
+[Campos y etapas PM](expediente-clientes.md#expediente-de-persona-moral). Aplicar reglas según el tipo persistido en edición parcial. Conservar validaciones PF aunque las columnas personales admitan nulos. Los errores de representante, vigencia, titular y razón social deben mostrarse en español.

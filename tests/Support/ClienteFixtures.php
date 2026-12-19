@@ -71,6 +71,7 @@ function clienteFiscalCatalogs(): array
 
 function clientePayload(array $catalogs, array $fiscalOverrides = []): array
 {
+    $pm = ($fiscalOverrides['tipo_persona'] ?? null) === 'moral';
     return [
         'primer_nombre' => 'Ana',
         'apellido_paterno' => 'García',
@@ -85,9 +86,9 @@ function clientePayload(array $catalogs, array $fiscalOverrides = []): array
             'regimen_fiscal_id' => $catalogs['regimenFisica']->id,
             'curp' => 'GALA910418MDFRPN01',
             'rfc' => 'gala910418ab8',
-        ], $fiscalOverrides),
+        ], $pm ? ['razon_social' => 'Sociedad de prueba'] : [], $fiscalOverrides),
         'direcciones' => [[
-            'tipo' => 'personal',
+            'tipo' => $pm ? 'fiscal' : 'personal',
             'pais_id' => $catalogs['pais']->id,
             'codigo_postal' => '97000',
             'codigo_postal_id' => $catalogs['codigoPostal']->id,

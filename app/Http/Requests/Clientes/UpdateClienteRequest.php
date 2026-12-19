@@ -20,7 +20,8 @@ class UpdateClienteRequest extends BaseClienteRequest
     public function rules(): array
     {
         return collect($this->baseRules())
-            ->mapWithKeys(fn ($rules, $key) => [$key => array_merge(['sometimes'], $rules)])
-            ->toArray();
+            ->mapWithKeys(fn ($rules, $key) => [$key => str_starts_with($key, 'direcciones.*.') && $this->route('cliente')->esMoral()
+                ? $rules : array_merge(['sometimes'], $rules)])
+            ->all();
     }
 }

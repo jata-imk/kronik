@@ -14,25 +14,23 @@ class ClienteResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $moral = $this->resource->esMoral();
+
         return [
             'id' => $this->id,
-            'primer_nombre' => $this->primer_nombre,
-            'segundo_nombre' => $this->segundo_nombre,
-            'apellido_paterno' => $this->apellido_paterno,
-            'apellido_materno' => $this->apellido_materno,
-            'nombre_completo' => implode(' ', array_filter([
-                $this->primer_nombre,
-                $this->segundo_nombre,
-                $this->apellido_paterno,
-                $this->apellido_materno,
-            ])),
-            'fecha_nacimiento' => $this->fecha_nacimiento,
-            'pais_nacimiento' => new PaisResource($this->paisNacimiento),
+            'primer_nombre' => $moral ? null : $this->primer_nombre,
+            'segundo_nombre' => $moral ? null : $this->segundo_nombre,
+            'apellido_paterno' => $moral ? null : $this->apellido_paterno,
+            'apellido_materno' => $moral ? null : $this->apellido_materno,
+            'nombre_completo' => $this->resource->denominacion(),
+            'nombre_comercial' => $this->nombre_comercial,
+            'fecha_nacimiento' => $moral ? null : $this->fecha_nacimiento,
+            'pais_nacimiento' => $moral ? null : new PaisResource($this->paisNacimiento),
             'telefono_codigo_pais' => $this->telefono_codigo_pais,
             'telefono' => $this->telefono,
             'email' => $this->email,
-            'sexo' => $this->sexo,
-            'ocupacion' => $this->ocupacion,
+            'sexo' => $moral ? null : $this->sexo,
+            'ocupacion' => $moral ? null : $this->ocupacion,
             'actividad_economica' => $this->actividad_economica,
             'ingresos_mensuales' => $this->ingresos_mensuales,
             'egresos_mensuales' => $this->egresos_mensuales,

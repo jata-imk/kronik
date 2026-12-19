@@ -21,6 +21,9 @@ class ClienteExpedienteService
 
     public function initializeChecklist(Cliente $cliente): void
     {
+        if ($cliente->esMoral()) {
+            return;
+        }
         foreach (ClienteDocumentoTipo::requeridos() as $tipo) {
             $cliente->documentos()->firstOrCreate(
                 ['tipo' => $tipo->value, 'version' => 1],

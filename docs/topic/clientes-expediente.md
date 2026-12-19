@@ -1,5 +1,8 @@
 # Clientes, expediente e identidad fiscal
 
+- [Decisión de identidad y relaciones societarias](../explanation/adr-0060-expediente-persona-moral.md).
+- [Migrar y validar el expediente PM](../how-to/validar-expediente-pm.md).
+
 Identificación del cliente, expediente KYC, documentos, referencias y garantías.
 La identidad fiscal y las validaciones RFC tienen sus propias reglas; las
 consultas SIC se encuentran en el tema relacionado.

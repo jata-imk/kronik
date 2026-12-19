@@ -129,3 +129,7 @@ Las pruebas locales usan SQLite en memoria y discos simulados; CI ejecuta tambi�
 ## Numeración conservada
 
 Los modos de reinicio conservan ámbitos, secuencias, prefijos y asignaciones de folios. Recrear Matriz recupera su numeración anterior, sin reutilizar folios de los datos retirados. Los contadores antiguos no gobiernan emisiones. [Reglas de folios](../reference/folios.md).
+
+## Datos societarios
+
+El inventario incluye poderes, documentos privados, participaciones y constituciones del [expediente PM](../reference/expediente-clientes.md#expediente-de-persona-moral). Al reiniciar un entorno autorizado se retiran en ese orden antes de las identidades. No ejecutar un reinicio como parte de la migración del 04.

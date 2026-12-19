@@ -27,26 +27,56 @@ const formDatosFiscales = reactive({
     razon_social: cliente.value?.datos_fiscales?.razon_social ?? "",
 });
 
-const clienteDireccion = { ...cliente.value?.direcciones[0] };
-const formDireccion = reactive({
-    tipo: clienteDireccion.tipo ?? "",
-    linea_uno: clienteDireccion.linea_uno ?? "",
-    linea_dos: clienteDireccion.linea_dos ?? "",
-    linea_tres: clienteDireccion.linea_tres ?? "",
-    codigo_postal: clienteDireccion.codigo_postal?.codigo ?? "",
-    codigo_postal_id: clienteDireccion.codigo_postal_id ?? null,
-    pais_id: clienteDireccion.pais_id ?? null,
-    division_admin_uno_id: clienteDireccion.division_admin_uno_id ?? null,
-    division_admin_dos_id: clienteDireccion.division_admin_dos_id ?? null,
-    division_admin_tres_id: clienteDireccion.division_admin_tres_id ?? null,
-    datos_adicionales: clienteDireccion.datos_adicionales ?? "",
-    coordenadas: {
-        lat: clienteDireccion.coordenadas?.lat ?? 0,
-        lng: clienteDireccion.coordenadas?.lng ?? 0,
-    },
+const moral = computed(() => formDatosFiscales.tipo_persona === "moral");
+const guardadas = cliente.value?.direcciones ?? [];
+const fiscal = guardadas.find((d) => d.tipo === "fiscal");
+const operativa = guardadas.find((d) => d.tipo === "personal");
+const indice = ref(0);
+const version = ref(0);
+const incluirOperativa = ref(Boolean(moral.value && operativa));
+
+function direccion(clienteDireccion = {}) {
+    return reactive({
+        tipo: clienteDireccion.tipo ?? "",
+        linea_uno: clienteDireccion.linea_uno ?? "",
+        linea_dos: clienteDireccion.linea_dos ?? "",
+        linea_tres: clienteDireccion.linea_tres ?? "",
+        codigo_postal: clienteDireccion.codigo_postal?.codigo ?? "",
+        codigo_postal_id: clienteDireccion.codigo_postal_id ?? null,
+        pais_id: clienteDireccion.pais_id ?? null,
+        division_admin_uno_id: clienteDireccion.division_admin_uno_id ?? null,
+        division_admin_dos_id: clienteDireccion.division_admin_dos_id ?? null,
+        division_admin_tres_id: clienteDireccion.division_admin_tres_id ?? null,
+        datos_adicionales: clienteDireccion.datos_adicionales ?? null,
+        coordenadas: {
+            lat: clienteDireccion.coordenadas?.lat ?? 0,
+            lng: clienteDireccion.coordenadas?.lng ?? 0,
+        },
+    });
+}
+const origenes = [moral.value ? fiscal : guardadas[0], operativa];
+const domicilios = origenes.map((d) => direccion(d));
+const formDireccion = computed(() => domicilios[indice.value]);
+const opciones = origenes.map((d) => {
+    const localidad = d?.codigo_postal?.division_administrativa;
+    return {
+        uno: localidad?.padre?.padre ? [localidad.padre.padre] : [],
+        dos: localidad?.padre ? [localidad.padre] : [],
+        tres: localidad ? [{ ...localidad, codigoPostalId: d.codigo_postal.id }] : [],
+    };
 });
+function copiarDireccion() {
+    if (readOnly.value) return;
+    const otro = 1 - indice.value;
+    Object.assign(domicilios[otro], JSON.parse(JSON.stringify(formDireccion.value)));
+    opciones[otro] = JSON.parse(JSON.stringify(opciones[indice.value]));
+    incluirOperativa.value = true;
+    indice.value = otro;
+    version.value++;
+}
 
 const form = useForm({
+    nombre_comercial: cliente.value?.nombre_comercial ?? "",
     primer_nombre: cliente.value?.primer_nombre ?? "",
     segundo_nombre: cliente.value?.segundo_nombre ?? "",
     apellido_paterno: cliente.value?.apellido_paterno ?? "",
@@ -58,7 +88,7 @@ const form = useForm({
     telefono_codigo_pais: cliente.value?.telefono_codigo_pais ?? "",
     telefono: cliente.value?.telefono ?? "",
     datos_fiscales: { ...formDatosFiscales },
-    direcciones: [{ ...formDireccion }],
+    direcciones: [{ ...formDireccion.value }],
 });
 
 const paises = ref(page.props.paises);
@@ -71,13 +101,21 @@ const fechaHoy = new Date();
 const fechaMinimaAdultos = ref(new Date());
 fechaMinimaAdultos.value.setFullYear(fechaHoy.getFullYear() - 18);
 
-watch(
-    () => formDireccion,
-    (newVal) => {
-        form.direcciones[0] = { ...newVal };
-    },
-    { deep: true },
-);
+watch(moral, () => {
+    if (readOnly.value) return;
+    indice.value = 0;
+    form.clearErrors();
+    if (moral.value) {
+        for (const campo of ["primer_nombre", "segundo_nombre", "apellido_paterno", "apellido_materno", "sexo"]) form[campo] = "";
+        form.fecha_nacimiento = form.pais_nacimiento_id = null;
+        formDatosFiscales.curp = "";
+    } else {
+        formDatosFiscales.razon_social = form.nombre_comercial = "";
+    }
+});
+watch(domicilios, () => {
+    form.direcciones = domicilios.slice(0, moral.value && incluirOperativa.value ? 2 : 1).map((d) => ({ ...d }));
+}, { deep: true });
 
 watch(
     () => formDatosFiscales,
@@ -89,7 +127,7 @@ watch(
 
 const formDireccionErrors = reactive({});
 watch(
-    () => form.errors,
+    () => [form.errors, indice.value],
     () => {
         // Limpiar todo
         for (const k of Object.keys(formDireccionErrors)) {
@@ -99,9 +137,9 @@ watch(
         // Agregar nuevos
         const newErrors = Object.fromEntries(
             Object.entries(form.errors)
-                .filter(([key]) => key.startsWith("direcciones.0"))
+                .filter(([key]) => key.startsWith("direcciones." + indice.value))
                 .map(([key, value]) => [
-                    key.replace("direcciones.0.", ""),
+                    key.replace("direcciones." + indice.value + ".", ""),
                     value,
                 ]),
         );
@@ -133,61 +171,6 @@ watch(
     },
 );
 
-const initialLoadFormDireccion = ref({
-    divisionesAdministrativas: {
-        uno: cliente.value?.direcciones[0]?.division_admin_uno_id
-            ? [
-                  {
-                      id: cliente.value?.direcciones[0].codigo_postal
-                          .division_administrativa.padre.padre.id,
-                      nombre: cliente.value?.direcciones[0].codigo_postal
-                          .division_administrativa.padre.padre.nombre,
-                      codigo: cliente.value?.direcciones[0].codigo_postal
-                          .division_administrativa.padre.padre.codigo,
-                      nivel: cliente.value?.direcciones[0].codigo_postal
-                          .division_administrativa.padre.padre.nivel,
-                      tipo: cliente.value?.direcciones[0].codigo_postal
-                          .division_administrativa.padre.padre.tipo,
-                  },
-              ]
-            : [],
-        dos: cliente.value?.direcciones[0]?.division_admin_dos_id
-            ? [
-                  {
-                      id: cliente.value?.direcciones[0].codigo_postal
-                          .division_administrativa.padre.id,
-                      nombre: cliente.value?.direcciones[0].codigo_postal
-                          .division_administrativa.padre.nombre,
-                      codigo: cliente.value?.direcciones[0].codigo_postal
-                          .division_administrativa.padre.codigo,
-                      nivel: cliente.value?.direcciones[0].codigo_postal
-                          .division_administrativa.padre.nivel,
-                      tipo: cliente.value?.direcciones[0].codigo_postal
-                          .division_administrativa.padre.tipo,
-                  },
-              ]
-            : [],
-        tres: cliente.value?.direcciones[0]?.division_admin_tres_id
-            ? [
-                  {
-                      id: cliente.value?.direcciones[0].codigo_postal
-                          .division_administrativa.id,
-                      nombre: cliente.value?.direcciones[0].codigo_postal
-                          .division_administrativa.nombre,
-                      codigo: cliente.value?.direcciones[0].codigo_postal
-                          .division_administrativa.codigo,
-                      nivel: cliente.value?.direcciones[0].codigo_postal
-                          .division_administrativa.nivel,
-                      tipo: cliente.value?.direcciones[0].codigo_postal
-                          .division_administrativa.tipo,
-                      codigoPostalId:
-                          cliente.value?.direcciones[0].codigo_postal.id,
-                  },
-              ]
-            : [],
-    },
-});
-
 const initialLoadFormDatosFiscales = ref({
     tiposPersona: page.props.tiposPersona,
     regimenesFiscales: page.props.regimenesFiscales,
@@ -197,10 +180,21 @@ const initialLoadFormDatosFiscales = ref({
 const onSubmit = () => {
     if (readOnly.value) return;
     const updating = page.props.action === "clientes.update";
-    form.transform((data) => ({
-        ...data,
-        fecha_nacimiento: formatDateOnly(data.fecha_nacimiento),
-    }));
+    form.transform((data) => {
+        if (!moral.value) return { ...data, direcciones: [{ ...domicilios[0] }], fecha_nacimiento: formatDateOnly(data.fecha_nacimiento) };
+        const { curp, ...fiscales } = formDatosFiscales;
+        return {
+            nombre_comercial: data.nombre_comercial,
+            telefono: data.telefono,
+            telefono_codigo_pais: data.telefono_codigo_pais,
+            email: data.email,
+            datos_fiscales: fiscales,
+            direcciones: [
+                { ...domicilios[0], tipo: "fiscal" },
+                ...(incluirOperativa.value ? [{ ...domicilios[1], tipo: "operativo" }] : []),
+            ],
+        };
+    });
     form[updating ? "patch" : "post"](
         route(
             page.props.action ?? "clientes.store",
@@ -221,6 +215,7 @@ const onSubmit = () => {
                 });
             },
             onError: async (errors) => {
+                if (moral.value) indice.value = Object.keys(errors).some((k) => k.startsWith("direcciones.1.")) ? 1 : 0;
                 await nextTick();
 
                 const firstInvalidField = document.querySelector(
@@ -251,7 +246,23 @@ const onSubmit = () => {
             @submit.prevent="onSubmit"
             class="grid gap-4"
         >
-            <Fieldset legend="Datos Personales">
+            <Fieldset legend="Datos Fiscales" :toggleable="true" :collapsed="false">
+                <FormularioDatosFiscales
+                    :form="formDatosFiscales"
+                    :formErrors="formDatosFiscalesErrors"
+                    :bloquearTipo="Boolean(cliente)"
+                    :initialLoad="initialLoadFormDatosFiscales"
+                    :readOnly="readOnly"
+                />
+            </Fieldset>
+
+            <Fieldset :legend="moral ? 'Datos de la empresa' : 'Datos Personales'">
+                <div v-if="moral" class="mb-4">
+                    <label for="nombre_comercial">Nombre comercial (opcional)</label>
+                    <InputText id="nombre_comercial" v-model="form.nombre_comercial" :disabled="readOnly" fluid />
+                    <Message v-if="form.errors.nombre_comercial" severity="error">{{ form.errors.nombre_comercial }}</Message>
+                </div>
+                <template v-else>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
                         <label class="block text-sm font-medium mb-1" for="primer_nombre">Primer Nombre</label>
@@ -347,7 +358,8 @@ const onSubmit = () => {
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-4">
+                </template>
+                <div class="grid sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-sm font-medium mb-1">Email</label>
                         <InputText
@@ -376,22 +388,20 @@ const onSubmit = () => {
                 </div>
             </Fieldset>
 
-            <Fieldset legend="Datos Fiscales" :toggleable="true" :collapsed="false">
-                <FormularioDatosFiscales
-                    :form="formDatosFiscales"
-                    :formErrors="formDatosFiscalesErrors" 
-                    :newRecord="!cliente" 
-                    :initialLoad="initialLoadFormDatosFiscales"
-                    :readOnly="readOnly"
-                />
-            </Fieldset>
-
-            <Fieldset legend="Dirección" :toggleable="true" :collapsed="false">
+            <div v-if="moral" class="flex gap-2 flex-wrap">
+                <Button type="button" label="Domicilio fiscal" :outlined="indice !== 0" @click="indice = 0" />
+                <Button v-if="!readOnly || incluirOperativa" type="button" :label="incluirOperativa ? 'Domicilio operativo' : 'Añadir domicilio operativo'" :outlined="indice !== 1" @click="incluirOperativa = true; indice = 1" />
+                <Button v-if="!readOnly" type="button" text :label="indice ? 'Copiar al fiscal' : 'Copiar al operativo'" @click="copiarDireccion" />
+                <Button v-if="!readOnly && incluirOperativa && !operativa" type="button" text label="Omitir operativo" @click="indice = 0; incluirOperativa = false" />
+            </div>
+            <Message v-if="form.errors.direcciones" severity="error">{{ form.errors.direcciones }}</Message>
+            <Fieldset :key="[indice, version, readOnly].join('-')" :legend="moral ? (indice ? 'Domicilio operativo' : 'Domicilio fiscal') : 'Dirección'"  :toggleable="true" :collapsed="false">
                 <FormularioDireccion 
                     :form="formDireccion"
                     :formErrors="formDireccionErrors" 
-                    :newRecord="!cliente" 
-                    :initialLoad="initialLoadFormDireccion"
+                    :newRecord="!formDireccion.codigo_postal_id"
+                    :initialLoad="{ divisionesAdministrativas: opciones[indice] }"
+                    @opciones-postales="valores => opciones[indice] = valores"
                     :readOnly="readOnly"
                     :direccionMapConnector="useDireccionMapConnector" />
 

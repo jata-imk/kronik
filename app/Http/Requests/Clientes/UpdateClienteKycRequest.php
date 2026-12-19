@@ -14,7 +14,7 @@ class UpdateClienteKycRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'ocupacion' => ['present', 'nullable', 'string', 'max:127'],
+            'ocupacion' => $this->route('cliente')->esMoral() ? ['exclude'] : ['present', 'nullable', 'string', 'max:127'],
             'actividad_economica' => ['present', 'nullable', 'string', 'max:255'],
             'ingresos_mensuales' => ['present', 'nullable', 'numeric', 'min:0', 'max:9999999999999.99'],
             'egresos_mensuales' => ['present', 'nullable', 'numeric', 'min:0', 'max:9999999999999.99'],

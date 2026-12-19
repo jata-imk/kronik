@@ -36,7 +36,7 @@ abstract class BaseClienteRequest extends FormRequest
             : $this->route('cliente')?->datosFiscales?->tipo_persona;
         $tipoPersonaColumn = $tipoPersona === 'fisica' ? 'fisica' : 'moral';
 
-        return [
+        $rules = [
             // Datos del cliente
             'primer_nombre' => ['string', 'max:127'],
             'segundo_nombre' => ['nullable', 'string', 'max:127'],
@@ -86,12 +86,49 @@ abstract class BaseClienteRequest extends FormRequest
             'direcciones.*.coordenadas.lat' => ['numeric', 'between:-90,90'],
             'direcciones.*.coordenadas.lng' => ['numeric', 'between:-180,180'],
         ];
+
+        $cliente = $this->route('cliente');
+        if ($cliente?->datosFiscales?->tipo_persona) {
+            $rules['datos_fiscales.tipo_persona'][] = Rule::in([$cliente->datosFiscales->tipo_persona]);
+        }
+        if ($tipoPersona === 'moral') {
+            foreach (self::PERSONALES as $campo) {
+                $rules[$campo] = ['exclude'];
+            }
+            $rules['nombre_comercial'] = ['nullable', 'string', 'max:255'];
+            $rules['datos_fiscales.razon_social'] = ['required', 'string', 'max:255'];
+            $rules['direcciones.*'] = ['array'];
+            $rules['direcciones.*.tipo'] = ['required', 'distinct', 'in:fiscal,operativo'];
+            foreach (['linea_uno', 'division_admin_uno_id', 'division_admin_dos_id', 'division_admin_tres_id'] as $campo) {
+                $rules['direcciones.*.'.$campo][] = 'required';
+            }
+        }
+
+        return $rules;
+    }
+
+    protected const PERSONALES = ['primer_nombre', 'segundo_nombre', 'apellido_paterno', 'apellido_materno',
+        'fecha_nacimiento', 'pais_nacimiento_id', 'sexo', 'ocupacion', 'datos_fiscales.curp'];
+
+    public function messages(): array
+    {
+        return [
+            'direcciones.*.tipo.required' => 'Indica si el domicilio es fiscal u operativo.',
+            'datos_fiscales.tipo_persona.in' => 'Selecciona un tipo válido. No se puede cambiar el tipo de un expediente existente.',
+            'datos_fiscales.razon_social.required' => 'Escribe la razón social de la empresa.',
+            'direcciones.*.tipo.distinct' => 'El domicilio de este tipo ya está registrado.',
+            'direcciones.*.tipo.in' => 'Selecciona domicilio fiscal u operativo.',
+        ];
     }
 
     public function after(): array
     {
         return [
             function (Validator $validator) {
+                if (! $this->route('cliente') && $this->input('datos_fiscales.tipo_persona') === 'moral'
+                    && ! in_array('fiscal', array_column((array) $this->input('direcciones'), 'tipo'), true)) {
+                    $validator->errors()->add('direcciones', 'Registra el domicilio fiscal de la empresa.');
+                }
                 foreach ((array) $this->input('direcciones', []) as $index => $direccion) {
                     if (! is_array($direccion)) {
                         continue;

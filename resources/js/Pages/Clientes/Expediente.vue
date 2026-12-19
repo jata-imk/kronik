@@ -1,4 +1,5 @@
 <script setup>
+import Sociedad from "./Partials/Sociedad.vue";
 import { Link, router, usePage } from "@inertiajs/vue3";
 import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 import { discardMessage } from "@/Utils/unsavedChanges";
@@ -38,6 +39,7 @@ import AppLayout from "@sakai-vue/layout/AppLayout.vue";
 
 const props = defineProps({
     cliente: { type: Object, required: true },
+    sociedad: { type: Object, default: null },
     relaciones: { type: Array, default: () => [] },
     clientesDisponibles: { type: Array, default: () => [] },
     resumen: { type: Object, required: true },
@@ -66,7 +68,10 @@ const contextoTitulo = ref(null);
 const contextoError = ref("");
 const generationDialog = ref(false);
 
-const nombreCompleto = computed(() =>
+function razon(cliente) {
+    return cliente.datos_fiscales?.tipo_persona === "moral" ? (cliente.datos_fiscales.razon_social || "Razón social pendiente") : "";
+}
+const nombreCompleto = computed(() => razon(props.cliente) ||
     [
         props.cliente.primer_nombre,
         props.cliente.segundo_nombre,
@@ -78,7 +83,7 @@ const nombreCompleto = computed(() =>
 );
 
 const initials = computed(() =>
-    [props.cliente.primer_nombre, props.cliente.apellido_paterno]
+    props.sociedad ? nombreCompleto.value.slice(0, 2).toUpperCase() : [props.cliente.primer_nombre, props.cliente.apellido_paterno]
         .filter(Boolean)
         .map((part) => part[0])
         .join("")
@@ -107,7 +112,7 @@ const currentDocuments = computed(() =>
 );
 
 const visibleDocuments = computed(() => {
-    const actuales = currentDocuments.value;
+    const actuales = props.sociedad ? [...currentDocuments.value].sort((a,b) => (a.participacion_id ?? 0) - (b.participacion_id ?? 0)) : currentDocuments.value;
     const contexto = props.documentoSolicitud;
     if (!contexto || actuales.some(esDocumentoContexto)) return actuales;
     const seleccionado = props.cliente.documentos.find(item => item.id === contexto.documento?.id);
@@ -120,6 +125,7 @@ function esDocumentoContexto(documento) {
         : !documento.id && documento.tipo === contexto.tipo);
 }
 function puedeCargarDocumento(documento) {
+    if (titular(documento)?.hasta) return false;
     return !!props.can.update && (props.documentoSolicitud
         ? esDocumentoContexto(documento) && !!props.documentoSolicitud.carga_url
         : true);
@@ -285,7 +291,7 @@ const pendingGenerationKey = computed(() =>
     [...pendingGenerationIds.value].sort().join(","),
 );
 
-const documentRefreshProps = ["documentosGenerados", "cliente", "documentoSolicitud", "can", "resumen", "auth"];
+const documentRefreshProps = ["documentosGenerados", "cliente", "documentoSolicitud", "can", "resumen", "auth", "sociedad"];
 function reloadGeneratedDocuments() {
     return new Promise((resolve) => {
         router.reload({
@@ -384,7 +390,7 @@ const candidates = useOpcionesRemotas(() => props.clientesDisponibles, () => rou
 const candidateOptions = computed(() =>
     candidates.options.value.map((cliente) => ({
         id: cliente.id,
-        label: [
+        label: razon(cliente) || [
             cliente.primer_nombre,
             cliente.segundo_nombre,
             cliente.apellido_paterno,
@@ -405,7 +411,7 @@ const relatedClientOptions = computed(() => {
 
         options.set(related.id, {
             id: related.id,
-            label: [
+            label: razon(related) || [
                 related.primer_nombre,
                 related.segundo_nombre,
                 related.apellido_paterno,
@@ -438,12 +444,24 @@ const declaredFlow = computed(
         (profileForm.egresos_mensuales ?? 0),
 );
 
+const clases = {
+    acta: "Acta constitutiva", poder: "Poder", reforma: "Reforma societaria",
+    identificacion: "Identificación oficial", domicilio: "Comprobante de domicilio",
+    fiscal: "Constancia fiscal", composicion: "Composición societaria",
+    financiero: "Información financiera", otro: "Otro documento",
+};
+const titular = (doc) => props.sociedad?.participantes.find(p => p.id === doc.participacion_id);
+function verEvidencia(doc) {
+    openViewer(route("clientes.documentos.view", [props.cliente.id, doc.id]), route("clientes.documentos.download", [props.cliente.id, doc.id]), doc.nombre_original);
+}
 const documentDialog = ref(false);
 let cargaSolicitud = null;
 const reviewDialog = ref(false);
 const selectedDocument = ref(null);
 const documentForm = useForm({
     tipo: "adicional",
+    clase_pm: null,
+    participacion_id: null,
     nombre: "",
     archivo: null,
     reemplaza_documento_id: null,
@@ -519,6 +537,7 @@ function closeEditor(name) {
 }
 
 const saveProfile = () => {
+    if (!props.can.update) return;
     profileForm.patch(
         route("clientes.expediente.perfil.update", props.cliente.id),
         formOptions("Perfil economico actualizado"),
@@ -529,7 +548,7 @@ const openDocumentUpload = (documento = null) => {
     if (!props.can.update || (props.documentoSolicitud && (!documento || !puedeCargarDocumento(documento)))) return;
     cargaSolicitud = props.documentoSolicitud;
     selectedDocument.value = documento;
-    documentForm.defaults({ tipo: props.documentoSolicitud?.tipo ?? documento?.tipo ?? "adicional", nombre: documento?.nombre ?? "", archivo: null, reemplaza_documento_id: documento?.id ?? null, vence_en: null, notas: "" });
+    documentForm.defaults({ clase_pm: documento?.clase_pm ?? null, participacion_id: documento?.participacion_id ?? null, tipo: props.documentoSolicitud?.tipo ?? documento?.tipo ?? "adicional", nombre: documento?.nombre ?? "", archivo: null, reemplaza_documento_id: documento?.id ?? null, vence_en: null, notas: "" });
     documentForm.reset();
     documentForm.clearErrors();
     documentDialog.value = true;
@@ -864,6 +883,10 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                     <div class="min-w-0">
                         <p class="eyebrow">Expediente KYC · Cliente #{{ cliente.id }}</p>
                         <h1>{{ nombreCompleto }}</h1>
+                        <div v-if="sociedad" class="flex flex-wrap gap-2 items-center my-2">
+                            <Tag :severity="sociedad.faltantes.length ? 'warn' : 'info'" :value="sociedad.estado" />
+                            <span>Responsable · {{ cliente.sucursal?.nombre }}</span>
+                        </div>
                         <div class="identity-meta">
                             <span>{{ cliente.datos_fiscales?.rfc || "RFC pendiente" }}</span>
                             <span>{{ cliente.email }}</span>
@@ -920,6 +943,9 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                         <div><span>Garantías</span><strong>{{ cliente.garantias.length }}</strong></div>
                     </div>
                     <nav class="rail-nav" aria-label="Secciones del expediente">
+                        <button v-if="sociedad" :aria-current="activeTab === 'sociedad' ? 'true' : undefined" @click="activeTab = 'sociedad'">
+                            <Landmark :size="18" /> Constitución y socios
+                        </button>
                         <button :aria-current="activeTab === 'perfil' ? 'true' : undefined" @click="activeTab = 'perfil'">
                             <WalletCards :size="18" /> Perfil económico
                         </button>
@@ -946,6 +972,17 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                         <p class="min-w-0">Llegaste desde la solicitud {{ regresoSolicitud.folio }}. Al volver se recalculan sus requisitos.</p>
                         <Link :href="regresoSolicitud.url" class="return-link">Volver a la solicitud</Link>
                     </section>
+                    <section v-if="sociedad" class="workspace-section sociedad-section">
+                        <div v-if="sociedad.faltantes.length || sociedad.avisos.length" class="grid gap-2">
+                            <Message v-if="sociedad.faltantes.length" severity="warn" :closable="false">
+                                <strong>Para integrar el expediente</strong>
+                                <ul><li v-for="f in sociedad.faltantes" :key="f">{{ f }}</li></ul>
+                            </Message>
+                            <Message v-if="sociedad.avisos.length" severity="info" :closable="false">{{ sociedad.avisos.join(" · ") }}</Message>
+                        </div>
+                        <Sociedad v-show="activeTab === 'sociedad'" :key="cliente.id + '-' + can.update" :cliente="cliente" :sociedad="sociedad"
+                            :editar="can.update" @documentos="activeTab = 'documentos'" @ver="verEvidencia" />
+                    </section>
                     <section v-show="activeTab === 'perfil'" class="workspace-section">
                         <div class="section-heading">
                             <div><p class="section-kicker">Capacidad declarada</p><h2>Perfil económico</h2></div>
@@ -954,30 +991,30 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                             </div>
                         </div>
                         <form class="editor-grid" @submit.prevent="saveProfile">
-                            <div class="field-span-1">
+                            <div v-if="!sociedad" class="field-span-1">
                                 <label for="ocupacion">Ocupación</label>
-                                <InputText id="ocupacion" v-model="profileForm.ocupacion" fluid :invalid="!!profileForm.errors.ocupacion" />
+                                <InputText id="ocupacion" :disabled="!can.update" v-model="profileForm.ocupacion" fluid :invalid="!!profileForm.errors.ocupacion" />
                                 <Message v-if="profileForm.errors.ocupacion" severity="error" size="small">{{ profileForm.errors.ocupacion }}</Message>
                             </div>
                             <div class="field-span-1">
                                 <label for="actividad">Actividad económica</label>
-                                <InputText id="actividad" v-model="profileForm.actividad_economica" fluid :invalid="!!profileForm.errors.actividad_economica" />
+                                <InputText id="actividad" :disabled="!can.update" v-model="profileForm.actividad_economica" fluid :invalid="!!profileForm.errors.actividad_economica" />
                                 <Message v-if="profileForm.errors.actividad_economica" severity="error" size="small">{{ profileForm.errors.actividad_economica }}</Message>
                             </div>
                             <div class="field-span-1">
                                 <label for="ingresos">Ingresos mensuales</label>
-                                <InputNumber input-id="ingresos" v-model="profileForm.ingresos_mensuales" mode="currency" :currency="opciones.moneda" locale="es-MX" fluid :min="0" />
+                                <InputNumber input-id="ingresos" :disabled="!can.update" v-model="profileForm.ingresos_mensuales" mode="currency" :currency="opciones.moneda" locale="es-MX" fluid :min="0" />
                             </div>
                             <div class="field-span-1">
                                 <label for="egresos">Egresos mensuales</label>
-                                <InputNumber input-id="egresos" v-model="profileForm.egresos_mensuales" mode="currency" :currency="opciones.moneda" locale="es-MX" fluid :min="0" />
+                                <InputNumber input-id="egresos" :disabled="!can.update" v-model="profileForm.egresos_mensuales" mode="currency" :currency="opciones.moneda" locale="es-MX" fluid :min="0" />
                             </div>
                             <div class="field-span-2">
                                 <label for="origen">Origen de recursos</label>
-                                <Textarea id="origen" v-model="profileForm.origen_recursos" rows="5" fluid autoResize />
+                                <Textarea id="origen" :disabled="!can.update" v-model="profileForm.origen_recursos" rows="5" fluid autoResize />
                             </div>
                             <div class="form-actions field-span-2">
-                                <Button type="submit" label="Guardar perfil" :loading="profileForm.processing" :disabled="!can.update">
+                                <Button v-if="can.update" type="submit" label="Guardar perfil" :loading="profileForm.processing" :disabled="!can.update">
                                     <template #icon><BadgeCheck :size="18" /></template>
                                 </Button>
                             </div>
@@ -996,7 +1033,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                             <div><p class="section-kicker">Control documental</p><h2>Documentos del cliente</h2></div>
                             <div class="flex flex-wrap gap-2">
                                 <Button v-if="can.generate_document && !documentoSolicitud" label="Generar documento" @click="openGeneration"><template #icon><FileText :size="18" /></template></Button>
-                                <Button v-if="!documentoSolicitud && can.update" label="Documento adicional" outlined @click="openDocumentUpload()"><template #icon><Plus :size="18" /></template></Button>
+                                <Button v-if="!documentoSolicitud && can.update" :label="sociedad ? 'Recibir documento' : 'Documento adicional'" outlined @click="openDocumentUpload()"><template #icon><Plus :size="18" /></template></Button>
                             </div>
                         </div>
                         <div class="document-list">
@@ -1006,6 +1043,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                                     <div class="document-title-line">
                                         <strong :id="esDocumentoContexto(documento) ? 'documento-solicitud-titulo' : undefined" :ref="el => { if (esDocumentoContexto(documento)) contextoTitulo = el; }" :tabindex="esDocumentoContexto(documento) ? -1 : undefined">{{ documento.nombre || optionLabel(opciones.documentos, documento.tipo) }}</strong>
                                     </div>
+                                    <p v-if="sociedad">{{ titular(documento)?.nombre ?? (documento.clase_pm ? nombreCompleto : 'Registro anterior sin titular confirmado') }} · {{ clases[documento.clase_pm] ?? 'Documento anterior' }} · #{{ documento.id }}</p>
                                     <p v-if="documento.nombre_original">{{ documento.nombre_original }} · {{ formatDate(documento.recibido_en) }}</p>
                                     <p v-else>Sin archivo recibido</p>
                                     <p v-if="vigenciaDocumento(documento)" class="document-validity" :class="{ 'document-expired': documento.fecha_vencida }">{{ vigenciaDocumento(documento) }}</p>
@@ -1091,7 +1129,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                             <div v-for="link in relaciones" :key="`${link.direccion}-${link.id}`" class="record-row">
                                 <div class="record-symbol coral"><Link2 :size="20" /></div>
                                 <div>
-                                    <button type="button" class="related-client-link" @click="viewRelatedClient(link.cliente.id)">{{ [link.cliente.primer_nombre, link.cliente.segundo_nombre, link.cliente.apellido_paterno, link.cliente.apellido_materno].filter(Boolean).join(' ') }}</button>
+                                    <button type="button" class="related-client-link" @click="viewRelatedClient(link.cliente.id)">{{ razon(link.cliente) || [link.cliente.primer_nombre, link.cliente.segundo_nombre, link.cliente.apellido_paterno, link.cliente.apellido_materno].filter(Boolean).join(' ') }}</button>
                                     <p>{{ link.cliente.datos_fiscales?.rfc || 'RFC pendiente' }} · {{ link.direccion === 'saliente' ? 'Vinculado desde este expediente' : 'Este cliente está vinculado desde el expediente relacionado' }}</p>
                                 </div>
                                 <Tag :value="optionLabel(opciones.vinculos, link.rol)" :severity="link.direccion === 'saliente' ? 'contrast' : 'info'" />
@@ -1114,7 +1152,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                                 <div class="guarantee-top"><Landmark :size="22" /><Tag :value="optionLabel(opciones.garantias, guarantee.tipo)" severity="warn" /></div>
                                 <h3>{{ guarantee.descripcion }}</h3>
                                 <strong class="guarantee-value">{{ formatCurrency(guarantee.valor_estimado, guarantee.moneda) }}</strong>
-                                <p>Propietario: {{ guarantee.propietario ? [guarantee.propietario.primer_nombre, guarantee.propietario.apellido_paterno].filter(Boolean).join(' ') : nombreCompleto }}</p>
+                                <p>Propietario: {{ guarantee.propietario ? razon(guarantee.propietario) || [guarantee.propietario.primer_nombre, guarantee.propietario.apellido_paterno].filter(Boolean).join(' ') : nombreCompleto }}</p>
                                 <div class="guarantee-actions">
                                     <Button v-if="can.update" text label="Editar" @click="openGuarantee(guarantee)"><template #icon><Pencil :size="16" /></template></Button>
                                     <Button v-if="can.update" text label="Eliminar" severity="danger" @click="confirmDelete('Se eliminara esta garantia.', route('clientes.garantias.destroy', [cliente.id, guarantee.id]), 'Garantia eliminada')"><template #icon><Trash2 :size="16" /></template></Button>
@@ -1152,13 +1190,26 @@ function formatCurrency(value, currency = props.opciones.moneda) {
         <Dialog :visible="documentDialog" @update:visible="visible => !visible && closeEditor('document')" modal :header="(documentoSolicitud ? documentoSolicitud.accion === 'sustituir' : selectedDocument?.nombre_original) ? 'Sustituir documento' : 'Recibir documento'" class="expediente-dialog">
             <form class="dialog-form" @submit.prevent="uploadDocument">
                 <div v-if="documentoSolicitud"><p>Tipo de documento</p><p>{{ optionLabel(opciones.documentos, documentoSolicitud.tipo) }}</p></div>
+                <template v-else-if="sociedad && (!selectedDocument || selectedDocument.clase_pm)">
+                    <label>Clase de documento
+                        <Select v-model="documentForm.clase_pm" :options="Object.entries(clases).map(([id, label]) => ({id, label}))"
+                            optionLabel="label" optionValue="id" placeholder="Seleccionar clase" fluid :disabled="!!selectedDocument"
+                            @change="documentForm.nombre = clases[documentForm.clase_pm]; documentForm.participacion_id = null" />
+                    </label>
+                    <label>Titular
+                        <Select v-model="documentForm.participacion_id" :placeholder="nombreCompleto" showClear fluid
+                            :disabled="!!selectedDocument || ['acta', 'reforma'].includes(documentForm.clase_pm)"
+                            :options="sociedad.participantes.filter(p => !p.hasta).map(p => ({id:p.id, label:p.nombre + ' · ' + p.rol + ' #' + p.id}))"
+                            optionLabel="label" optionValue="id" />
+                    </label>
+                </template>
                 <div v-else><label id="expediente-document-type-label">Tipo</label><Select aria-labelledby="expediente-document-type-label" v-model="documentForm.tipo" :options="opciones.documentos" optionLabel="label" optionValue="value" fluid :disabled="selectedDocument !== null" /></div>
                 <div v-if="documentForm.tipo === 'adicional'"><label for="expediente-document-name">Nombre del documento</label><InputText id="expediente-document-name" v-model="documentForm.nombre" fluid /></div>
                 <div><label for="expediente-document-expiry">Fecha de vencimiento</label><DatePicker input-id="expediente-document-expiry" v-model="documentForm.vence_en" dateFormat="dd-mm-yy" showIcon fluid /></div>
                 <div><label for="expediente-document-file">Archivo privado</label><DocumentFileInput input-id="expediente-document-file" error-id="expediente-document-file-error" v-model="documentForm.archivo" :error="documentForm.errors.archivo" @clear-error="documentForm.clearErrors('archivo')" /></div>
                 <div><label for="expediente-document-notes">Notas</label><Textarea id="expediente-document-notes" v-model="documentForm.notas" rows="3" fluid /></div>
                 <Message v-for="error in Object.fromEntries(Object.entries(documentForm.errors).filter(([key]) => key !== 'archivo'))" :key="error" severity="error" size="small">{{ error }}</Message>
-                <div class="dialog-actions"><Button type="button" label="Cancelar" text @click="closeEditor('document')" /><Button type="submit" label="Guardar archivo" :loading="documentForm.processing"><template #icon><Upload :size="17" /></template></Button></div>
+                <div class="dialog-actions"><Button type="button" label="Cancelar" text @click="closeEditor('document')" /><Button type="submit" label="Guardar archivo" :disabled="!!sociedad && !selectedDocument && !documentForm.clase_pm" :loading="documentForm.processing"><template #icon><Upload :size="17" /></template></Button></div>
             </form>
         </Dialog>
 
@@ -1291,6 +1342,10 @@ function formatCurrency(value, currency = props.opciones.moneda) {
 .dossier-content { min-width: 0; background: var(--surface-card); }
 .workspace-section { padding: clamp(1.25rem, 3vw, 2.75rem); min-height: 650px; }
 .request-return-context { min-height: 0; }
+.dossier-content .sociedad-section { min-height: 0; overflow-wrap: anywhere; }
+.dossier-header h1, .identity-meta { overflow-wrap: anywhere; }
+.sociedad-section :deep(.p-message) { min-width: 0; }
+.sociedad-section :deep(.p-message-content) { min-width: 0; }
 .section-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; padding-bottom: 1.25rem; border-bottom: 2px solid var(--surface-border); margin-bottom: 1.6rem; }
 .section-heading h2 { font-size: clamp(1.35rem, 2vw, 1.85rem); margin: 0; letter-spacing: 0; }
 .flow-balance { text-align: right; padding-left: 1.25rem; border-left: 3px solid var(--primary-color); }
@@ -1374,7 +1429,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
 .dialog-form :deep(.p-select:not(.p-invalid):not(.p-disabled)) {
     --p-select-border-color: var(--expediente-field-border);
 }
-.dossier-shell :deep(.p-button:disabled:not(.p-button-loading)), .dialog-form :deep(.p-select.p-disabled) {
+.dossier-shell :deep(.p-button:disabled:not(.p-button-loading)), .editor-grid :deep(.p-inputtext:disabled), .editor-grid :deep(.p-textarea:disabled), .dialog-form :deep(.p-select.p-disabled) {
     opacity: 1;
     color: var(--text-color);
     background: var(--surface-hover);

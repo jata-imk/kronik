@@ -35,12 +35,8 @@ class ClienteController extends Controller implements HasMiddleware
         [$clientes, $filters] = app(\App\Services\ClienteListadoService::class)->pagina($request, $scope);
 
         foreach ($clientes as $key => $cliente) {
-            $clientes[$key]['nombre_completo'] = implode(' ', array_filter([
-                $cliente['primer_nombre'],
-                $cliente['segundo_nombre'],
-                $cliente['apellido_paterno'],
-                $cliente['apellido_materno'],
-            ]));
+            $cliente->ocultarDatosPersonalesLegados();
+            $clientes[$key]['nombre_completo'] = $cliente->denominacion();
             $clientes[$key]['relaciones_count'] =
                 (int) $cliente['vinculos_count'] +
                 (int) $cliente['vinculos_entrantes_count'];
@@ -118,7 +114,7 @@ class ClienteController extends Controller implements HasMiddleware
 
         return Inertia::render('Clientes/Show', [
             'readOnly' => true,
-            'cliente' => $cliente->load(['datosFiscales', 'direcciones.pais', 'direcciones.codigoPostal.divisionAdministrativa.padre.padre']),
+            'cliente' => $cliente->load(['datosFiscales', 'direcciones.pais', 'direcciones.codigoPostal.divisionAdministrativa.padre.padre'])->ocultarDatosPersonalesLegados(),
             'communicationConsents' => Gate::allows('read comunicaciones')
                 ? \App\Models\CommunicationConsent::where('team_id', $request->user()->current_team_id)
                     ->where('cliente_id', $cliente->id)->latest()->get()
@@ -159,7 +155,7 @@ class ClienteController extends Controller implements HasMiddleware
         return Inertia::render('Clientes/Update', [
             'action' => 'clientes.update',
             'readOnly' => false,
-            'cliente' => $cliente->load(['datosFiscales', 'direcciones.pais', 'direcciones.codigoPostal.divisionAdministrativa.padre.padre']),
+            'cliente' => $cliente->load(['datosFiscales', 'direcciones.pais', 'direcciones.codigoPostal.divisionAdministrativa.padre.padre'])->ocultarDatosPersonalesLegados(),
             'paises' => $paises,
             'sexos' => $sexos,
             'tiposPersona' => $tiposPersona,

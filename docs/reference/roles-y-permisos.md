@@ -68,3 +68,7 @@ página, conservando los permisos y la naturaleza global o por equipo del módul
 ## Notificaciones globales I3
 
 El módulo plantillas-notificaciones separa read, create, update, version, activate y retire. El catálogo es global, con autorización en el equipo activo; no exige Super Admin ni read/manage comunicaciones para consultar. Gestionar reglas permite seleccionar metadatos de plantillas compatibles, sin editar ni obtener sus cuerpos mediante ese permiso. Ver [contrato](plantillas-notificaciones.md).
+
+## Relaciones de empresa
+
+El [expediente PM](expediente-clientes.md#expediente-de-persona-moral) mantiene los permisos de Clientes del 03. Consultar una empresa no habilita la consulta del expediente de un participante. Buscar coincidencias para crear una relación requiere edición en la responsable. No hay permisos nuevos.

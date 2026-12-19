@@ -56,7 +56,7 @@ class SolicitudController extends Controller
             ->when($filters['estado'] ?? null, fn ($q, $estado) => $q->where('estado', $estado))
             ->when($filters['buscar'] ?? null, fn ($q, $buscar) => $q->where(fn ($b) => $b->where('folio', 'like', '%'.$buscar.'%')
                 ->orWhereHas('cliente', fn ($c) => $c->where(fn ($n) => $n
-                    ->where('primer_nombre', 'like', '%'.$buscar.'%')->orWhere('apellido_paterno', 'like', '%'.$buscar.'%')))))
+                    ->where('primer_nombre', 'like', '%'.$buscar.'%')->orWhere('apellido_paterno', 'like', '%'.$buscar.'%')->orWhereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', 'moral')->where('razon_social', 'like', '%'.$buscar.'%'))))))
             ->orderBy('id', ($filters['orden'] ?? 'recientes') === 'antiguas' ? 'asc' : 'desc')
             ->paginate($filters['por_pagina'] ?? 25)->withQueryString();
 
@@ -68,7 +68,7 @@ class SolicitudController extends Controller
             'bandeja' => $bandeja, 'rutaBandeja' => $request->route()->getName(),
             'cliente' => $cliente ? [
                 'id' => $cliente->id,
-                'nombre' => collect([$cliente->primer_nombre, $cliente->segundo_nombre, $cliente->apellido_paterno, $cliente->apellido_materno])->filter()->implode(' '),
+                'nombre' => $cliente->denominacion(),
             ] : null,
         ]);
     }
@@ -85,7 +85,7 @@ class SolicitudController extends Controller
         }
 
         return Inertia::render('Solicitudes/Form', ['solicitud' => null, 'productos' => $this->productos(), 'capacidadesCredito' => \App\Services\Credito\CatalogoCapacidadesCredito::paraVue(),
-            'clienteInicial' => $cliente?->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']),
+            'clienteInicial' => $cliente ? $cliente->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']) + ['razon_social' => $cliente->esMoral() ? $cliente->denominacion() : null] : null,
             'fechaEstimadaInicial' => app(FechaEmpresa::class)->hoy()->toDateString(),
             'recorrido' => app(SolicitudRecorridoService::class)->nueva()]);
     }
@@ -101,9 +101,9 @@ class SolicitudController extends Controller
 
         return Cliente::query()->where('sucursal_id', $request->user()->current_sucursal_id)
             ->where(fn ($q) => $q->where('primer_nombre', 'like', '%'.$data['buscar'].'%')
-                ->orWhere('apellido_paterno', 'like', '%'.$data['buscar'].'%'))
+                ->orWhere('apellido_paterno', 'like', '%'.$data['buscar'].'%')->orWhereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', 'moral')->where('razon_social', 'like', '%'.$data['buscar'].'%')))
             ->orderBy('primer_nombre')->orderBy('id')->limit(20)
-            ->get(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']);
+            ->select(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno'])->conRazonSocial()->get();
     }
 
     public function store(GuardarSolicitudRequest $request, SolicitudService $service)
@@ -247,7 +247,7 @@ class SolicitudController extends Controller
 
     private function relations(): array
     {
-        return ['cliente:id,primer_nombre,apellido_paterno,apellido_materno',
+        return ['cliente' => fn ($q) => $q->select(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno'])->conRazonSocial(),
             'sucursal:id,nombre', 'responsable:id,name', 'productoVersion.producto:id,nombre'];
     }
 }

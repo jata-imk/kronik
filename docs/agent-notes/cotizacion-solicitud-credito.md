@@ -53,7 +53,7 @@
 
 ## Siguiente paso
 
-Iniciar el [04 · Expediente diferenciado PM](https://app.notion.com/p/40561db7db7f81f684fef6872bff0641) desde la rama funcional actualizada. Validar la matriz de campos, evidencias, titulares y etapas con negocio antes de implementar.
+Completar la revisión del [04 · Expediente diferenciado PM](https://app.notion.com/p/40561db7db7f81f684fef6872bff0641) contra la rama funcional.
 
 Al terminar cada incremento registrar aquí fecha, decisiones, rama, SHA base, commits, PR y merge, migraciones/configuración, pruebas y entorno, revisión medium y resolución de hallazgos, estado de despliegue y QA, pendientes y una sola acción siguiente. Actualizar también el ítem de Notion y la casilla de integración. Al finalizar el 13 ejecutar y registrar el barrido acumulado descrito en el roadmap.
 
@@ -89,3 +89,17 @@ La [CI de 5a132e9](https://github.com/jata-imk/kronik/actions/runs/49723063171) 
 - [PR #124](https://github.com/jata-imk/kronik/pull/124) integrada en `feat/comunicaciones-notificaciones` mediante [5d7c18f](https://github.com/jata-imk/kronik/commit/5d7c18f462225dcc1457cf14376159efb6ba135f). Revisión medium de `2b4a15c` sin hallazgos y [CI aprobada](https://github.com/jata-imk/kronik/actions/runs/49466232282).
 - [PR #125](https://github.com/jata-imk/kronik/pull/125) integrada a continuación mediante [fe636f7](https://github.com/jata-imk/kronik/commit/fe636f7d2d6f63f66e4b7c8ea23fb64dd7eb0617). Revisión medium de `c0dd9bd..adba4ba` sin hallazgos y [CI completa aprobada](https://github.com/jata-imk/kronik/actions/runs/49725731174), incluida concurrencia en MariaDB. El árbol integrado coincide con la unión calculada de ambas PR.
 - La comprobación manual del 02 y el despliegue y validación del 03 siguen pendientes. José opera la VPS. El siguiente incremento es el 04.
+
+## Incremento 04 · 18/12/2026
+
+- Siete capturas recibidas. José validó la [matriz de integración](../reference/expediente-clientes.md#expediente-de-persona-moral). [ADR 0060](../explanation/adr-0060-expediente-persona-moral.md). No publicar datos del material de referencia.
+- Rama `feat/04-expediente-personas-morales` desde `9cab8eb`, destino `feat/comunicaciones-notificaciones`. Alta y consulta PM, constitución, relaciones societarias, poderes, versiones, integración, auditoría y selectores. Correcciones de relaciones por finalización y nuevo registro.
+- [Migración compatible y recorrido](../how-to/validar-expediente-pm.md). Sin seeders ni variables nuevas. José opera la VPS. Sin evidencia de despliegue ni QA de negocio.
+- En el árbol local del 04 pasaron 208 pruebas focales Pest con 3462 aserciones en SQLite en memoria y 54 pruebas Vitest de Clientes y Solicitudes. Compilación Vite y dos recorridos Chromium de alta PF/PM con SQLite temporal. Se corrigió el desbordamiento móvil detectado en la primera pasada. La concurrencia del alta de socios se añadió al escenario MariaDB de CI.
+
+### Revisión del 04
+
+- Revisión completa medium de `9cab8eb...a35a99a`. Los ajustes en `4f79371` cubren escritura institucional desactivada, prefijo internacional, clasificación obligatoria de archivos nuevos, régimen compatible y comparación semántica de constitución. Se añadieron regresiones focales y clasificación de las tablas en el reinicio aislado. Captura del [expediente sintético en móvil](../assets/expediente-pm/sociedad-movil.png). En `4f79371` pasaron 245 pruebas backend (3776 aserciones) y el recorrido PM ampliado en base nueva.
+- Primera revisión incremental medium (`a35a99a..4f79371`): detectó tres casos (migración aditiva para `codigo_pais` en bases que ya aplicaron `2026_12_18_120000_expediente_personas_morales`, validación `string` de teléfonos numéricos en JSON y normalización de `null` en ambos lados al comparar constitución). Corregidos en `1bdb50b` con `2026_12_18_121000_prefijo_participaciones`.
+- Segunda revisión incremental independiente (`4f79371..1bdb50b`, realizada con subagente revisor de Antigravity por límite de cuota de Codex): confirmó la resolución de los tres hallazgos sin defectos bloqueantes (`0` P0/P1/P2; dos notas cosméticas menores no bloqueantes). En `1bdb50b` pasaron 46 pruebas focales Pest (511 aserciones en `ExpedienteMoralTest` y `ResetDevelopmentDataMinimalTest`), 17 pruebas Vitest (`ExpedienteNavigation.test.js`), 13 pruebas de contratos CI y la compilación de Vite. En `e972fc4` el pre-push completo aprobó 1487 pruebas Pest (2 omitidas, 54577 aserciones), 375 pruebas Vitest y Vite.
+- Primera ejecución de CI de la [PR #130](https://github.com/jata-imk/kronik/pull/130) sobre `e972fc4` ([run `50447781385`](https://github.com/jata-imk/kronik/actions/runs/50447781385), intento 1): aprobaron `documentation`, `frontend`, `concurrency` (MariaDB), `build`, `pdf`, `backend (1/2)` y `e2e (2/3/4/5/6)`. Falló `e2e (1)` en `expediente-tema.spec.js` porque al ocultar `Guardar perfil` para lectores (`v-if="can.update"`) el spec seguía buscando ese botón deshabilitado. Se amplió el estilo de contraste de controles deshabilitados a los campos del perfil en `Expediente.vue` y se actualizó el spec para verificar ausencia del botón y contraste ≥ 4.5 en `Actividad económica` deshabilitada; `expediente-tema.spec.js` aprobó en Chromium aislado (58.3 s) y `ExpedienteNavigation.test.js` (17/17). Sin acciones nuevas auditables.

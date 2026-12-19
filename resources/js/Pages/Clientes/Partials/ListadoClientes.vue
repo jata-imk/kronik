@@ -316,7 +316,7 @@ const exportData = async () => {
 
             <div v-if="expedientesFiltrados.length" class="k-expediente-list">
                 <article v-for="cliente in expedientesFiltrados" :key="cliente.id" class="k-surface k-expediente-row">
-                    <span class="k-expediente-avatar" aria-hidden="true">{{ cliente.primer_nombre?.[0] }}{{ cliente.apellido_paterno?.[0] }}</span>
+                    <span class="k-expediente-avatar" aria-hidden="true">{{ cliente.datos_fiscales?.tipo_persona === "moral" ? cliente.nombre_completo?.slice(0, 2) : (cliente.primer_nombre?.[0] ?? "") + (cliente.apellido_paterno?.[0] ?? "") }}</span>
                     <div class="min-w-0 flex-1"><p class="font-semibold truncate">{{ cliente.nombre_completo }}</p><p class="text-sm text-surface-500">Cliente #{{ cliente.id }} · {{ cliente.sucursal?.nombre ?? 'Sin sucursal' }}</p></div>
                     <Button label="Abrir expediente" icon="pi pi-arrow-right" icon-pos="right" @click="viewExpediente(cliente.id)" />
                 </article>
@@ -329,7 +329,7 @@ const exportData = async () => {
 
             <div v-if="clientesMobile.length" class="k-expediente-list">
                 <article v-for="cliente in clientesMobile" :key="cliente.id" class="k-surface k-client-card">
-                    <div class="flex gap-3 items-center min-w-0"><span class="k-expediente-avatar" aria-hidden="true">{{ cliente.primer_nombre?.[0] }}{{ cliente.apellido_paterno?.[0] }}</span><div class="min-w-0"><p class="font-semibold truncate">{{ cliente.nombre_completo }}</p><p class="text-sm text-surface-500">Cliente #{{ cliente.id }} · {{ cliente.sucursal?.nombre ?? 'Sin sucursal' }}</p></div></div>
+                    <div class="flex gap-3 items-center min-w-0"><span class="k-expediente-avatar" aria-hidden="true">{{ cliente.datos_fiscales?.tipo_persona === "moral" ? cliente.nombre_completo?.slice(0, 2) : (cliente.primer_nombre?.[0] ?? "") + (cliente.apellido_paterno?.[0] ?? "") }}</span><div class="min-w-0"><p class="font-semibold truncate">{{ cliente.nombre_completo }}</p><p class="text-sm text-surface-500">Cliente #{{ cliente.id }} · {{ cliente.sucursal?.nombre ?? 'Sin sucursal' }}</p></div></div>
                     <p v-if="cliente.email" class="text-sm truncate">{{ cliente.email }}</p>
                     <div class="flex flex-wrap gap-2"><Button label="Expediente" icon="pi pi-folder-open" size="small" @click="viewExpediente(cliente.id)" /><Button label="Ver" icon="pi pi-eye" severity="secondary" outlined size="small" @click="viewCliente(cliente.id)" /><Button v-if="cliente.can_update" label="Editar" icon="pi pi-pencil" severity="secondary" outlined size="small" @click="editCliente(cliente.id)" /></div>
                 </article>

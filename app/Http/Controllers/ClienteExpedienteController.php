@@ -27,7 +27,7 @@ use Inertia\Inertia;
 
 class ClienteExpedienteController extends Controller
 {
-    private const PESTANAS = ['perfil', 'documentos', 'referencias', 'vinculados', 'garantias', 'consentimientos'];
+    private const PESTANAS = ['perfil', 'sociedad', 'documentos', 'referencias', 'vinculados', 'garantias', 'consentimientos'];
 
     public function show(Cliente $cliente, SolicitudDocumentoService $contexto, ClienteDocumentoService $documentos)
     {
@@ -51,6 +51,9 @@ class ClienteExpedienteController extends Controller
                 isset($ids['documento']) ? ClienteDocumento::findOrFail($ids['documento']) : null);
         }
         $pestana = request()->query('pestana');
+        if ($pestana === 'sociedad' && ! $cliente->esMoral()) {
+            abort(404);
+        }
         $solicitud = request()->integer('solicitud') ? Solicitud::find(request()->integer('solicitud'), ['id', 'folio', 'cliente_id', 'sucursal_id']) : null;
         // Return link only for an authorized request of this same client (link from the request stepper).
         $volver = $solicitud && $solicitud->cliente_id === $cliente->id && $solicitud->sucursal_id == request()->user()->current_sucursal_id && Gate::allows('view', $solicitud)
@@ -126,6 +129,7 @@ class ClienteExpedienteController extends Controller
     private function expediente(Cliente $cliente, ?array $documentoSolicitud = null, array $contexto = [], ?string $fechaCorte = null)
     {
         $cliente->load([
+            'sucursal:id,nombre',
             'paisNacimiento',
             'datosFiscales.regimenFiscal',
             'documentos.revisor:id,name',
@@ -136,6 +140,7 @@ class ClienteExpedienteController extends Controller
             'consentimientosSic.registrador:id,name',
         ]);
 
+        $moral = $cliente->esMoral();
         $actuales = $cliente->documentos->where('es_actual', true);
         $documentos = app(ClienteDocumentoService::class);
         $fechaCorte ??= app(FechaEmpresa::class)->hoy()->toDateString();
@@ -144,7 +149,7 @@ class ClienteExpedienteController extends Controller
             $documento->setAttribute('fecha_vencida', ! $documentos->vigente($documento, $fechaCorte));
         }
         $perfil = collect([
-            $cliente->ocupacion,
+            $moral ? null : $cliente->ocupacion,
             $cliente->actividad_economica,
             $cliente->ingresos_mensuales,
             $cliente->egresos_mensuales,
@@ -171,7 +176,8 @@ class ClienteExpedienteController extends Controller
             ->values();
 
         return Inertia::render('Clientes/Expediente', [
-            'cliente' => $cliente,
+            'cliente' => $cliente->ocultarDatosPersonalesLegados(),
+            'sociedad' => $moral ? app(\App\Services\IntegracionMoralService::class)->leer($cliente, $fechaCorte) : null,
             'documentoSolicitud' => $documentoSolicitud,
             'pestanaInicial' => $contexto['pestanaInicial'] ?? null,
             'volverSolicitud' => $contexto['volverSolicitud'] ?? null,
@@ -179,10 +185,10 @@ class ClienteExpedienteController extends Controller
             'clientesDisponibles' => $this->candidatos($cliente, ''),
             'resumen' => [
                 'perfil_completado' => $perfil,
-                'perfil_total' => 5,
+                'perfil_total' => $moral ? 4 : 5,
                 'documentos_recibidos' => $actuales->whereNotNull('path')->count(),
                 'documentos_validados' => $actuales->where('estado', ClienteDocumentoEstado::Validado)->count(),
-                'documentos_requeridos' => count(ClienteDocumentoTipo::requeridos()),
+                'documentos_requeridos' => $moral ? max(1, $actuales->count()) : count(ClienteDocumentoTipo::requeridos()),
             ],
             'opciones' => [
                 'documentos' => $this->options(ClienteDocumentoTipo::cases(), [
@@ -236,10 +242,11 @@ class ClienteExpedienteController extends Controller
     private function candidatos(Cliente $cliente, string $buscar)
     {
         return \App\Services\SucursalesPersona::visibles(Cliente::query(), request()->user())->whereKeyNot($cliente->id)
-            ->with('datosFiscales:id,cliente_id,rfc')
+            ->with('datosFiscales:id,cliente_id,rfc,razon_social,tipo_persona')
             ->when($buscar !== '', fn ($query) => $query->where(function ($query) use ($buscar) {
                 foreach (preg_split('/\s+/u', trim($buscar), -1, PREG_SPLIT_NO_EMPTY) as $term) {
                     $query->where(fn ($q) => $q->where('primer_nombre', 'like', "%{$term}%")
+                        ->orWhereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', 'moral')->where('razon_social', 'like', "%{$term}%"))
                         ->orWhere('segundo_nombre', 'like', "%{$term}%")->orWhere('apellido_paterno', 'like', "%{$term}%")
                         ->orWhere('apellido_materno', 'like', "%{$term}%")
                         ->orWhereHas('datosFiscales', fn ($fiscal) => $fiscal->where('rfc', 'like', "%{$term}%")));
