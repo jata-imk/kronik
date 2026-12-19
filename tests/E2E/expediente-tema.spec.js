@@ -272,9 +272,10 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
     await reader.goto(dossierUrl);
     for (const dark of [false, true]) {
         await theme(reader, dark);
-        const save = reader.getByRole("button", { name: "Guardar perfil" });
-        await expect(save).toBeDisabled();
-        await contrast(save, 4.5);
+        await expect(reader.getByRole("button", { name: "Guardar perfil" })).toHaveCount(0);
+        const activity = reader.getByLabel("Actividad económica");
+        await expect(activity).toBeDisabled();
+        await contrast(activity, 4.5);
         await picture(reader, testInfo, "perfil-consulta-390-" + (dark ? "oscuro" : "claro"));
     }
     assertReaderConsole();

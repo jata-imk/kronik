@@ -1429,7 +1429,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
 .dialog-form :deep(.p-select:not(.p-invalid):not(.p-disabled)) {
     --p-select-border-color: var(--expediente-field-border);
 }
-.dossier-shell :deep(.p-button:disabled:not(.p-button-loading)), .dialog-form :deep(.p-select.p-disabled) {
+.dossier-shell :deep(.p-button:disabled:not(.p-button-loading)), .editor-grid :deep(.p-inputtext:disabled), .editor-grid :deep(.p-textarea:disabled), .dialog-form :deep(.p-select.p-disabled) {
     opacity: 1;
     color: var(--text-color);
     background: var(--surface-hover);
