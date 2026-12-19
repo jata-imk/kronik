@@ -99,5 +99,46 @@ test('la revisión aprobada llega al paquete y al crédito sin modificar los sal
     $this->travel(7)->days();
     $data = ['fecha_desembolso' => app(\App\Services\FechaEmpresa::class)->hoy()->toDateString(), 'importe' => $p->snapshot['tabla']['escenario']['efectivo_entregado'], 'referencia' => 'QA-'.Str::uuid(), 'idempotency_key' => (string) Str::uuid(), 'lock_version' => 8, 'confirmacion_qa' => true];
     $this->post(route('solicitudes.desembolso.store', $s), $data)->assertSessionHasNoErrors();
-    expect($s->credito()->sole()->condiciones['participantes_ids'])->toBe(array_column($r->snapshot['participantes'],'id'));
+    expect($s->credito()->sole()->condiciones['participantes_ids'])->toBe(array_column($r->snapshot['participantes'], 'id'));
+});
+
+test('la baja de un expediente conserva la identidad de un aval de otra solicitud', function () {
+    $aval = Cliente::factory()->create(['sucursal_id' => $this->u->current_sucursal_id, 'persona_id' => $this->persona->id]);
+    $this->persona->forceFill(['cliente_origen_id' => $aval->id])->save();
+    $this->post($this->url, $this->datos)->assertSessionHasNoErrors();
+    app(\App\Services\ClienteService::class)->destroy($aval);
+    expect($this->persona->refresh()->cliente_origen_id)->toBeNull();
+    $this->assertDatabaseHas('solicitud_participantes', ['persona_id' => $this->persona->id]);
+});
+
+test('la autorización de captura utiliza al actor explícito incluso bajo una sesión administrativa', function () {
+    $otro = \App\Models\User::factory()->withPersonalTeam()->create(['current_sucursal_id' => $this->s->sucursal_id]);
+    expect(fn () => app(\App\Services\ParticipantesService::class)->cambiar($this->s, $otro, $this->datos, null, false))
+        ->toThrow(\Illuminate\Auth\Access\AuthorizationException::class);
+    $this->assertDatabaseCount('solicitud_participantes', 0);
+});
+
+test('el rechazo de un rol inválido es legible y no crea actividad', function () {
+    $this->postJson($this->url, ['rol' => 'accionista'] + $this->datos)->assertUnprocessable()
+        ->assertJsonPath('errors.rol.0', 'Revisa los datos del participante y su evidencia.');
+    $this->assertDatabaseCount('solicitud_participantes', 0);
+});
+
+test('la garantía del expediente conserva propietario y valor tras cambiar el bien', function () {
+    $bien = $this->c->garantias()->create(['tipo' => 'prendaria', 'descripcion' => 'Equipo original', 'moneda' => 'MXN', 'valor_estimado' => '1000.00']);
+    $datos = ['garantia_id' => $bien->id, 'rol' => 'aportante', 'persona_id' => $this->c->persona_id] + $this->datos;
+    $this->postJson($this->url, $datos)->assertRedirect();
+    $this->post(route('solicitudes.enviar', $this->s), ['lock_version' => 1])->assertSessionHasNoErrors();
+    $r = $this->s->revisiones()->sole();
+    $bien->update(['valor_estimado' => '1500.00']);
+    $this->getJson(route('participantes.revision', [$this->s, $r]))->assertJsonPath('participantes.0.bien.valor_estimado', '1000.00');
+    expect(fn () => app(\App\Services\ParticipantesService::class)->validar($this->s, $this->c, $r->snapshot['participantes'], false))
+        ->toThrow(\Illuminate\Validation\ValidationException::class);
+});
+
+test('los identificadores de otra oficina no autorizan asumir deuda personal', function () {
+    $otra = Persona::create(['tipo_persona' => 'fisica', 'nombre' => 'Fuera de la oficina']);
+    $this->postJson($this->url, ['persona_id' => $otra->id] + $this->datos)->assertUnprocessable();
+    $this->assertDatabaseCount('solicitud_participantes', 0);
+    $this->assertDatabaseMissing('activity_log', ['event' => 'solicitud.participante_alta']);
 });

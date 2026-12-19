@@ -101,12 +101,12 @@ final class ParticipantesService
         DB::transaction(function () use ($s, $actor, $data, $anterior, $retiro) {
             ContactoComercial::bloquear();
             $s = Solicitud::lockForUpdate()->findOrFail($s->id);
-            Gate::authorize('update', $s);
+            Gate::forUser($actor)->authorize('update', $s);
             app(EmpresaOperacionService::class)->exigir(OperacionEmpresa::Capturar, $actor, $s);
             app(ClienteIdentidadService::class)->exigirAuditoriaTransaccional();
             $this->exigir($s->estado->editable() && $actor->operaEnSucursal($s->sucursal_id) && $s->lock_version == (int) $data['lock_version']);
             $c = Cliente::lockForUpdate()->findOrFail($s->cliente_id);
-            Gate::authorize('view', $c);
+            Gate::forUser($actor)->authorize('view', $c);
             if ($anterior !== null) {
                 $this->exigir($this->activos($s)->where('id', $anterior)->update(['retirado_en' => now()]) === 1);
             }

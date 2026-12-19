@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from "vue";
-import { useForm } from "@inertiajs/vue3";
+import { router, useForm } from "@inertiajs/vue3";
 import axios from "axios";
 
 const props = defineProps({ solicitud: Object, editable: Boolean, lista: Array, historial: Array });
@@ -16,6 +16,12 @@ onMounted(() => {
     const id = new URLSearchParams(window.location.search).get("revision_participantes");
     if (id) cargar(id);
 });
+function volver() {
+    cerrar();
+    if (new URLSearchParams(window.location.search).has("revision_participantes")) {
+        router.get(route("solicitudes.show", props.solicitud.id), {}, { replace: true, preserveScroll: true });
+    }
+}
 function cerrar() {
     turno++;
     opciones.value = consulta.value = null;
@@ -27,7 +33,7 @@ onBeforeUnmount(() => turno++);
 async function cargar(id = null) {
     const actual = ++turno;
     error.value = "";
-    consulta.value = null;
+    consulta.value = id ? { numero: "…", participantes: [] } : null;
     if (!id) {
         if (!props.editable) return;
         form.persona_id = null;
@@ -38,7 +44,10 @@ async function cargar(id = null) {
         const { data } = await axios.get(url, { params: id ? {} : { q: texto.value } });
         if (actual === turno) (id ? consulta : opciones).value = data;
     } catch {
-        if (actual === turno) error.value = "No se pudo consultar la selección. Revisa los permisos y vuelve a intentarlo.";
+        if (actual === turno) {
+            if (id) consulta.value = { numero: "no disponible", participantes: [] };
+            error.value = "No se pudo consultar la selección. Revisa los permisos y vuelve a intentarlo.";
+        }
     }
 }
 function iniciar(id) {
@@ -73,10 +82,10 @@ function guardar(retirar = null) {
         <strong>Revisión {{ consulta.numero }} · Solo lectura</strong>
         <p v-if="consulta.titular">Acreditada · {{ consulta.titular.nombre }}</p>
         <p v-if="!consulta.participantes">Revisión anterior sin registro de participantes por operación.</p>
-        <Button label="Volver a la solicitud" text @click="cerrar" />
+        <Button label="Volver a la solicitud" text @click="volver" />
     </div>
     <p v-else>Los vínculos del expediente son antecedentes. La representación y la aportación de bienes no implican obligación personal.</p>
-    <p v-if="!(consulta ? consulta.participantes : lista)?.length && (!consulta || consulta.participantes)">Sin participantes adicionales.</p>
+    <p v-if="!error && consulta?.numero !== '…' && !(consulta ? consulta.participantes : lista)?.length && (!consulta || consulta.participantes)">Sin participantes adicionales.</p>
     <article v-for="p in (consulta ? consulta.participantes : lista)" :key="p.id" class="break-words border-t pt-2">
         <strong>{{ roles[p.rol] }} · {{ p.nombre }}</strong>
         <p>Documento #{{ p.documento_id }} · Versión {{ p.version }}</p>

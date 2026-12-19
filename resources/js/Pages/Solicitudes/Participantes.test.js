@@ -4,7 +4,7 @@ import axios from "axios";
 import Participantes from "./Participantes.vue";
 
 vi.mock("axios", () => ({ default: { get: vi.fn() } }));
-vi.mock("@inertiajs/vue3", () => ({ useForm: () => ({ reset() {}, clearErrors() {}, errors: {} }) }));
+vi.mock("@inertiajs/vue3", () => ({ router: { get: vi.fn() }, useForm: () => ({ reset() {}, clearErrors() {}, errors: {} }) }));
 
 test("consulta la revisión exacta sin ofrecer cambios al lector", async () => {
     vi.stubGlobal("route", (name, ids) => ids.join("/"));
@@ -20,5 +20,22 @@ test("consulta la revisión exacta sin ofrecer cambios al lector", async () => {
     expect(w.text()).not.toMatch(/Retirar|Sustituir|Agregar participante/);
     expect(w.find("form").exists()).toBe(false);
     w.unmount();
+    vi.unstubAllGlobals();
+});
+
+test("al salir del histórico se quita la revisión solicitada de la URL", async () => {
+    const { router } = await import("@inertiajs/vue3");
+    vi.stubGlobal("route", (name, ids) => String(ids));
+    window.history.replaceState({}, "", "/solicitudes/7?revision_participantes=9");
+    axios.get.mockResolvedValue({ data: { numero: 1, participantes: [] } });
+    const w = mount(Participantes, {
+        props: { solicitud: { id: 7 }, historial: [], lista: [] },
+        global: { stubs: { Button: { template: "<button>{{ $attrs.label }}</button>" }, Message: true } },
+    });
+    await flushPromises();
+    await w.get("button").trigger("click");
+    expect(router.get).toHaveBeenCalledWith("7", {}, { replace: true, preserveScroll: true });
+    w.unmount();
+    window.history.replaceState({}, "", "/");
     vi.unstubAllGlobals();
 });

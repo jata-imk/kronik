@@ -115,6 +115,7 @@ class ResetDevelopmentDataService
             $catalogs = collect(self::CATALOGS)->mapWithKeys(fn ($table) => [$table => DB::table($table)->count()]);
             // Break the self reference without bypassing FK enforcement or model immutability in normal flows.
             DB::table('credito_pagos')->whereNotNull('reversa_de')->update(['reversa_de' => null]);
+            DB::table('solicitud_participantes')->whereNotNull('anterior_id')->update(['anterior_id' => null]);
             // Remove nesting before deletion to avoid cascade depth limits on large menus.
             DB::table('menubar_items')->whereNotNull('parent_id')->update(['parent_id' => null]);
             foreach ($plan['tables'] as $table) {
