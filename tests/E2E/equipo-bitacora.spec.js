@@ -19,6 +19,7 @@ test("equipo muestra tarjetas cuadradas, acciones horizontales y bitácora filtr
         for (const card of await roles.locator("li").all()) {
             await expect.poll(async () => {
                 const box = await card.boundingBox();
+                if (!box || box.width <= 0 || box.height <= 0) return Number.POSITIVE_INFINITY;
                 return Math.abs(box.width - box.height);
             }).toBeLessThanOrEqual(2);
         }
