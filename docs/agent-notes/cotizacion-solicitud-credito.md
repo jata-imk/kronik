@@ -53,7 +53,7 @@
 
 ## Siguiente paso
 
-Iniciar el [06 · Participantes por operación](https://app.notion.com/p/42c61db7db7f8160810cd4a698f4a1f3) desde el remoto vigente de `feat/comunicaciones-notificaciones` tras el merge del 05 en `b3b8d29`. Verificar el SHA antes de crear la rama.
+Iniciar el [07 · Condiciones efectivas en el simulador](https://app.notion.com/p/42c61db7db7f81a49795d8395cf24105) desde el remoto vigente de `feat/comunicaciones-notificaciones` tras el merge del 06 en `fa30f05`. Verificar el SHA antes de crear la rama.
 
 Al terminar cada incremento registrar aquí fecha, decisiones, rama, SHA base, commits, PR y merge, migraciones/configuración, pruebas y entorno, revisión medium y resolución de hallazgos, estado de despliegue y QA, pendientes y una sola acción siguiente. Actualizar también el ítem de Notion y la casilla de integración. Al finalizar el 13 ejecutar y registrar el barrido acumulado descrito en el roadmap.
 
@@ -130,10 +130,16 @@ El primer recorrido de Pest completo comenzó antes de terminar los ajustes y pa
 
 ## Incremento 06 · 19/12/2026
 
-Rama feat/06-participantes-operacion desde dec32ff hacia feat/comunicaciones-notificaciones. [Decisiones](../explanation/adr-0061-participantes-operacion.md) y [operación](../reference/originacion-solicitudes.md#participantes-por-operación). Migración aditiva de participantes y garantías. Sin seeders ni variables adicionales. En desarrollo, sin despliegue ni QA. José opera la VPS. [Captura sintética](../assets/participantes-06.png). Pasaron cinco escenarios Pest de participantes con 44 aserciones en SQLite y almacenamiento aislado, incluido el desembolso QA. Vite y la prueba Vitest de lectura histórica aprobados.
+Rama feat/06-participantes-operacion desde dec32ff hacia feat/comunicaciones-notificaciones. [Decisiones](../explanation/adr-0061-participantes-operacion.md) y [operación](../reference/originacion-solicitudes.md#participantes-por-operación). Migración aditiva de participantes y garantías. Sin seeders ni variables adicionales. Integrado, sin despliegue ni QA manual. José opera la VPS. [Captura sintética](../assets/participantes-06.png). Pasaron cinco escenarios Pest de participantes con 44 aserciones en SQLite y almacenamiento aislado, incluido el desembolso QA. Vite y la prueba Vitest de lectura histórica aprobados.
 
 Revisión independiente Antigravity medium de dec32ff...855c659 en sesión limpia de planificación con diff textual y contratos en archivo local. Se corrigen la conservación de identidad al eliminar un expediente, la autorreferencia en reinicio de desarrollo, la autorización con actor explícito y el retorno desde una revisión histórica. Chromium con SQLite aislada aprobó solicitudes.spec.js tras ajustar el mensaje del 05, el selector de rol y la elección de una PF sintética. En la primera pasada completa de Pest faltó el manifiesto y dos procesos compartieron archivos de prueba. Se separan las ejecuciones.
 
 [PR #132](https://github.com/jata-imk/kronik/pull/132). Incremental independiente de Antigravity medium 855c659..0fb1b25 sin bloqueantes en sesión nueva con diff y contratos locales. Pasaron 58 pruebas focales de Pest (606 aserciones) y dos Vitest de participantes. El pre-push iniciado sobre 855c659 aprobó Vite, 377 Vitest y 1501 pruebas Pest con 2 omitidas. [CI ampliada de 0fb1b25](https://github.com/jata-imk/kronik/actions/runs/50549346240) con concurrencia MariaDB aprobada. Falló equipo-bitacora a 320 px en la partición 4. La traza muestra la tarjeta oculta durante el cambio de ancho. Chromium local aislado pasó al esperar la geometría con la tolerancia original de 2 px. Ajuste exclusivo de prueba, sin eventos nuevos.
 
 Antigravity medium 0fb1b25..018cd98 señaló que una caja nula o de tamaño cero no acredita el ajuste. La prueba espera dimensiones positivas antes de comparar.
+
+### Integración del 06 · 19/12/2026
+
+La [PR #132](https://github.com/jata-imk/kronik/pull/132) quedó integrada en feat/comunicaciones-notificaciones mediante [fa30f05](https://github.com/jata-imk/kronik/commit/fa30f058c600769e50ecf1623ccdff267c7ed27f), árbol idéntico al head 67f70ed. Revisión incremental independiente Antigravity medium 018cd98..67f70ed sin bloqueantes, con archivo local de lectura y contexto limpio. Chromium aislado aprobó de nuevo el escenario de Equipos. La segunda pasada de pre-push aprobó 1506 Pest (2 omitidas, 54742 aserciones), 378 Vitest y Vite.
+
+[CI completa de 67f70ed](https://github.com/jata-imk/kronik/actions/runs/50550892369) y [CI habitual posterior al merge](https://github.com/jata-imk/kronik/actions/runs/50551527192) aprobadas, ambas 15/15 en su primer intento, incluida concurrencia MariaDB. Migración 2026_12_19_130000_participantes_operacion pendiente en VPS. El operador conserva el despliegue y la validación manual. La comprobación automatizada de representación PM no habilita formalización PM.
