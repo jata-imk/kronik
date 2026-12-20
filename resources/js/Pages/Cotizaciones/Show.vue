@@ -119,12 +119,12 @@ const reintentar = () => {
 </script>
 
 <template>
-    <AppLayout :title="`Cotización ${cotizacion.folio}`">
+    <AppLayout :title="`${cotizacion.oferta ? 'Oferta' : 'Cotización'} ${cotizacion.folio}`">
         <template #card-header>
             <PageHeader
                 eyebrow="Operación · Cotizaciones"
-                :title="`Cotización ${cotizacion.folio}`"
-                description="Consulta histórica inmutable del escenario conservado y su PDF informativo original."
+                :title="`${cotizacion.oferta ? 'Oferta' : 'Cotización'} ${cotizacion.folio}`"
+                description="Consulta histórica inmutable del escenario conservado y su PDF original."
             >
                 <template #actions>
                     <div class="flex flex-wrap gap-2">
@@ -169,7 +169,11 @@ const reintentar = () => {
             <div class="space-y-6">
                 <EmpresaOperacionBanner v-if="cotizacion.capacidades?.puede_reintentar" operacion="documentar" />
 
-                <Message severity="info" :closable="false">
+                <Message v-if="cotizacion.oferta" severity="info">
+                    Oferta vinculante de prueba · Vence el {{ cotizacion.oferta.vence }} · Reserva de {{ cotizacion.oferta.reserva_dias }} días desde el primer envío válido.
+                    <Link class="underline" :href="route('propuestas.show', cotizacion.oferta.propuesta_id)">Consultar ejercicio y solicitud</Link>
+                </Message>
+                <Message v-else severity="info" :closable="false">
                     Documento estrictamente informativo. Esta cotización no constituye oferta vinculante, autorización ni reserva de condiciones.
                 </Message>
 
@@ -366,7 +370,7 @@ const reintentar = () => {
                 v-model:visible="viewerVisible"
                 :url="documentoEstado?.view_url ?? ''"
                 :download-url="documentoEstado?.download_url ?? ''"
-                :name="`${cotizacion.folio} · Cotización informativa`"
+                :name="`${cotizacion.folio} · ${cotizacion.oferta ? 'Oferta vinculante' : 'Cotización informativa'}`"
             />
         </template>
     </AppLayout>

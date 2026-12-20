@@ -27,7 +27,7 @@ class ResetDevelopmentDataService
         'credito_capturas_historicas', 'credito_cronogramas', 'credito_movimientos', 'credito_pagos', 'credito_desembolsos', 'creditos',
         'solicitud_formalizaciones', 'solicitud_firmas', 'solicitud_paquetes',
         'sic_evidencias', 'sic_eventos', 'sic_query_results', 'sic_queries',
-        'solicitud_garantias', 'solicitud_participantes', 'solicitud_dictamenes', 'solicitud_resoluciones', 'solicitud_eventos', 'solicitud_revisiones', 'solicitudes',
+        'ofertas', 'producto_suspensiones', 'solicitud_garantias', 'solicitud_participantes', 'solicitud_dictamenes', 'solicitud_resoluciones', 'solicitud_eventos', 'solicitud_revisiones', 'solicitudes',
         'propuestas', 'cotizaciones',
         'documentos_generados', 'documento_version_recursos', 'documento_recursos',
         'documento_plantilla_versiones', 'documento_plantillas',
@@ -117,6 +117,7 @@ class ResetDevelopmentDataService
             // Break the self reference without bypassing FK enforcement or model immutability in normal flows.
             DB::table('credito_pagos')->whereNotNull('reversa_de')->update(['reversa_de' => null]);
             DB::table('solicitud_participantes')->whereNotNull('anterior_id')->update(['anterior_id' => null]);
+            DB::table('ofertas')->whereNotNull('anterior_id')->update(['anterior_id' => null]);
             DB::table('propuestas')->whereNotNull('anterior_id')->update(['anterior_id' => null]);
             DB::table('cotizaciones')->whereNotNull('antecedente_id')->update(['antecedente_id' => null]);
             // Remove nesting before deletion to avoid cascade depth limits on large menus.

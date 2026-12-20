@@ -172,3 +172,7 @@ requiere el permiso habitual de simulación y no genera una oferta ni guarda el 
 ## Aplicación en solicitudes
 
 El [flujo directo](originacion-solicitudes.md#condiciones-financieras-del-incremento-09) reutiliza la elegibilidad del simulador. Negociar el importe de una comisión no la selecciona. Las opcionales de evento se eligen al ocurrir el evento. El simulador público conserva su interfaz del 07.
+
+## Suspensión expresa
+
+Con `suspend productos-crediticios` en QA, desde Versiones se puede suspender o reanudar el producto entero o una versión concreta. `POST /productos-crediticios/{producto}/suspension` recibe versión opcional, motivo y decisión de reanudar. Las medidas son acumulativas. Afectan operaciones directas y por oferta incluso con firma hasta desembolso. No extienden plazos, alteran contratos históricos ni impiden cobrar cartera. El retiro ordinario conserva la vía de [ofertas emitidas](cotizaciones.md#oferta-vinculante-pf).

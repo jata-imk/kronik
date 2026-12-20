@@ -199,3 +199,7 @@ Incremental medium c56bc21..c67f5cd. El aviso sobre propuestas anteriores sin mo
 Integrado el 20/12/2026 mediante [PR #136](https://github.com/jata-imk/kronik/pull/136) en [f772973](https://github.com/jata-imk/kronik/commit/f772973c01ed9b987f6b567af837f7af50414dc9). [CI de la PR](https://github.com/jata-imk/kronik/actions/runs/50644141296) y [posterior al merge](https://github.com/jata-imk/kronik/actions/runs/50644834763) aprobadas, incluida concurrencia en MariaDB. Despliegue y QA manual en VPS pendientes.
 
 En 47a8f2a pasó el pre-push con Vite, 385 Vitest y 1536 Pest (dos omitidas, 55260 aserciones). Incremental medium c67f5cd..47a8f2a sin hallazgos. Confirmar en QA el alta de política, la propuesta, la recuperación por nombre y la consulta del historial. No se emiten ofertas vinculantes en este incremento.
+
+## 11 · Oferta PF, ejercicio y crédito · 20/12/2026
+
+Rama `feat/11-oferta-pf-ejercicio-credito` desde `504a5ea`. [Tarea](https://app.notion.com/p/42c61db7db7f813ab024da6b5baf40e6) y [ADR 0065](../explanation/adr-0065-oferta-pf.md). Migración aditiva y actualización de ModulesAndPermissionsSeeder. Sin variables nuevas. En desarrollo. Chromium aislado verificó autorización, emisión, creación y ejercicio móvil. Pendientes revisión, CI, integración y QA manual en VPS de José.

@@ -100,7 +100,7 @@ class DesembolsoService
                 }
                 Cliente::lockForUpdate()->findOrFail($solicitud->cliente_id);
                 if ($solicitud->producto_version_id) {
-                    ProductoVersion::lockForUpdate()->findOrFail($solicitud->producto_version_id);
+                    app(\App\Services\OfertaService::class)->disponible(ProductoVersion::lockForUpdate()->findOrFail($solicitud->producto_version_id));
                 }
                 if ($solicitud->lock_version !== (int) $data['lock_version']) {
                     $this->error('La solicitud cambió. Actualiza la página antes de registrar el desembolso.');
@@ -131,12 +131,15 @@ class DesembolsoService
                 if ($snapshot['formato'] === 3) {
                     $e = $snapshot['financiera'] ?? null;
                     $revision = $solicitud->revisiones()->findOrFail($paquete->solicitud_revision_id);
-                    if (!$e || $e !== ($revision->snapshot['financiera'] ?? null) || $snapshot['revision_hash'] !== $revision->snapshot_hash) {
+                    if (! $e || $e !== ($revision->snapshot['financiera'] ?? null) || $snapshot['revision_hash'] !== $revision->snapshot_hash) {
                         $this->error('El contrato no coincide con las condiciones aprobadas.');
                     }
                     $condiciones['formato'] = 2;
                     $condiciones['financiera'] = $e;
                     $condiciones['revision_id'] = $revision->id;
+                    if (isset($snapshot['oferta'])) {
+                        $condiciones['oferta'] = $snapshot['oferta'];
+                    }
                     $condiciones['revision_hash'] = $revision->snapshot_hash;
                     $condiciones['tabla_hash'] = app(EvidenciaFinanciera::class)->hash($snapshot['tabla']);
                 }

@@ -129,3 +129,5 @@ no intentan recuperar un savepoint eliminado por el motor. `MariaDbConcurrencyTe
 simula el aborto total y cubre reversión, reintentos agotados y otros errores SQL.
 El mismo caso aislado comprueba que la creación directa conserva las fechas
 explícitas aportadas por el llamador, fuera de la transacción de Pest.
+
+La [oferta PF](cotizaciones.md#oferta-vinculante-pf) usa secuencia propia por sucursal emisora, por ejemplo `MTZ-OFE-000001`. El reintento recupera el mismo registro y folio.

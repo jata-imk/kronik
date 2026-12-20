@@ -1,12 +1,12 @@
 <script setup>
-defineProps({ vista: { type: Object, required: true } });
+defineProps({ historica: Boolean, vista: { type: Object, required: true } });
 const decimal = (valor) => String(valor).replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1");
 const monto = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 </script>
 
 <template>
     <div class="min-w-0 space-y-4">
-        <Message severity="warn" :closable="false">Propuesta en preparación. No reserva condiciones ni autoriza el crédito.</Message>
+        <p v-if="historica">Estimaciones originales de la propuesta autorizada</p><Message v-else severity="warn" :closable="false">Propuesta en preparación. No reserva condiciones ni autoriza el crédito.</Message>
         <h3 class="text-lg font-semibold">{{ vista.nombre }} · {{ vista.producto }} v{{ vista.version }}</h3>
         <p>{{ monto.format(vista.monto) }} {{ vista.moneda }} · {{ vista.plazo }} pagos · {{ vista.periodicidad }} · {{ vista.metodo.replaceAll("_", " ") }}</p>
         <div class="grid gap-3 md:grid-cols-2">

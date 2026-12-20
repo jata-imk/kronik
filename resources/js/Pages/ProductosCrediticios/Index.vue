@@ -38,6 +38,7 @@ import {
 } from "./productValidation";
 
 const props = defineProps({
+    suspensiones: Array,
     productoSeleccionado: Object,
     modoVersion: String,
     productos: { type: Array, default: () => [] },
@@ -49,6 +50,12 @@ const props = defineProps({
 });
 const page = usePage();
 const toast = useToast();
+const suspendido = (id) => props.suspensiones?.some((s) => s.producto_id === selected.value.id && s.version_id === id);
+function suspension(id) {
+    const reanudar = suspendido(id);
+    const motivo = window.prompt((reanudar ? "Reanudar" : "Suspender") + (id ? " esta versión" : " todas las versiones") + ". Afecta solicitudes directas y ofertas hasta el desembolso. Indica el motivo.");
+    if (motivo !== null) router.post(route("productos.suspension", selected.value.id), { motivo, version: id, reanudar }, { preserveScroll: true, onError: (e) => toast.add({severity:"error", summary:Object.values(e)[0]}) });
+}
 const confirm = useConfirm();
 const query = ref("");
 const selectedId = ref(props.productoSeleccionado?.id ?? props.productos[0]?.id ?? null);
@@ -783,6 +790,7 @@ watch(
                     <section class="space-y-3 rounded-2xl border border-surface-200 p-4"><h3 class="font-semibold">Política de originación · versión de producto {{ (selected.versionSeleccionada ?? latest)?.numero }}</h3><p class="text-sm">Las condiciones contractuales y la política de originación tienen versionados independientes. Borrador permite configurar; activar/programar congela condiciones. Solo una versión activa y vigente se selecciona en solicitudes. Una política ausente no impide capturar ni enviar; sí impide aprobar.</p><OriginacionAyuda :info="(selected.versionSeleccionada ?? latest)?.originacion" /></section>
                     <section class="rounded-2xl border border-surface-200 bg-surface-0 p-4 dark:border-surface-700 dark:bg-surface-900">
                         <div class="mb-4"><h3 class="font-semibold">Versiones y vigencia</h3><p class="text-sm text-surface-500">Las versiones activadas son históricas e inmutables.</p></div>
+                        <Button v-if="suspensiones" outlined severity="warn" :label="suspendido(null) ? 'Reanudar producto' : 'Suspender producto'" @click="suspension(null)" />
                         <ListadoPaginador :metadata="page.props.versionesListado" page-name="versiones_page" per-page-name="versiones_por_pagina" />
                         <DataTable :value="selected.versiones" striped-rows scrollable :table-style="{ minWidth: '72rem' }">
                             <Column header="Originación"><template #body="{ data }"><span>{{ data.originacion?.existe ? 'Política vigente ' + data.originacion.numero : 'Política pendiente: impide aprobar' }}</span><Link :href="route('originacion-politicas.show', data.id)" class="block text-primary underline">Consultar política</Link></template></Column>
@@ -792,7 +800,7 @@ watch(
                             <Column header="Atraso"><template #body="{ data }"><Button :label="data.politica_mora ? 'Configurado' : 'Sin definir'" icon="pi pi-clock" severity="secondary" size="small" class="whitespace-nowrap" :aria-label="`Ver política de atraso versión ${data.numero}`" @click="moraVersion = data; moraVisible = true" /></template></Column>
                             <Column header="Periodicidad"><template #body="{ data }"><Message v-for="problema in data.capacidades.problemas" :key="problema" severity="warn">{{ problema }}</Message><div class="flex flex-wrap gap-1"><Chip v-for="item in data.periodicidades" :key="item.id" :label="`${periodicityLabel[item.periodicidad] ?? item.periodicidad} ${item.plazo_minimo}–${item.plazo_maximo}`" class="whitespace-nowrap" /></div></template></Column>
                             <Column header="Vigencia"><template #body="{ data }"><p class="whitespace-nowrap text-sm">{{ displayDate(data.vigente_desde) }}</p><p class="whitespace-nowrap text-xs text-surface-500">{{ data.cat_aplica ? 'CAT aplicable' : 'CAT no aplicable' }}</p></template></Column>
-                            <Column header="Acciones"><template #body="{ data }"><div class="flex flex-nowrap gap-1"><Button icon="pi pi-eye" text rounded :aria-label="`Ver versión ${data.numero}`" @click="requestVersion(data)" /><Button v-if="data.puede_editar" v-tooltip.top="'Editar borrador'" icon="pi pi-pencil" text rounded :aria-label="`Editar versión ${data.numero}`" @click="requestVersion(data, 'edicion')" /><Button v-if="can('simulate productos-crediticios')" :disabled="data.capacidades.problemas.length > 0" v-tooltip.top="'Simular'" icon="pi pi-calculator" text rounded :aria-label="`Simular versión ${data.numero}`" @click="openSimulator(data)" /><Button v-if="can('version productos-crediticios')" v-tooltip.top="'Crear nueva versión'" icon="pi pi-copy" text rounded :aria-label="`Duplicar versión ${data.numero}`" @click="versionCopy(data)" /><Button v-if="data.estado === 'borrador' && can('activate productos-crediticios')" v-tooltip.top="'Activar'" icon="pi pi-check-circle" text rounded severity="success" :aria-label="`Activar versión ${data.numero}`" :disabled="data.capacidades.problemas.length > 0" @click="activate(data)" /><Button v-if="['activa','programada'].includes(data.estado) && can('retire productos-crediticios')" v-tooltip.top="'Retirar'" icon="pi pi-ban" text rounded severity="danger" :aria-label="`Retirar versión ${data.numero}`" @click="retire(data)" /></div></template></Column>
+                            <Column header="Acciones"><template #body="{ data }"><div class="flex flex-nowrap gap-1"><Button icon="pi pi-eye" text rounded :aria-label="`Ver versión ${data.numero}`" @click="requestVersion(data)" /><Button v-if="data.puede_editar" v-tooltip.top="'Editar borrador'" icon="pi pi-pencil" text rounded :aria-label="`Editar versión ${data.numero}`" @click="requestVersion(data, 'edicion')" /><Button v-if="can('simulate productos-crediticios')" :disabled="data.capacidades.problemas.length > 0" v-tooltip.top="'Simular'" icon="pi pi-calculator" text rounded :aria-label="`Simular versión ${data.numero}`" @click="openSimulator(data)" /><Button v-if="can('version productos-crediticios')" v-tooltip.top="'Crear nueva versión'" icon="pi pi-copy" text rounded :aria-label="`Duplicar versión ${data.numero}`" @click="versionCopy(data)" /><Button v-if="data.estado === 'borrador' && can('activate productos-crediticios')" v-tooltip.top="'Activar'" icon="pi pi-check-circle" text rounded severity="success" :aria-label="`Activar versión ${data.numero}`" :disabled="data.capacidades.problemas.length > 0" @click="activate(data)" /><Button v-if="['activa','programada'].includes(data.estado) && can('retire productos-crediticios')" v-tooltip.top="'Retirar'" icon="pi pi-ban" text rounded severity="danger" :aria-label="`Retirar versión ${data.numero}`" @click="retire(data)" /><Button v-if="suspensiones" text severity="warn" :label="suspendido(data.id) ? 'Reanudar' : 'Suspender'" @click="suspension(data.id)" /></div></template></Column>
                         </DataTable>
                     </section>
                 </main>

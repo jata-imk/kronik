@@ -150,6 +150,7 @@ class SolicitudController extends Controller
         $disponible = $pendiente ? Cliente::where('persona_id', $solicitud->persona_id)->first() : null;
 
         return Inertia::render('Solicitudes/Show', [
+            'oferta' => app(\App\Services\OfertaService::class)->resumen($solicitud, auth()->user()),
             'preparacion' => $solicitud->estado->editable()
                 ? app(SolicitudService::class)->preparacion($solicitud, Cliente::find($solicitud->cliente_id)) : null,
             'vinculable' => $disponible && Gate::allows('view', $disponible) ? $disponible->id : null,
@@ -198,7 +199,7 @@ class SolicitudController extends Controller
     {
         Gate::authorize('update', $solicitud);
         abort_unless(auth()->user()->operaEnSucursal($solicitud->sucursal_id), 403, 'Selecciona la sucursal responsable de la solicitud.');
-        if (! $solicitud->estado->editable()) {
+        if (\App\Models\Oferta::actual($solicitud) || ! $solicitud->estado->editable()) {
             return redirect()->route('solicitudes.show', $solicitud);
         }
 
@@ -228,7 +229,7 @@ class SolicitudController extends Controller
     {
         Gate::authorize('update', $solicitud);
         $data = $request->validate(['lock_version' => 'required|integer|min:0']);
-        $service->enviar($solicitud, $data['lock_version'], $request->user());
+        $service->enviar($solicitud, $data['lock_version'], $request->user(), aceptacion: $request->integer('aceptacion'));
 
         return back();
     }

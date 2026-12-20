@@ -146,7 +146,7 @@ class ModulesAndPermissionsSeeder extends Seeder
         );
 
         $actionsPerModule = [
-            'cotizaciones' => ['read', 'create', 'download'],
+            'cotizaciones' => ['authorize', 'issue', 'read', 'create', 'download'],
             'creditos' => ['read', 'disburse', 'pay', 'reverse payments', 'prepay', 'settle'],
             'comunicaciones' => ['read', 'manage', 'send test'],
             'plantillas-notificaciones' => ['read', 'create', 'update', 'version', 'activate', 'retire'],
@@ -162,7 +162,7 @@ class ModulesAndPermissionsSeeder extends Seeder
             'configuracion-empresa' => ['read', 'update'],
             'sucursales' => ['create', 'read', 'update', 'delete'],
             'clientes' => ['create', 'read', 'update', 'delete', 'transfer'],
-            'productos-crediticios' => ['create', 'read', 'update', 'activate', 'retire', 'version', 'simulate', 'manage commissions', 'manage origination', 'read calendar', 'manage calendar'],
+            'productos-crediticios' => ['create', 'read', 'update', 'activate', 'retire', 'version', 'simulate', 'manage commissions', 'manage origination', 'read calendar', 'manage calendar', 'suspend'],
             'plantillas-documentos' => ['create', 'read', 'update', 'activate', 'retire', 'version'],
             'documentos' => ['read', 'generate', 'download'],
             'historial-crediticio' => ['read'],

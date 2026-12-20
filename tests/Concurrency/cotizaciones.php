@@ -30,7 +30,7 @@ if (! app()->environment('testing') || DB::connection()->getDriverName() !== 'my
 }
 
 try {
-    if (in_array($argv[1] ?? null, ['same_key', 'distinct', 'retry_pdf', 'propuesta'], true)) {
+    if (in_array($argv[1] ?? null, ['same_key', 'distinct', 'retry_pdf', 'propuesta', 'autorizar', 'emitir', 'solicitud'], true)) {
         $data = json_decode($argv[2], true, flags: JSON_THROW_ON_ERROR);
         $mode = $argv[1];
         $espera = max(0, $data['inicio'] - microtime(true));
@@ -52,6 +52,11 @@ try {
 
         Queue::fake();
         $actor = User::findOrFail($data['actor']);
+        if (in_array($mode, ['autorizar', 'emitir', 'solicitud'], true)) {
+            config(['originacion.qa_habilitado' => true]);
+            app(\App\Services\OfertaService::class)->ejecutar($actor, $data['id'], $mode, $data['entrada']);
+            exit(0);
+        }
         if ($mode === 'propuesta') {
             app(\App\Services\PropuestaService::class)->preparar($data['entrada'], $actor, true);
             exit(0);
@@ -223,6 +228,25 @@ try {
         throw new RuntimeException('El PDF original generado en concurrencia debe conservar un archivo consistente con su huella.');
     }
 
+    foreach (['autorizar', 'emitir', 'solicitud'] as $modo) {
+        $args = json_encode(['inicio' => microtime(true) + 1, 'id' => $guardada->id, 'actor' => $actor->id, 'entrada' => $entrada], JSON_THROW_ON_ERROR);
+        $procesos = [];
+        foreach (range(1, 2) as $i) {
+            $proceso = new Process([PHP_BINARY, __FILE__, $modo, $args], base_path());
+            $proceso->start();
+            $procesos[] = $proceso;
+        }
+        foreach ($procesos as $proceso) {
+            if ($proceso->wait() !== 0) {
+                throw new RuntimeException($proceso->getErrorOutput());
+            }
+        }
+    }
+    $o = \App\Models\Oferta::where('propuesta_id', $guardada->id)->sole();
+    if (! $o->solicitud_id || ! $o->cotizacion_id || $o->ejercida_en) {
+        throw new RuntimeException('Falló la continuidad de la oferta concurrente.');
+    }
+    DB::table('activity_log')->where('event', 'oferta.linked')->where('subject_id', $o->id)->sole();
     fwrite(STDOUT, "Concurrencia MariaDB de cotizaciones aprobada: idempotencia única, 7 folios COT consecutivos y PDF original inmutable.\n");
 } catch (Throwable $exception) {
     fwrite(STDERR, get_class($exception).': '.$exception->getMessage()."\n");

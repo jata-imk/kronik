@@ -32,6 +32,7 @@ consultan también desde el tema de fiscalidad.
 - [ADR 0016: fiscalidad versionada](../explanation/adr-0016-fiscalidad-producto-versionada.md).
 - [ADR 0017: proyección fiscal del simulador](../explanation/adr-0017-proyeccion-fiscal-simulador.md).
 - [ADR 0063: cotizaciones informativas y PDF original](../explanation/adr-0063-cotizaciones-pdf-informativo.md).
+- [ADR 0065 · Oferta PF y suspensión de originación](../explanation/adr-0065-oferta-pf.md).
 - [ADR 0064 · Preparación de ofertas PF](../explanation/adr-0064-preparacion-ofertas.md).
 - [Fuente Banxico CAT](../fuentes/banxico-cat.md).
 - [Fuente CONDUSEF RECO](../fuentes/condusef-reco.md).

@@ -945,3 +945,152 @@ test('prepara propuesta PF con reserva personalizada y rechaza política reempla
     expect(fn () => $service->preparar($data, $actor, true))->toThrow(RuntimeException::class);
     expect(\App\Models\Propuesta::count())->toBe(2);
 });
+
+function autorizarOfertaPrueba($test): array
+{
+    \Tests\Support\BulletScenario::habilitar();
+    \Tests\Support\BulletScenario::pdfSintetico();
+    Queue::fake();
+    activarEmpresaPrueba();
+    $actor = actingAsSuperAdmin();
+    $persona = Persona::create(['tipo_persona' => 'fisica', 'nombre' => 'Elena Vargas']);
+    $cliente = \Tests\Support\BulletScenario::cliente($actor);
+    $cliente->forceFill(['persona_id' => $persona->id])->save();
+    $version = productoCotizacionActivo($actor, ['politica_mora' => ['gracia' => 'efectiva', 'intereses' => 'ambos'], 'comisiones' => [], 'fiscalidad' => [
+        'uso' => 'institucional', 'referencia' => 'Declaración de prueba',
+        'ordinario' => ['tratamiento' => 'gravado', 'tasa' => '16', 'base' => 'importe_concepto'],
+        'moratorio' => ['tratamiento' => 'exento', 'tasa' => null, 'base' => null],
+    ]]);
+    $data = cotizacionPayload($version, ['contexto' => [$actor->current_team_id, $actor->current_sucursal_id], 'cliente_id' => $cliente->id, 'fecha' => app(FechaEmpresa::class)->hoy()->toDateString(), 'condiciones_personalizadas' => ['version_id' => $version->id, 'tasa_ordinaria_anual' => '21.00'], 'oferta_dias' => 1, 'reserva_dias' => 365]);
+    $test->actingAs($actor);
+
+    $policy = app(\App\Services\OriginacionPoliticaService::class);
+    $rules = ['version_anterior' => 0, 'modalidad' => 'individual', 'sic' => 'manual_permitido', 'monto_maximo' => '40000.00', 'vigencia_dias' => 20, 'documentos' => ['ine'], 'confirmacion' => true, 'reserva_dias' => 15];
+    $policy->crear($version, $rules, $actor);
+    $svc = app(\App\Services\OfertaService::class);
+    $prep = app(\App\Services\PropuestaService::class);
+    $data['huella'] = $prep->preparar($data, $actor, false)['huella'];
+    $p = $prep->preparar($data, $actor, true);
+    expect(fn () => $svc->ejecutar($actor, $p->id, 'emitir', $data))->toThrow(\Illuminate\Validation\ValidationException::class);
+    $o = $svc->ejecutar($actor, $p->id, 'autorizar', $data);
+
+    return [$svc, $actor, $p, $data, $o, $version, $rules];
+}
+test('oferta PF autoriza emite vincula una sola vez y conserva plazos', function () {
+    [$svc,$actor,$p,$data,$o,$version] = autorizarOfertaPrueba($this);
+    $emitida = $svc->ejecutar($actor, $p->id, 'emitir', $data);
+    expect($emitida->documento->folio)->toContain('-OFE-');
+    expect($svc->ejecutar($actor, $p->id, 'emitir', $data)->cotizacion_id)->toBe($emitida->cotizacion_id);
+    $s = $svc->ejecutar($actor, $p->id, 'solicitud', $data);
+    expect($svc->ejecutar($actor, $p->id, 'solicitud', $data)->id)->toBe($s->id);
+    expect($o->refresh()->ejercida_en)->toBeNull();
+    expect(fn () => $svc->ejercer($o, $s, $actor, $o->id))->toThrow(\Illuminate\Validation\ValidationException::class);
+    $svc->suspension($actor, $version->producto_crediticio_id, null, 'Prueba de suspensión', false);
+    expect($svc->suspendida($version))->toBeTrue();
+    $svc->suspension($actor, $version->producto_crediticio_id, null, 'Prueba de reanudación', true);
+    expect($svc->suspendida($version))->toBeFalse();
+
+    $this->get(route('solicitudes.show', $s))->assertOk();
+    $this->get(route('propuestas.show', $p))->assertOk();
+    $this->get(route('cotizaciones.show', $emitida->documento))->assertOk();
+    app()->call([new GenerarDocumentoPdf($emitida->documento->documento_generado_id), 'handle']);
+    $service = app(\App\Services\SolicitudService::class);
+    $s->refresh();
+    app(ProductoVersionService::class)->retirar($version);
+    expect(fn () => $service->enviar($s, $s->lock_version, $actor))->toThrow(ValidationException::class);
+    expect($o->refresh()->ejercida_en)->toBeNull();
+    $s = $service->enviar($s, $s->lock_version, $actor, aceptacion: $o->id);
+    expect($o->refresh()->reserva_hasta)->toBe(app(FechaEmpresa::class)->hoy()->addDays(364)->toDateString());
+    foreach (['evaluacion', 'pld'] as $tipo) {
+        $s = $service->dictaminar($s, ['lock_version' => $s->lock_version, 'tipo_dictamen' => $tipo, 'resultado' => $tipo === 'pld' ? 'sin_observaciones' : 'favorable', ...($tipo === 'pld' ? ['nivel_riesgo' => 'bajo'] : []), 'fundamento' => 'Revisión sintética del ciclo de oferta.'], $actor);
+    }
+    $s = $service->aprobar($s, $s->lock_version, 'Aprobación de oferta sintética.', $actor);
+    $paq = \Tests\Support\BulletScenario::formalizar($s, $actor);
+
+    $primero = $paq;
+    $limite = $o->refresh()->aprobacion_hasta;
+    $reserva = $o->reserva_hasta;
+    $s = $service->resolver($s->refresh(), ['accion' => 'devolver', 'motivo' => 'Cambio de fecha de disposición', 'responsable_id' => $actor->id, 'lock_version' => $s->lock_version], $actor);
+    expect(app(\App\Services\Credito\DesembolsoService::class)->contratoActual($s))->toBeNull();
+    $this->travel(1)->day();
+    $s = $service->guardar($s, ['lock_version' => $s->lock_version, 'fecha_estimada' => app(FechaEmpresa::class)->hoy()->toDateString()], $actor);
+    expect($svc->resumen($s, $actor))->toHaveKey('cambio');
+    $s = $service->enviar($s, $s->lock_version, $actor);
+    foreach (['evaluacion', 'pld'] as $tipo) {
+        $s = $service->dictaminar($s, ['lock_version' => $s->lock_version, 'tipo_dictamen' => $tipo, 'resultado' => $tipo === 'pld' ? 'sin_observaciones' : 'favorable', ...($tipo === 'pld' ? ['nivel_riesgo' => 'bajo'] : []), 'fundamento' => 'Revisión sintética del ciclo de oferta.'], $actor);
+    }
+    $s = $service->aprobar($s, $s->lock_version, 'Aprobación de oferta sintética.', $actor);
+    $paq = \Tests\Support\BulletScenario::formalizar($s, $actor);
+
+    expect($o->refresh()->reserva_hasta)->toBe($reserva)->and($o->aprobacion_hasta)->toBe($limite)->and($paq->id)->not->toBe($primero->id);
+    $svc->suspension($actor, $version->producto_crediticio_id, $version->id, 'Validación de nueva firma', false);
+    $desembolso = app(\App\Services\Credito\DesembolsoService::class);
+    expect(fn () => $desembolso->registrar($s->fresh(), \Tests\Support\BulletScenario::desembolso($s, $paq), $actor))->toThrow(ValidationException::class);
+    $svc->suspension($actor, $version->producto_crediticio_id, $version->id, 'Validación concluida', true);
+    $credito = app(\App\Services\Credito\DesembolsoService::class)->registrar($s->fresh(), \Tests\Support\BulletScenario::desembolso($s, $paq), $actor);
+    expect($credito->condiciones['oferta']['id'])->toBe($o->id)->and($credito->condiciones['financiera'])->toBe($p->snapshot['financiera']);
+
+    $fila = $credito->cronogramas()->first()->snapshot['tabla'][1];
+    $fecha = $fila['fecha'];
+    $this->travelTo(\Carbon\CarbonImmutable::parse($fecha.' 12:00:00', app(FechaEmpresa::class)->zonaHoraria()));
+    $pago = ['fecha_pago' => $fecha, 'importe' => $fila['pago_total'], 'referencia' => 'PAGO-'.Str::uuid(), 'idempotency_key' => (string) Str::uuid(), 'confirmacion_qa' => true];
+    $pago['previa_hash'] = $this->postJson(route('creditos.pagos.preview', $credito), $pago)->assertOk()->json('previa_hash');
+    $this->post(route('creditos.pagos.store', $credito), $pago)->assertSessionHasNoErrors();
+    $this->assertDatabaseCount('credito_pagos', 1);
+    $this->post(route('creditos.pagos.reverse', [$credito, \App\Models\CreditoPago::sole()]), ['motivo' => 'Corrección sintética de pago de oferta.', 'idempotency_key' => (string) Str::uuid(), 'confirmacion_qa' => true])->assertSessionHasNoErrors();
+    $this->assertDatabaseCount('credito_pagos', 2);
+});
+
+test('oferta PF separa emisión de autorización y renueva un borrador vencido', function () {
+    [$svc,$actor,$p,$data,$o,$version] = autorizarOfertaPrueba($this);
+    $this->travel(1)->day();
+    $oferta = $svc->ejecutar($actor, $p->id, 'emitir', $data);
+    expect($oferta->vence)->toBe(app(FechaEmpresa::class)->hoy()->toDateString());
+    $s = $svc->ejecutar($actor, $p->id, 'solicitud', $data)->refresh();
+    app()->call([new GenerarDocumentoPdf($oferta->documento->documento_generado_id), 'handle']);
+    $this->travel(1)->day();
+    expect($svc->ejecutar($actor, $p->id, 'emitir', $data)->vence)->toBe($oferta->vence);
+    $service = app(\App\Services\SolicitudService::class);
+    expect(fn () => $service->enviar($s, $s->lock_version, $actor, aceptacion: $o->id))->toThrow(ValidationException::class);
+    expect($s->revisiones()->count())->toBe(0)->and($o->refresh()->reserva_hasta)->toBeNull();
+    $prep = app(\App\Services\PropuestaService::class);
+    $data['clave_creacion'] = (string) Str::uuid();
+    $data['anterior_id'] = $p->id;
+    $data['fecha'] = app(FechaEmpresa::class)->hoy()->toDateString();
+    $data['huella'] = $prep->preparar($data, $actor, false)['huella'];
+    $n = $prep->preparar($data, $actor, true);
+    $svc->ejecutar($actor, $n->id, 'autorizar', $data);
+    $otra = $svc->ejecutar($actor, $n->id, 'emitir', $data);
+    $s = $svc->ejecutar($actor, $n->id, 'solicitud', $data + ['solicitud_id' => $s->id, 'lock_version' => $s->lock_version]);
+    expect($o->refresh()->cierre)->toBe('sustituida')->and($otra->refresh()->anterior_id)->toBe($o->id);
+    app()->call([new GenerarDocumentoPdf($otra->documento->documento_generado_id), 'handle']);
+    expect(fn () => $service->enviar($s, $s->lock_version, $actor, aceptacion: $o->id))->toThrow(ValidationException::class);
+    $s = $service->enviar($s, $s->lock_version, $actor, aceptacion: $otra->id);
+    $service->resolver($s, ['accion' => 'rechazar', 'motivo' => 'Prueba de cierre por rechazo', 'lock_version' => $s->lock_version], $actor);
+    expect($otra->refresh()->cierre)->toBe('rechazar');
+    $this->assertDatabaseHas('activity_log', ['event' => 'oferta.exercised', 'subject_id' => $otra->id, 'causer_id' => $actor->id, 'sucursal_id' => $s->sucursal_id]);
+});
+test('oferta PF exige política actual y autorización exacta incluso para super admin', function () {
+    [$svc,$actor,$p,$data,$o,$version,$rules] = autorizarOfertaPrueba($this);
+    expect(fn () => $svc->ejecutar($actor, $p->id, 'emitir', ['huella' => str_repeat('a', 64)] + $data))->toThrow(ValidationException::class);
+    app(\App\Services\OriginacionPoliticaService::class)->crear($version, ['version_anterior' => 1] + $rules, $actor);
+    expect(fn () => $svc->ejecutar($actor, $p->id, 'emitir', $data))->toThrow(ValidationException::class);
+    expect($o->refresh()->cotizacion_id)->toBeNull();
+    config(['originacion.qa_habilitado' => false]);
+    $this->postJson(route('propuestas.accion', [$p->id, 'emitir']), $data)->assertForbidden();
+});
+test('oferta PF revierte ejercicio si falla auditoría o se cruza el expediente', function () {
+    [$svc,$actor,$p,$data,$o] = autorizarOfertaPrueba($this);
+    $emitida = $svc->ejecutar($actor, $p->id, 'emitir', $data);
+    $s = $svc->ejecutar($actor, $p->id, 'solicitud', $data)->refresh();
+    app()->call([new GenerarDocumentoPdf($emitida->documento->documento_generado_id), 'handle']);
+    $service = app(\App\Services\SolicitudService::class);
+    $ajeno = \Tests\Support\BulletScenario::cliente($actor);
+    $original = $s->cliente_id;
+    $s->update(['cliente_id' => $ajeno->id]);
+    expect(fn () => $service->enviar($s,$s->lock_version,$actor,aceptacion: $o->id))->toThrow(ValidationException::class);
+    $s->update(['cliente_id' => $original]);
+    $this->mock(ActivityLogService::class)->shouldReceive('log')->andThrow(new RuntimeException('Fallo de auditoría'));
+    expect(fn () => $service->enviar($s,$s->lock_version,$actor,aceptacion: $o->id))->toThrow(RuntimeException::class);
+    expect($o->refresh()->reserva_hasta)->toBeNull()->and($s->revisiones()->count())->toBe(0);
+});

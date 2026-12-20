@@ -96,9 +96,16 @@
     @endif
 
     <div class="cot-banner">
-        <strong>Cotización estrictamente informativa.</strong>
+        @if($oferta = $snapshot['oferta'] ?? null)
+<strong>Oferta vinculante de prueba. Vigente hasta el {{ $oferta['vence'] }} inclusive.</strong>
+La oferta vincula las condiciones indicadas si la solicitud se envía válidamente a revisión dentro de su vigencia. El otorgamiento está sujeto a evaluación y aprobación.
+La reserva dura {{ $oferta['reserva_dias'] }} días naturales desde ese envío, incluido ese día. La devolución o suspensión expresa no amplía los plazos. Una suspensión impide continuar hasta su levantamiento. Cambiar la disposición puede modificar fechas, cuotas e impuestos y requiere una nueva firma si ya se firmó.
+@if($oferta['excede'])<strong>El monto excede el límite actual de aprobación.</strong>@endif
+@else
+<strong>Cotización estrictamente informativa.</strong>
         Esta cotización no constituye oferta vinculante, autorización de crédito, reserva de condiciones ni compromiso de otorgamiento.
         Las cifras, fechas e importes son referenciales a la fecha de emisión ({{ $snapshot['fecha_emision'] }}) y pueden variar hasta la evaluación y formalización contractual.
+@endif
     </div>
 
     <table class="cot-grid">
@@ -132,7 +139,7 @@
                         <div class="cot-val-sm" style="margin-top: 2pt">Atención a: {{ $dest['atendio_visible_pdf'] }}</div>
                     @endif
                 @else
-                    <span class="cot-val-sm">Cotización informativa sin destinatario nominal</span>
+                    <span class="cot-val-sm">Sin destinatario nominal</span>
                 @endif
             </td>
             <td>

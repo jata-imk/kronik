@@ -191,7 +191,7 @@ class SolicitudFirmaService
             $this->error('La firma QA solo está disponible en entornos de desarrollo o QA con la sucursal activa responsable seleccionada.');
         }
         Cliente::lockForUpdate()->findOrFail($solicitud->cliente_id);
-        ProductoVersion::lockForUpdate()->findOrFail($solicitud->producto_version_id);
+        app(\App\Services\OfertaService::class)->disponible(ProductoVersion::lockForUpdate()->findOrFail($solicitud->producto_version_id));
 
         return $solicitud;
     }
