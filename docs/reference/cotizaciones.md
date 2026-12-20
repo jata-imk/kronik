@@ -29,9 +29,9 @@ Reglas de acceso (`CotizacionPolicy` y `DocumentoGeneradoPolicy`):
 
 | Método y ruta | Nombre | Autorización | Propósito |
 | --- | --- | --- | --- |
-| `GET /cotizaciones` | `cotizaciones.index` | `read cotizaciones` | Listado paginado en servidor (`scope`, `buscar`, `folio_exacto`, `estado_pdf`, `cliente_id`, `persona_id`, `sucursal_id`). |
-| `GET /cotizaciones/nueva` | `cotizaciones.create` | `create cotizaciones` | Formulario de emisión con precarga opcional desde simulador, cliente, captura comercial o `antecedente_id`. |
-| `GET /cotizaciones/personas` | `cotizaciones.personas` | `create cotizaciones` | Búsqueda remota de clientes y prospectos confirmados de la sucursal activa (máx. 20 resultados). |
+| `GET /cotizaciones` | `cotizaciones.index` | `read cotizaciones` o `create cotizaciones` (solo propias si carece de `read`) | Listado paginado en servidor (`scope`, `buscar`, `folio`, `estado_pdf`, `cliente_id`, `persona_id`, `sucursal_id`). |
+| `GET /cotizaciones/nueva` | `cotizaciones.create` | `create cotizaciones` | Formulario de emisión con precarga opcional desde simulador, cliente, captura comercial o `antecedente_id` (validando acceso sobre el directorio de clientes/capturas). |
+| `GET /cotizaciones/personas` | `cotizaciones.personas` | `create cotizaciones` + `read clientes` o `create clientes` | Búsqueda remota de clientes (con `read clientes`) y prospectos confirmados de la sucursal activa (propios si solo cuenta con `create clientes`; máx. 20 resultados). |
 | `POST /cotizaciones/simular` | `cotizaciones.simular` | `create cotizaciones` | Cálculo puro del escenario en el servidor con condiciones efectivas, fiscalidad opcional y tolerancia controlada para CAT indisponible. |
 | `POST /cotizaciones` | `cotizaciones.store` | `create cotizaciones` | Emisión transaccional e idempotente (`clave_creacion`), asignación de folio `COT`, persistencia del snapshot cifrado y despacho de `GenerarDocumentoPdf`. |
 | `GET /cotizaciones/{cotizacion}` | `cotizaciones.show` | `view` sobre `Cotizacion` | Consulta histórica inmutable: comparación interna `base vs efectiva`, tabla completa, huellas SHA-256 y estado del PDF. |
@@ -52,6 +52,7 @@ Reglas de acceso (`CotizacionPolicy` y `DocumentoGeneradoPolicy`):
   - Huellas criptográficas SHA-256: `condiciones_hash`, `escenario_hash` y `creacion_hash`.
   - Clave de idempotencia `clave_creacion` única por usuario (`unique(['creada_por', 'clave_creacion'])`). Reenviar la misma `clave_creacion` con la misma huella `creacion_hash` devuelve la cotización existente sin duplicar folio ni documento; reutilizarla con una carga distinta se rechaza con error de validación en español.
 - `Cotizacion` impide mutaciones posteriores (solo permite enlazar `documento_generado_id` inicial desde `null`) y bloquea la eliminación física.
+- En la consulta histórica, `derivadas` se filtra por autorización de lectura (`CotizacionPolicy::view`) y `antecedente` solo ofrece enlace cuando el actor puede consultar su sucursal (de lo contrario muestra únicamente la referencia textual discreta del folio).
 - `GenerarDocumentoPdf` valida empresa activa con datos documentales, comprueba la integridad de `escenario_hash`, nunca sobrescribe un PDF si `archivo_hash` ya existe, escribe en `cotizaciones/{sucursal_id}/{cotizacion_id}/{documento_id}.pdf` y persiste tamaño y `archivo_hash` SHA-256 en transacción junto con la auditoría.
 
 ## Reglas de contenido del PDF

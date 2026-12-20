@@ -14,6 +14,7 @@ const props = defineProps({
     plantillas: { type: Array, default: () => [] },
     capacidadesCredito: { type: Object, default: () => ({}) },
     destinatarioInicial: { type: Object, default: null },
+    puedeBuscarPersonas: { type: Boolean, default: true },
     antecedente: { type: Object, default: null },
     prefill: { type: Object, default: () => ({}) },
     contexto: { type: Array, default: () => [] },
@@ -147,7 +148,33 @@ const fiscalidadIncompletaVersion = computed(() => {
     if (!fisc || !["prueba", "institucional"].includes(fisc.uso)) return true;
     if (!fisc.ordinario || fisc.ordinario.tratamiento === "no_definido")
         return true;
-    return false;
+    const seleccionadas = new Set(
+        (simForm.value.comisiones_opcionales ?? []).map(Number),
+    );
+    const comisionesAplicables = (
+        selectedVersion.value?.comisiones ?? []
+    ).filter(
+        (cargo) =>
+            !isConditionalCommission(cargo) &&
+            (cargo.obligatoria || seleccionadas.has(Number(cargo.id))),
+    );
+    return comisionesAplicables.some(
+        (cargo) =>
+            !cargo.fiscalidad ||
+            cargo.fiscalidad.tratamiento === "no_definido",
+    );
+});
+
+watch(fiscalidadIncompletaVersion, (incompleta) => {
+    if (incompleta && simForm.value.incluir_impuestos) {
+        simForm.value.incluir_impuestos = false;
+    }
+});
+
+watch(nombreVisiblePdf, (next, prev) => {
+    if (!String(prev ?? "").trim() && String(next ?? "").trim()) {
+        mostrarNombrePdf.value = true;
+    }
 });
 
 watch(selectedVersionId, (nextId, prevId) => {
@@ -326,7 +353,7 @@ const emitir = () => {
 const money = (v) =>
     new Intl.NumberFormat("es-MX", {
         style: "currency",
-        currency: "MXN",
+        currency: selectedVersion.value?.moneda || "MXN",
     }).format(Number(v || 0));
 
 onBeforeUnmount(() => {
@@ -425,6 +452,7 @@ onBeforeUnmount(() => {
                                     @click="modoDestinatario = 'libre'"
                                 />
                                 <Button
+                                    v-if="puedeBuscarPersonas || destinatario"
                                     type="button"
                                     size="small"
                                     :severity="modoDestinatario === 'persona' ? 'primary' : 'secondary'"
@@ -521,7 +549,7 @@ onBeforeUnmount(() => {
                                     input-id="cot-monto"
                                     v-model="simForm.monto"
                                     mode="currency"
-                                    currency="MXN"
+                                    :currency="selectedVersion?.moneda || 'MXN'"
                                     locale="es-MX"
                                     fluid
                                 />

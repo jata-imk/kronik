@@ -40,7 +40,7 @@ class CotizacionController extends Controller
         return Inertia::render('Cotizaciones/Index', $resultado);
     }
 
-    public function create(Request $request, FechaEmpresa $fechaEmpresa)
+    public function create(Request $request, FechaEmpresa $fechaEmpresa, CotizacionService $service)
     {
         $actor = $request->user();
         Gate::forUser($actor)->authorize('create', Cotizacion::class);
@@ -68,7 +68,7 @@ class CotizacionController extends Controller
             Gate::forUser($actor)->authorize('view', $antecedente);
         }
 
-        $destinatarioInicial = $this->resolverDestinatarioInicial($query, $antecedente, $actor);
+        $destinatarioInicial = $this->resolverDestinatarioInicial($query, $antecedente, $actor, $service);
         $hoy = $fechaEmpresa->hoy();
 
         $versiones = ProductoVersion::disponiblesParaOriginacion($hoy)
@@ -138,6 +138,7 @@ class CotizacionController extends Controller
             'plantillas' => $plantillas,
             'capacidadesCredito' => CatalogoCapacidadesCredito::paraVue(),
             'destinatarioInicial' => $destinatarioInicial,
+            'puedeBuscarPersonas' => $actor->can('read clientes') || $actor->can('create', Cliente::class),
             'antecedente' => $antecedente ? ['id' => $antecedente->id, 'folio' => $antecedente->folio] : null,
             'prefill' => $prefill,
             'contexto' => [$actor->current_team_id, $actor->current_sucursal_id],
@@ -155,35 +156,44 @@ class CotizacionController extends Controller
             return response()->json([])->header('Cache-Control', 'private, no-store');
         }
 
+        $puedeLeerClientes = $actor->can('read clientes');
+        $puedeCrearClientes = $actor->can('create', Cliente::class);
+        if (! $puedeLeerClientes && ! $puedeCrearClientes) {
+            return response()->json([])->header('Cache-Control', 'private, no-store');
+        }
+
         $oficina = (int) $actor->current_sucursal_id;
         $termino = trim($data['buscar']);
         $resultados = [];
         $vistos = [];
 
-        $clientes = SucursalesPersona::visibles(Cliente::query()->with('datosFiscales'), $actor, $oficina)
-            ->where(fn ($q) => $q->where('primer_nombre', 'like', '%'.$termino.'%')
-                ->orWhere('apellido_paterno', 'like', '%'.$termino.'%')
-                ->orWhereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', 'moral')->where('razon_social', 'like', '%'.$termino.'%')))
-            ->orderBy('id')
-            ->limit(15)
-            ->get();
+        if ($puedeLeerClientes) {
+            $clientes = SucursalesPersona::visibles(Cliente::query()->with('datosFiscales'), $actor, $oficina)
+                ->where(fn ($q) => $q->where('primer_nombre', 'like', '%'.$termino.'%')
+                    ->orWhere('apellido_paterno', 'like', '%'.$termino.'%')
+                    ->orWhereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', 'moral')->where('razon_social', 'like', '%'.$termino.'%')))
+                ->orderBy('id')
+                ->limit(15)
+                ->get();
 
-        foreach ($clientes as $cliente) {
-            $clave = $cliente->persona_id ? 'p:'.$cliente->persona_id : 'c:'.$cliente->id;
-            $vistos[$clave] = true;
-            $resultados[] = [
-                'origen' => 'cliente',
-                'persona_id' => $cliente->persona_id,
-                'cliente_id' => $cliente->id,
-                'captura_comercial_id' => null,
-                'tipo_persona' => $cliente->esMoral() ? 'moral' : 'fisica',
-                'nombre' => $cliente->denominacion(),
-                'atendio' => null,
-            ];
+            foreach ($clientes as $cliente) {
+                $clave = $cliente->persona_id ? 'p:'.$cliente->persona_id : 'c:'.$cliente->id;
+                $vistos[$clave] = true;
+                $resultados[] = [
+                    'origen' => 'cliente',
+                    'persona_id' => $cliente->persona_id,
+                    'cliente_id' => $cliente->id,
+                    'captura_comercial_id' => null,
+                    'tipo_persona' => $cliente->esMoral() ? 'moral' : 'fisica',
+                    'nombre' => $cliente->denominacion(),
+                    'atendio' => null,
+                ];
+            }
         }
 
         $capturas = CapturaComercial::query()
             ->where('sucursal_id', $oficina)
+            ->when(! $puedeLeerClientes, fn ($q) => $q->where('capturista_id', $actor->id))
             ->whereNotNull('persona_id')
             ->where('estado', '!=', 'pendiente')
             ->where('nombre', 'like', '%'.$termino.'%')
@@ -300,12 +310,13 @@ class CotizacionController extends Controller
         return $files->make($doc->disk, $doc->path, $doc->nombre_archivo, $download);
     }
 
-    private function resolverDestinatarioInicial(array $query, ?Cotizacion $antecedente, $actor): ?array
+    private function resolverDestinatarioInicial(array $query, ?Cotizacion $antecedente, $actor, CotizacionService $service): ?array
     {
         $oficina = (int) $actor->current_sucursal_id;
 
         if (! empty($query['captura_id'])) {
             $captura = CapturaComercial::query()->where('sucursal_id', $oficina)->findOrFail((int) $query['captura_id']);
+            abort_unless($service->puedeAccederCaptura($actor, $captura), 403);
             abort_unless($captura->persona_id && $captura->estado !== 'pendiente', 403);
             $vinculada = DB::table('persona_sucursal')
                 ->where('persona_id', $captura->persona_id)
@@ -345,9 +356,9 @@ class CotizacionController extends Controller
 
         if (! empty($query['persona_id'])) {
             $persona = Persona::query()->findOrFail((int) $query['persona_id']);
-            $cliente = Cliente::query()->with('datosFiscales')->where('persona_id', $persona->id)->first();
-            $enSucursal = DB::table('persona_sucursal')->where('persona_id', $persona->id)->where('sucursal_id', $oficina)->exists();
-            abort_unless($enSucursal || ($cliente && Gate::forUser($actor)->allows('view', $cliente)) || $actor->is_super_admin, 403);
+            abort_unless($service->puedeAccederPersona($actor, $persona, $oficina), 403);
+            $clienteCandidato = Cliente::query()->with('datosFiscales')->where('persona_id', $persona->id)->first();
+            $cliente = ($clienteCandidato && Gate::forUser($actor)->allows('view', $clienteCandidato)) ? $clienteCandidato : null;
 
             return [
                 'origen' => $cliente ? 'cliente' : 'prospecto',
@@ -364,15 +375,16 @@ class CotizacionController extends Controller
         if ($antecedente) {
             $dest = $antecedente->escenario_snapshot['destinatario'] ?? [];
             $mismaSucursal = (int) $antecedente->sucursal_id === $oficina;
-            $capturaId = $mismaSucursal ? $antecedente->captura_comercial_id : null;
+            $capturaObj = ($mismaSucursal && $antecedente->captura_comercial_id)
+                ? CapturaComercial::query()->find($antecedente->captura_comercial_id)
+                : null;
+            $capturaId = ($capturaObj && $service->puedeAccederCaptura($actor, $capturaObj)) ? $capturaObj->id : null;
             $clienteObj = $antecedente->cliente_id ? Cliente::query()->find($antecedente->cliente_id) : null;
             $clienteId = ($clienteObj && Gate::forUser($actor)->allows('view', $clienteObj)) ? $clienteObj->id : null;
-            $personaEnSucursal = $antecedente->persona_id && (
-                $actor->is_super_admin
-                || $clienteId !== null
-                || DB::table('persona_sucursal')->where('persona_id', $antecedente->persona_id)->where('sucursal_id', $oficina)->exists()
-            );
-            $personaId = $personaEnSucursal ? $antecedente->persona_id : null;
+            $personaObj = $antecedente->persona_id ? Persona::query()->find($antecedente->persona_id) : null;
+            $personaId = ($personaObj && ($clienteId !== null || $capturaId !== null || $service->puedeAccederPersona($actor, $personaObj, $oficina)))
+                ? $personaObj->id
+                : null;
 
             return [
                 'origen' => $clienteId ? 'cliente' : ($personaId ? 'prospecto' : 'libre'),

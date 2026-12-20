@@ -5,15 +5,16 @@ import Create from "./Create.vue";
 import Index from "./Index.vue";
 import Show from "./Show.vue";
 
-const { getMock, postMock, reloadMock } = vi.hoisted(() => ({
+const { getMock, postMock, reloadMock, onMock } = vi.hoisted(() => ({
     getMock: vi.fn(),
     postMock: vi.fn(),
     reloadMock: vi.fn(),
+    onMock: vi.fn(),
 }));
 
 vi.mock("@inertiajs/vue3", () => ({
     Link: { props: ["href"], template: '<a :href="href"><slot /></a>' },
-    router: { get: getMock, post: postMock, reload: reloadMock },
+    router: { get: getMock, post: postMock, reload: reloadMock, on: onMock },
     useForm: () => ({
         processing: false,
         errors: {},
@@ -69,8 +70,10 @@ const stubs = {
     Message: { template: '<div role="alert"><slot /></div>' },
     Tag: { props: ["value"], template: "<span>{{ value }}</span>" },
     InputText: {
-        props: ["modelValue"],
-        template: '<input :value="modelValue" />',
+        props: ["modelValue", "id"],
+        emits: ["update:modelValue"],
+        template:
+            '<input :id="id" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
     },
     InputNumber: {
         props: ["modelValue"],
@@ -78,8 +81,9 @@ const stubs = {
     },
     Checkbox: {
         props: ["modelValue", "disabled", "inputId"],
+        emits: ["update:modelValue"],
         template:
-            '<input type="checkbox" :id="inputId" :checked="modelValue" :disabled="disabled" />',
+            '<input type="checkbox" :id="inputId" :checked="modelValue" :disabled="disabled" @change="$emit(\'update:modelValue\', $event.target.checked)" />',
     },
     Select: {
         props: [
@@ -337,5 +341,106 @@ describe("Cotizaciones · Index y Show", () => {
         await flushPromises();
         expect(wrapper.text()).toContain("22,222.00");
         expect(wrapper.text()).not.toContain("11,111.00");
+
+        // Escribir nombre libre desde vacío activa automáticamente mostrar_nombre_pdf
+        const nombreInput = wrapper.find("#cot-nombre-visible");
+        const mostrarCheck = wrapper.find("#cot-mostrar-nombre");
+        expect(mostrarCheck.element.checked).toBe(false);
+        await nombreInput.setValue("Prospecto Libre Demo");
+        await flushPromises();
+        expect(mostrarCheck.element.checked).toBe(true);
+    });
+
+    it("Show no enlaza antecedente no autorizado, descarta polling tardío al cambiar ID e Index intercepta 404 por folio", async () => {
+        vi.useFakeTimers();
+        let resolveStalePoll;
+        axios.get.mockImplementationOnce(
+            () => new Promise((resolve) => {
+                resolveStalePoll = resolve;
+            }),
+        );
+
+        const baseCot = {
+            id: 21,
+            folio: "MTZ-COT-000021",
+            fecha_emision: "2026-12-20",
+            sucursal: { id: 1, nombre: "Matriz" },
+            antecedente: { id: null, folio: "SCB-COT-000001", fecha_emision: null, autorizado: false },
+            derivadas: [],
+            destinatario: { nombre_visible_pdf: null, mostrar_nombre_pdf: false },
+            producto: { producto_nombre: "Crédito Simple", version_numero: 1, moneda: "MXN" },
+            condiciones: { tasas: {}, comisiones: [] },
+            fiscalidad_estado: "no_calculada",
+            cat_disponible: true,
+            cat_visible: "45.0",
+            cat_etiqueta: "CAT base",
+            cat_leyenda: "Leyenda",
+            resultado: { escenario: {}, total_pagar: "10000.00", tabla: [] },
+            huellas: {},
+            documento: { id: "uuid-21", estado: "pendiente", view_url: null, download_url: null },
+            capacidades: {},
+        };
+
+        const showWrapper = mount(Show, {
+            props: { cotizacion: baseCot },
+            global: {
+                stubs,
+                mocks: { route: (name, params) => `${name}:${JSON.stringify(params ?? {})}` },
+                directives: { "empresa-operacion": () => {} },
+            },
+        });
+
+        expect(showWrapper.text()).toContain("SCB-COT-000001");
+        expect(showWrapper.findAll("a").some((a) => a.text().includes("SCB-COT-000001"))).toBe(false);
+
+        // Dispara el primer ciclo de polling para cotización 21
+        vi.advanceTimersByTime(2500);
+        await Promise.resolve();
+        expect(axios.get).toHaveBeenCalledTimes(1);
+
+        // Cambia de cotización antes de que se resuelva la respuesta tardía de la 21
+        await showWrapper.setProps({
+            cotizacion: {
+                ...baseCot,
+                id: 22,
+                folio: "MTZ-COT-000022",
+                documento: { id: "uuid-22", estado: "generado", view_url: "/cotizaciones/22/pdf/ver", download_url: null },
+            },
+        });
+
+        resolveStalePoll({
+            data: { id: 21, estado: "fallido", error_mensaje: "Fallo obsoleto de la 21", view_url: null, download_url: null },
+        });
+        await flushPromises();
+        expect(showWrapper.text()).toContain("PDF original listo");
+        expect(showWrapper.text()).not.toContain("Fallo obsoleto de la 21");
+        vi.useRealTimers();
+
+        let invalidHandler;
+        onMock.mockImplementation((event, handler) => {
+            if (event === "invalid") invalidHandler = handler;
+            return vi.fn();
+        });
+        const indexWrapper = mount(Index, {
+            props: {
+                cotizaciones: { data: [], current_page: 1, last_page: 1, total: 0 },
+                filters: { scope: "current", requiereSucursal: false },
+                sucursales: [{ id: 1, nombre: "Matriz" }],
+                puedeCrear: false,
+            },
+            global: {
+                stubs,
+                mocks: { route: (name, params) => `${name}:${JSON.stringify(params ?? {})}` },
+                directives: { "empresa-operacion": () => {} },
+            },
+        });
+
+        await indexWrapper.find("#cot-folio-exacto").setValue("NO-EXISTE-COT-999999");
+        await indexWrapper.findAll("form")[1].trigger("submit");
+        const preventDefault = vi.fn();
+        invalidHandler({ detail: { response: { status: 404 } }, preventDefault });
+        await flushPromises();
+        expect(preventDefault).toHaveBeenCalled();
+        expect(indexWrapper.text()).toContain("No se encontró una cotización autorizada con ese folio.");
     });
 });

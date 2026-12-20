@@ -5,7 +5,7 @@ import EmpresaOperacionBanner from "@/Components/EmpresaOperacionBanner.vue";
 import PageHeader from "@/Components/PageHeader.vue";
 import { Link, router } from "@inertiajs/vue3";
 import AppLayout from "@sakai-vue/layout/AppLayout.vue";
-import { reactive, ref, watch } from "vue";
+import { onBeforeUnmount, reactive, ref, watch } from "vue";
 
 const props = defineProps({
     cotizaciones: { type: Object, required: true },
@@ -65,10 +65,10 @@ const estadoMeta = (estado) =>
         fallido: { label: "Fallido", severity: "danger" },
     })[estado] ?? { label: estado ?? "Sin PDF", severity: "secondary" };
 
-const money = (v) =>
+const money = (v, moneda = "MXN") =>
     new Intl.NumberFormat("es-MX", {
         style: "currency",
-        currency: "MXN",
+        currency: moneda || "MXN",
     }).format(Number(v || 0));
 
 const consultar = (page = 1) => {
@@ -93,6 +93,15 @@ const consultar = (page = 1) => {
     });
 };
 
+let offInvalid = null;
+const clearInvalidListener = () => {
+    if (offInvalid) {
+        offInvalid();
+        offInvalid = null;
+    }
+};
+onBeforeUnmount(clearInvalidListener);
+
 const recuperarPorFolio = () => {
     folioError.value = "";
     const valor = folioBusqueda.value.trim();
@@ -100,6 +109,17 @@ const recuperarPorFolio = () => {
         folioError.value =
             "Escribe un folio exacto para recuperar su cotización.";
         return;
+    }
+    clearInvalidListener();
+    if (typeof router.on === "function") {
+        offInvalid = router.on("invalid", (event) => {
+            if (event?.detail?.response?.status === 404) {
+                event.preventDefault();
+                folioError.value =
+                    "No se encontró una cotización autorizada con ese folio.";
+            }
+            clearInvalidListener();
+        });
     }
     router.get(
         route("cotizaciones.index"),
@@ -110,6 +130,7 @@ const recuperarPorFolio = () => {
                 folioError.value =
                     "No se encontró una cotización autorizada con ese folio.";
             },
+            onFinish: clearInvalidListener,
         },
     );
 };
@@ -281,7 +302,7 @@ const nuevaRuta = () => {
                             <template #body="{ data }">
                                 <div class="font-medium">{{ data.producto }} · v{{ data.producto_version_numero }}</div>
                                 <div class="text-xs text-surface-500">
-                                    {{ money(data.monto) }} · {{ data.plazo }} · {{ data.periodicidad }} · {{ data.metodo.replaceAll("_", " ") }}
+                                    {{ money(data.monto, data.moneda) }} · {{ data.plazo }} · {{ data.periodicidad }} · {{ data.metodo.replaceAll("_", " ") }}
                                 </div>
                                 <div class="mt-1 flex flex-wrap gap-1">
                                     <Tag v-if="data.condiciones_personalizadas" value="Condiciones ajustadas" severity="info" />

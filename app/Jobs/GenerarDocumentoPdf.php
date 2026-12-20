@@ -60,7 +60,7 @@ class GenerarDocumentoPdf implements ShouldQueue
             return;
         }
 
-        if ($document->estado === DocumentoGeneradoEstado::Fallido && $document->error_codigo === 'EmpresaNoOperativa') {
+        if ($document->estado === DocumentoGeneradoEstado::Fallido && in_array($document->error_codigo, ['EmpresaNoOperativa', 'DatosDocumentalesIncompletos'], true)) {
             return;
         }
         try {
@@ -77,6 +77,45 @@ class GenerarDocumentoPdf implements ShouldQueue
                 $document->update(['estado' => DocumentoGeneradoEstado::Fallido, 'error_codigo' => 'EmpresaNoOperativa',
                     'error_mensaje' => $exception->errors()['empresa'][0]]);
                 $exception->registrar();
+                if ($cotizacion) {
+                    $activity->log(
+                        ActivityEvent::QuotePdfFailed,
+                        ActivityEvent::QuotePdfFailed->label(),
+                        $cotizacion,
+                        ['related' => ['type' => 'documento_generado', 'id' => $document->id], 'state' => DocumentoGeneradoEstado::Fallido->value, 'result' => 'blocked'],
+                        null,
+                        teamId: $document->team_id,
+                        sucursalId: $document->sucursal_id,
+                        inheritActorContext: false,
+                    );
+                }
+            });
+
+            return;
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            $mensaje = (string) (collect($exception->errors())->flatten()->first()
+                ?? 'Completa los datos documentales de la empresa antes de generar documentos.');
+            \Illuminate\Support\Facades\DB::transaction(function () use ($document, $cotizacion, $mensaje, $activity) {
+                $document->update([
+                    'estado' => DocumentoGeneradoEstado::Fallido,
+                    'error_codigo' => 'DatosDocumentalesIncompletos',
+                    'error_mensaje' => $mensaje,
+                ]);
+                $activity->log(
+                    ActivityEvent::CompanyOperationBlocked,
+                    ActivityEvent::CompanyOperationBlocked->label(),
+                    $cotizacion ?? $document->cliente ?? $document->documentable,
+                    [
+                        'state' => 'datos_documentales_incompletos',
+                        'product' => \App\Enums\OperacionEmpresa::Documentar->value,
+                        'result' => 'blocked',
+                        'related' => ['type' => 'documento_generado', 'id' => $document->id],
+                    ],
+                    null,
+                    teamId: $document->team_id,
+                    sucursalId: $document->sucursal_id,
+                    inheritActorContext: false,
+                );
                 if ($cotizacion) {
                     $activity->log(
                         ActivityEvent::QuotePdfFailed,

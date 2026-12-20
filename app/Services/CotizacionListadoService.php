@@ -7,13 +7,15 @@ use App\Models\Cliente;
 use App\Models\Cotizacion;
 use App\Models\Persona;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 final class CotizacionListadoService
 {
-    public function __construct(private readonly ConsultaSucursal $consulta) {}
+    public function __construct(
+        private readonly ConsultaSucursal $consulta,
+        private readonly CotizacionService $cotizaciones,
+    ) {}
 
     /** @return array<string, mixed> */
     public function listar(Request $request): array
@@ -61,12 +63,7 @@ final class CotizacionListadoService
         }
         if (! empty($filters['persona_id'])) {
             $personaContexto = Persona::query()->findOrFail((int) $filters['persona_id']);
-            $clienteVinculado = Cliente::query()->with('datosFiscales')->where('persona_id', $personaContexto->id)->first();
-            $enSucursales = DB::table('persona_sucursal')
-                ->where('persona_id', $personaContexto->id)
-                ->when(! $actor->is_super_admin, fn ($q) => $q->whereIn('sucursal_id', $actor->sucursales()->select('sucursales.id')))
-                ->exists();
-            abort_unless($actor->is_super_admin || $enSucursales || ($clienteVinculado && Gate::forUser($actor)->allows('view', $clienteVinculado)), 403);
+            abort_unless($this->cotizaciones->puedeAccederPersona($actor, $personaContexto), 403);
         }
 
         $query = $this->consulta->aplicar(Cotizacion::query(), $scope)
@@ -113,6 +110,7 @@ final class CotizacionListadoService
                 'sucursal' => $cotizacion->sucursal?->only(['id', 'nombre', 'clave']),
                 'producto' => $cotizacion->productoCrediticio?->nombre,
                 'producto_version_numero' => $cotizacion->producto_version_numero,
+                'moneda' => $cotizacion->moneda ?: 'MXN',
                 'monto' => $cotizacion->monto,
                 'plazo' => $cotizacion->plazo,
                 'periodicidad' => $cotizacion->periodicidad,

@@ -24,9 +24,17 @@ const enProceso = computed(() =>
 
 const polling = useAsyncPolling(
     async () => {
+        const expectedId = props.cotizacion.id;
         const { data } = await axios.get(
-            route("cotizaciones.status", props.cotizacion.id),
+            route("cotizaciones.status", expectedId),
         );
+        if (
+            expectedId !== props.cotizacion.id ||
+            (data?.id !== undefined &&
+                Number(data.id) !== Number(props.cotizacion.id))
+        ) {
+            return false;
+        }
         if (!documentoEstado.value) documentoEstado.value = {};
         documentoEstado.value = {
             ...documentoEstado.value,
@@ -76,7 +84,7 @@ const estadoMeta = computed(
 const money = (v) =>
     new Intl.NumberFormat("es-MX", {
         style: "currency",
-        currency: "MXN",
+        currency: props.cotizacion.producto?.moneda || "MXN",
     }).format(Number(v || 0));
 
 const decimal = (v) => {
@@ -206,9 +214,16 @@ const reintentar = () => {
                 <section v-if="cotizacion.antecedente || cotizacion.derivadas?.length" class="flex flex-wrap gap-4 rounded-xl border border-surface-200 p-4 text-sm dark:border-surface-700">
                     <div v-if="cotizacion.antecedente">
                         <span class="text-surface-500">Antecedente:</span>
-                        <Link :href="route('cotizaciones.show', cotizacion.antecedente.id)" class="ml-1 font-medium text-primary hover:underline">
+                        <Link
+                            v-if="cotizacion.antecedente.autorizado && cotizacion.antecedente.id"
+                            :href="route('cotizaciones.show', cotizacion.antecedente.id)"
+                            class="ml-1 font-medium text-primary hover:underline"
+                        >
                             {{ cotizacion.antecedente.folio }}
                         </Link>
+                        <span v-else class="ml-1 font-medium">
+                            {{ cotizacion.antecedente.folio }}
+                        </span>
                     </div>
                     <div v-if="cotizacion.derivadas?.length">
                         <span class="text-surface-500">Cotizaciones derivadas:</span>

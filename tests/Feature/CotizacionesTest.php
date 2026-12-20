@@ -427,12 +427,21 @@ test('fallo del worker, reintento sin duplicación, protección contra sobreescr
     expect($documento->estado)->toBe(DocumentoGeneradoEstado::Fallido)
         ->and($documento->error_mensaje)->not->toContain('/tmp/ruta-secreta')
         ->and($documento->archivo_hash)->toBeNull();
+    $falloAct = Activity::where('event', ActivityEvent::QuotePdfFailed->value)->sole();
+    expect($falloAct->causer_id)->toBeNull()
+        ->and($falloAct->team_id)->toBe($documento->team_id)
+        ->and($falloAct->sucursal_id)->toBe($documento->sucursal_id)
+        ->and(json_encode($falloAct->properties))->not->toContain('/tmp/ruta-secreta');
 
-    // Reintentar conserva mismo folio y mismo DocumentoGenerado
+    // Reintentar conserva mismo folio y mismo DocumentoGenerado y audita cotizacion.pdf_retried
     $this->actingAs($actor)->post(route('cotizaciones.retry', $cotizacion))->assertRedirect()->assertSessionHasNoErrors();
     expect($cotizacion->fresh()->documento_generado_id)->toBe($documento->id)
         ->and($documento->fresh()->estado)->toBe(DocumentoGeneradoEstado::Pendiente)
         ->and(Cotizacion::count())->toBe(1);
+    $reintentoAct = Activity::where('event', ActivityEvent::QuotePdfRetried->value)->sole();
+    expect((int) $reintentoAct->causer_id)->toBe($actor->id)
+        ->and($reintentoAct->sucursal_id)->toBe($cotizacion->sucursal_id)
+        ->and($reintentoAct->properties['result'])->toBe('retried');
 
     // Ejecutar worker con renderer determinista
     $pdfOriginal = "%PDF-1.4\nCotizacion original\n%%EOF";
@@ -446,9 +455,14 @@ test('fallo del worker, reintento sin duplicación, protección contra sobreescr
     app()->call([new GenerarDocumentoPdf($documento->id), 'handle']);
     expect($documento->fresh()->archivo_hash)->toBe($hashOriginal);
 
-    // No se permite reintentar cuando el PDF original ya existe
-    $this->actingAs($actor)->postJson(route('cotizaciones.retry', $cotizacion))
+    // No se permite reintentar cuando el PDF original ya existe y los errores 422 son siempre en español
+    $respRetry = $this->actingAs($actor)->postJson(route('cotizaciones.retry', $cotizacion))
         ->assertUnprocessable()->assertJsonValidationErrors('cotizacion');
+    expect($respRetry->getContent())->not->toContain('validation.');
+
+    $respInvalido = $this->actingAs($actor)->postJson(route('cotizaciones.store'), ['monto' => 'no-numero'])
+        ->assertUnprocessable();
+    expect($respInvalido->getContent())->not->toContain('validation.');
 
     // Alteración en disco detectada por verificación SHA-256 (409)
     Storage::disk('local')->put($documento->fresh()->path, "%PDF-1.4\nAlterado\n%%EOF");
@@ -654,4 +668,191 @@ test('plantillas tipo cotizacion excluyen variables de cliente y se rechazan en 
     Queue::fake();
     $this->actingAs($actor)->post(route('cotizaciones.store'), cotizacionPayload($version))->assertRedirect();
     expect(Cotizacion::sole()->folio)->toBe('COTQA-COT-000025');
+});
+
+test('búsqueda y precarga de personas exigen autorización de clientes o capturas propias', function () {
+    $this->seed(ModulesAndPermissionsSeeder::class);
+    activarEmpresaPrueba();
+    $admin = actingAsSuperAdmin();
+    $team = Team::findOrFail($admin->current_team_id);
+    $sucursal = Sucursal::findOrFail($admin->current_sucursal_id);
+    $version = productoCotizacionActivo($admin);
+
+    $cliente = Cliente::factory()->create([
+        'sucursal_id' => $sucursal->id,
+        'primer_nombre' => 'Gabriela',
+        'apellido_paterno' => 'Confidencial',
+    ]);
+
+    // Dos capturistas en la misma sucursal
+    $capturistaA = User::factory()->create(['current_team_id' => $team->id, 'current_sucursal_id' => $sucursal->id, 'sucursal_principal_id' => $sucursal->id]);
+    $capturistaA->teams()->attach($team->id);
+    $capturistaA->sucursales()->attach($sucursal->id);
+    grantTeamPermissions($capturistaA, $team, ['create cotizaciones', 'create clientes']);
+
+    $capturistaB = User::factory()->create(['current_team_id' => $team->id, 'current_sucursal_id' => $sucursal->id, 'sucursal_principal_id' => $sucursal->id]);
+    $capturistaB->teams()->attach($team->id);
+    $capturistaB->sucursales()->attach($sucursal->id);
+    grantTeamPermissions($capturistaB, $team, ['create cotizaciones', 'create clientes']);
+
+    // Cotizador puro sin read clientes ni create clientes
+    $soloCotizador = User::factory()->create(['current_team_id' => $team->id, 'current_sucursal_id' => $sucursal->id, 'sucursal_principal_id' => $sucursal->id]);
+    $soloCotizador->teams()->attach($team->id);
+    $soloCotizador->sucursales()->attach($sucursal->id);
+    grantTeamPermissions($soloCotizador, $team, ['create cotizaciones']);
+
+    config(['identidad-clientes.escritura_habilitada' => true]);
+    $capturaSvc = app(CapturaComercialService::class);
+    $capA = $capturaSvc->crear($capturistaA, [
+        'operacion' => (string) Str::uuid(),
+        'tipo_persona' => 'fisica',
+        'nombre' => 'Prospecto Propio Alfa',
+        'telefono' => '5511223344',
+        'codigo_pais' => 'MX',
+    ]);
+    $capB = $capturaSvc->crear($capturistaB, [
+        'operacion' => (string) Str::uuid(),
+        'tipo_persona' => 'fisica',
+        'nombre' => 'Prospecto Ajeno Beta',
+        'telefono' => '5599887766',
+        'codigo_pais' => 'MX',
+    ]);
+
+    // Cotizador puro no ve clientes ni capturas de nadie, y recibe 403 en precarga/emisión/filtro
+    $this->actingAs($soloCotizador)->getJson(route('cotizaciones.personas', ['buscar' => 'Prospecto']))
+        ->assertOk()->assertExactJson([]);
+    $this->actingAs($soloCotizador)->getJson(route('cotizaciones.personas', ['buscar' => 'Gabriela']))
+        ->assertOk()->assertExactJson([]);
+    $this->actingAs($soloCotizador)->get(route('cotizaciones.create', ['cliente_id' => $cliente->id]))->assertForbidden();
+    $this->actingAs($soloCotizador)->get(route('cotizaciones.create', ['captura_id' => $capA->id]))->assertForbidden();
+    $this->actingAs($soloCotizador)->get(route('cotizaciones.create', ['persona_id' => $capA->persona_id]))->assertForbidden();
+    $this->actingAs($soloCotizador)->get(route('cotizaciones.index', ['persona_id' => $capA->persona_id]))->assertForbidden();
+    $this->actingAs($soloCotizador)->postJson(route('cotizaciones.store'), cotizacionPayload($version, ['captura_comercial_id' => $capA->id]))->assertForbidden();
+    $this->actingAs($soloCotizador)->postJson(route('cotizaciones.store'), cotizacionPayload($version, ['persona_id' => $capA->persona_id]))->assertForbidden();
+
+    // Pero sí puede emitir cotización anónima o con nombre libre
+    Queue::fake();
+    $this->actingAs($soloCotizador)->post(route('cotizaciones.store'), cotizacionPayload($version, [
+        'nombre_visible_pdf' => 'Interesado Libre',
+        'mostrar_nombre_pdf' => true,
+    ]))->assertRedirect();
+
+    // Capturista A solo ve sus propias capturas (ni clientes ni capturas de B)
+    $resA = $this->actingAs($capturistaA)->getJson(route('cotizaciones.personas', ['buscar' => 'Prospecto']))
+        ->assertOk()->json();
+    expect(collect($resA)->pluck('nombre')->all())->toBe(['Prospecto Propio Alfa']);
+    expect($this->actingAs($capturistaA)->getJson(route('cotizaciones.personas', ['buscar' => 'Gabriela']))->assertOk()->json())->toBe([]);
+
+    // Capturista A puede usar su propia captura, pero recibe 403 sobre captura/persona de B o cliente
+    $this->actingAs($capturistaA)->get(route('cotizaciones.create', ['captura_id' => $capB->id]))->assertForbidden();
+    $this->actingAs($capturistaA)->postJson(route('cotizaciones.store'), cotizacionPayload($version, ['captura_comercial_id' => $capB->id]))->assertForbidden();
+    $this->actingAs($capturistaA)->postJson(route('cotizaciones.store'), cotizacionPayload($version, ['cliente_id' => $cliente->id]))->assertForbidden();
+    $this->actingAs($capturistaA)->post(route('cotizaciones.store'), cotizacionPayload($version, ['captura_comercial_id' => $capA->id]))->assertRedirect();
+});
+
+test('aislamiento entre sucursales en antecedente y derivadas evita fugas y enlaces 403', function () {
+    $this->seed(ModulesAndPermissionsSeeder::class);
+    activarEmpresaPrueba();
+    $admin = actingAsSuperAdmin();
+    $team = Team::findOrFail($admin->current_team_id);
+    $sucA = Sucursal::findOrFail($admin->current_sucursal_id);
+    $sucB = Sucursal::create(['nombre' => 'Sucursal B', 'clave' => 'SUCB2', 'prefijo_folio' => 'SB2', 'activa' => true]);
+    $admin->sucursales()->attach($sucB->id);
+    $version = productoCotizacionActivo($admin);
+    Queue::fake();
+
+    // Emisor multi-sucursal crea cotización #1 en Sucursal A y derivada #2 en Sucursal B
+    $this->actingAs($admin)->post(route('cotizaciones.store'), cotizacionPayload($version))->assertRedirect();
+    $cotA = Cotizacion::sole();
+
+    $admin->forceFill(['current_sucursal_id' => $sucB->id])->save();
+    $this->actingAs($admin->fresh())->post(route('cotizaciones.store'), cotizacionPayload($version, [
+        'antecedente_id' => $cotA->id,
+    ]))->assertRedirect();
+    $cotB = Cotizacion::latest('id')->firstOrFail();
+
+    // Lector restringido a Sucursal A no ve la derivada de Sucursal B
+    $lectorA = User::factory()->create(['current_team_id' => $team->id, 'current_sucursal_id' => $sucA->id, 'sucursal_principal_id' => $sucA->id]);
+    $lectorA->teams()->attach($team->id);
+    $lectorA->sucursales()->attach($sucA->id);
+    grantTeamPermissions($lectorA, $team, ['read cotizaciones']);
+
+    $this->actingAs($lectorA)->get(route('cotizaciones.show', $cotA))->assertOk()->assertInertia(
+        fn (Assert $page) => $page->has('cotizacion.derivadas', 0),
+    );
+
+    // Lector restringido a Sucursal B ve solo referencia textual del antecedente sin ID ni enlace autorizado
+    $lectorB = User::factory()->create(['current_team_id' => $team->id, 'current_sucursal_id' => $sucB->id, 'sucursal_principal_id' => $sucB->id]);
+    $lectorB->teams()->attach($team->id);
+    $lectorB->sucursales()->attach($sucB->id);
+    grantTeamPermissions($lectorB, $team, ['read cotizaciones']);
+
+    $this->actingAs($lectorB)->get(route('cotizaciones.show', $cotB))->assertOk()->assertInertia(
+        fn (Assert $page) => $page
+            ->where('cotizacion.antecedente.folio', $cotA->folio)
+            ->where('cotizacion.antecedente.autorizado', false)
+            ->where('cotizacion.antecedente.id', null)
+            ->where('cotizacion.antecedente.fecha_emision', null),
+    );
+});
+
+test('worker captura datos documentales incompletos sin reintentos y simulador mantiene cat_leyenda coherente', function () {
+    $empresa = activarEmpresaPrueba();
+    $actor = actingAsSuperAdmin();
+    $version = productoCotizacionActivo($actor);
+    Queue::fake();
+
+    $this->actingAs($actor)->post(route('cotizaciones.store'), cotizacionPayload($version))->assertRedirect();
+    $cotizacion = Cotizacion::sole();
+    $doc = $cotizacion->documentoGenerado;
+
+    // La empresa sigue activa pero pierde datos documentales obligatorios antes de que corra el worker
+    $empresa->update(['rfc' => '']);
+    $this->mock(DocumentoPdfRenderer::class)->shouldNotReceive('render');
+
+    app()->call([new GenerarDocumentoPdf($doc->id), 'handle']);
+    $doc->refresh();
+    expect($doc->estado)->toBe(DocumentoGeneradoEstado::Fallido)
+        ->and($doc->error_codigo)->toBe('DatosDocumentalesIncompletos')
+        ->and($doc->error_mensaje)->not->toContain('validation.')
+        ->and($doc->error_mensaje)->toContain('empresa');
+
+    $bloqueo = Activity::where('event', ActivityEvent::CompanyOperationBlocked->value)->whereNull('causer_id')->sole();
+    $fallo = Activity::where('event', ActivityEvent::QuotePdfFailed->value)->sole();
+    expect($bloqueo->subject_type)->toBe('cotizaciones')
+        ->and($fallo->causer_id)->toBeNull()
+        ->and($fallo->properties['result'])->toBe('blocked');
+
+    // Coherencia de cat y cat_leyenda cuando efectivo es indeterminable (comisión retenida 100%) pero base converge
+    $conceptoRet = ConceptoComision::firstOrCreate(['clave' => 'RET_TOTAL_QA'], ['nombre' => 'Retención QA', 'activo' => true]);
+    $vCat = productoCotizacionActivo($actor, [
+        'cat_aplica' => true,
+        'comisiones' => [[
+            'concepto_comision_id' => $conceptoRet->id,
+            'tipo_importe' => 'porcentaje',
+            'importe' => '5',
+            'base_calculo' => 'monto_credito',
+            'momento_cobro' => 'inicio',
+            'modalidad_cobro' => 'descuento_desembolso',
+            'obligatoria' => true,
+            'incluye_cat' => true,
+        ]],
+    ], ['clave' => 'COT-CAT-LEYENDA', 'nombre' => 'Crédito CAT Leyenda']);
+    $comisionId = $vCat->comisiones()->sole()->id;
+
+    $sim = app(\App\Services\Credito\SimuladorCreditoSimple::class)->simular(
+        $vCat,
+        '10000',
+        \App\Enums\PeriodicidadCredito::Mensual,
+        6,
+        \App\Enums\MetodoAmortizacion::CuotaNivelada,
+        \Carbon\CarbonImmutable::parse('2026-12-20'),
+        personalizadas: ['version_id' => $vCat->id, 'comisiones' => [['id' => $comisionId, 'importe' => '99.99']]],
+        permitirCatIndisponible: true,
+    );
+
+    expect($sim['cat_efectivo'])->toBeNull()
+        ->and($sim['cat_efectivo_indisponible_motivo'])->not->toBeEmpty()
+        ->and($sim['cat'])->not->toBeNull()
+        ->and($sim['cat_leyenda'])->toContain('CAT base informativo');
 });

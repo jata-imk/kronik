@@ -304,14 +304,15 @@ final class CotizacionService
     public function reintentar(Cotizacion $cotizacion, User $actor): Cotizacion
     {
         return DB::transaction(function () use ($cotizacion, $actor): Cotizacion {
+            $empresaSvc = app(EmpresaOperacionService::class);
+            $empresaSvc->exigir(OperacionEmpresa::Documentar, $actor, $cotizacion);
+            $empresaSvc->exigirDatosDocumentales();
+
             $cotizacion = Cotizacion::query()->lockForUpdate()->findOrFail($cotizacion->id);
             Gate::forUser($actor)->authorize('retry', $cotizacion);
             if (! $actor->operaEnSucursal($cotizacion->sucursal_id)) {
                 $this->error('sucursal', 'Selecciona la sucursal activa emisora de la cotización para reintentar su PDF.');
             }
-            $empresaSvc = app(EmpresaOperacionService::class);
-            $empresaSvc->exigir(OperacionEmpresa::Documentar, $actor, $cotizacion);
-            $empresaSvc->exigirDatosDocumentales();
 
             $documento = $cotizacion->documentoGenerado()->lockForUpdate()->firstOrFail();
             if ($documento->estado !== DocumentoGeneradoEstado::Fallido || $documento->archivo_hash !== null) {
@@ -354,7 +355,13 @@ final class CotizacionService
     /** @return array<string, mixed> */
     public function presentarDetalle(Cotizacion $cotizacion, User $actor): array
     {
-        $cotizacion->loadMissing(['documentoGenerado', 'antecedente:id,folio', 'derivadas:id,antecedente_id,folio,fecha_emision', 'sucursal:id,nombre,clave', 'creador:id,name']);
+        $cotizacion->loadMissing([
+            'documentoGenerado',
+            'antecedente:id,folio,fecha_emision,sucursal_id,creada_por',
+            'derivadas:id,antecedente_id,folio,fecha_emision,sucursal_id,creada_por',
+            'sucursal:id,nombre,clave',
+            'creador:id,name',
+        ]);
         $snapshot = $cotizacion->escenario_snapshot;
         $doc = $cotizacion->documentoGenerado;
         $listo = $doc && $doc->estado === DocumentoGeneradoEstado::Generado && $doc->archivo_hash !== null;
@@ -362,6 +369,27 @@ final class CotizacionService
         $puedeDescargar = $listo && Gate::forUser($actor)->allows('download', $cotizacion);
         $puedeReintentar = $doc && $doc->estado === DocumentoGeneradoEstado::Fallido && $doc->archivo_hash === null
             && Gate::forUser($actor)->allows('retry', $cotizacion) && $actor->operaEnSucursal($cotizacion->sucursal_id);
+
+        $antecedenteData = null;
+        if ($cotizacion->antecedente) {
+            $antecedenteAutorizado = Gate::forUser($actor)->allows('view', $cotizacion->antecedente);
+            $antecedenteData = [
+                'id' => $antecedenteAutorizado ? $cotizacion->antecedente->id : null,
+                'folio' => $cotizacion->antecedente->folio,
+                'fecha_emision' => $antecedenteAutorizado ? $cotizacion->antecedente->fecha_emision?->toDateString() : null,
+                'autorizado' => $antecedenteAutorizado,
+            ];
+        }
+
+        $derivadasAutorizadas = $cotizacion->derivadas
+            ->filter(fn (Cotizacion $derivada): bool => Gate::forUser($actor)->allows('view', $derivada))
+            ->map(fn (Cotizacion $d): array => [
+                'id' => $d->id,
+                'folio' => $d->folio,
+                'fecha_emision' => $d->fecha_emision?->toDateString(),
+            ])
+            ->values()
+            ->all();
 
         return [
             'id' => $cotizacion->id,
@@ -375,8 +403,8 @@ final class CotizacionService
             'persona_id' => $cotizacion->persona_id,
             'cliente_id' => $cotizacion->cliente_id,
             'captura_comercial_id' => $cotizacion->captura_comercial_id,
-            'antecedente' => $cotizacion->antecedente ? ['id' => $cotizacion->antecedente->id, 'folio' => $cotizacion->antecedente->folio] : null,
-            'derivadas' => $cotizacion->derivadas->map(fn ($d) => ['id' => $d->id, 'folio' => $d->folio, 'fecha_emision' => $d->fecha_emision?->toDateString()])->values()->all(),
+            'antecedente' => $antecedenteData,
+            'derivadas' => $derivadasAutorizadas,
             'producto' => Arr::except($snapshot['producto'] ?? [], ['fotografia_base']),
             'entradas' => $snapshot['entradas'] ?? [],
             'condiciones' => $snapshot['condiciones'] ?? [],
@@ -544,6 +572,56 @@ final class CotizacionService
         return $version;
     }
 
+    public function puedeAccederCaptura(User $actor, CapturaComercial $captura): bool
+    {
+        if (! $actor->is_super_admin && ! $actor->sucursales()->whereKey($captura->sucursal_id)->exists()) {
+            return false;
+        }
+        if ($actor->can('read clientes')) {
+            return true;
+        }
+
+        return $actor->can('create', Cliente::class) && (int) $captura->capturista_id === (int) $actor->id;
+    }
+
+    public function puedeAccederPersona(User $actor, Persona $persona, ?int $oficina = null): bool
+    {
+        if ($actor->is_super_admin) {
+            return true;
+        }
+
+        if ($actor->can('read clientes')) {
+            $cliente = Cliente::query()->where('persona_id', $persona->id)->first();
+            if ($cliente && Gate::forUser($actor)->allows('view', $cliente)) {
+                return true;
+            }
+
+            return DB::table('persona_sucursal')
+                ->where('persona_id', $persona->id)
+                ->when(
+                    $oficina !== null,
+                    fn ($q) => $q->where('sucursal_id', $oficina),
+                    fn ($q) => $q->whereIn('sucursal_id', $actor->sucursales()->select('sucursales.id')),
+                )
+                ->exists();
+        }
+
+        if ($actor->can('create', Cliente::class)) {
+            return CapturaComercial::query()
+                ->where('persona_id', $persona->id)
+                ->where('capturista_id', $actor->id)
+                ->where('estado', '!=', 'pendiente')
+                ->when(
+                    $oficina !== null,
+                    fn ($q) => $q->where('sucursal_id', $oficina),
+                    fn ($q) => $q->whereIn('sucursal_id', $actor->sucursales()->select('sucursales.id')),
+                )
+                ->exists();
+        }
+
+        return false;
+    }
+
     /** @return array{persona_id: ?int, cliente_id: ?int, captura_comercial_id: ?int, snapshot: array<string, mixed>} */
     private function resolverDestinatario(array $data, User $actor, int $oficina): array
     {
@@ -566,6 +644,7 @@ final class CotizacionService
 
         if (! empty($data['captura_comercial_id'])) {
             $captura = CapturaComercial::query()->where('sucursal_id', $oficina)->findOrFail((int) $data['captura_comercial_id']);
+            abort_unless($this->puedeAccederCaptura($actor, $captura), 403);
             if (! $captura->persona_id || $captura->estado === 'pendiente') {
                 $this->error('captura_comercial_id', 'Confirma la identidad de la captura comercial antes de vincularla a una cotización.');
             }
@@ -576,7 +655,8 @@ final class CotizacionService
                 ->exists();
             abort_unless($vinculada, 403);
             $persona = Persona::query()->findOrFail($captura->persona_id);
-            $cliente = Cliente::query()->where('persona_id', $persona->id)->first();
+            $clienteCandidato = Cliente::query()->where('persona_id', $persona->id)->first();
+            $cliente = ($clienteCandidato && Gate::forUser($actor)->allows('view', $clienteCandidato)) ? $clienteCandidato : null;
             $tipoPersona = $persona->tipo_persona ?: $captura->tipo_persona;
             $nombreDefecto = $persona->nombre ?: $captura->nombre;
             $atendioDefecto = $tipoPersona === 'moral' ? $captura->atendio : null;
@@ -588,19 +668,16 @@ final class CotizacionService
             $nombreDefecto = $cliente->denominacion();
         } elseif (! empty($data['persona_id'])) {
             $persona = Persona::query()->findOrFail((int) $data['persona_id']);
-            $cliente = Cliente::query()->with('datosFiscales')->where('persona_id', $persona->id)->first();
-            $enSucursal = DB::table('persona_sucursal')
-                ->where('persona_id', $persona->id)
-                ->where('sucursal_id', $oficina)
-                ->exists();
-            $puedeCliente = $cliente && Gate::forUser($actor)->allows('view', $cliente);
-            abort_unless($enSucursal || $puedeCliente || $actor->is_super_admin, 403);
+            abort_unless($this->puedeAccederPersona($actor, $persona, $oficina), 403);
+            $clienteCandidato = Cliente::query()->with('datosFiscales')->where('persona_id', $persona->id)->first();
+            $cliente = ($clienteCandidato && Gate::forUser($actor)->allows('view', $clienteCandidato)) ? $clienteCandidato : null;
             $tipoPersona = $persona->tipo_persona ?: ($cliente?->esMoral() ? 'moral' : 'fisica');
             $nombreDefecto = $persona->nombre ?: $cliente?->denominacion();
             if ($tipoPersona === 'moral') {
                 $atendioDefecto = CapturaComercial::query()
                     ->where('persona_id', $persona->id)
                     ->where('sucursal_id', $oficina)
+                    ->when(! $actor->can('read clientes'), fn ($q) => $q->where('capturista_id', $actor->id))
                     ->whereNotNull('atendio')
                     ->latest('id')
                     ->value('atendio');

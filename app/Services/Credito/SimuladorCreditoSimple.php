@@ -247,6 +247,9 @@ final class SimuladorCreditoSimple
             $respuesta['cat'] = $calcularCat && $base->cat_aplica
                 ? $this->catInformativo($recibido, $pagos, $periodicidad, $usaDiasRealesCat ? (new DiasReales360)->dias($fecha, end($fechas)) : null, $permitirCatIndisponible, $catBaseIndisponible)
                 : null;
+            $respuesta['cat_leyenda'] = $respuesta['cat'] === null
+                ? ($catBaseIndisponible ?? $base->cat_no_aplica_motivo)
+                : 'CAT base informativo del producto. Incluye únicamente cargos obligatorios del curso normal, sin IVA.';
         }
 
         return $respuesta;

@@ -52,12 +52,12 @@
                         'concepto' => $det['concepto'] ?? 'Concepto',
                         'tratamiento' => $det['tratamiento'] ?? '',
                         'tasa' => $det['tasa'] ?? null,
-                        'base' => 0.0,
-                        'impuesto' => 0.0,
+                        'base' => '0.00',
+                        'impuesto' => '0.00',
                     ];
                 }
-                $resumenFiscal[$key]['base'] += (float) ($det['importe_concepto'] ?? 0);
-                $resumenFiscal[$key]['impuesto'] += (float) ($det['impuesto'] ?? 0);
+                $resumenFiscal[$key]['base'] = \App\Support\Decimal::add($resumenFiscal[$key]['base'], (string) ($det['importe_concepto'] ?? '0'));
+                $resumenFiscal[$key]['impuesto'] = \App\Support\Decimal::add($resumenFiscal[$key]['impuesto'], (string) ($det['impuesto'] ?? '0'));
             }
         }
     }
