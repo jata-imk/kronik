@@ -16,6 +16,7 @@ class Solicitud extends Model
     protected $hidden = ['clave_creacion', 'creacion_hash'];
 
     protected $casts = [
+        'comisiones_opcionales' => 'array',
         'estado' => SolicitudEstado::class,
         'monto' => 'decimal:2',
         'fecha_estimada' => 'date:Y-m-d',

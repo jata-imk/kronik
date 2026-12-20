@@ -24,7 +24,7 @@ aceptación documental y desembolso.
 - [ADR 0009: motor de renderizado](../explanation/adr-0009-motor-renderizado-documentos.md).
 - [ADR 0015: paquete contractual](../explanation/adr-0015-paquete-contractual-qa.md).
 - [ADR 0018: revisión de firma](../explanation/adr-0018-firma-digitalizada-qa.md).
-- [ADR 0062: cotizaciones informativas y PDF original](../explanation/adr-0062-cotizaciones-pdf-informativo.md).
+- [ADR 0063: cotizaciones informativas y PDF original](../explanation/adr-0063-cotizaciones-pdf-informativo.md).
 - [Fuente CONDUSEF RECA](../fuentes/condusef-reca.md).
 
 ## Seguimiento y temas relacionados

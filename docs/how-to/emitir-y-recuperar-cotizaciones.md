@@ -1,7 +1,7 @@
 # Emitir, consultar y recuperar cotizaciones informativas
 
 Procedimiento operativo y de validación QA para el módulo de **Cotizaciones**
-([contrato técnico](../reference/cotizaciones.md), [ADR 0062](../explanation/adr-0062-cotizaciones-pdf-informativo.md)).
+([contrato técnico](../reference/cotizaciones.md), [ADR 0063](../explanation/adr-0063-cotizaciones-pdf-informativo.md)).
 
 ## Requisitos previos
 

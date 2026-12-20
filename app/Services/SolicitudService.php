@@ -23,7 +23,7 @@ use Illuminate\Validation\ValidationException;
 
 class SolicitudService
 {
-    private const CAMPOS = ['producto_version_id', 'monto', 'plazo', 'periodicidad', 'metodo', 'destino', 'fecha_estimada'];
+    private const CAMPOS = ['comisiones_opcionales', 'producto_version_id', 'monto', 'plazo', 'periodicidad', 'metodo', 'destino', 'fecha_estimada'];
 
     // Destino is complementary: it is stored and frozen in the snapshot, but not required to submit.
     public const REQUERIDOS_ENVIO = ['producto_version_id', 'monto', 'plazo', 'periodicidad', 'metodo', 'fecha_estimada'];
@@ -64,6 +64,12 @@ class SolicitudService
                 $this->sucursal($cliente->sucursal_id, $actor);
                 $persona = $cliente->persona()->lockForUpdate()->first();
             }
+            if (!empty($data['comisiones_opcionales'])) {
+                $data['comisiones_opcionales'] = array_map('intval', $data['comisiones_opcionales']);
+                sort($data['comisiones_opcionales']);
+            } else {
+                unset($data['comisiones_opcionales']);
+            }
             $hash = hash('sha256', json_encode(Arr::only($data, ['cliente_id', 'captura_id', ...self::CAMPOS]), JSON_THROW_ON_ERROR));
             $existing = Solicitud::where('creada_por', $actor->id)->where('clave_creacion', $data['clave_creacion'])->first();
             if ($existing) {
@@ -73,7 +79,7 @@ class SolicitudService
 
                 return $existing;
             }
-            $this->productoDisponible($data['producto_version_id'] ?? null);
+            $this->validarOpcionales($this->productoDisponible($data['producto_version_id'] ?? null), $data['comisiones_opcionales'] ?? []);
             $convertir = $persona && $persona->categoria !== 'cliente';
             if ($convertir) {
                 app(ClienteIdentidadService::class)->exigirAuditoriaTransaccional();
@@ -108,7 +114,13 @@ class SolicitudService
             if (! $solicitud->estado->editable()) {
                 $this->error('solicitud', 'La solicitud enviada no admite cambios de condiciones.');
             }
-            $this->productoDisponible(array_key_exists('producto_version_id', $data) ? $data['producto_version_id'] : $solicitud->producto_version_id);
+            $producto = $this->productoDisponible(array_key_exists('producto_version_id', $data) ? $data['producto_version_id'] : $solicitud->producto_version_id);
+            if (array_key_exists('comisiones_opcionales', $data) || $producto?->id !== $solicitud->producto_version_id) {
+                $ids = array_map('intval', $data['comisiones_opcionales'] ?? []);
+                sort($ids);
+                $this->validarOpcionales($producto, $ids);
+                $data['comisiones_opcionales'] = $ids ?: null;
+            }
             $solicitud->fill(Arr::only($data, self::CAMPOS));
             if (! $solicitud->isDirty()) {
                 return $solicitud;
@@ -181,9 +193,9 @@ class SolicitudService
         return compact('faltantes', 'avisos');
     }
 
-    public function enviar(Solicitud $solicitud, int $version, User $actor): Solicitud
+    public function enviar(Solicitud $solicitud, int $version, User $actor, ?array $personalizadas = null): Solicitud
     {
-        return DB::transaction(function () use ($solicitud, $version, $actor) {
+        return DB::transaction(function () use ($solicitud, $version, $actor, $personalizadas) {
             app(EmpresaOperacionService::class)->exigir(\App\Enums\OperacionEmpresa::Originar, $actor, $solicitud);
             $solicitud = $this->bloquear($solicitud, $actor, 'update', $version);
             if (! $solicitud->estado->editable()) {
@@ -208,7 +220,12 @@ class SolicitudService
             }
             $simulacion = $this->simulador->simular($producto, $solicitud->monto,
                 PeriodicidadCredito::from($solicitud->periodicidad), $solicitud->plazo,
-                MetodoAmortizacion::from($solicitud->metodo), $fecha);
+                MetodoAmortizacion::from($solicitud->metodo), $fecha, $solicitud->comisiones_opcionales ?? [],
+                personalizadas: $personalizadas);
+            $comparacion = $simulacion['condiciones'] ?? \App\Services\Credito\CondicionesSimulacion::resolver(
+                $producto, ['version_id' => $producto->id], $solicitud->comisiones_opcionales ?? [])->comparacion;
+            $financiera = app(\App\Services\Credito\EvidenciaFinanciera::class)->crear($producto, $comparacion, $solicitud->comisiones_opcionales ?? []);
+            $simulacion['cat_efectivo'] = $simulacion['cat_efectivo'] ?? $simulacion['cat'];
             $politica = app(OriginacionPoliticaService::class)->vigente($producto->id);
             $participantes = app(ParticipantesService::class)->lista($solicitud);
             if ($participantes) {
@@ -219,7 +236,7 @@ class SolicitudService
                 'participantes' => $participantes,
                 'acreditada' => ['persona_id' => $cliente->persona_id, 'cliente_id' => $cliente->id,
                     'nombre' => $cliente->esMoral() ? $cliente->datosFiscales->razon_social : trim(implode(' ',array_filter($cliente->only(['primer_nombre','segundo_nombre','apellido_paterno','apellido_materno']))))],
-                'formato' => 1,
+                'formato' => 2, 'financiera' => $financiera,
                 'politica_originacion' => $politica?->only(['id', 'numero', 'condiciones', 'snapshot_hash']),
                 'persona_id' => $solicitud->persona_id ?? $cliente->persona_id,
                 'avisos_expediente' => $preparacion['avisos'],
@@ -437,6 +454,17 @@ class SolicitudService
         if (! $id || (int) $actor->current_sucursal_id !== $id || ! $actor->currentSucursal?->activa) {
             $this->error('sucursal', 'Selecciona la sucursal activa responsable del cliente o de la solicitud.');
         }
+    }
+
+    private function validarOpcionales(?ProductoVersion $producto, array $ids): void
+    {
+        if (!$ids) {
+            return;
+        }
+        if (!$producto || count(array_unique($ids)) !== count($ids)) {
+            $this->error('comisiones_opcionales', 'Elige una versión y selecciona sus comisiones sin repetirlas.');
+        }
+        app(\App\Services\Credito\ResolverComisionesCreditoSimple::class)->resolver($producto, $ids);
     }
 
     private function productoDisponible(?int $id): ?ProductoVersion

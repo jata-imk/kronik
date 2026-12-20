@@ -5,7 +5,7 @@ import Form from "./Form.vue";
 
 vi.mock("@inertiajs/vue3", () => ({
     Link: { template: "<a><slot /></a>" },
-    useForm: (data) => reactive({ ...data, errors: {}, processing: false }),
+    useForm: (data) => reactive({ ...data, errors: {}, clearErrors: vi.fn(), processing: false }),
 }));
 const select = {
     props: ["options", "modelValue", "inputId", "disabled"],
@@ -269,4 +269,21 @@ describe("fecha estimada de desembolso", () => {
             "validation.",
         );
     });
+});
+
+it("solo permite elegir opcionales y descarta la selección al cambiar de versión", async () => {
+    const primero = product(1, "cuota_nivelada");
+    primero.cargos = [
+        { id: 10, nombre: "Apertura", obligatoria: true, importe: "15", cobro: "financiada" },
+        { id: 11, nombre: "Adicional", obligatoria: false, importe: "10", cobro: "cada_pago" },
+    ];
+    const wrapper = render({}, false, { productos: [primero, product(2, "capital_fijo")] });
+    const selector = 'fieldset input[type="checkbox"]';
+    expect(wrapper.findAll(selector)).toHaveLength(1);
+    await wrapper.get(selector).setValue(true);
+    await wrapper.get("#sol-producto").setValue("2");
+    expect(wrapper.find(selector).exists()).toBe(false);
+    await wrapper.get("#sol-producto").setValue("1");
+    expect(wrapper.get(selector).element.checked).toBe(false);
+    wrapper.unmount();
 });

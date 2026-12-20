@@ -1,7 +1,7 @@
 # Cotizaciones informativas y PDF original
 
 Contrato técnico y funcional del módulo `cotizaciones` introducido en el
-Incremento 08 conforme al [ADR 0062](../explanation/adr-0062-cotizaciones-pdf-informativo.md).
+Incremento 08 conforme al [ADR 0063](../explanation/adr-0063-cotizaciones-pdf-informativo.md).
 
 ## Alcance y límites
 

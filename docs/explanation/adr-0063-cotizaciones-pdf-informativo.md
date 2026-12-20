@@ -1,4 +1,4 @@
-# ADR 0062 · Cotizaciones informativas y conservación del PDF original
+# ADR 0063 · Cotizaciones informativas y conservación del PDF original
 
 - **Estado:** Aceptada (implementada en Incremento 08; despliegue y QA manual en VPS pendientes)
 - **Fecha:** 2026-12-19

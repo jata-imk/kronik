@@ -88,7 +88,7 @@ function solicitudProducto(int $userId, bool $fiscalidad = true, bool $pagos = f
             'politica_mora' => $pagos ? ['gracia' => 'efectiva', 'intereses' => 'ambos'] : null,
             'fiscalidad' => $fiscalidad ? ['uso' => 'prueba', 'referencia' => 'Configuración sintética QA',
                 'ordinario' => ['tratamiento' => 'gravado', 'tasa' => '16', 'base' => 'importe_concepto'],
-                'moratorio' => ['tratamiento' => $pagos ? 'exento' : 'no_definido']] : null,
+                'moratorio' => ['tratamiento' => 'exento']] : null,
             'periodicidades' => [['periodicidad' => 'mensual', 'plazo_minimo' => 3, 'plazo_maximo' => 24, 'plazo_predeterminado' => 12]],
             'reglas' => ['metodos_amortizacion' => ['cuota_nivelada', 'capital_fijo'], 'permite_prepago_parcial' => true,
                 'permite_liquidacion_anticipada' => true, 'monto_minimo_prepago' => '500.00', 'aplicacion_prepago' => 'reducir_plazo'],

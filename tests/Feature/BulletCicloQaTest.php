@@ -169,3 +169,144 @@ test('el ciclo originado permite consulta separada de pago y no expone condicion
     $this->get(route('creditos.anticipos.create', $credito))->assertForbidden();
     expect([$credito->pagos()->count(), $credito->cronogramas()->count(), Activity::count()])->toBe($counts);
 });
+
+test('opera la tasa y la opcional firmadas sin modificar la versión base', function () {
+    $actor = actingAsSuperAdmin();
+    $this->actingAs($actor);
+    $version = BulletScenario::producto($actor, 'al_vencimiento', activar: false);
+    $concepto = ConceptoComision::create(['clave' => 'EXTRA', 'nombre' => 'Servicio opcional', 'activo' => true]);
+    $cargo = $version->comisiones()->create([
+        'concepto_comision_id' => $concepto->id, 'tipo_importe' => 'fijo', 'importe' => '100',
+        'base_calculo' => 'no_aplica', 'momento_cobro' => 'cada_pago', 'obligatoria' => false,
+        'incluye_cat' => false, 'fiscalidad' => ['tratamiento' => 'no_causa'],
+    ]);
+    $version = app(ProductoVersionService::class)->activar($version->fresh(), app(FechaEmpresa::class)->hoy()->toDateString());
+    $s = BulletScenario::solicitud($actor, $version);
+    app(\App\Services\SolicitudService::class)->guardar($s, ['lock_version' => $s->lock_version, 'comisiones_opcionales' => [$cargo->id]], $actor);
+    $s = BulletScenario::aprobar($s->fresh(), $actor, personalizadas: [
+        'version_id' => $version->id, 'tasa_ordinaria_anual' => '12', 'tasa_moratoria_anual' => '0',
+        'comisiones' => [['id' => $cargo->id, 'importe' => '5']],
+    ]);
+    $p = BulletScenario::formalizar($s, $actor);
+    $credito = app(DesembolsoService::class)->registrar($s->fresh(), BulletScenario::desembolso($s, $p), $actor);
+    $estado = app(\App\Services\Credito\LecturaCreditoService::class)->estado($credito)->estado;
+    // 12000 × 12 % × 59 / 360 = 236, más dos cargos de 5.
+    expect($p->snapshot['tabla']['total_pagar'])->toBe('12246.00')
+        ->and($estado['producto']['tasa_ordinaria_anual'])->toBe('12')
+        ->and($estado['producto']['tasa_moratoria_anual'])->toBe('0')
+        ->and($estado['producto']['comisiones'][0]['importe'])->toBe('5')
+        ->and($version->fresh()->snapshot)->toBe($credito->condiciones['producto']);
+    app(\App\Services\Credito\ProyeccionCreditoService::class)->diagnosticar($credito);
+});
+
+test('una comisión opcional de liquidación sin impuesto permite aprobar pero impide preparar el contrato', function () {
+    $actor = actingAsSuperAdmin();
+    $this->actingAs($actor);
+    $v = BulletScenario::producto($actor, 'al_vencimiento', activar: false);
+    $concepto = ConceptoComision::create(['clave' => 'SALIDA', 'nombre' => 'Salida opcional', 'activo' => true]);
+    $cargo = $v->comisiones()->create([
+        'concepto_comision_id' => $concepto->id, 'tipo_importe' => 'fijo', 'importe' => '100',
+        'base_calculo' => 'no_aplica', 'momento_cobro' => 'liquidacion', 'evento_cobro' => 'liquidacion_ordinaria',
+        'obligatoria' => false, 'incluye_cat' => false, 'fiscalidad' => null,
+    ]);
+    $v = app(ProductoVersionService::class)->activar($v->fresh(), app(FechaEmpresa::class)->hoy()->toDateString());
+    $s = BulletScenario::solicitud($actor, $v);
+    $this->put(route('solicitudes.update', $s), ['lock_version' => $s->lock_version, 'comisiones_opcionales' => [$cargo->id]])
+        ->assertSessionHasErrors('comisiones_opcionales');
+    $antes = Activity::count();
+    foreach ([['comisiones_opcionales' => [1,1]], ['comisiones_opcionales' => ['x']], ['condiciones_personalizadas' => ['version_id' => $v->id]]] as $invalido) {
+        $this->put(route('solicitudes.update', $s), ['lock_version' => $s->lock_version, ...$invalido])->assertSessionHasErrors();
+        expect(session('errors')->first())->not->toContain('validation.');
+    }
+    expect(Activity::count())->toBe($antes);
+    $s = BulletScenario::aprobar($s->fresh(), $actor);
+    expect(fn () => app(\App\Services\SolicitudPaqueteService::class)->tablaFiscal($s))
+        ->toThrow(\Illuminate\Validation\ValidationException::class, 'Salida opcional');
+    expect(\App\Models\SolicitudPaquete::count())->toBe(0);
+});
+
+test('liquidación usa la comisión porcentual negociada y el impuesto firmado solo al ocurrir el evento', function (string $porcentaje, string $total) {
+    $actor = actingAsSuperAdmin();
+    $this->actingAs($actor);
+    $v = BulletScenario::producto($actor, 'periodicos', activar: false);
+    $concepto = ConceptoComision::create(['clave' => 'CIERRE', 'nombre' => 'Liquidación anticipada', 'activo' => true]);
+    $cargo = $v->comisiones()->create([
+        'concepto_comision_id' => $concepto->id, 'tipo_importe' => 'porcentaje', 'importe' => '5',
+        'base_calculo' => 'capital_insoluto', 'momento_cobro' => 'liquidacion', 'evento_cobro' => 'liquidacion_anticipada',
+        'obligatoria' => true, 'incluye_cat' => false,
+        'fiscalidad' => ['tratamiento' => 'gravado', 'base' => 'importe_concepto', 'tasa' => '16'],
+    ]);
+    $v = app(ProductoVersionService::class)->activar($v->fresh(), app(FechaEmpresa::class)->hoy()->toDateString());
+    $s = BulletScenario::aprobar(BulletScenario::solicitud($actor, $v), $actor, personalizadas: [
+        'version_id' => $v->id, 'tasa_ordinaria_anual' => '0',
+        'comisiones' => [['id' => $cargo->id, 'importe' => $porcentaje]],
+    ]);
+    $p = BulletScenario::formalizar($s, $actor);
+    $credito = app(DesembolsoService::class)->registrar($s->fresh(), BulletScenario::desembolso($s, $p), $actor);
+    expect($p->snapshot['tabla']['total_pagar'])->toBe('12000.00');
+    $alterado = clone $p;
+    $alterado->snapshot = [...$p->snapshot, 'tabla_hash' => 'inconsistente'];
+    expect(app(\App\Services\Credito\EvidenciaFinanciera::class)->coincidePaquete($alterado))->toBeFalse();
+    $alterado = clone $credito;
+    $evidencia = $credito->condiciones;
+    $evidencia['financiera']['producto_efectivo']['tasa_ordinaria_anual'] = '99';
+    $alterado->condiciones = $evidencia;
+    expect(fn () => app(\App\Services\Credito\LecturaCreditoService::class)->estado($alterado))
+        ->toThrow(\Illuminate\Validation\ValidationException::class, 'La evidencia del crédito');
+    $this->travelTo(CarbonImmutable::parse('2027-01-16 12:00:00', 'America/Mexico_City'));
+    [$datos, $previa] = operacionBulletQa($this, $credito, 'liquidacion', $total, '2027-01-16');
+    expect($previa['importe'])->toBe($total);
+    $this->post(route('creditos.anticipos.store', $credito), $datos)->assertSessionHasNoErrors();
+    $this->post(route('creditos.anticipos.store', $credito), $datos)->assertSessionHasNoErrors();
+    $pago = $credito->pagos()->sole();
+    $this->post(route('creditos.pagos.reverse', [$credito, $pago]), [
+        'motivo' => 'Corrección de liquidación sintética', 'idempotency_key' => (string) Str::uuid(), 'confirmacion_qa' => true,
+    ])->assertSessionHasNoErrors();
+    expect(app(PagoService::class)->consultar($credito)['resumen']['capital_insoluto'])->toBe('12000.00');
+    app(\App\Services\Credito\ProyeccionCreditoService::class)->diagnosticar($credito);
+})->with([['0', '12000.00'], ['2.5', '12348.00']]);
+
+test('la cuota firmada sin intereses se opera al centavo en los métodos amortizables', function (string $metodo) {
+    $actor = actingAsSuperAdmin();
+    $this->actingAs($actor);
+    $v = solicitudProducto($actor->id, pagos: true);
+    app(\App\Services\OriginacionPoliticaService::class)->crear($v, politicaSolicitudDatos('individual', 'manual_permitido'), $actor);
+    $s = BulletScenario::solicitud($actor, $v);
+    $s->update(['plazo' => 3, 'metodo' => $metodo]);
+    $s = BulletScenario::aprobar($s->fresh(), $actor, personalizadas: ['version_id' => $v->id, 'tasa_ordinaria_anual' => '0']);
+    $p = BulletScenario::formalizar($s, $actor);
+    $credito = app(DesembolsoService::class)->registrar($s->fresh(), BulletScenario::desembolso($s, $p), $actor);
+    foreach (array_slice($p->snapshot['tabla']['tabla'], 1) as $fila) {
+        expect($fila['pago_total'])->toBe('4000.00');
+        $this->travelTo(CarbonImmutable::parse($fila['fecha'].' 12:00:00', 'America/Mexico_City'));
+        [$datos] = operacionBulletQa($this, $credito, 'pago', '4000.00', $fila['fecha']);
+        $this->post(route('creditos.pagos.store', $credito), $datos)->assertSessionHasNoErrors();
+    }
+    expect(app(PagoService::class)->consultar($credito)['resumen']['capital_insoluto'])->toBe('0.00');
+})->with(['capital_fijo', 'cuota_nivelada']);
+
+test('la selección directa ordenada es idempotente y se limpia al quitar la versión', function () {
+    $actor = actingAsSuperAdmin();
+    $this->actingAs($actor);
+    $v = BulletScenario::producto($actor, 'periodicos', activar: false);
+    $ids = [];
+    foreach (['UNO', 'DOS'] as $clave) {
+        $concepto = ConceptoComision::create(['clave' => $clave, 'nombre' => $clave, 'activo' => true]);
+        $ids[] = $v->comisiones()->create([
+            'concepto_comision_id' => $concepto->id, 'tipo_importe' => 'fijo', 'importe' => '100',
+            'base_calculo' => 'no_aplica', 'momento_cobro' => 'cada_pago', 'obligatoria' => false,
+            'incluye_cat' => false, 'fiscalidad' => ['tratamiento' => 'no_causa'],
+        ])->id;
+    }
+    $v = app(ProductoVersionService::class)->activar($v->fresh(), app(FechaEmpresa::class)->hoy()->toDateString());
+    $datos = ['cliente_id' => BulletScenario::cliente($actor)->id, 'clave_creacion' => (string) Str::uuid(), 'producto_version_id' => $v->id];
+    $service = app(\App\Services\SolicitudService::class);
+    $s = $service->crear([...$datos, 'comisiones_opcionales' => array_reverse($ids)], $actor)->fresh();
+    $antes = Activity::count();
+    expect($service->crear([...$datos, 'comisiones_opcionales' => $ids], $actor)->id)->toBe($s->id);
+    expect(fn () => $service->crear($datos, $actor))->toThrow(\Illuminate\Validation\ValidationException::class);
+    $service->guardar($s, ['lock_version' => $s->lock_version, 'comisiones_opcionales' => array_reverse($ids)], $actor);
+    expect(Activity::count())->toBe($antes);
+    $service->guardar($s, ['lock_version' => $s->lock_version, 'producto_version_id' => null], $actor);
+    expect($s->fresh()->comisiones_opcionales)->toBeNull();
+});

@@ -13,7 +13,7 @@ import SolicitudAprobacion from "@/Components/Solicitudes/SolicitudAprobacion.vu
 import SolicitudRecorrido from "@/Components/Solicitudes/SolicitudRecorrido.vue";
 import "../../../css/originacion.css";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
-const props = defineProps({ participantes: Array, historial: Array, preparacion: Object, vinculable: Number, completar: Boolean, solicitud: Object, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
+const props = defineProps({ avisoFiscal: String, participantes: Array, historial: Array, preparacion: Object, vinculable: Number, completar: Boolean, solicitud: Object, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
 const estadoSolicitud = ref(null);
 const checklist = ref(null);
 const evaluacionPanel = ref(null);
@@ -142,6 +142,7 @@ function asignar() {
                     <SolicitudDictamenPanel v-if="dictamenes.evaluacion !== null" ref="evaluacionPanel" tipo="evaluacion" :solicitud="solicitud" :registros="dictamenes.evaluacion" :puede-registrar="can.evaluate" :instrucciones="aprobacion?.politica?.condiciones?.criterio_capacidad ?? ''" />
                     <SolicitudDictamenPanel v-if="dictamenes.pld !== null" ref="pldPanel" tipo="pld" :solicitud="solicitud" :registros="dictamenes.pld" :puede-registrar="can.compliance" />
                 </div>
+                <Message v-if="avisoFiscal" severity="warn" :closable="false">{{ avisoFiscal }}</Message>
                 <SolicitudAprobacion ref="checklist" :solicitud="solicitud" :estado="aprobacion" :puede-aprobar="can.approve" />
                 <SolicitudResolucionForm ref="resolucionForm" :solicitud="solicitud" :can="can" :responsables="responsables" />
                 <section v-if="resoluciones.length">
@@ -156,6 +157,17 @@ function asignar() {
                 <section v-if="revision">
                     <h2 ref="revisionTitulo" tabindex="-1" class="text-lg font-semibold">Datos enviados en la revisión {{ revision.numero }}</h2>
                     <p>Tabla estimada de pagos al enviar esta revisión, sin IVA.</p>
+                    <div v-if="revision.snapshot.financiera" class="my-4 space-y-2">
+                        <h3 class="font-semibold">Condiciones del producto y de la operación</h3>
+                        <p v-for="(tasa, clave) in revision.snapshot.financiera.comparacion.tasas" :key="clave">
+                            {{ clave === "tasa_ordinaria_anual" ? "Tasa ordinaria" : "Tasa moratoria" }} anual · Producto {{ tasa.base }}% · Operación {{ tasa.efectiva }}%
+                        </p>
+                        <p v-for="cargo in revision.snapshot.financiera.comparacion.comisiones" :key="cargo.id">
+                            {{ cargo.concepto }} · Producto {{ cargo.base }} · Operación {{ cargo.efectiva }}
+                            {{ cargo.tipo_importe === "porcentaje" ? "%" : "MXN" }} ·
+                            {{ cargo.contingente ? "Solo al ocurrir el evento" : cargo.aplicada ? "Incluida" : "No seleccionada" }}
+                        </p>
+                    </div>
                     <DataTable :value="revision.snapshot.simulacion_informativa.tabla" scrollable paginator :rows="10">
                         <Column field="numero" header="Pago" /><Column field="fecha" header="Fecha" /><Column field="capital" header="Capital" /><Column field="interes" header="Interés" /><Column field="comisiones" header="Comisiones" /><Column field="pago_total" header="Total proyectado" />
                     </DataTable>
