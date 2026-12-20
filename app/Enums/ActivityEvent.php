@@ -167,6 +167,12 @@ enum ActivityEvent: string
     case DocumentGenerationFailed = 'documento.generacion.failed';
     case DocumentViewed = 'documento.viewed';
     case DocumentDownloaded = 'documento.downloaded';
+    case QuoteIssued = 'cotizacion.issued';
+    case QuotePdfGenerated = 'cotizacion.pdf_generated';
+    case QuotePdfFailed = 'cotizacion.pdf_failed';
+    case QuotePdfRetried = 'cotizacion.pdf_retried';
+    case QuotePdfViewed = 'cotizacion.pdf_viewed';
+    case QuotePdfDownloaded = 'cotizacion.pdf_downloaded';
     case ClientDocumentViewed = 'cliente.documento.viewed';
     case ClientSicConsentEvidenceViewed = 'cliente.consentimiento_sic.evidence_viewed';
     case OperatorNotificationRead = 'operator_notification.read';
@@ -336,6 +342,12 @@ enum ActivityEvent: string
             self::DocumentGenerationFailed => 'Generación de documento fallida',
             self::DocumentViewed => 'Documento visualizado',
             self::DocumentDownloaded => 'Documento descargado',
+            self::QuoteIssued => 'Cotización informativa emitida',
+            self::QuotePdfGenerated => 'PDF de cotización generado',
+            self::QuotePdfFailed => 'Generación de PDF de cotización fallida',
+            self::QuotePdfRetried => 'Generación de PDF de cotización reintentada',
+            self::QuotePdfViewed => 'PDF de cotización visualizado',
+            self::QuotePdfDownloaded => 'PDF de cotización descargado',
             self::ClientDocumentViewed => 'Documento de cliente visualizado',
             self::ClientSicConsentEvidenceViewed => 'Evidencia SIC visualizada',
             self::OperatorNotificationRead => 'Notificación interna leída',
@@ -366,14 +378,17 @@ enum ActivityEvent: string
             self::ClientSicConsentCreated,
             self::DocumentTemplateCreated,
             self::DocumentTemplateActivated,
-            self::DocumentGenerated => 'success',
+            self::DocumentGenerated,
+            self::QuoteIssued,
+            self::QuotePdfGenerated => 'success',
             self::BranchDeactivated,
             self::ClientDeleted,
             self::ClientReferenceDeleted,
             self::ClientLinkDeleted,
             self::ClientGuaranteeDeleted,
             self::ClientSicConsentRevoked,
-            self::DocumentGenerationFailed => 'danger',
+            self::DocumentGenerationFailed,
+            self::QuotePdfFailed => 'danger',
             self::Login,
             self::Logout,
             self::TwoFactorCompleted => 'secondary',
@@ -427,12 +442,18 @@ enum ActivityEvent: string
             self::DocumentTemplateActivated => 'pi-check-circle',
             self::DocumentTemplateRetired => 'pi-ban',
             self::DocumentGenerationRequested => 'pi-clock',
-            self::DocumentGenerated => 'pi-file-pdf',
-            self::DocumentGenerationFailed => 'pi-exclamation-triangle',
+            self::DocumentGenerated,
+            self::QuotePdfGenerated => 'pi-file-pdf',
+            self::DocumentGenerationFailed,
+            self::QuotePdfFailed => 'pi-exclamation-triangle',
+            self::QuoteIssued => 'pi-calculator',
+            self::QuotePdfRetried => 'pi-refresh',
             self::DocumentViewed,
+            self::QuotePdfViewed,
             self::ClientDocumentViewed,
             self::ClientSicConsentEvidenceViewed => 'pi-eye',
-            self::DocumentDownloaded => 'pi-download',
+            self::DocumentDownloaded,
+            self::QuotePdfDownloaded => 'pi-download',
             self::CommunicationSmsTestExecuted => 'pi-mobile',
             default => 'pi-circle',
         };

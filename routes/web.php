@@ -16,6 +16,7 @@ use App\Http\Controllers\ClienteReferenciaController;
 use App\Http\Controllers\ClienteVinculoController;
 use App\Http\Controllers\CodigoPostalController;
 use App\Http\Controllers\ConceptoComisionController;
+use App\Http\Controllers\CotizacionController;
 use App\Http\Controllers\CurrentSucursalController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentoGeneradoController;
@@ -142,7 +143,7 @@ Route::middleware([
     Route::get('clientes/{cliente}/expediente', [ClienteExpedienteController::class, 'show'])->name('clientes.expediente.show');
     Route::get('clientes/{cliente}/solicitudes', [\App\Http\Controllers\SolicitudController::class, 'index'])->whereNumber('cliente')->name('clientes.solicitudes.index');
     Route::post('clientes/{cliente}/expediente/moral/{accion}', \App\Http\Controllers\ClienteMoralController::class)
-        ->whereIn('accion', ['constitucion','buscar','participacion','poder','finalizar-participacion','finalizar-poder'])
+        ->whereIn('accion', ['constitucion', 'buscar', 'participacion', 'poder', 'finalizar-participacion', 'finalizar-poder'])
         ->name('clientes.moral');
 
     Route::patch('clientes/{cliente}/expediente/perfil', [ClienteExpedienteController::class, 'updateProfile'])->name('clientes.expediente.perfil.update');
@@ -188,6 +189,19 @@ Route::middleware([
     Route::post('producto-versiones/{version}/activar', [ProductoCrediticioController::class, 'activar'])->name('productos-crediticios.activar');
     Route::post('producto-versiones/{version}/retirar', [ProductoCrediticioController::class, 'retirar'])->name('productos-crediticios.retirar');
     Route::post('producto-versiones/{version}/simular', [ProductoCrediticioController::class, 'simular'])->name('productos-crediticios.simular');
+
+    Route::prefix('cotizaciones')->name('cotizaciones.')->controller(CotizacionController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/nueva', 'create')->name('create');
+        Route::get('/personas', 'personas')->name('personas');
+        Route::post('/simular', 'simular')->name('simular');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{cotizacion}', 'show')->whereNumber('cotizacion')->name('show');
+        Route::get('/{cotizacion}/estado', 'status')->whereNumber('cotizacion')->name('status');
+        Route::post('/{cotizacion}/reintentar', 'retry')->whereNumber('cotizacion')->name('retry');
+        Route::get('/{cotizacion}/pdf/ver', 'viewPdf')->whereNumber('cotizacion')->name('pdf.view');
+        Route::get('/{cotizacion}/pdf/descargar', 'downloadPdf')->whereNumber('cotizacion')->name('pdf.download');
+    });
     Route::post('conceptos-comision', [ConceptoComisionController::class, 'store'])->name('conceptos-comision.store');
     Route::put('conceptos-comision/{concepto}', [ConceptoComisionController::class, 'update'])->name('conceptos-comision.update');
     Route::delete('conceptos-comision/{concepto}', [ConceptoComisionController::class, 'destroy'])->name('conceptos-comision.destroy');

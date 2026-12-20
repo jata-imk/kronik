@@ -13,6 +13,7 @@ no implican que todos los reportes o controles ya estén implementados.
 - [Core: proyecciones, evidencia y separación de cortes](../reference/core-crediticio.md).
 
 - [Eventos de auditoría](../reference/auditoria-eventos.md).
+- [Cotizaciones informativas: eventos y evidencia](../reference/cotizaciones.md).
 - [ADR 0037: transacciones, accesos anónimos y automatismos auditables](../explanation/adr-0037-cobertura-tecnica-auditoria.md).
 - [Glosario de negocio](../reference/glosario-negocio.md).
 - [Actividad y evidencias en el recorrido QA](../how-to/qa-credito-simple.md).

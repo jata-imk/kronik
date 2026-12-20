@@ -37,6 +37,11 @@ class CapturaComercialController extends Controller
             'revision' => $busqueda['revision'] ?? null,
             'puedeSolicitar' => $seleccion?->persona_id && $seleccion->estado !== 'pendiente'
                 && config('identidad-clientes.escritura_habilitada') && $actor->can('create', \App\Models\Solicitud::class),
+            'personaId' => $seleccion?->persona_id && $seleccion->estado !== 'pendiente' ? $seleccion->persona_id : null,
+            'puedeCotizar' => $seleccion?->persona_id && $seleccion->estado !== 'pendiente'
+                && $actor->can('create', \App\Models\Cotizacion::class),
+            'puedeVerCotizaciones' => $seleccion?->persona_id && $seleccion->estado !== 'pendiente'
+                && $actor->can('viewAny', \App\Models\Cotizacion::class),
             'clienteId' => $cliente && $actor->can('view', $cliente) ? $cliente->id : null,
             'contexto' => [$actor->current_team_id, $sucursal],
             'puedeCapturar' => $puedeCapturar,

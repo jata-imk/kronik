@@ -219,8 +219,8 @@ test("documentación comprueba enlaces cambiados y referencias entrantes al borr
     } finally { rmSync(cwd, { recursive: true }); }
 });
 
-test("las seis particiones conservan 22 specs habituales y cubren los 44 ampliados sin duplicados", () => {
-    for (const [suite, count] of [["ci", 22], ["full", 44]]) {
+test("las seis particiones conservan 23 specs habituales y cubren los 45 ampliados sin duplicados", () => {
+    for (const [suite, count] of [["ci", 23], ["full", 45]]) {
         const all = suiteScenarios(suite).flatMap(item => item.specs);
         const partitioned = Array.from({ length: 6 }, (_, n) => suiteScenarios(suite, `${n + 1}/6`)).flat().flatMap(item => item.specs);
         assert.equal(all.length, count);

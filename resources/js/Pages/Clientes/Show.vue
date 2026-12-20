@@ -10,6 +10,13 @@ import { computed } from "vue";
 import FormCliente from "./Partials/FormCliente.vue";
 
 const page = usePage();
+const canPermission = (permission) =>
+    page.props.auth?.is_super_admin ||
+    page.props.auth?.permissions?.[permission.replaceAll(" ", "-")] === true;
+const puedeVerCotizaciones = computed(
+    () => canPermission("read cotizaciones") || canPermission("create cotizaciones"),
+);
+const puedeCrearCotizacion = computed(() => canPermission("create cotizaciones"));
 const defaultChannelLabels = Object.fromEntries(
     DEFAULT_CHANNELS.map((item) => [item.value, item.label]),
 );
@@ -40,7 +47,18 @@ const nombreCompleto = computed(() =>
 <template>
     <AppLayout title="Informacion del cliente">
         <template #card-header>
-            <PageHeader eyebrow="Operación · Clientes" :title="nombreCompleto" description="Información y documentos del cliente." />
+            <PageHeader eyebrow="Operación · Clientes" :title="nombreCompleto" description="Información y documentos del cliente.">
+                <template #actions>
+                    <div v-if="puedeVerCotizaciones || puedeCrearCotizacion" class="flex flex-wrap gap-2">
+                        <Link v-if="puedeVerCotizaciones" :href="route('cotizaciones.index', { cliente_id: page.props.cliente.id })">
+                            <Button label="Cotizaciones" icon="pi pi-file-pdf" severity="secondary" />
+                        </Link>
+                        <Link v-if="puedeCrearCotizacion" :href="route('cotizaciones.create', { cliente_id: page.props.cliente.id })">
+                            <Button label="Nueva cotización" icon="pi pi-calculator" />
+                        </Link>
+                    </div>
+                </template>
+            </PageHeader>
         </template>
         <template #card-content>
             <FormCliente />

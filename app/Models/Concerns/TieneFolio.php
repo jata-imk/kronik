@@ -43,6 +43,7 @@ trait TieneFolio
             \App\Models\SolicitudPaquete::class => TipoFolio::Contrato,
             \App\Models\Credito::class => TipoFolio::Credito,
             \App\Models\CreditoPago::class => TipoFolio::Recibo,
+            \App\Models\Cotizacion::class => TipoFolio::Cotizacion,
         };
     }
 

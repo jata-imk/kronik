@@ -33,6 +33,9 @@ final class DocumentoGeneracionService
         if ($version->plantilla->tipo === DocumentoPlantillaTipo::Contrato) {
             throw ValidationException::withMessages(['version_id' => 'La generación de contratos se habilitará con el flujo de originación de crédito.']);
         }
+        if ($version->plantilla->tipo === DocumentoPlantillaTipo::Cotizacion) {
+            throw ValidationException::withMessages(['version_id' => 'Las plantillas de cotización se utilizan desde el módulo de Cotizaciones.']);
+        }
         if ($version->plantilla->tipo === DocumentoPlantillaTipo::Garantia && ! $garantia) {
             throw ValidationException::withMessages(['garantia_id' => 'Seleccione la garantía que se documentará.']);
         }

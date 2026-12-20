@@ -83,6 +83,7 @@ const typeIcon = (value) =>
         consentimiento_sic: "pi-shield",
         garantia: "pi-verified",
         contrato: "pi-briefcase",
+        cotizacion: "pi-calculator",
     })[value] ?? "pi-file";
 const tokenLabel = (key) => `{${`{${key}}`}}`;
 const activeCount = computed(() => props.resumenListado?.activas ?? 0);

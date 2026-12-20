@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\CalendarioCrediticioVersion;
 use App\Models\Cliente;
+use App\Models\Cotizacion;
 use App\Models\Credito;
 use App\Models\CreditoPago;
 use App\Models\DocumentoGenerado;
@@ -21,7 +22,7 @@ class MenubarDestinoService
 {
     public function sinContexto(string $name, User $actor): bool
     {
-        if (in_array($name, ['prospectos.index', 'clientes.create'], true)) {
+        if (in_array($name, ['prospectos.index', 'clientes.create', 'cotizaciones.index'], true)) {
             return $this->permitido($name, [], $actor);
         }
         $permissions = match (true) {
@@ -35,6 +36,8 @@ class MenubarDestinoService
             $name === 'solicitudes.desembolso.create' => ['read solicitudes', 'read clientes', 'read documentos', 'read creditos', 'disburse creditos'],
             $name === 'solicitudes.paquete.show' => ['read solicitudes', 'read clientes', 'read documentos'],
             str_starts_with($name, 'solicitudes.') => ['read solicitudes', 'read clientes'],
+            $name === 'cotizaciones.create' => ['create cotizaciones'],
+            str_starts_with($name, 'cotizaciones.') => ['read cotizaciones'],
             $name === 'creditos.pagos.create' => ['read creditos', 'read solicitudes', 'read clientes', 'pay creditos'],
             $name === 'creditos.anticipos.create' => ['read creditos', 'read solicitudes', 'read clientes'],
             str_starts_with($name, 'creditos.') => ['read creditos', 'read solicitudes', 'read clientes'],
@@ -103,6 +106,16 @@ class MenubarDestinoService
             }
 
             return in_array($name, ['solicitudes.index', 'solicitudes.trabajo'], true) && $gate->allows('viewAny', Solicitud::class);
+        }
+        if (str_starts_with($name, 'cotizaciones.')) {
+            if ($name === 'cotizaciones.create') {
+                return $gate->allows('create', Cotizacion::class);
+            }
+            if ($name === 'cotizaciones.show') {
+                return ($cotizacion = $model('cotizacion', Cotizacion::class)) && $gate->allows('view', $cotizacion);
+            }
+
+            return $name === 'cotizaciones.index' && $gate->allows('viewAny', Cotizacion::class);
         }
         if (str_starts_with($name, 'creditos.')) {
             if ($name === 'creditos.index') {

@@ -11,12 +11,14 @@ consultan también desde el tema de fiscalidad.
 - [Configuración y simulación en el recorrido QA](../how-to/qa-credito-simple.md).
 - [Configurar fiscalidad de productos](../how-to/configurar-fiscalidad-productos.md).
 - [Probar simulación con impuestos](../how-to/qa-simulacion-fiscal.md).
+- [Emitir, consultar y recuperar cotizaciones informativas](../how-to/emitir-y-recuperar-cotizaciones.md).
 
 ## Referencia
 
 - [Días de gracia de nuevos productos](../reference/configuracion-empresa.md#días-de-gracia-predeterminados).
 
 - [Productos crediticios](../reference/productos-crediticios.md).
+- [Cotizaciones informativas y PDF original](../reference/cotizaciones.md).
 - [Decisiones fiscales, contractuales y de mora](../reference/decisiones-fiscales-contractuales-mora.md).
 
 ## Decisiones y fuentes
@@ -29,6 +31,7 @@ consultan también desde el tema de fiscalidad.
 - [ADR 0007: comisiones y redondeo](../explanation/adr-0007-flujos-comisiones-y-redondeo-creditos.md).
 - [ADR 0016: fiscalidad versionada](../explanation/adr-0016-fiscalidad-producto-versionada.md).
 - [ADR 0017: proyección fiscal del simulador](../explanation/adr-0017-proyeccion-fiscal-simulador.md).
+- [ADR 0062: cotizaciones informativas y PDF original](../explanation/adr-0062-cotizaciones-pdf-informativo.md).
 - [Fuente Banxico CAT](../fuentes/banxico-cat.md).
 - [Fuente CONDUSEF RECO](../fuentes/condusef-reco.md).
 

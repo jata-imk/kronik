@@ -38,7 +38,7 @@ final class OperacionEmpresaBloqueada extends ValidationException
         }
         $documento = $this->recurso instanceof \App\Models\DocumentoGenerado ? $this->recurso : null;
         app(ActivityLogService::class)->log(ActivityEvent::CompanyOperationBlocked, 'Operación bloqueada por el estado de la empresa',
-            $documento ? $documento->cliente : $this->recurso, array_filter(['state' => $this->estatusEmpresa, 'product' => $this->operacion->value,
+            $documento ? ($documento->cliente ?? $documento->documentable) : $this->recurso, array_filter(['state' => $this->estatusEmpresa, 'product' => $this->operacion->value,
                 'result' => 'blocked', 'related' => $documento ? ['type' => 'documento_generado', 'id' => $documento->id]
                     : ($this->iniciadorId ? ['type' => 'iniciador', 'id' => $this->iniciadorId] : null)]),
             $this->actor, teamId: $this->equipoId, sucursalId: $this->sucursalId, inheritActorContext: false);

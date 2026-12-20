@@ -28,6 +28,7 @@ class ResetDevelopmentDataService
         'solicitud_formalizaciones', 'solicitud_firmas', 'solicitud_paquetes',
         'sic_evidencias', 'sic_eventos', 'sic_query_results', 'sic_queries',
         'solicitud_garantias', 'solicitud_participantes', 'solicitud_dictamenes', 'solicitud_resoluciones', 'solicitud_eventos', 'solicitud_revisiones', 'solicitudes',
+        'cotizaciones',
         'documentos_generados', 'documento_version_recursos', 'documento_recursos',
         'documento_plantilla_versiones', 'documento_plantillas',
         'producto_version_usos', 'originacion_politicas', 'producto_version_comisiones',
@@ -116,6 +117,7 @@ class ResetDevelopmentDataService
             // Break the self reference without bypassing FK enforcement or model immutability in normal flows.
             DB::table('credito_pagos')->whereNotNull('reversa_de')->update(['reversa_de' => null]);
             DB::table('solicitud_participantes')->whereNotNull('anterior_id')->update(['anterior_id' => null]);
+            DB::table('cotizaciones')->whereNotNull('antecedente_id')->update(['antecedente_id' => null]);
             // Remove nesting before deletion to avoid cascade depth limits on large menus.
             DB::table('menubar_items')->whereNotNull('parent_id')->update(['parent_id' => null]);
             foreach ($plan['tables'] as $table) {

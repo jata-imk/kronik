@@ -51,7 +51,7 @@ try {
     const environment = prepareE2eDatabase({ ...e2eEnvironment(), APP_URL: baseURL });
     timings.prepareSeconds = (Date.now() - started) / 1000;
     const log = openSync(resolve(diagnostics, "server.log"), "a");
-    server = spawn("php", ["-d", "variables_order=EGPCS", "-S", `127.0.0.1:${port}`, "-t", ".", fileURLToPath(new URL("./server.php", import.meta.url))], {
+    server = spawn("php", ["-d", "variables_order=EGPCS", "-d", "max_execution_time=120", "-S", `127.0.0.1:${port}`, "-t", ".", fileURLToPath(new URL("./server.php", import.meta.url))], {
         cwd: fileURLToPath(new URL("../../public", import.meta.url)), env: { ...process.env, ...environment },
         stdio: ["ignore", log, log], detached: process.platform !== "win32", windowsHide: true,
     });

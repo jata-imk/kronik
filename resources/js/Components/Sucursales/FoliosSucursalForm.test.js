@@ -13,7 +13,7 @@ vi.stubGlobal("route", (name, id) => `${name}/${id}`);
 function render(editable = true) {
     return mount(FoliosSucursalForm, {
         props: { editable, sucursal: { id: 7, folios: { prefijo_folio: "MTZ", version: 4,
-            siguientes: { solicitud: 124, contrato: 45, credito: 9, recibo: 16 } } } },
+            siguientes: { solicitud: 124, contrato: 45, credito: 9, recibo: 16, cotizacion: 3 } } } },
         global: { stubs: {
             FieldHelp: { props: ["title", "description"], template: '<span>{{ title }} {{ description }}</span>' },
             InputText: { props: ["modelValue", "disabled"], emits: ["update:modelValue"], template: '<input :value="modelValue" :disabled="disabled" @input="$emit(\'update:modelValue\', $event.target.value)" />' },
@@ -29,6 +29,7 @@ describe("configuración de folios por sucursal", () => {
         guardar.mockClear();
         const wrapper = render();
         expect(wrapper.text()).toContain("MTZ-SOL-000124");
+        expect(wrapper.text()).toContain("MTZ-COT-000003");
         await wrapper.get("#folio-prefijo").setValue("NTE");
         await wrapper.get("#folio-credito").setValue(42);
         expect(wrapper.text()).toContain("NTE-CRE-000042");

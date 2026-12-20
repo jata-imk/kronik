@@ -13,7 +13,7 @@ class ResetDataFiles
         $sources = [
             ['cliente_documentos', 'disk', 'path', 'local', '#^clientes/\d+/documentos/[^/]+$#D'],
             ['cliente_consentimientos_sic', 'evidencia_disk', 'evidencia_path', 'local', '#^clientes/\d+/consentimientos-sic/[^/]+$#D'],
-            ['documentos_generados', 'disk', 'path', config('documentos.disk', 'local'), '#^documentos-generados/\d+/[^/]+\.pdf$#D'],
+            ['documentos_generados', 'disk', 'path', config('documentos.disk', 'local'), '#^(?:documentos-generados/\d+|cotizaciones/\d+/\d+)/[^/]+\.pdf$#D'],
             ['documento_recursos', 'disk', 'path', config('documentos.disk', 'local'), '#^documento-recursos/[^/]+\.png$#D'],
             ['solicitud_firmas', 'disk', 'path', config('documentos.disk', 'local'), '#^solicitudes/\d+/firmas/[^/]+$#D'],
         ];

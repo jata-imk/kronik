@@ -9,6 +9,7 @@ las rutas no cambian. La numeración es continua y no se reinicia por año.
 | Contrato | Sucursal de solicitud | Confirmar preparación del contrato y tabla | MTZ-CTO-000001 |
 | Crédito | Sucursal de origen | Confirmar desembolso que crea el crédito | MTZ-CRE-000001 |
 | Recibo | Sucursal del crédito | Confirmar pago, anticipo, liquidación o reverso | MTZ-REC-000001 |
+| Cotización | Sucursal emisora | Confirmar emisión de cotización informativa | MTZ-COT-000001 |
 
 El contrato se identifica desde `SolicitudPaquete`, antes de recibir la firma;
 la formalización conserva su vínculo a ese contrato. Una nueva aprobación con
@@ -31,7 +32,7 @@ Adelantarlo deja números sin utilizar. Abrir formularios, simular y consultar
 vistas previas no reserva números.
 
 `PUT admin/sucursales/{sucursal}/folios` recibe `prefijo_folio`, `version` y
-`siguientes` con `solicitud`, `contrato`, `credito`, `recibo`. Devuelve redirección
+`siguientes` con `solicitud`, `contrato`, `credito`, `recibo` y opcionalmente `cotizacion`. Devuelve redirección
 Inertia con éxito o errores de validación españoles. Cada emisión o cambio
 incrementa la versión; guardar una captura desactualizada obliga a recargar.
 Editar datos generales de sucursal ignora prefijos y contadores antiguos.

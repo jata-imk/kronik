@@ -18,6 +18,11 @@ return [
         'solicitudes.show' => 'Detalle de solicitud', 'solicitudes.edit' => 'Editar solicitud',
         'solicitudes.paquete.show' => 'Paquete contractual', 'solicitudes.desembolso.create' => 'Preparar desembolso QA',
     ]],
+    'cotizaciones' => ['Cotizaciones', [
+        'cotizaciones.index' => 'Listado de cotizaciones',
+        'cotizaciones.create' => 'Nueva cotización',
+        'cotizaciones.show' => 'Detalle de cotización',
+    ]],
     'evaluacion-solicitudes' => ['Evaluación de solicitudes', ['evaluacion-solicitudes.index' => 'Bandeja de evaluación']],
     'cumplimiento' => ['Cumplimiento', ['cumplimiento.index' => 'Bandeja de cumplimiento']],
     'creditos' => ['Créditos y pagos', [

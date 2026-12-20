@@ -106,3 +106,4 @@
 - [ADR 0047: Menubar contextual compartido](adr-0047-menubar-contextual-compartido.md).
 
 - [ADR 0061 · Participantes por operación](adr-0061-participantes-operacion.md).
+- [ADR 0062 · Cotizaciones informativas y conservación del PDF original](adr-0062-cotizaciones-pdf-informativo.md).

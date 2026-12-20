@@ -146,6 +146,7 @@ class ModulesAndPermissionsSeeder extends Seeder
         );
 
         $actionsPerModule = [
+            'cotizaciones' => ['read', 'create', 'download'],
             'creditos' => ['read', 'disburse', 'pay', 'reverse payments', 'prepay', 'settle'],
             'comunicaciones' => ['read', 'manage', 'send test'],
             'plantillas-notificaciones' => ['read', 'create', 'update', 'version', 'activate', 'retire'],
@@ -170,6 +171,7 @@ class ModulesAndPermissionsSeeder extends Seeder
         ];
 
         foreach ([
+            Module::updateOrCreate(['name' => 'cotizaciones'], ['icon' => 'pi-calculator', 'route_name' => 'cotizaciones.index', 'parent_id' => null]),
             Module::updateOrCreate(['name' => 'creditos'], ['icon' => 'pi-wallet', 'route_name' => 'creditos', 'parent_id' => null]),
             Module::updateOrCreate(['name' => 'comunicaciones'], ['icon' => 'pi-envelope', 'route_name' => 'comunicaciones.index', 'parent_id' => null]),
             Module::updateOrCreate(['name' => 'solicitudes'], ['icon' => 'pi-folder-open', 'route_name' => 'solicitudes', 'parent_id' => null]),

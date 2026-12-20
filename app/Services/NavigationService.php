@@ -41,6 +41,9 @@ class NavigationService
         if ($clientes) {
             $operacion[] = $group('Clientes', 'pi pi-users', $clientes);
         }
+        if ($gate->any(['read cotizaciones', 'create cotizaciones'])) {
+            $operacion[] = $item('Cotizaciones', 'pi pi-calculator', $allowed(['read cotizaciones']) ? 'cotizaciones.index' : 'cotizaciones.create', ['cotizaciones.*']);
+        }
         if ($solicitudes) {
             $operacion[] = $group('Originación', 'pi pi-folder-open', $solicitudes);
         }

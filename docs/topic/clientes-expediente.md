@@ -14,6 +14,7 @@ consultas SIC se encuentran en el tema relacionado.
 - [Validar un RFC](../how-to/validar-rfc.md).
 - [Accesos contextuales del cliente](../how-to/accesos-contextuales-clientes.md).
 - [Solicitudes del cliente: bandeja filtrada por ID exacto](../reference/originacion-solicitudes.md#bandeja-de-solicitudes-del-cliente).
+- [Cotizaciones informativas desde persona y simulador](../reference/cotizaciones.md).
 
 ## Referencia
 

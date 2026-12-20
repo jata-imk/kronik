@@ -180,6 +180,8 @@ jobs:
         run: php tests/Concurrency/calendario.php
       - name: Verify client identity concurrency on isolated MariaDB
         run: php tests/Concurrency/identidad-clientes.php
+      - name: Verify quotation concurrency on isolated MariaDB
+        run: php tests/Concurrency/cotizaciones.php
 
   pdf:
     needs: [changes, build]
