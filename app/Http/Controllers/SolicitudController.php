@@ -122,11 +122,12 @@ class SolicitudController extends Controller
         $revision = $solicitud->revisiones()->latest('numero')->first();
         $evaluacion = app(\App\Services\SolicitudRequisitosService::class)->evaluar($solicitud, auth()->user());
         $avisoFiscal = null;
-        if ($solicitud->estado === \App\Enums\SolicitudEstado::EnRevision && isset($revision->snapshot['financiera']) && Gate::allows('approve', $solicitud)) {
+        if ($solicitud->estado === \App\Enums\SolicitudEstado::EnRevision && isset($revision->snapshot['financiera']) && Gate::allows('approve', $solicitud)
+            && (collect($evaluacion['requisitos'])->firstWhere('clave', 'financiera')['cumplido'] ?? false)) {
             try {
                 app(\App\Services\SolicitudPaqueteService::class)->tablaFiscal($solicitud, $revision);
             } catch (\Illuminate\Validation\ValidationException $exception) {
-                $avisoFiscal = 'Puedes aprobar, pero antes de generar el contrato debes resolver lo siguiente. '.collect($exception->errors())->flatten()->implode(' ');
+                $avisoFiscal = 'Antes de generar el contrato debes resolver lo siguiente. '.collect($exception->errors())->flatten()->implode(' ');
             }
         }
         $enfocar = request()->query('enfocar');

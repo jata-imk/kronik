@@ -42,6 +42,7 @@ final class SolicitudRecorridoService
 
     /** Requirements that can only be fixed by returning and resubmitting, with their short notice. */
     private const REENVIO = [
+        'financiera' => 'Las condiciones financieras cambiaron. Devuelve la solicitud para corregirlas.',
         'politica' => 'La revisión no conserva política de originación. Devuelve y reenvía cuando esté configurada.',
         'politica_vigente' => 'La política cambió. Devuelve y reenvía para aplicar la vigente.',
         'producto' => 'El producto ya no está vigente para originación. Devuelve para elegir otra versión.',

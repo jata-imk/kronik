@@ -52,7 +52,7 @@
         @if ($cargo['aplicada'])
             <p>{{ $cargo['concepto'] }} · {{ $cargo['efectiva'] }} {{ $cargo['tipo_importe'] === 'porcentaje' ? '%' : 'MXN' }} ·
                 {{ $cargo['obligatoria'] ? 'Obligatoria' : 'Opcional seleccionada' }} ·
-                {{ ['financiada' => 'Financiada', 'pago_separado' => 'Pago separado', 'descuento_desembolso' => 'Descuento al desembolso'][$cargo['modalidad_cobro']] ?? ($cargo['momento_cobro'] === 'cada_pago' ? 'En cada pago' : 'Al inicio') }}.</p>
+                {{ ['financiada' => 'Financiada', 'pago_separado' => 'Pago separado', 'descuento_desembolso' => 'Descuento al desembolso'][$cargo['modalidad_cobro']] ?? match ($cargo['momento_cobro']) { 'cada_pago' => 'En cada pago', 'desembolso_descuento' => 'Descuento al desembolso', default => 'Pago separado' } }}.</p>
         @endif
     @endforeach
     @foreach ($producto['comisiones'] ?? [] as $comision)

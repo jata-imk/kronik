@@ -160,3 +160,5 @@ Pendientes despliegue y QA manual de comparación, ceros, opcionales, contingent
 ## 09 · Continuidad financiera · 19/12/2026
 
 En rama feat/09-continuidad-financiera desde 3c7ab12. [Decisiones](../explanation/adr-0062-continuidad-financiera.md). Migración aditiva de opcionales, sin seeder o variables nuevas. Vite, Vitest (380) y Pest SQLite (1518 aprobadas, 2 omitidas, 54860 aserciones) en el árbol previo a revisión. Pendientes revisión independiente, integración, despliegue y QA manual.
+
+Revisión completa Antigravity plan medium 3c7ab12...7b20a95 sin P0/P1. Se atienden orientación de reenvío, aviso fiscal, modalidad histórica y regresiones focales. MariaDB 11.4.10 exclusiva, 20 competencias y 10 créditos reconstruidos y diagnosticados sin incidencias. Chromium de solicitudes aprobado con [captura sintética](../assets/opcionales-09.png). Bullet aprobó ambas políticas en base nueva tras un primer fallo al seleccionar periodicidad.
