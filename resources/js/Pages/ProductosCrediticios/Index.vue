@@ -4,6 +4,7 @@ import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
 import CondicionesInteresEditor from "@/Components/Products/CondicionesInteresEditor.vue";
 import { cambiarMetodos, versionParaConsulta } from "./versionForm";
+import { condicionesSimulacion } from "@/Composables/condicionesSimulacion";
 import { useListadoServidor } from "@/Composables/useListadoServidor";
 import ListadoPaginador from "@/Components/ListadoPaginador.vue";
 import OriginacionAyuda from "@/Components/Products/OriginacionAyuda.vue";
@@ -631,6 +632,24 @@ const simForm = ref({
     fecha: props.simuladorDefaults.fecha_disposicion,
     comisiones_opcionales: [],
 });
+const ajustes = ref({});
+const camposSimulacion = computed(() => [
+    ...["ordinaria", "moratoria"].map((tipo) => ({
+        clave: "tasa_" + tipo + "_anual",
+        nombre: "Tasa " + tipo + " anual",
+        base: simulatorVersion.value?.["tasa_" + tipo + "_anual"],
+        unidad: "%",
+    })),
+    ...(simulatorVersion.value?.comisiones ?? []).map((cargo) => ({
+        clave: cargo.id,
+        nombre: "Comisión · " + (cargo.concepto?.nombre ?? "Sin nombre"),
+        base: cargo.importe,
+        unidad: cargo.tipo_importe === "porcentaje" ? "%" : simulatorVersion.value.moneda,
+        detalle: isConditionalCommission(cargo) ? "Valor futuro, sin cargo en la tabla" :
+            (cargo.obligatoria ? "Obligatoria" : "Opcional") + " · " +
+            (cargo.modalidad_cobro ?? cargo.momento_cobro).replaceAll("_", " "),
+    })),
+]);
 const simulatorVersion = ref(null);
 const simulatorPeriodOptions = computed(() => simulatorVersion.value?.capacidades?.opciones.periodicidades ?? []);
 const simulatorMethodOptions = computed(() => simulatorVersion.value?.capacidades?.opciones.metodos_amortizacion ?? []);
@@ -644,6 +663,7 @@ const simulatorConditionalCommissions = computed(() =>
 );
 const openSimulator = (version) => {
     if (version.capacidades?.problemas?.length) return;
+    ajustes.value = {};
     simulatorVersion.value = version;
     const period = version.capacidades.opciones.periodicidades[0];
     simForm.value = {
@@ -670,7 +690,10 @@ const simulate = async () => {
                     "productos-crediticios.simular",
                     simulatorVersion.value.id,
                 ),
-                simForm.value,
+                {
+                    ...simForm.value,
+                    condiciones_personalizadas: condicionesSimulacion(simulatorVersion.value.id, ajustes.value),
+                },
             )
         ).data;
         if (revision === simulationRevision) simulation.value = result;
@@ -691,7 +714,7 @@ const simulate = async () => {
     }
 };
 
-watch(simForm, () => {
+watch([simForm, ajustes, simulatorVisible], () => {
     simulationRevision++;
     simulation.value = null;
     simulationErrors.value = [];
@@ -827,8 +850,28 @@ watch(
                     <section class="rounded-xl border border-primary-200 bg-primary-50 p-4 dark:bg-primary-950/30"><div class="flex items-center gap-2"><Checkbox v-model="simForm.incluir_impuestos" input-id="sim-incluir-impuestos" binary /><label for="sim-incluir-impuestos" class="font-semibold">Incluir impuestos proyectados</label></div><p class="mt-2 text-sm">Actívalo para aplicar la fiscalidad de esta versión al interés ordinario y a las comisiones del escenario. Requiere tratamientos definidos. Sin marcar, la tabla es anterior a impuestos; no supone exención. No incluye mora ni cargos por eventos.</p></section>
                     <Message v-for="message in simulationErrors" :key="message" severity="error" :closable="false">{{ message }}</Message>
                     <SimulationTaxSummary v-if="simulation" :simulation="simulation" />
-                    <section v-if="simulatorOptionalCommissions.length || simulatorConditionalCommissions.length" class="rounded-xl border border-surface-200 p-4"><div class="mb-3"><h3 class="font-semibold">Comisiones del escenario</h3><p class="text-sm text-surface-500">Las opcionales modifican la tabla y los totales, pero no el CAT base del producto.</p></div><div v-if="simulatorOptionalCommissions.length" class="grid gap-2 md:grid-cols-2"><label v-for="item in simulatorOptionalCommissions" :key="item.id" :for="`sim-commission-${item.id}`" class="flex cursor-pointer items-start gap-3 rounded-lg bg-surface-50 p-3 dark:bg-surface-800"><Checkbox v-model="simForm.comisiones_opcionales" :input-id="`sim-commission-${item.id}`" :value="item.id" /><span class="min-w-0"><span class="block truncate font-medium">{{ item.concepto?.nombre ?? 'Comisión opcional' }}</span><span class="block text-xs text-surface-500">{{ item.momento_cobro === 'cada_pago' ? 'En cada pago' : 'Al inicio' }} · {{ item.tipo_importe === 'porcentaje' ? `${Number(item.importe)}%` : money(item.importe) }}</span></span></label></div><Message v-if="simulatorConditionalCommissions.length" class="mt-3" severity="secondary" :closable="false">{{ simulatorConditionalCommissions.map(item => item.concepto?.nombre ?? 'Comisión por evento').join(', ') }} requieren simular el evento o la liquidación y no se aplican en esta tabla base.</Message></section>
-                    <div v-if="simulation" class="space-y-4"><div class="grid grid-cols-2 gap-3 lg:grid-cols-6"><div class="rounded-xl border border-surface-200 p-3"><p class="text-xs text-surface-500">Saldo financiado</p><p class="mt-1 font-bold">{{ money(simulation.escenario.saldo_financiado) }}</p></div><div class="rounded-xl border border-surface-200 p-3"><p class="text-xs text-surface-500">Efectivo entregado</p><p class="mt-1 font-bold">{{ money(simulation.escenario.efectivo_entregado) }}</p></div><div class="rounded-xl border border-surface-200 p-3"><p class="text-xs text-surface-500">Obligaciones</p><p class="mt-1 font-bold">{{ money(simulation.total_pagar) }}</p></div><div class="rounded-xl border border-surface-200 p-3"><p class="text-xs text-surface-500">Intereses</p><p class="mt-1 font-bold">{{ money(simulation.total_intereses) }}</p></div><div class="rounded-xl border border-surface-200 p-3"><p class="text-xs text-surface-500">Comisiones</p><p class="mt-1 font-bold">{{ money(simulation.total_comisiones) }}</p></div><div class="rounded-xl bg-primary p-3 text-primary-contrast"><p class="text-xs opacity-75">CAT base del producto</p><p class="mt-1 text-xl font-bold">{{ simulation.cat ? `${simulation.cat}%` : 'N/A' }}</p></div></div><Message :severity="simulation.comisiones_opcionales_seleccionadas?.length ? 'warn' : 'secondary'" :closable="false">{{ simulation.cat_leyenda }}<span v-if="simulation.comisiones_opcionales_seleccionadas?.length"> La tabla incluye {{ simulation.comisiones_opcionales_seleccionadas.length }} comisión(es) opcional(es) que no forman parte de este CAT.</span></Message>
+                    <section class="space-y-3 rounded-xl border border-surface-200 p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="font-semibold">Condiciones de la versión {{ simulatorVersion?.numero }}</h3>
+                            <Button text label="Restablecer todo" @click="ajustes = {}" />
+                        </div>
+                        <p>Usa el valor base dejando el campo vacío. La mora y los eventos futuros no se cobran en esta simulación.</p>
+                        <div v-for="campo in camposSimulacion" :key="campo.clave" class="grid items-center gap-2 md:grid-cols-3">
+                            <label :for="'efectiva-' + campo.clave" class="break-words">{{ campo.nombre }}
+                                <small class="block">{{ campo.detalle }}</small>
+                            </label>
+                            <span>Base {{ campo.base }} {{ campo.unidad }}</span>
+                            <div class="flex min-w-0 items-center gap-2">
+                                <InputText v-model="ajustes[campo.clave]" :id="'efectiva-' + campo.clave" inputmode="decimal" class="min-w-0 w-full" :placeholder="'Efectiva ' + campo.base" />
+                                {{ campo.unidad }}
+                                <Button text icon="pi pi-refresh" :aria-label="'Restablecer ' + campo.nombre" @click="delete ajustes[campo.clave]" />
+                            </div>
+                        </div>
+                    </section>
+                    <section v-if="simulatorOptionalCommissions.length || simulatorConditionalCommissions.length" class="rounded-xl border border-surface-200 p-4"><div class="mb-3"><h3 class="font-semibold">Comisiones del escenario</h3><p class="text-sm text-surface-500">Las opcionales modifican la tabla y los totales, pero no el CAT base del producto.</p></div><div v-if="simulatorOptionalCommissions.length" class="grid gap-2 md:grid-cols-2"><label v-for="item in simulatorOptionalCommissions" :key="item.id" :for="`sim-commission-${item.id}`" class="flex cursor-pointer items-start gap-3 rounded-lg bg-surface-50 p-3 dark:bg-surface-800"><Checkbox v-model="simForm.comisiones_opcionales" :input-id="`sim-commission-${item.id}`" :value="item.id" /><span class="min-w-0"><span class="block truncate font-medium">{{ item.concepto?.nombre ?? 'Comisión opcional' }}</span><span class="block text-xs text-surface-500">{{ item.momento_cobro === 'cada_pago' ? 'En cada pago' : 'Al inicio' }} · {{ ajustes[item.id]?.trim() || item.importe }} {{ item.tipo_importe === 'porcentaje' ? '%' : simulatorVersion.moneda }}</span></span></label></div><Message v-if="simulatorConditionalCommissions.length" class="mt-3" severity="secondary" :closable="false">{{ simulatorConditionalCommissions.map(item => item.concepto?.nombre ?? 'Comisión por evento').join(', ') }} requieren simular el evento o la liquidación y no se aplican en esta tabla base.</Message></section>
+                    <div v-if="simulation" class="space-y-4">
+                        <Message severity="info" :closable="false">CAT informativo del escenario efectivo · {{ simulation.cat_efectivo == null ? 'No aplica' : simulation.cat_efectivo + '%' }}. Solo cargos obligatorios del curso normal, sin IVA.</Message>
+                        <div class="grid grid-cols-2 gap-3 lg:grid-cols-6"><div class="rounded-xl border border-surface-200 p-3"><p class="text-xs text-surface-500">Saldo financiado</p><p class="mt-1 font-bold">{{ money(simulation.escenario.saldo_financiado) }}</p></div><div class="rounded-xl border border-surface-200 p-3"><p class="text-xs text-surface-500">Efectivo entregado</p><p class="mt-1 font-bold">{{ money(simulation.escenario.efectivo_entregado) }}</p></div><div class="rounded-xl border border-surface-200 p-3"><p class="text-xs text-surface-500">Obligaciones</p><p class="mt-1 font-bold">{{ money(simulation.total_pagar) }}</p></div><div class="rounded-xl border border-surface-200 p-3"><p class="text-xs text-surface-500">Intereses</p><p class="mt-1 font-bold">{{ money(simulation.total_intereses) }}</p></div><div class="rounded-xl border border-surface-200 p-3"><p class="text-xs text-surface-500">Comisiones</p><p class="mt-1 font-bold">{{ money(simulation.total_comisiones) }}</p></div><div class="rounded-xl bg-primary p-3 text-primary-contrast"><p class="text-xs opacity-75">CAT base del producto</p><p class="mt-1 text-xl font-bold">{{ simulation.cat ? `${simulation.cat}%` : 'N/A' }}</p></div></div><Message :severity="simulation.comisiones_opcionales_seleccionadas?.length ? 'warn' : 'secondary'" :closable="false">{{ simulation.cat_leyenda }}<span v-if="simulation.comisiones_opcionales_seleccionadas?.length"> La tabla incluye {{ simulation.comisiones_opcionales_seleccionadas.length }} comisión(es) opcional(es) que no forman parte de este CAT.</span></Message>
                         <DataTable :value="simulation.tabla" size="small" paginator :rows="8" scrollable striped-rows :table-style="{ minWidth: '96rem' }"><Column field="numero" header="#" frozen /><Column field="tipo" header="Movimiento"><template #body="{data}"><Tag :value="data.tipo === 'disposicion' ? 'Disposición' : 'Pago'" :severity="data.tipo === 'disposicion' ? 'info' : 'secondary'" /></template></Column><Column field="fecha" header="Fecha"><template #body="{data}">{{ data.fecha }}<small v-if="data.fecha_original && data.fecha_original !== data.fecha" class="block text-surface-500">Original {{ data.fecha_original }}</small></template></Column><Column field="dias" header="Días" /><Column field="saldo_inicial" header="Saldo inicial"><template #body="{data}">{{ money(data.saldo_inicial) }}</template></Column><Column field="disposicion" header="Disposición"><template #body="{data}">{{ money(data.disposicion) }}</template></Column><Column field="capital" header="Capital"><template #body="{data}">{{ money(data.capital) }}</template></Column><Column field="interes" header="Interés"><template #body="{data}">{{ money(data.interes) }}</template></Column><Column field="comisiones" header="Comisiones"><template #body="{data}"><span class="font-medium">{{ money(data.comisiones) }}</span><span v-if="data.comisiones_detalle?.length > 1" class="ml-1 text-xs text-primary">+{{ data.comisiones_detalle.length - 1 }}</span><ul v-if="data.comisiones_detalle?.length" class="mt-1 text-xs text-surface-500"><li v-for="item in data.comisiones_detalle" :key="`${item.clave}-${item.modalidad}`" class="whitespace-nowrap">{{ item.concepto }} · {{ money(item.importe) }}<span v-if="item.modalidad"> · {{ modalityLabel(item.modalidad) }}</span></li></ul></template></Column><Column v-if="simulation.fiscalidad?.estado === 'proyeccion'" field="impuestos" header="Impuestos"><template #body="{data}">{{ money(data.impuestos) }}</template></Column><Column field="pago_total" header="Pago total"><template #body="{data}"><strong>{{ money(data.pago_total) }}</strong></template></Column><Column field="saldo_final" header="Saldo final"><template #body="{data}">{{ money(data.saldo_final) }}</template></Column><Column field="capital_acumulado" header="Capital acum."><template #body="{data}">{{ money(data.capital_acumulado) }}</template></Column><Column field="interes_acumulado" header="Interés acum."><template #body="{data}">{{ money(data.interes_acumulado) }}</template></Column><Column field="comisiones_acumuladas" header="Comisiones acum."><template #body="{data}">{{ money(data.comisiones_acumuladas) }}</template></Column><Column field="pagado_acumulado" header="Pagado acum."><template #body="{data}">{{ money(data.pagado_acumulado) }}</template></Column></DataTable>
                         <Accordion v-if="simulation.formula_debug"><AccordionPanel value="formula"><AccordionHeader>Ver fórmula y sustitución de desarrollo</AccordionHeader><AccordionContent><div class="space-y-4 text-sm"><Message severity="warn" :closable="false">Diagnóstico disponible en local o para Super Admin. Los cálculos operativos usan decimales; no dependen de los valores redondeados del navegador.</Message><div><p><strong>Convención:</strong> {{ simulation.formula_debug.convencion }}</p><p class="mt-1 text-surface-600 dark:text-surface-300">{{ simulation.formula_debug.calendario }}</p></div><code class="block overflow-x-auto rounded-lg bg-surface-900 p-3 text-surface-0">{{ simulation.formula_debug.interes }}</code><code class="block overflow-x-auto rounded-lg bg-surface-900 p-3 text-surface-0">{{ simulation.formula_debug[simForm.metodo] }}</code><div><h4 class="mb-2 font-semibold">Significado de los símbolos</h4><div class="grid gap-2 md:grid-cols-2"><div v-for="item in simulation.formula_debug.simbolos" :key="item.simbolo" class="flex gap-3 rounded-lg border border-surface-200 p-3"><code class="min-w-12 font-bold text-primary">{{ item.simbolo }}</code><span class="text-surface-600 dark:text-surface-300">{{ item.significado }}</span></div></div></div><p><strong>Cuota exacta:</strong> {{ simulation.formula_debug.cuota_exacta ?? 'No aplica' }} · <strong>redondeada:</strong> {{ simulation.formula_debug.cuota_redondeada ?? 'No aplica' }}</p><DataTable :value="simulation.formula_debug.periodos" size="small" paginator :rows="6" scrollable><Column field="numero" header="#" /><Column field="dias" header="Días" /><Column field="sustitucion_interes" header="Sustitución" /></DataTable></div></AccordionContent></AccordionPanel></Accordion>
                     </div>

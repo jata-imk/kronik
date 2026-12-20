@@ -143,3 +143,12 @@ Antigravity medium 0fb1b25..018cd98 señaló que una caja nula o de tamaño cero
 La [PR #132](https://github.com/jata-imk/kronik/pull/132) quedó integrada en feat/comunicaciones-notificaciones mediante [fa30f05](https://github.com/jata-imk/kronik/commit/fa30f058c600769e50ecf1623ccdff267c7ed27f), árbol idéntico al head 67f70ed. Revisión incremental independiente Antigravity medium 018cd98..67f70ed sin bloqueantes, con archivo local de lectura y contexto limpio. Chromium aislado aprobó de nuevo el escenario de Equipos. La segunda pasada de pre-push aprobó 1506 Pest (2 omitidas, 54742 aserciones), 378 Vitest y Vite.
 
 [CI completa de 67f70ed](https://github.com/jata-imk/kronik/actions/runs/50550892369) y [CI habitual posterior al merge](https://github.com/jata-imk/kronik/actions/runs/50551527192) aprobadas, ambas 15/15 en su primer intento, incluida concurrencia MariaDB. Migración 2026_12_19_130000_participantes_operacion pendiente en VPS. El operador conserva el despliegue y la validación manual. La comprobación automatizada de representación PM no habilita formalización PM.
+
+## 07 · Condiciones efectivas · 19/12/2026
+
+Rama feat/07-condiciones-efectivas desde 0f53735. Contrato transitorio en
+[productos](../reference/productos-crediticios.md#condiciones-efectivas-del-simulador).
+Sin migraciones, seeders ni configuración nueva. En 1d2be91 pasaron Vite, Vitest (379), Pest (1516, 2 omitidas, 54843 aserciones) y Chromium aislado (5).
+Revisión completa Antigravity medium en modo plan con diff local 0f53735...1d2be91 y contratos.
+Se precisan mensajes por regla con pruebas exactas, presentación de opcionales y cobertura de CAT.
+Pendientes revisión incremental, integración, despliegue y QA.
