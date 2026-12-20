@@ -228,8 +228,15 @@ class SolicitudController extends Controller
     public function enviar(Request $request, Solicitud $solicitud, SolicitudService $service)
     {
         Gate::authorize('update', $solicitud);
-        $data = $request->validate(['lock_version' => 'required|integer|min:0']);
-        $service->enviar($solicitud, $data['lock_version'], $request->user(), aceptacion: $request->integer('aceptacion'));
+        $data = $request->validate([
+            'lock_version' => 'required|integer|min:0',
+            'aceptacion' => ['nullable', 'integer', 'min:1', 'regex:/^[1-9][0-9]*$/D', function ($campo, $valor, $fallar) {
+                if (! is_int($valor) && ! is_string($valor)) {
+                    $fallar('Confirma la aceptación de la oferta indicada.');
+                }
+            }],
+        ], ['aceptacion.*' => 'Confirma la aceptación de la oferta indicada.']);
+        $service->enviar($solicitud, $data['lock_version'], $request->user(), aceptacion: $data['aceptacion'] ?? null);
 
         return back();
     }

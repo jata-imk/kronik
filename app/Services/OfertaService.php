@@ -158,6 +158,7 @@ class OfertaService
         if (isset($datos['solicitud_id'])) {
             $s = Solicitud::lockForUpdate()->findOrFail($datos['solicitud_id']);
             Gate::forUser($u)->authorize('update', $s);
+            app(EmpresaOperacionService::class)->exigir(\App\Enums\OperacionEmpresa::Capturar, $u, $s);
             $this->verificar($o, $s);
             $a = Oferta::where('solicitud_id', $s->id)->latest('id')->lockForUpdate()->first();
             $this->exigir($s->estado->editable() && $a && ! $a->cierre && $a->id < $o->id && $s->lock_version == ($datos['lock_version'] ?? -1), 'Selecciona un borrador o devolución con oferta anterior y actualiza la página.');
@@ -242,14 +243,19 @@ class OfertaService
             }
             $this->exigir($k === 'monto' ? bccomp($s->monto, $v, 4) === 0 : ($k === 'comisiones_opcionales' ? ($s->$k ?? []) === $v : $v == $s->$k), 'Las condiciones difieren de la oferta.');
         }
-        $this->recalcular($o, $s->fecha_estimada);
+        $tabla = $this->recalcular($o, $s->fecha_estimada);
+        if ($s->fecha_estimada->toDateString() === $o->propuesta->snapshot['entrada']['fecha']) {
+            $this->exigir($tabla['tabla'] === $o->documento->escenario_snapshot['resultado']['tabla'], 'La tabla difiere del original. Revisa la evidencia de la oferta.');
+        }
         if (! $o->ejercida_en) {
             $this->exigir($confirmada === $o->id, 'Confirma la aceptación de la oferta.');
             $d = $o->documento->documentoGenerado;
             $this->exigir($d?->archivo_hash && hash_equals($d->archivo_hash, hash('sha256', Storage::disk($d->disk)->get($d->path) ?? '')), 'Se necesita el PDF original íntegro. Revisa la emisión.');
-            $hoy = $this->fecha->hoy();
-            $o->update(['aceptacion_por' => $u->id, 'ejercida_en' => now(), 'reserva_hasta' => $hoy->addDays($o->propuesta->snapshot['vista']['reserva_dias'] - 1)->toDateString()]);
-            $this->registrar(Event::OfferExercised,$o,$u,$s->sucursal_id);
+            $instante = now($this->fecha->zonaHoraria());
+            $hoy = $instante->toImmutable()->startOfDay();
+            $this->exigir($o->vence >= $hoy->toDateString(), 'La oferta venció. Solicita una renovación.');
+            $o->update(['aceptacion_por' => $u->id, 'ejercida_en' => $instante->setTimezone(config('app.timezone')), 'reserva_hasta' => $hoy->addDays($o->propuesta->snapshot['vista']['reserva_dias'] - 1)->toDateString()]);
+            $this->registrar(Event::OfferExercised, $o, $u, $s->sucursal_id);
         }
 
         return $o->documento->escenario_snapshot['oferta'] + ['folio' => $o->documento->folio, 'reserva_hasta' => $o->reserva_hasta, 'pdf_hash' => $o->documento->documentoGenerado->archivo_hash];

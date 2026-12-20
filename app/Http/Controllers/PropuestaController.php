@@ -34,8 +34,9 @@ class PropuestaController extends Controller
             $o = \App\Models\Oferta::where('propuesta_id', $id)->first();
             $activo = config('originacion.qa_habilitado') && ! app()->isProduction() && $actor->current_sucursal_id == $p->sucursal_id && $actor->operaEnSucursal($p->sucursal_id);
             $s = $o?->solicitud_id ? \App\Models\Solicitud::find($o->solicitud_id) : null;
-            $crear = $activo && $o?->cotizacion_id && ! $s && ! $o->cierre && $actor->can('create', \App\Models\Solicitud::class);
-            $opciones = $crear ? \App\Models\Solicitud::where('persona_id', $p->persona_id)->where('sucursal_id', $p->sucursal_id)->whereIn('estado', ['borrador', 'devuelta'])->whereIn('id', \App\Models\Oferta::whereNull('cierre')->where('id', '<', $o->id)->select('solicitud_id'))->get()->filter(fn ($item) => $actor->can('update', $item))->map->only(['id', 'folio', 'lock_version'])->values() : [];
+            $disponible = $activo && $o?->cotizacion_id && ! $s && ! $o->cierre && $o->vence >= app(\App\Services\FechaEmpresa::class)->hoy()->toDateString();
+            $crear = $disponible && $actor->can('create', \App\Models\Solicitud::class);
+            $opciones = $disponible && $actor->can('update solicitudes') ? \App\Models\Solicitud::where('persona_id', $p->persona_id)->where('sucursal_id', $p->sucursal_id)->whereIn('estado', ['borrador', 'devuelta'])->whereIn('id', \App\Models\Oferta::whereNull('cierre')->where('id', '<', $o->id)->select('solicitud_id'))->get()->filter(fn ($item) => $actor->can('update', $item))->map->only(['id', 'folio', 'lock_version'])->values() : [];
             $comercial = ['huella' => $p->snapshot_hash, 'contexto' => [$actor->current_team_id, $p->sucursal_id], 'autorizar' => $activo && ! $o && $actor->can('authorize cotizaciones'), 'emitir' => $activo && $o && ! $o->cotizacion_id && $actor->can('issue cotizaciones'), 'autorizada' => (bool) $o, 'documento' => $o?->cotizacion_id, 'folio' => $o?->documento?->folio, 'vence' => $o?->vence, 'reserva' => $o?->reserva_hasta, 'cierre' => $o?->cierre, 'solicitud' => $s && $actor->can('view', $s) ? $s->id : null, 'crear' => $crear, 'opciones' => $opciones, 'excede' => app(\App\Services\OfertaService::class)->excede($p)];
         }
 

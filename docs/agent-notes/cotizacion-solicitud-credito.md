@@ -203,3 +203,5 @@ En 47a8f2a pasó el pre-push con Vite, 385 Vitest y 1536 Pest (dos omitidas, 552
 ## 11 · Oferta PF, ejercicio y crédito · 20/12/2026
 
 Rama `feat/11-oferta-pf-ejercicio-credito` desde `504a5ea`. [Tarea](https://app.notion.com/p/42c61db7db7f813ab024da6b5baf40e6) y [ADR 0065](../explanation/adr-0065-oferta-pf.md). Migración aditiva y actualización de ModulesAndPermissionsSeeder. Sin variables nuevas. En desarrollo. Chromium aislado verificó autorización, emisión, creación y ejercicio móvil. Pendientes revisión, CI, integración y QA manual en VPS de José.
+
+Revisión medium completa `504a5ea...80f6c9e`. Se corrigieron el control de Empresa en sustitución, la validación estricta de la aceptación y el permiso de actualización independiente de creación. Pest focal de esta corrección verificó 4 pruebas y 67 aserciones, incluidas renovación, devolución tras firma, pago y reverso. El anexo muestra el CAT efectivo o su motivo y la referencia de la oferta.

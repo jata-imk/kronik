@@ -990,6 +990,9 @@ test('oferta PF autoriza emite vincula una sola vez y conserva plazos', function
     $svc->suspension($actor, $version->producto_crediticio_id, null, 'Prueba de reanudación', true);
     expect($svc->suspendida($version))->toBeFalse();
 
+    foreach ([true, $o->id.'abc', 1.1] as $invalida) {
+        $this->postJson(route('solicitudes.enviar', $s), ['lock_version' => $s->refresh()->lock_version, 'aceptacion' => $invalida])->assertJsonValidationErrors('aceptacion');
+    }
     $this->get(route('solicitudes.show', $s))->assertOk();
     $this->get(route('propuestas.show', $p))->assertOk();
     $this->get(route('cotizaciones.show', $emitida->documento))->assertOk();
@@ -1061,6 +1064,19 @@ test('oferta PF separa emisión de autorización y renueva un borrador vencido',
     $n = $prep->preparar($data, $actor, true);
     $svc->ejecutar($actor, $n->id, 'autorizar', $data);
     $otra = $svc->ejecutar($actor, $n->id, 'emitir', $data);
+    $team = Team::findOrFail($actor->current_team_id);
+    $editor = User::factory()->create(['current_team_id' => $team->id, 'current_sucursal_id' => $s->sucursal_id, 'sucursal_principal_id' => $s->sucursal_id]);
+    $editor->teams()->attach($team->id);
+    $editor->sucursales()->attach($s->sucursal_id);
+    grantTeamPermissions($editor, $team, ['read cotizaciones', 'read clientes', 'read solicitudes', 'update solicitudes']);
+    $this->actingAs($editor)->get(route('propuestas.show', $n->id))->assertInertia(fn (Assert $page) => $page->where('comercial.crear', false)->where('comercial.opciones.0.id', $s->id));
+    $this->postJson(route('propuestas.accion', [$n->id, 'emitir']), $data)->assertForbidden();
+    $this->actingAs($actor);
+    $empresa = \App\Models\EmpresaConfiguracion::firstOrFail();
+    $empresa->update(['estatus' => 'suspendida']);
+    expect(fn () => $svc->ejecutar($actor, $n->id, 'solicitud', $data + ['solicitud_id' => $s->id, 'lock_version' => $s->lock_version]))->toThrow(\App\Exceptions\OperacionEmpresaBloqueada::class);
+    expect($o->refresh()->cierre)->toBeNull();
+    $empresa->update(['estatus' => 'activa']);
     $s = $svc->ejecutar($actor, $n->id, 'solicitud', $data + ['solicitud_id' => $s->id, 'lock_version' => $s->lock_version]);
     expect($o->refresh()->cierre)->toBe('sustituida')->and($otra->refresh()->anterior_id)->toBe($o->id);
     app()->call([new GenerarDocumentoPdf($otra->documento->documento_generado_id), 'handle']);
@@ -1088,9 +1104,9 @@ test('oferta PF revierte ejercicio si falla auditoría o se cruza el expediente'
     $ajeno = \Tests\Support\BulletScenario::cliente($actor);
     $original = $s->cliente_id;
     $s->update(['cliente_id' => $ajeno->id]);
-    expect(fn () => $service->enviar($s,$s->lock_version,$actor,aceptacion: $o->id))->toThrow(ValidationException::class);
+    expect(fn () => $service->enviar($s, $s->lock_version, $actor, aceptacion: $o->id))->toThrow(ValidationException::class);
     $s->update(['cliente_id' => $original]);
     $this->mock(ActivityLogService::class)->shouldReceive('log')->andThrow(new RuntimeException('Fallo de auditoría'));
-    expect(fn () => $service->enviar($s,$s->lock_version,$actor,aceptacion: $o->id))->toThrow(RuntimeException::class);
+    expect(fn () => $service->enviar($s, $s->lock_version, $actor, aceptacion: $o->id))->toThrow(RuntimeException::class);
     expect($o->refresh()->reserva_hasta)->toBeNull()->and($s->revisiones()->count())->toBe(0);
 });
