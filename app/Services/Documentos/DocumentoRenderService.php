@@ -37,7 +37,7 @@ final class DocumentoRenderService
             $intro = (string) ($plantilla['contenido_embebido_html'] ?? '');
             $tplHeader = (string) ($plantilla['encabezado_embebido_html'] ?? '');
             $tplFooter = (string) ($plantilla['pie_embebido_html'] ?? '');
-            $header = $tplHeader.'<div style="font-size:8pt;color:#475569;border-top:1px solid #cbd5e1;padding-top:3pt;margin-top:3pt"><strong>COTIZACIÓN INFORMATIVA</strong> · Folio '.$folio.' · Emisión '.$fecha.'</div>';
+            $header = $tplHeader.'<div style="font-size:8pt;color:#475569;border-top:1px solid #cbd5e1;padding-top:3pt;margin-top:3pt"><strong>'.(isset($snapshot['oferta']) ? 'OFERTA VINCULANTE · PRUEBA' : 'COTIZACIÓN INFORMATIVA').'</strong> · Folio '.$folio.' · Emisión '.$fecha.'</div>';
             $body = ($intro !== '' ? '<div style="margin-bottom:10pt">'.$intro.'</div>' : '').view('documentos.cotizacion', ['snapshot' => $snapshot])->render();
             $control = '<div style="font-size:7.5pt;color:#475569;border-top:1px solid #cbd5e1;padding-top:3pt;margin-top:3pt">Folio: '.$folio.' · Emisión: '.$fecha.' · Huella: '.$huella.(! empty($snapshot['entorno_prueba']) ? ' · Entorno de prueba' : '').'</div>';
             $footer = $tplFooter.$control;
@@ -61,7 +61,7 @@ final class DocumentoRenderService
                 .'<div style="font-size:7.6pt;color:#475569">'.($rfc !== '' ? 'RFC: '.$rfc.' · ' : '').$contacto.'</div>'
                 .'</td>'
                 .'<td style="vertical-align:top;text-align:right;white-space:nowrap;padding:0 0 4pt 6pt">'
-                .'<div style="display:inline-block;background:#1e3a5f;color:#ffffff;font-size:7.5pt;font-weight:700;padding:2pt 6pt;letter-spacing:0.04em">COTIZACIÓN INFORMATIVA</div>'
+                .'<div style="display:inline-block;background:#1e3a5f;color:#ffffff;font-size:7.5pt;font-weight:700;padding:2pt 6pt;letter-spacing:0.04em">'.(isset($snapshot['oferta']) ? 'OFERTA VINCULANTE · PRUEBA' : 'COTIZACIÓN INFORMATIVA').'</div>'
                 .'<div style="font-size:9pt;font-weight:700;color:#0f172a;margin-top:2pt">'.$folio.'</div>'
                 .'<div style="font-size:7.6pt;color:#475569">Emisión: '.$fecha.'</div>'
                 .'</td>'

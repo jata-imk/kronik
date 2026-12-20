@@ -26,7 +26,7 @@ final class SimuladorCreditoSimple
     ) {}
 
     /** @return array<string, mixed> */
-    public function simular(ProductoVersion $version, string $monto, PeriodicidadCredito $periodicidad, int $plazo, MetodoAmortizacion $metodo, CarbonImmutable $fecha, array $comisionesOpcionales = [], bool $incluirFormula = false, bool $incluirImpuestos = false, ?array $calendarioCongelado = null, bool $reproducir = false, bool $calcularCat = true, ?array $personalizadas = null, bool $permitirCatIndisponible = false): array
+    public function simular(ProductoVersion $version, string $monto, PeriodicidadCredito $periodicidad, int $plazo, MetodoAmortizacion $metodo, CarbonImmutable $fecha, array $comisionesOpcionales = [], bool $incluirFormula = false, bool $incluirImpuestos = false, ?array $calendarioCongelado = null, bool $reproducir = false, bool $calcularCat = true, ?array $personalizadas = null, bool $permitirCatIndisponible = false, ?array $calendarioOferta = null): array
     {
         $version->loadMissing(['periodicidades', 'reglas', 'comisiones.concepto']);
         $base = $version;
@@ -61,7 +61,7 @@ final class SimuladorCreditoSimple
             }
             $evidencia = $calendarioCongelado;
             if (! $reproducir) {
-                $publicada = $this->calendarioCrediticio->vigente();
+                $publicada = $calendarioOferta ? \App\Models\CalendarioCrediticioVersion::whereNotNull('publicada_en')->where('huella', $calendarioOferta['huella'])->find($calendarioOferta['version_id']) : $this->calendarioCrediticio->vigente();
                 if (! $publicada) {
                     throw ValidationException::withMessages(['calendario' => 'Publica un calendario con cobertura revisada antes de aplicar el ajuste.']);
                 }

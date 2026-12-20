@@ -65,7 +65,7 @@ class SolicitudPaqueteService
             Gate::forUser($actor)->authorize('preparePackage', $solicitud);
             $cliente = Cliente::lockForUpdate()->findOrFail($solicitud->cliente_id);
             if ($solicitud->producto_version_id) {
-                ProductoVersion::lockForUpdate()->findOrFail($solicitud->producto_version_id);
+                app(\App\Services\OfertaService::class)->disponible(ProductoVersion::lockForUpdate()->findOrFail($solicitud->producto_version_id));
             }
             $this->validarRequisitos($solicitud, $actor);
             $resolucion = $solicitud->resoluciones()->latest('id')->firstOrFail();
@@ -94,10 +94,10 @@ class SolicitudPaqueteService
                 $compiler->variables($version->encabezado_html ?? '', $version->contenido_html, $version->pie_html ?? ''), $cliente,
                 contextoFolios: ['solicitud.folio' => $solicitud->folio, 'contrato.folio' => $folioContrato]);
             $snapshot = [
-                ...array_intersect_key($revision->snapshot, ['financiera' => true]),
+                ...array_intersect_key($revision->snapshot, ['financiera' => true, 'oferta' => true]),
                 'formato' => isset($revision->snapshot['financiera']) ? 3 : 2, 'modo' => 'qa', 'fiscalidad' => 'proyeccion', 'solicitud_id' => $solicitud->id,
                 'solicitud_folio' => $solicitud->folio, 'contrato_folio' => $folioContrato,
-                ...array_intersect_key($revision->snapshot, array_flip(['participantes','acreditada'])),
+                ...array_intersect_key($revision->snapshot, array_flip(['participantes', 'acreditada'])),
                 'revision_id' => $revision->id, 'revision_hash' => $revision->snapshot_hash,
                 'condiciones' => $revision->snapshot['condiciones'], 'producto' => $revision->snapshot['producto'],
                 'tabla' => $this->tablaFiscal($solicitud, $revision),
@@ -181,7 +181,7 @@ class SolicitudPaqueteService
             $servicio = app(\App\Services\Credito\EvidenciaFinanciera::class);
             $datos = $servicio->verificar($revision, $producto);
             $servicio->validarFiscalidad($snapshot['financiera']['producto_efectivo']);
-            if (!isset($simulacion['condiciones'])) {
+            if (! isset($simulacion['condiciones'])) {
                 $datos = null;
             }
         }
@@ -197,7 +197,7 @@ class SolicitudPaqueteService
             calcularCat: ! array_key_exists('cat', $simulacion));
 
         return array_replace($tabla, array_intersect_key($simulacion, array_flip([
-            'cat', 'cat_efectivo', 'cat_contexto', 'cat_leyenda', 'monto_recibido_cat',
+            'cat', 'cat_efectivo_indisponible_motivo', 'cat_efectivo', 'cat_contexto', 'cat_leyenda', 'monto_recibido_cat',
         ])));
     }
 

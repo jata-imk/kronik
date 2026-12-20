@@ -594,3 +594,11 @@ Al crear o guardar, `comisiones_opcionales` admite IDs distintos de inicio o cad
 La revisión 2 conserva la comparación interna y la resolución guarda su huella. La falta de impuestos permite aprobar con aviso. Para el paquete 3 se requieren los tratamientos de intereses, cargos aplicados y posibles eventos habilitados, incluidas opcionales de liquidación. Corregir mediante otra versión y reenviar para aprobación. El anexo QA muestra los precios efectivos. Los paquetes fiscales 2 se mantienen y los previos a impuestos siguen sin habilitar firma.
 
 La migración aditiva de `solicitudes.comisiones_opcionales` no requiere relleno ni seeder. Revertir la columna pierde la selección del borrador. Conservar lectores de evidencia nueva mientras existan operaciones con ella.
+
+## Solicitudes con oferta PF
+
+El primer envío válido requiere PDF íntegro, confirmación explícita del operador para la oferta exacta y coincidencia de expediente, sucursal, identidad y condiciones. Registra aceptación y ejercicio en la transacción de la revisión. La reserva empieza ese día. Devolver o reenviar no la extiende. Una sustitución cuenta como captura en modalidad dual. Los controles vigentes de riesgo y el tope de aprobación siguen aplicando.
+
+Tras aprobar rige el vencimiento de la aprobación. Para cambiar disposición, devolver, guardar la fecha, comparar pagos, reenviar, dictaminar, aprobar y generar otro paquete. El vencimiento original limita la nueva aprobación. Los originales y firmas anteriores siguen disponibles para consulta. Solo el paquete vigente permite formalizar y desembolsar.
+
+La [oferta](cotizaciones.md#oferta-vinculante-pf) conserva precios, opcionales y calendario. Revisar la [suspensión](productos-crediticios.md#suspensión-expresa) antes de continuar.

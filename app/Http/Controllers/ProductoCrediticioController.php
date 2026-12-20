@@ -37,11 +37,20 @@ class ProductoCrediticioController extends Controller implements HasMiddleware
         ];
     }
 
+    public function suspension(\Illuminate\Http\Request $request, int $producto, \App\Services\OfertaService $service)
+    {
+        $d = $request->validate(['version' => 'nullable|integer|min:1', 'motivo' => 'required|string|min:5|max:1000', 'reanudar' => 'required|boolean'], ['motivo.*' => 'Explica el motivo en 5 a 1000 caracteres.', 'version.*' => 'Selecciona una versión válida.', 'reanudar.*' => 'Selecciona una acción válida.']);
+        $service->suspension($request->user(), $producto, $d['version'] ?? null, trim($d['motivo']), $d['reanudar']);
+
+        return back();
+    }
+
     public function index(FechaEmpresa $fechaEmpresa, \Illuminate\Http\Request $request)
     {
         $this->authorize('viewAny', ProductoCrediticio::class);
 
         return Inertia::render('ProductosCrediticios/Index', [
+            'suspensiones' => config('originacion.qa_habilitado') && auth()->user()->can('suspend productos-crediticios') ? \Illuminate\Support\Facades\DB::table('producto_suspensiones')->whereNull('reanudo_id')->get(['producto_id', 'version_id']) : null,
             'capacidadesCredito' => \App\Services\Credito\CatalogoCapacidadesCredito::paraVue(prepararBorradores: true),
             'nuevoProductoDefaults' => fn () => app(ProductoVersionService::class)->predeterminadosNuevoProducto(),
             ...app(\App\Services\CatalogoListadoService::class)->productos($request),

@@ -1,6 +1,14 @@
 @php($producto = $snapshot['financiera']['producto_efectivo'] ?? $snapshot['producto'])
 <section style="page-break-before: always; font-size: 9pt">
     <h1>Anexo informativo · Solicitud {{ $snapshot['solicitud_folio'] ?? 'SOL-'.$snapshot['solicitud_id'] }}</h1>
+    @if (isset($snapshot['oferta']))
+        <p>Oferta {{ $snapshot['oferta']['folio'] }} · Revisión comercial {{ $snapshot['oferta']['propuesta_id'] }}</p>
+        @if (isset($snapshot['tabla']['cat_efectivo']))
+            <p>CAT efectivo informativo {{ $snapshot['tabla']['cat_efectivo'] }}%</p>
+        @else
+            <p>CAT no disponible. {{ $snapshot['tabla']['cat_efectivo_indisponible_motivo'] ?? $snapshot['tabla']['cat_leyenda'] }}</p>
+        @endif
+    @endif
     @if (isset($snapshot['contrato_folio']))
         <p><strong>Contrato {{ $snapshot['contrato_folio'] }}</strong></p>
     @endif

@@ -222,3 +222,27 @@ test("prepara propuesta PF sin emitir y consulta una revisión en móvil", async
     await page.getByText("Preparar nueva revisión").click();
     await expect(page.getByText(/desde propuesta #/)).toBeVisible();
 });
+
+test("oferta PF con PDF y ejercicio en móvil", async ({ page }, testInfo) => {
+    test.setTimeout(180000);
+    await login(page, users.superAdmin);
+    await page.goto('/cotizaciones/nueva?cliente_id='+fixture().clienteOferta+'&version_id='+fixture().versionOferta+'&monto=12000&periodicidad=mensual&plazo=2&metodo=bullet');
+    await page.getByRole("button", { name: "Vista previa de oferta" }).click();
+    await expect(page.getByText("Reserva · 12 días")).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("propuesta.png"), fullPage: true });
+    await page.getByRole("button", { name: "Guardar propuesta" }).click();
+    await expect(page).toHaveURL(/\/cotizaciones\/propuestas\/\d+$/);
+
+    page.on("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "Autorizar propuesta" }).click();
+    await page.getByRole("button", { name: "Emitir oferta de prueba" }).click();
+    await expect(page.getByText(/-OFE-\d+/).first()).toBeVisible({ timeout: 90000 });
+    await page.screenshot({ path: testInfo.outputPath("oferta.png"), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Crear solicitud" }).click();
+    await page.getByLabel(/Confirmo la aceptación/).check();
+    await page.getByRole("button", { name: "Enviar a revisión", exact: true }).last().click();
+    await expect(page.getByText(/Reserva hasta/).first()).toBeVisible();
+    await sinDesbordeHorizontal(page, 390);
+    await page.screenshot({ path: testInfo.outputPath("reserva.png"), fullPage: true });
+});

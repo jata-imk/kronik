@@ -93,3 +93,15 @@ Los seis eventos del módulo (`cotizacion.issued`, `cotizacion.pdf_generated`, `
 | `GET /cotizaciones/nueva?anterior_id={id}` | Precarga la revisión para preparar otra |
 
 La migración aditiva crea `propuestas`. Los plazos civiles inclusivos se estiman con la fecha de Empresa y admiten de 1 a 365 días. La vigencia parte de 30 y la reserva de `reserva_dias` en la política vigente. La falta de CAT se explica en pantalla. Se distingue la configuración fiscal de prueba. Un cambio de destinatario requiere una propuesta independiente para evitar mezclar historiales. Se exige fiscalidad suficiente para el escenario, la mora y cargos contingentes aplicables. El guardado no crea folio de oferta, PDF, solicitud ni reserva. [Decisión](../explanation/adr-0064-preparacion-ofertas.md).
+
+## Oferta vinculante PF
+
+El [ADR 0065](../explanation/adr-0065-oferta-pf.md) delimita la operación de prueba. La migración `2026_12_20_140000_create_ofertas_pf` agrega `ofertas` y `producto_suspensiones` sin reinterpretar solicitudes directas. Aplicar `ModulesAndPermissionsSeeder` y asignar por equipo las facultades necesarias. Sin variables nuevas. No revertir eliminando tablas con operaciones.
+
+Desde la revisión exacta, `POST /cotizaciones/propuestas/{id}/{accion}` valida equipo, sucursal y huella. Exige lectura de Cotizaciones. `autorizar` requiere `authorize cotizaciones` incluso si se conservan precios base. Permite autorizar la propia. `emitir` exige `issue cotizaciones` y autorización anterior. La política reemplazada antes de emitir requiere nueva revisión. El importe debe poder expresarse en centavos. Superar el tope de riesgo genera una advertencia también en el PDF, sin publicar el límite.
+
+El PDF OFE usa el archivo privado, huella y recuperación de Cotizaciones. La fecha de emisión determina el vencimiento incluso si falla el trabajo. Los reintentos recuperan el mismo folio. La vigencia predeterminada es 30 días. Ambas duraciones admiten entre 1 y 365 días naturales inclusivos según Empresa.
+
+`solicitud` recupera el borrador o lo crea con permisos de Solicitudes. Puede crearse con PDF pendiente. La sustitución requiere referencia y versión de un borrador o devolución de la misma persona y oficina, con permiso de edición. Mantiene historial y requiere ejercer la nueva oferta. Rechazo y cancelación cierran el uso.
+
+[Emisión de prueba](../assets/ofertas-11/oferta.png) · [Reserva en móvil](../assets/ofertas-11/reserva.png) · [Continuidad](originacion-solicitudes.md#solicitudes-con-oferta-pf).

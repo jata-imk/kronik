@@ -9,6 +9,7 @@ use App\Enums\PeriodicidadCredito;
 use App\Enums\SolicitudEstado;
 use App\Enums\UserStatus;
 use App\Models\Cliente;
+use App\Models\Oferta;
 use App\Models\ProductoVersion;
 use App\Models\Solicitud;
 use App\Models\User;
@@ -36,11 +37,11 @@ class SolicitudService
         private readonly OperatorNotificationService $notificaciones,
     ) {}
 
-    public function crear(array $data, User $actor): Solicitud
+    public function crear(array $data, User $actor, ?Oferta $oferta = null): Solicitud
     {
         Gate::forUser($actor)->authorize('create', Solicitud::class);
 
-        return DB::transaction(function () use ($data, $actor) {
+        return DB::transaction(function () use ($data, $actor, $oferta) {
             app(EmpresaOperacionService::class)->exigir(\App\Enums\OperacionEmpresa::Capturar, $actor);
             ContactoComercial::bloquear();
             $actual = User::query()->lockForUpdate()->findOrFail($actor->id);
@@ -64,7 +65,9 @@ class SolicitudService
                 $this->sucursal($cliente->sucursal_id, $actor);
                 $persona = $cliente->persona()->lockForUpdate()->first();
             }
-            if (!empty($data['comisiones_opcionales'])) {
+            if ($oferta) {
+                $data = array_replace($data, app(OfertaService::class)->campos($oferta));
+            } elseif (! empty($data['comisiones_opcionales'])) {
                 $data['comisiones_opcionales'] = array_map('intval', $data['comisiones_opcionales']);
                 sort($data['comisiones_opcionales']);
             } else {
@@ -79,7 +82,9 @@ class SolicitudService
 
                 return $existing;
             }
-            $this->validarOpcionales($this->productoDisponible($data['producto_version_id'] ?? null), $data['comisiones_opcionales'] ?? []);
+            if (! $oferta) {
+                $this->validarOpcionales($this->productoDisponible($data['producto_version_id'] ?? null), $data['comisiones_opcionales'] ?? []);
+            }
             $convertir = $persona && $persona->categoria !== 'cliente';
             if ($convertir) {
                 app(ClienteIdentidadService::class)->exigirAuditoriaTransaccional();
@@ -114,7 +119,14 @@ class SolicitudService
             if (! $solicitud->estado->editable()) {
                 $this->error('solicitud', 'La solicitud enviada no admite cambios de condiciones.');
             }
-            $producto = $this->productoDisponible(array_key_exists('producto_version_id', $data) ? $data['producto_version_id'] : $solicitud->producto_version_id);
+            $oferta = Oferta::actual($solicitud);
+            if ($oferta) {
+                app(OfertaService::class)->exigir(! array_intersect(array_keys($data), ['comisiones_opcionales', 'producto_version_id', 'monto', 'plazo', 'periodicidad', 'metodo']), 'Para modificar condiciones sustituye la oferta.');
+                $data = Arr::only($data, ['fecha_estimada', 'destino']);
+                $producto = ProductoVersion::findOrFail($solicitud->producto_version_id);
+            } else {
+                $producto = $this->productoDisponible(array_key_exists('producto_version_id', $data) ? $data['producto_version_id'] : $solicitud->producto_version_id);
+            }
             if (array_key_exists('comisiones_opcionales', $data) || $producto?->id !== $solicitud->producto_version_id) {
                 $ids = array_map('intval', $data['comisiones_opcionales'] ?? []);
                 sort($ids);
@@ -122,6 +134,10 @@ class SolicitudService
                 $data['comisiones_opcionales'] = $ids ?: null;
             }
             $solicitud->fill(Arr::only($data, self::CAMPOS));
+            if ($oferta && $solicitud->isDirty('fecha_estimada')) {
+                app(OfertaService::class)->exigir((bool) $solicitud->fecha_estimada, 'Selecciona la fecha de disposición.');
+                app(OfertaService::class)->recalcular($oferta, $solicitud->fecha_estimada);
+            }
             if (! $solicitud->isDirty()) {
                 return $solicitud;
             }
@@ -193,9 +209,9 @@ class SolicitudService
         return compact('faltantes', 'avisos');
     }
 
-    public function enviar(Solicitud $solicitud, int $version, User $actor, ?array $personalizadas = null): Solicitud
+    public function enviar(Solicitud $solicitud, int $version, User $actor, ?array $personalizadas = null, ?int $aceptacion = null): Solicitud
     {
-        return DB::transaction(function () use ($solicitud, $version, $actor, $personalizadas) {
+        return DB::transaction(function () use ($solicitud, $version, $actor, $personalizadas, $aceptacion) {
             app(EmpresaOperacionService::class)->exigir(\App\Enums\OperacionEmpresa::Originar, $actor, $solicitud);
             $solicitud = $this->bloquear($solicitud, $actor, 'update', $version);
             if (! $solicitud->estado->editable()) {
@@ -211,7 +227,16 @@ class SolicitudService
             if ($preparacion['faltantes']) {
                 $this->error('expediente', implode(' ', $preparacion['faltantes']));
             }
-            $producto = $this->productoDisponible($solicitud->producto_version_id);
+            $oferta = Oferta::where('solicitud_id', $solicitud->id)->latest('id')->lockForUpdate()->first();
+            if ($oferta) {
+                $svc = app(OfertaService::class);
+                $svc->exigir(! $cliente->esMoral(), 'La oferta requiere expediente de persona física.');
+                $producto = $svc->disponible(ProductoVersion::lockForUpdate()->findOrFail($solicitud->producto_version_id));
+                $evidenciaOferta = $svc->ejercer($oferta, $solicitud, $actor, $aceptacion);
+                $personalizadas = $oferta->propuesta->snapshot['entrada']['condiciones_personalizadas'] ?? null;
+            } else {
+                $producto = $this->productoDisponible($solicitud->producto_version_id);
+            }
             // A contractual date is not a UTC instant. Rebuild it in the
             // lender's zone instead of converting Eloquent's midnight cast.
             $fecha = CarbonImmutable::parse($solicitud->fecha_estimada->toDateString(), $this->fecha->zonaHoraria())->startOfDay();
@@ -221,11 +246,16 @@ class SolicitudService
             $simulacion = $this->simulador->simular($producto, $solicitud->monto,
                 PeriodicidadCredito::from($solicitud->periodicidad), $solicitud->plazo,
                 MetodoAmortizacion::from($solicitud->metodo), $fecha, $solicitud->comisiones_opcionales ?? [],
-                personalizadas: $personalizadas);
+                personalizadas: $personalizadas, permitirCatIndisponible: (bool) $oferta, calendarioOferta: $oferta?->propuesta->snapshot['resultado']['calendario_crediticio'] ?? null);
             $comparacion = $simulacion['condiciones'] ?? \App\Services\Credito\CondicionesSimulacion::resolver(
                 $producto, ['version_id' => $producto->id], $solicitud->comisiones_opcionales ?? [])->comparacion;
             $financiera = app(\App\Services\Credito\EvidenciaFinanciera::class)->crear($producto, $comparacion, $solicitud->comisiones_opcionales ?? []);
-            $simulacion['cat_efectivo'] = $simulacion['cat_efectivo'] ?? $simulacion['cat'];
+            if ($oferta) {
+                $svc->exigir($financiera === $oferta->propuesta->snapshot['financiera'], 'Las condiciones financieras cambiaron.');
+            }
+            if (! array_key_exists('cat_efectivo', $simulacion)) {
+                $simulacion['cat_efectivo'] = $simulacion['cat'];
+            }
             $politica = app(OriginacionPoliticaService::class)->vigente($producto->id);
             $participantes = app(ParticipantesService::class)->lista($solicitud);
             if ($participantes) {
@@ -235,7 +265,7 @@ class SolicitudService
             $snapshot = [
                 'participantes' => $participantes,
                 'acreditada' => ['persona_id' => $cliente->persona_id, 'cliente_id' => $cliente->id,
-                    'nombre' => $cliente->esMoral() ? $cliente->datosFiscales->razon_social : trim(implode(' ',array_filter($cliente->only(['primer_nombre','segundo_nombre','apellido_paterno','apellido_materno']))))],
+                    'nombre' => $cliente->esMoral() ? $cliente->datosFiscales->razon_social : trim(implode(' ', array_filter($cliente->only(['primer_nombre', 'segundo_nombre', 'apellido_paterno', 'apellido_materno']))))],
                 'formato' => 2, 'financiera' => $financiera,
                 'politica_originacion' => $politica?->only(['id', 'numero', 'condiciones', 'snapshot_hash']),
                 'persona_id' => $solicitud->persona_id ?? $cliente->persona_id,
@@ -250,6 +280,9 @@ class SolicitudService
                 'producto' => $producto->snapshot,
                 'simulacion_informativa' => $simulacion,
             ];
+            if ($oferta) {
+                $snapshot['oferta'] = $evidenciaOferta;
+            }
             $revision = $solicitud->revisiones()->create([
                 'numero' => ($solicitud->revisiones()->max('numero') ?? 0) + 1, 'producto_version_id' => $producto->id, 'creada_por' => $actor->id,
                 'snapshot' => $snapshot, 'snapshot_hash' => hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR)),
@@ -337,6 +370,10 @@ class SolicitudService
                 'responsable_id' => $responsableId, 'accion' => $data['accion'], 'motivo' => trim($data['motivo']),
             ]);
             $solicitud->update(['estado' => $estado, 'responsable_id' => $responsableId, 'lock_version' => $solicitud->lock_version + 1]);
+            if ($data['accion'] !== 'devolver' && ($oferta = Oferta::actual($solicitud))) {
+                $oferta->update(['cierre' => $data['accion']]);
+                app(OfertaService::class)->registrar(ActivityEvent::OfferClosed, $oferta, $actor, $solicitud->sucursal_id);
+            }
             // Only identifiers in the shared timeline; never copy reasons into technical logs.
             $this->evento($solicitud, $actor, $tipo, $event, ['resolucion_id' => $resolucion->id, 'revision' => $revision?->numero]);
             if ($data['accion'] === 'devolver') {
@@ -393,6 +430,9 @@ class SolicitudService
             }
             $revision = $solicitud->revisiones()->latest('numero')->firstOrFail();
             $cliente = Cliente::query()->lockForUpdate()->findOrFail($solicitud->cliente_id);
+            if ($solicitud->producto_version_id) {
+                app(OfertaService::class)->disponible(ProductoVersion::findOrFail($solicitud->producto_version_id));
+            }
             $dictamen = $solicitud->dictamenes()->create([
                 'solicitud_revision_id' => $revision->id, 'actor_id' => $actor->id,
                 'tipo' => $data['tipo_dictamen'], 'resultado' => $data['resultado'],
@@ -420,15 +460,24 @@ class SolicitudService
             if ($solicitud->producto_version_id) {
                 ProductoVersion::query()->lockForUpdate()->findOrFail($solicitud->producto_version_id);
             }
+            if ($solicitud->producto_version_id) {
+                app(OfertaService::class)->disponible(ProductoVersion::findOrFail($solicitud->producto_version_id));
+            }
             $resultado = app(SolicitudRequisitosService::class)->evaluar($solicitud, $actor);
             if (! $resultado['puede_aprobar']) {
                 $this->error('aprobacion', collect($resultado['requisitos'])->where('cumplido', false)->pluck('mensaje')->implode(' '));
+            }
+            $limite = $this->fecha->hoy()->addDays($resultado['politica']['condiciones']['vigencia_dias'] - 1)->toDateString();
+            if ($oferta = Oferta::actual($solicitud)) {
+                app(OfertaService::class)->verificar($oferta, $solicitud);
+                $limite = min($limite, $oferta->aprobacion_hasta ?? $limite);
+                $oferta->update(['aprobacion_hasta' => $limite]);
             }
             $resolucion = $solicitud->resoluciones()->create([
                 'solicitud_revision_id' => $resultado['evidencia']['revision_id'], 'actor_id' => $actor->id,
                 'responsable_id' => $solicitud->responsable_id, 'accion' => 'aprobar', 'motivo' => $motivo,
                 'evidencia' => $resultado['evidencia'],
-                'vigente_hasta' => $this->fecha->hoy()->addDays($resultado['politica']['condiciones']['vigencia_dias'] - 1)->toDateString(),
+                'vigente_hasta' => $limite,
             ]);
             $solicitud->update(['estado' => SolicitudEstado::Aprobada, 'lock_version' => $solicitud->lock_version + 1]);
             $this->evento($solicitud, $actor, 'aprobada', ActivityEvent::ApplicationApproved, ['resolucion_id' => $resolucion->id]);
@@ -458,10 +507,10 @@ class SolicitudService
 
     private function validarOpcionales(?ProductoVersion $producto, array $ids): void
     {
-        if (!$ids) {
+        if (! $ids) {
             return;
         }
-        if (!$producto || count(array_unique($ids)) !== count($ids)) {
+        if (! $producto || count(array_unique($ids)) !== count($ids)) {
             $this->error('comisiones_opcionales', 'Elige una versión y selecciona sus comisiones sin repetirlas.');
         }
         app(\App\Services\Credito\ResolverComisionesCreditoSimple::class)->resolver($producto, $ids);
@@ -479,7 +528,7 @@ class SolicitudService
             $this->error('producto_version_id', 'Selecciona una versión de producto activa y vigente para originación.');
         }
 
-        return $version;
+        return app(OfertaService::class)->disponible($version);
     }
 
     private function evento(Solicitud $solicitud, User $actor, string $tipo, ActivityEvent $event, array $datos = []): void

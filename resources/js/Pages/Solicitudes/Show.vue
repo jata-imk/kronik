@@ -13,7 +13,7 @@ import SolicitudAprobacion from "@/Components/Solicitudes/SolicitudAprobacion.vu
 import SolicitudRecorrido from "@/Components/Solicitudes/SolicitudRecorrido.vue";
 import "../../../css/originacion.css";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
-const props = defineProps({ avisoFiscal: String, participantes: Array, historial: Array, preparacion: Object, vinculable: Number, completar: Boolean, solicitud: Object, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
+const props = defineProps({ oferta: Object, avisoFiscal: String, participantes: Array, historial: Array, preparacion: Object, vinculable: Number, completar: Boolean, solicitud: Object, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
 const estadoSolicitud = ref(null);
 const checklist = ref(null);
 const evaluacionPanel = ref(null);
@@ -46,7 +46,8 @@ function vincular() {
     if (!props.vinculable || vinculo.processing) return;
     vinculo.transform(() => ({ cliente_id: props.vinculable, lock_version: props.solicitud.lock_version })).post(route("solicitudes.vincular", props.solicitud.id), { preserveState: "errors" });
 }
-const envio = useForm({ lock_version: props.solicitud.lock_version });
+const cambiosOferta = useForm({ fecha_estimada: props.solicitud.fecha_estimada, destino: props.solicitud.destino, lock_version: props.solicitud.lock_version });
+const envio = useForm({ aceptacion: null, lock_version: props.solicitud.lock_version });
 const assignment = useForm({ lock_version: props.solicitud.lock_version, responsable_id: props.solicitud.responsable_id });
 const choices = useOpcionesRemotas(() => [...(props.responsables ?? []), ...(props.solicitud.responsable ? [props.solicitud.responsable] : [])], () => route("solicitudes.responsables.index", props.solicitud.id), () => assignment.responsable_id);
 // Required capture only: destino is optional and shown with the conditions when present.
@@ -97,6 +98,24 @@ function asignar() {
         <template #card-content>
             <Message v-if="solicitud.folio_historico" severity="info" :closable="false">Folio asignado posteriormente. Los documentos y evidencias históricos conservan su contenido original.</Message>
             <div class="originacion-content space-y-6 p-4 md:p-6">
+                <section v-if="oferta" class="space-y-3 rounded-xl border border-surface-300 p-4">
+                    <h2 class="font-semibold">Oferta {{ oferta.folio }} · {{ oferta.cierre || (oferta.reserva ? "Ejercida" : "Sin ejercer") }}</h2>
+                    <p>Vencimiento {{ oferta.vence }} · {{ oferta.aprobacion ? "Aprobación hasta " + oferta.aprobacion : oferta.reserva ? "Reserva hasta " + oferta.reserva : "Si se envía hoy, la reserva de " + oferta.dias + " días termina el " + oferta.estimada }}</p>
+                    <Message v-if="oferta.aviso" severity="warn">{{ oferta.aviso }}</Message>
+                    <details v-if="oferta.cambio">
+                        <summary class="cursor-pointer">Nueva disposición · Total anterior {{ money(oferta.cambio.antes) }} · Nuevo total {{ money(oferta.cambio.despues) }}</summary>
+                        <table class="w-full text-sm"><thead><tr><th>Fecha anterior</th><th>Nueva fecha</th><th>Pago</th></tr></thead>
+                            <tbody><tr v-for="(fila, i) in oferta.cambio.filas" :key="i" class="text-center"><td>{{ fila.antes }}</td><td>{{ fila.fecha }}</td><td>{{ fila.pago == null ? "—" : money(fila.pago) }}</td></tr></tbody>
+                        </table>
+                    </details>
+                    <Link v-if="oferta.propuesta" class="text-primary underline" :href="route('propuestas.show', oferta.propuesta)">Ver condiciones, PDF y renovaciones</Link>
+                    <form v-if="can.update && solicitudEditable(solicitud.estado)" class="flex flex-wrap items-end gap-3" @submit.prevent="cambiosOferta.put(route('solicitudes.update', solicitud.id), { preserveState: false })">
+                        <label>Disposición <input v-model="cambiosOferta.fecha_estimada" required type="date" /></label>
+                        <label>Destino <InputText v-model="cambiosOferta.destino" /></label>
+                        <Button type="submit" label="Guardar cambios" />
+                        <Message v-for="(e,k) in cambiosOferta.errors" :key="k" severity="error">{{ e }}</Message>
+                    </form>
+                </section>
                 <Participantes v-if="historial" :key="[solicitud.id, solicitud.lock_version, can.update, !!preparacion].join('-')" :solicitud="solicitud" :editable="!!(preparacion && can.update && solicitud.cliente_id)" :lista="participantes" :historial="historial" />
                 <section class="rounded border border-surface-200 p-4 dark:border-surface-700">
                     <h2 ref="estadoSolicitud" tabindex="-1" class="text-lg font-semibold">{{ solicitudEstados[solicitud.estado]?.label }}</h2>
@@ -116,8 +135,8 @@ function asignar() {
                     <Link v-if="solicitud.cliente_id" :href="route('clientes.expediente.show', solicitud.cliente_id)" class="text-primary underline">Expediente y documentos del cliente</Link>
                     <Link v-if="can.sic && solicitud.cliente_id" :href="route('clientes.historial-crediticio.show', { cliente: solicitud.cliente_id, solicitud: solicitud.id })" class="text-primary underline">Historial SIC</Link>
                     <Link v-if="can.politica && solicitud.producto_version_id" :href="route('originacion-politicas.show', solicitud.producto_version_id)" class="text-primary underline">Configurar política de originación</Link>
-                    <Link v-if="can.update && solicitudEditable(solicitud.estado)" :href="route('solicitudes.edit', solicitud.id)" class="text-primary underline">{{ solicitud.estado === 'devuelta' ? 'Corregir solicitud' : 'Editar solicitud' }}</Link>
-                    <span v-else-if="can.update" v-tooltip.top="motivoEdicion" class="inline-flex" tabindex="0" aria-describedby="sol-edicion-motivo"><Button label="Editar solicitud" icon="pi pi-pencil" outlined disabled class="pointer-events-none" /></span>
+                    <Link v-if="!oferta && can.update && solicitudEditable(solicitud.estado)" :href="route('solicitudes.edit', solicitud.id)" class="text-primary underline">{{ solicitud.estado === 'devuelta' ? 'Corregir solicitud' : 'Editar solicitud' }}</Link>
+                    <span v-else-if="can.update && !solicitudEditable(solicitud.estado)" v-tooltip.top="motivoEdicion" class="inline-flex" tabindex="0" aria-describedby="sol-edicion-motivo"><Button label="Editar solicitud" icon="pi pi-pencil" outlined disabled class="pointer-events-none" /></span>
                 </div>
                 <p v-if="can.update && !solicitudEditable(solicitud.estado)" id="sol-edicion-motivo" class="flex items-start gap-2 text-sm text-surface-600 dark:text-surface-300"><i class="pi pi-info-circle mt-0.5" aria-hidden="true" />{{ motivoEdicion }}</p>
                 <section>
@@ -130,6 +149,7 @@ function asignar() {
                     <Message v-for="(error, key) in envio.errors" :key="key" severity="error" :closable="false">{{ error }}</Message>
                     <Message v-if="originacion?.estado === 'pendiente' && originacion.version_retirada" severity="warn" :closable="false" class="mb-3">La versión del producto está retirada y no admite una política nueva. Corrige la solicitud para elegir una versión vigente antes de enviarla.</Message>
                     <Message v-else-if="originacion?.estado === 'pendiente'" severity="warn" :closable="false" class="mb-3">Este producto aún no tiene política de originación. Puedes enviar, pero después de configurarla habrá que devolver y reenviar la solicitud para incorporar la política a una nueva revisión antes de aprobar.</Message>
+                    <label v-if="oferta && !oferta.reserva" class="mb-3 block"><input v-model="envio.aceptacion" type="checkbox" :true-value="oferta.id" :false-value="null" /> Confirmo la aceptación de la oferta {{ oferta.folio }} por la persona destinataria.</label>
                     <Button ref="envioBoton" v-empresa-operacion="'originar'" :disabled="Boolean(preparacion?.faltantes?.length)" label="Enviar a revisión" :loading="envio.processing" @click="enviar" />
                     <p class="mt-2 text-sm">Al enviar, los datos quedan guardados para revisión. Para cambiarlos después, devuelve la solicitud para corrección.</p>
                 </section>

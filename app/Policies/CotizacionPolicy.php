@@ -28,7 +28,7 @@ class CotizacionPolicy
     public function retry(User $user, Cotizacion $cotizacion): bool
     {
         return $this->view($user, $cotizacion)
-            && $user->can('create cotizaciones')
+            && $user->can($cotizacion->tipoFolio() === \App\Enums\TipoFolio::Oferta ? 'issue cotizaciones' : 'create cotizaciones')
             && $user->current_sucursal_id !== null
             && (int) $user->current_sucursal_id === (int) $cotizacion->sucursal_id;
     }

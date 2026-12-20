@@ -14,7 +14,7 @@ final class EvidenciaFinanciera
         $this->exigir(is_array($base) && $comparacion['version_id'] === $version->id
             && $comparacion['producto_id'] === $version->producto_crediticio_id
             && $comparacion['snapshot_hash'] === $version->snapshot_hash
-            && (!$version->snapshot_hash || hash_equals($version->snapshot_hash, $this->hash($base))));
+            && (! $version->snapshot_hash || hash_equals($version->snapshot_hash, $this->hash($base))));
         $efectivo = $base;
         foreach ($comparacion['tasas'] as $campo => $tasa) {
             $this->exigir(bccomp((string) $base[$campo], (string) $tasa['base'], 8) === 0);
@@ -28,7 +28,7 @@ final class EvidenciaFinanciera
         foreach ($base['comisiones'] ?? [] as $i => $cargo) {
             $fila = $pendientes->first(fn ($c) => $filas->get($c['id'])?->concepto?->clave === $cargo['concepto']['clave']);
             $this->exigir($fila && bccomp((string) $cargo['importe'], (string) $fila['base'], 8) === 0);
-            foreach (['tipo_importe','base_calculo','momento_cobro','modalidad_cobro','evento_cobro','obligatoria','incluye_cat','fiscalidad'] as $campo) {
+            foreach (['tipo_importe', 'base_calculo', 'momento_cobro', 'modalidad_cobro', 'evento_cobro', 'obligatoria', 'incluye_cat', 'fiscalidad'] as $campo) {
                 $this->exigir(($cargo[$campo] ?? null) === ($fila[$campo] ?? null));
             }
             $this->exigir($cargo['concepto']['clave'] !== 'PAGO_TARDIO' || bccomp($efectivo['tasa_moratoria_anual'], '0', 8) === 0);
@@ -39,6 +39,7 @@ final class EvidenciaFinanciera
             }
         }
         $this->exigir($pendientes->isEmpty());
+
         return ['formato' => 1, 'comparacion' => $comparacion, 'opcionales' => $ids,
             'indices' => $mapa, 'producto_efectivo' => $efectivo];
     }
@@ -64,6 +65,7 @@ final class EvidenciaFinanciera
         }
         $resuelta = CondicionesSimulacion::resolver($producto, $datos, $e['opcionales']);
         $this->exigir($this->crear($producto, $resuelta->comparacion, $e['opcionales']) === $e);
+
         return $datos;
     }
 
@@ -71,9 +73,9 @@ final class EvidenciaFinanciera
     {
         $s = $paquete->snapshot;
         if (($s['formato'] ?? null) === 2) {
-            return !isset($s['financiera']);
+            return ! isset($s['financiera']);
         }
-        if (($s['formato'] ?? null) !== 3 || !isset($s['financiera'], $s['tabla'])) {
+        if (($s['formato'] ?? null) !== 3 || ! isset($s['financiera'], $s['tabla'])) {
             return false;
         }
         $revision = SolicitudRevision::where('solicitud_id', $paquete->solicitud_id)->find($paquete->solicitud_revision_id);
@@ -81,6 +83,7 @@ final class EvidenciaFinanciera
         return $revision && $this->hash($s) === $paquete->snapshot_hash
             && ($s['revision_id'] ?? null) === $revision->id
             && ($s['revision_hash'] ?? null) === $revision->snapshot_hash
+            && ($s['oferta'] ?? null) === ($revision->snapshot['oferta'] ?? null)
             && $s['financiera'] === ($revision->snapshot['financiera'] ?? null)
             && $s['producto'] === $revision->snapshot['producto']
             && $s['condiciones'] === $revision->snapshot['condiciones']
@@ -92,9 +95,9 @@ final class EvidenciaFinanciera
         $impuestos = app(ImpuestoConceptoService::class);
         $impuestos->calcular($producto['fiscalidad']['moratorio'] ?? null, '0', 'Interés moratorio');
         foreach ($producto['comisiones'] ?? [] as $cargo) {
-            if (in_array($cargo['momento_cobro'], ['evento','liquidacion'], true)) {
+            if (in_array($cargo['momento_cobro'], ['evento', 'liquidacion'], true)) {
                 $evento = $cargo['evento_cobro'] ?? null;
-                $this->exigir(in_array($evento, ['prepago','liquidacion_anticipada','liquidacion_ordinaria'], true));
+                $this->exigir(in_array($evento, ['prepago', 'liquidacion_anticipada', 'liquidacion_ordinaria'], true));
                 if (($evento === 'prepago' && empty($producto['reglas']['permite_prepago_parcial']))
                     || ($evento === 'liquidacion_anticipada' && empty($producto['reglas']['permite_liquidacion_anticipada']))) {
                     continue;
@@ -111,7 +114,7 @@ final class EvidenciaFinanciera
 
     private function exigir(bool $valido): void
     {
-        if (!$valido) {
+        if (! $valido) {
             throw ValidationException::withMessages(['credito' => 'Las condiciones financieras no coinciden con la versión conservada. Revisa la solicitud antes de continuar.']);
         }
     }

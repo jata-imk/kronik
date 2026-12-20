@@ -63,3 +63,13 @@ Si el worker de PDF falla (por ejemplo, timeout o indisponibilidad temporal de C
 3. En **Preparar oferta**, ajusta los plazos y pulsa **Vista previa de oferta**. Comprueba destinatario, comparación, impuestos, CAT y fechas estimadas de emisión y primer envío a revisión.
 4. Pulsa **Guardar propuesta**. Si cambió la política, revisa la nueva vista previa. Si falta configuración fiscal, solicita su actualización y emite solo una cotización informativa sin proyección fiscal.
 5. Recupera la propuesta por nombre en **Cotizaciones → Propuestas de oferta**. Usa **Preparar nueva revisión** para conservar el original. La leyenda «Propuesta en preparación. No reserva condiciones ni autoriza el crédito» aplica a todas las revisiones.
+
+## Comprobar oferta PF en QA
+
+1. Elegir una PF confirmada y preparar una propuesta con impuestos y política de reserva. Comparar tasa y cargos.
+2. Autorizar, emitir y descargar OFE. Revisar aviso de prueba, vencimiento y reserva. Confirmar que el reintento conserva el original.
+3. Crear solicitud, completar expediente y confirmar aceptación al enviar. Verificar la reserva. Devolver y reenviar sin ampliarla.
+4. Aprobar y formalizar. Devolver para cambiar la fecha, comprobar la nueva tabla y firmar otro paquete. Suspender antes de desembolsar y comprobar el bloqueo. Reanudar y verificar el desembolso QA y primer pago.
+5. Para una oferta vencida, preparar otra revisión y elegir sustituir en el borrador o devolución. Verificar el historial y nuevo ejercicio.
+
+Consultar [condiciones y permisos](../reference/cotizaciones.md#oferta-vinculante-pf).

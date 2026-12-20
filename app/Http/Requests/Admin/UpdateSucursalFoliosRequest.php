@@ -16,9 +16,9 @@ class UpdateSucursalFoliosRequest extends FormRequest
     public function rules(): array
     {
         $rules = ['prefijo_folio' => ['required', 'string', 'max:20'], 'version' => ['required', 'integer', 'min:0'],
-            'siguientes' => ['required', 'array:solicitud,contrato,credito,recibo,cotizacion']];
+            'siguientes' => ['required', 'array:solicitud,contrato,credito,recibo,cotizacion,oferta']];
         foreach (TipoFolio::cases() as $tipo) {
-            $presence = $tipo === TipoFolio::Cotizacion ? 'sometimes' : 'required';
+            $presence = in_array($tipo, [TipoFolio::Cotizacion, TipoFolio::Oferta], true) ? 'sometimes' : 'required';
             $rules['siguientes.'.$tipo->value] = [$presence, 'integer', 'min:1', 'max:'.FolioService::MAXIMO];
         }
 
@@ -30,6 +30,6 @@ class UpdateSucursalFoliosRequest extends FormRequest
         return ['prefijo_folio' => 'prefijo de folios', 'version' => 'versión de la numeración', 'siguientes' => 'siguientes números',
             'siguientes.solicitud' => 'siguiente solicitud', 'siguientes.contrato' => 'siguiente contrato',
             'siguientes.credito' => 'siguiente crédito', 'siguientes.recibo' => 'siguiente recibo',
-            'siguientes.cotizacion' => 'siguiente cotización'];
+            'siguientes.oferta' => 'siguiente oferta', 'siguientes.cotizacion' => 'siguiente cotización'];
     }
 }

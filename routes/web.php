@@ -190,6 +190,8 @@ Route::middleware([
     Route::post('producto-versiones/{version}/retirar', [ProductoCrediticioController::class, 'retirar'])->name('productos-crediticios.retirar');
     Route::post('producto-versiones/{version}/simular', [ProductoCrediticioController::class, 'simular'])->name('productos-crediticios.simular');
 
+    Route::post('productos-crediticios/{producto}/suspension', [\App\Http\Controllers\ProductoCrediticioController::class,'suspension'])->name('productos.suspension');
+    Route::post('cotizaciones/propuestas/{id}/{accion}', [\App\Http\Controllers\PropuestaController::class,'accion'])->whereNumber('id')->whereIn('accion',['autorizar','emitir','solicitud'])->name('propuestas.accion');
     Route::prefix('cotizaciones/propuestas')->name('propuestas.')->controller(\App\Http\Controllers\PropuestaController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/previa', 'previa')->name('previa');

@@ -140,7 +140,7 @@ const abrirVisor = (item) => {
     viewer.value = {
         url: item.documento.view_url,
         downloadUrl: item.documento.download_url ?? "",
-        name: `${item.folio} · Cotización informativa`,
+        name: `${item.folio} · ${item.es_oferta ? "Oferta vinculante" : "Cotización informativa"}`,
     };
     viewerVisible.value = true;
 };
@@ -180,7 +180,7 @@ const nuevaRuta = () => {
         <template #card-header>
             <PageHeader
                 eyebrow="Operación · Cotizaciones"
-                title="Cotizaciones informativas"
+                title="Cotizaciones y ofertas"
                 description="Consulta escenarios conservados, recupera folios y descarga el PDF original sin alterar su evidencia."
             >
                 <template #actions>

@@ -56,7 +56,7 @@ class SolicitudRequisitosService
                     $finanzas = app(\App\Services\Credito\EvidenciaFinanciera::class);
                     $finanzas->verificar($revision, $versionProducto);
                     $evidencia['financiera_hash'] = $finanzas->hash($revision->snapshot['financiera']);
-                    $valida = !$paraPaquete || ($aprobacion?->evidencia['financiera_hash'] ?? null) === $evidencia['financiera_hash'];
+                    $valida = ! $paraPaquete || ($aprobacion?->evidencia['financiera_hash'] ?? null) === $evidencia['financiera_hash'];
                 }
             } catch (\Illuminate\Validation\ValidationException) {
                 $valida = false;
@@ -71,12 +71,30 @@ class SolicitudRequisitosService
         $add('politica_vigente', $vigente?->id === $politica['id'], 'La política cambió. Devuelve y reenvía para aplicar la versión vigente.'.($guia ? ' Consulta '.$guia['ubicacion'].'.' : ''), $orientacion);
         $productoDisponible = ProductoVersion::disponiblesParaOriginacion($this->fecha->hoy())
             ->whereHas('producto', fn ($q) => $q->where('activo', true))->whereKey($solicitud->producto_version_id)->exists();
+        $oferta = \App\Models\Oferta::actual($solicitud);
+        if ($versionProducto) {
+            $svc = app(OfertaService::class);
+            $add('suspension', ! $svc->suspendida($versionProducto), 'La originación está suspendida.');
+            if ($oferta) {
+                $valida = ($revision->snapshot['oferta']['id'] ?? null) === $oferta->id && ($revision->snapshot['financiera'] ?? null) === $oferta->propuesta->snapshot['financiera'];
+                try {
+                    $svc->verificar($oferta, $solicitud);
+                } catch (\Illuminate\Validation\ValidationException $e) {
+                    $valida = false;
+                }
+                $add('oferta', $valida, 'Verifica la oferta y su vigencia. Si venció, devuelve y sustituye la oferta.');
+                if ($valida && $versionProducto->estado === \App\Enums\ProductoVersionEstado::Retirada && $versionProducto->producto->activo) {
+                    $productoDisponible = true;
+                }
+                $evidencia['oferta'] = $revision->snapshot['oferta'] ?? null;
+            }
+        }
         $add('producto', $productoDisponible, 'El producto debe estar activo y vigente para originación.');
         $add('monto', Decimal::compare($solicitud->monto, $reglas['monto_maximo']) <= 0, 'El monto excede el límite de aprobación de la política.');
         $problemaFecha = app(FechaOriginacion::class)->problema($solicitud->fecha_estimada?->toDateString(), $versionProducto);
         $add('fecha', $problemaFecha === null, $problemaFecha ?? 'Fecha efectiva compatible con la vigencia conservada.');
         $capturo = $solicitud->eventos()->where('actor_id', $paraPaquete ? $aprobacion?->actor_id : $actor->id)
-            ->whereIn('tipo', ['creada', 'borrador_actualizado', 'enviada', 'participante_alta', 'participante_retiro', 'participante_sustitucion'])->exists();
+            ->whereIn('tipo', ['creada', 'borrador_actualizado', 'enviada', 'oferta_sustituida', 'participante_alta', 'participante_retiro', 'participante_sustitucion'])->exists();
         $add('separacion', $reglas['modalidad'] === 'individual' || ! $capturo, 'En modalidad dual debe aprobar una persona que no haya capturado ni enviado la solicitud.');
         $cliente = Cliente::findOrFail($solicitud->cliente_id);
         $sic = app(\App\Services\SICs\SicRequisito::class)->evaluar($revision->id, $cliente, $reglas,
@@ -86,14 +104,14 @@ class SolicitudRequisitosService
         if ($reglas['sic'] === 'requerido' && $sic) {
             $evidencia['sic'] = $sic;
         }
-        if (!empty($revision->snapshot['participantes'])) {
+        if (! empty($revision->snapshot['participantes'])) {
             try {
-                app(ParticipantesService::class)->validar($solicitud,$cliente,$revision->snapshot['participantes'], \Illuminate\Support\Facades\DB::transactionLevel()>0);
+                app(ParticipantesService::class)->validar($solicitud, $cliente, $revision->snapshot['participantes'], \Illuminate\Support\Facades\DB::transactionLevel() > 0);
                 $valido = true;
             } catch (\Illuminate\Validation\ValidationException) {
                 $valido = false;
             }
-            $add('participantes',$valido,'Cambió la participación o su evidencia. Devuelve y envía una nueva revisión.');
+            $add('participantes', $valido, 'Cambió la participación o su evidencia. Devuelve y envía una nueva revisión.');
         }
         $identidad = $this->expediente->identidad($cliente);
         $add('persona_fisica', ($identidad['fiscales']['tipo_persona'] ?? null) === 'fisica', 'Esta entrega solo permite aprobar personas físicas con identidad fiscal registrada.');

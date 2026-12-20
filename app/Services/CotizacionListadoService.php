@@ -104,7 +104,7 @@ final class CotizacionListadoService
 
             return [
                 'id' => $cotizacion->id,
-                'folio' => $cotizacion->folio,
+                'folio' => $cotizacion->folio, 'es_oferta' => $cotizacion->tipoFolio() === \App\Enums\TipoFolio::Oferta,
                 'antecedente_folio' => $cotizacion->antecedente?->folio,
                 'fecha_emision' => $cotizacion->fecha_emision?->toDateString(),
                 'sucursal' => $cotizacion->sucursal?->only(['id', 'nombre', 'clave']),

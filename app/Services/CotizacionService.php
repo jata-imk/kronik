@@ -76,9 +76,15 @@ final class CotizacionService
         ];
     }
 
-    public function emitir(array $data, User $actor): Cotizacion
+    public function emitir(array $data, User $actor, ?\App\Models\Oferta $oferta = null): Cotizacion
     {
-        Gate::forUser($actor)->authorize('create', Cotizacion::class);
+        if ($oferta) {
+            Gate::forUser($actor)->authorize('issue cotizaciones');
+            $p = $oferta->propuesta;
+            $data = ['incluir_impuestos' => true, 'clave_creacion' => (string) Str::uuid(), 'contexto' => [$actor->current_team_id, $p->sucursal_id], 'mostrar_nombre_pdf' => $data['mostrar_nombre_pdf'] ?? true] + $p->snapshot['entrada'];
+        } else {
+            Gate::forUser($actor)->authorize('create', Cotizacion::class);
+        }
         if (isset($data['contexto'])) {
             $actual = [(int) $actor->current_team_id, (int) $actor->current_sucursal_id];
             if (array_map('intval', array_values($data['contexto'])) !== $actual) {
@@ -89,7 +95,7 @@ final class CotizacionService
         $creacionHash = $this->hashCreacion($data);
 
         try {
-            return DB::transaction(function () use ($data, $actor, $creacionHash): Cotizacion {
+            return DB::transaction(function () use ($data, $actor, $creacionHash, $oferta): Cotizacion {
                 $empresaSvc = app(EmpresaOperacionService::class);
                 $empresaSvc->exigir(OperacionEmpresa::Documentar, $actor);
                 $empresaSvc->exigirDatosDocumentales();
@@ -129,10 +135,16 @@ final class CotizacionService
                     ? $this->plantillaDisponible((int) $data['documento_plantilla_version_id'])
                     : null;
 
-                $calculo = $this->calcularEscenario($version, $data);
+                $calculo = $this->calcularEscenario($version, $data, $oferta?->propuesta->snapshot['resultado']['calendario_crediticio'] ?? null);
+                if ($oferta) {
+                    $p = $oferta->propuesta;
+                    if ($destinatario['persona_id'] != $p->persona_id || $calculo['resultado'] !== $p->snapshot['resultado']) {
+                        $this->error('oferta', 'Cambió el destinatario o el cálculo. Prepara otra propuesta.');
+                    }
+                }
                 $hoy = $this->fecha->hoy();
                 $fechaEmision = $hoy->toDateString();
-                $folio = $this->folios->siguiente(TipoFolio::Cotizacion, $sucursal);
+                $folio = $this->folios->siguiente($oferta ? TipoFolio::Oferta : TipoFolio::Cotizacion, $sucursal);
 
                 $empresa = EmpresaConfiguracion::query()->where('singleton_key', 'default')->firstOrFail();
                 $empresaSnapshot = [
@@ -212,6 +224,9 @@ final class CotizacionService
                     'plantilla' => $plantillaSnapshot,
                 ];
 
+                if ($oferta) {
+                    $escenarioSnapshot['oferta'] = ['id' => $oferta->id, 'propuesta_id' => $p->id, 'huella' => $p->snapshot_hash, 'politica_id' => $p->politica_id, 'politica_hash' => $p->snapshot['politica_hash'], 'vence' => $hoy->addDays($p->snapshot['vista']['oferta_dias'] - 1)->toDateString(), 'reserva_dias' => $p->snapshot['vista']['reserva_dias'], 'excede' => app(OfertaService::class)->excede($p)];
+                }
                 $escenarioHash = hash('sha256', json_encode($escenarioSnapshot, JSON_THROW_ON_ERROR));
 
                 $cotizacion = Cotizacion::create([
@@ -268,8 +283,8 @@ final class CotizacionService
                 $cotizacion->save();
 
                 if (! $this->actividad->log(
-                    ActivityEvent::QuoteIssued,
-                    ActivityEvent::QuoteIssued->label(),
+                    ($evento = $oferta ? ActivityEvent::OfferIssued : ActivityEvent::QuoteIssued),
+                    $evento->label(),
                     $cotizacion,
                     [
                         'related' => ['type' => 'documento_generado', 'id' => $documento->id],
@@ -398,7 +413,7 @@ final class CotizacionService
 
         return [
             'id' => $cotizacion->id,
-            'folio' => $cotizacion->folio,
+            'folio' => $cotizacion->folio, 'oferta' => $snapshot['oferta'] ?? null,
             'fecha_emision' => $cotizacion->fecha_emision?->toDateString(),
             'fecha_disposicion_estimada' => $cotizacion->fecha_disposicion_estimada?->toDateString(),
             'created_at' => $cotizacion->created_at?->toIso8601String(),
@@ -452,7 +467,7 @@ final class CotizacionService
     }
 
     /** @return array<string, mixed> */
-    public function calcularEscenario(ProductoVersion $version, array $data): array
+    public function calcularEscenario(ProductoVersion $version, array $data, ?array $calendario = null): array
     {
         $opcionales = array_values(array_map('intval', $data['comisiones_opcionales'] ?? []));
         $incluirImpuestos = (bool) ($data['incluir_impuestos'] ?? false);
@@ -487,7 +502,7 @@ final class CotizacionService
             incluirFormula: false,
             incluirImpuestos: $incluirImpuestos,
             personalizadas: $personalizadas,
-            permitirCatIndisponible: true,
+            permitirCatIndisponible: true, calendarioCongelado: $calendario, reproducir: $calendario !== null,
         );
         unset($resultado['formula_debug']);
 
