@@ -53,7 +53,7 @@
 
 ## Siguiente paso
 
-Continuar en paralelo con 08 (03 y 07) y 09 (06 y 07), cada uno desde el remoto vigente en su propio worktree. Coordinar cambios al contrato del simulador y a esta nota.
+Continuar con [11 · Oferta PF, ejercicio y crédito](https://app.notion.com/p/42c61db7db7f813ab024da6b5baf40e6) desde el SHA remoto vigente de feat/comunicaciones-notificaciones. Dependencias 05, 08, 09 y 10 integradas.
 
 Al terminar cada incremento registrar aquí fecha, decisiones, rama, SHA base, commits, PR y merge, migraciones/configuración, pruebas y entorno, revisión medium y resolución de hallazgos, estado de despliegue y QA, pendientes y una sola acción siguiente. Actualizar también el ítem de Notion y la casilla de integración. Al finalizar el 13 ejecutar y registrar el barrido acumulado descrito en el roadmap.
 
@@ -188,8 +188,14 @@ Pendientes despliegue exclusivo de José y QA manual de opcionales, aviso y bloq
 
 Rama `feat/10-politica-reserva-ofertas` desde e640dae de feat/comunicaciones-notificaciones. [Tarea](https://app.notion.com/p/42c61db7db7f81b59108fa63c0c5e449) y [ADR 0064](../explanation/adr-0064-preparacion-ofertas.md). Migración aditiva de propuestas, sin seeders operativos ni configuración nueva. Reserva opcional, dos plazos personalizables de 1 a 365 días, permisos existentes, vista previa en pantalla y CAT ausente con motivo. Solo se guardan propuestas completas.
 
-En rama. Pest focal PF en SQLite pasó 56 aserciones con reemplazo de política, fiscalidad insuficiente, reintentos, historial y rollback. Pendientes revisión, CI, integración y QA del operador. El 11 habilitará autorización, PDF de oferta y ejercicio.
+Pest focal PF en SQLite pasó 56 aserciones con reemplazo de política, fiscalidad insuficiente, reintentos, historial y rollback. El 11 habilitará autorización, PDF de oferta y ejercicio.
 
 Revisión Codex medium e640dae...c56bc21. Se atienden P1 de orden del JSON en MySQL con longText y P2 de identidad en revisiones, aviso de fiscalidad QA y mensajes de validación. Vite y 13 Vitest focales aprobados. Chromium aislado aprobó preparación, guardado, consulta a 390 px y precarga de nueva revisión con PF sintética confirmada. [Preparación](../assets/propuestas-10/propuesta.png) y [consulta móvil](../assets/propuestas-10/consulta.png). Concurrencia añadida a la prueba MariaDB de CI.
 
 Incremental medium c56bc21..c67f5cd. El aviso sobre propuestas anteriores sin moneda o fiscalidad no aplica a la base e640dae, donde aún no existe la tabla. El pre-push detectó la tabla sin clasificar en el reinicio QA. Se incluye antes de cotizaciones, sin desactivar claves foráneas. Pasaron 34 pruebas de reinicio con 301 aserciones en SQLite. El reinicio mantiene su registro propio sin emitir eventos de preparación.
+
+### Integración del 10
+
+Integrado el 20/12/2026 mediante [PR #136](https://github.com/jata-imk/kronik/pull/136) en [f772973](https://github.com/jata-imk/kronik/commit/f772973c01ed9b987f6b567af837f7af50414dc9). [CI de la PR](https://github.com/jata-imk/kronik/actions/runs/50644141296) y [posterior al merge](https://github.com/jata-imk/kronik/actions/runs/50644834763) aprobadas, incluida concurrencia en MariaDB. Despliegue y QA manual en VPS pendientes.
+
+En 47a8f2a pasó el pre-push con Vite, 385 Vitest y 1536 Pest (dos omitidas, 55260 aserciones). Incremental medium c67f5cd..47a8f2a sin hallazgos. Confirmar en QA el alta de política, la propuesta, la recuperación por nombre y la consulta del historial. No se emiten ofertas vinculantes en este incremento.
