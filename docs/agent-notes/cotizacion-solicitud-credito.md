@@ -53,7 +53,7 @@
 
 ## Siguiente paso
 
-Iniciar el [07 · Condiciones efectivas en el simulador](https://app.notion.com/p/42c61db7db7f81a49795d8395cf24105) desde el remoto vigente de `feat/comunicaciones-notificaciones` tras el merge del 06 en `fa30f05`. Verificar el SHA antes de crear la rama.
+Continuar en paralelo con 08 (03 y 07) y 09 (06 y 07), cada uno desde el remoto vigente en su propio worktree. Coordinar cambios al contrato del simulador y a esta nota.
 
 Al terminar cada incremento registrar aquí fecha, decisiones, rama, SHA base, commits, PR y merge, migraciones/configuración, pruebas y entorno, revisión medium y resolución de hallazgos, estado de despliegue y QA, pendientes y una sola acción siguiente. Actualizar también el ítem de Notion y la casilla de integración. Al finalizar el 13 ejecutar y registrar el barrido acumulado descrito en el roadmap.
 
@@ -151,4 +151,8 @@ Rama feat/07-condiciones-efectivas desde 0f53735. Contrato transitorio en
 Sin migraciones, seeders ni configuración nueva. En 1d2be91 pasaron Vite, Vitest (379), Pest (1516, 2 omitidas, 54843 aserciones) y Chromium aislado (5).
 Revisión completa Antigravity medium en modo plan con diff local 0f53735...1d2be91 y contratos.
 Se precisan mensajes por regla con pruebas exactas, presentación de opcionales y cobertura de CAT.
-Pendientes revisión incremental, integración, despliegue y QA.
+La revisión incremental independiente agy plan medium 1d2be91..9c34783 con diff y contratos locales cerró sin P0/P1/P2.
+En 9c34783 pasaron 10 focales (108 aserciones), pre-push Vite, 379 Vitest y 1516 Pest (2 omitidas, 54850 aserciones).
+[PR #133](https://github.com/jata-imk/kronik/pull/133) integrada en [759e361](https://github.com/jata-imk/kronik/commit/759e3617b0aadc8c89cc9dbba3cf83439b47c18e), árbol idéntico al head revisado.
+[CI ampliada](https://github.com/jata-imk/kronik/actions/runs/50563188212) y [posterior al merge](https://github.com/jata-imk/kronik/actions/runs/50564137162) aprobadas 15/15, incluidas concurrencia y seis particiones E2E.
+Pendientes despliegue y QA manual de comparación, ceros, opcionales, contingentes, fiscalidad incompleta, Bullet y experiencia móvil.
