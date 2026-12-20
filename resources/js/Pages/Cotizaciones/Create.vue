@@ -1,4 +1,5 @@
 <script setup>
+import VistaPropuesta from "./VistaPropuesta.vue";
 import EmpresaOperacionBanner from "@/Components/EmpresaOperacionBanner.vue";
 import PageHeader from "@/Components/PageHeader.vue";
 import SimulationTaxSummary from "@/Components/Products/SimulationTaxSummary.vue";
@@ -23,7 +24,7 @@ const props = defineProps({
 
 const initialVersion =
     props.versiones.find((v) => v.id === props.prefill?.producto_version_id) ??
-    props.versiones[0] ??
+    (props.prefill?.producto_version_id ? null : props.versiones[0]) ??
     null;
 
 const firstPeriod =
@@ -321,8 +322,7 @@ const simular = async () => {
     }
 };
 
-const emitir = () => {
-    if (!selectedVersion.value || emitForm.processing) return;
+const datosCotizacion = () => {
     const payload = {
         ...buildScenarioPayload(),
         clave_creacion: claveCreacion.value,
@@ -343,6 +343,54 @@ const emitir = () => {
             payload.persona_id = destinatario.value.persona_id;
         }
     }
+    return payload;
+};
+
+const oferta = ref(props.prefill?.oferta_dias ?? 30);
+const reserva = ref(props.prefill?.reserva_dias ?? "");
+const previa = ref(null);
+const errores = ref([]);
+const ocupado = ref(false);
+const propuesta = computed(() => ({
+    ...datosCotizacion(),
+    anterior_id: props.prefill?.anterior_id ?? null,
+    oferta_dias: oferta.value,
+    reserva_dias: reserva.value || null,
+    incluir_impuestos: true,
+}));
+let revision = 0;
+watch(propuesta, () => {
+    revision++;
+    previa.value = null;
+    errores.value = [];
+}, { deep: true, flush: "sync" });
+
+const preparar = async (guardar) => {
+    if (ocupado.value || !selectedVersion.value || (guardar && !previa.value)) return;
+    const actual = ++revision;
+    ocupado.value = true;
+    errores.value = [];
+    try {
+        const { data } = await axios.post(route(guardar ? "propuestas.store" : "propuestas.previa"), {
+            ...propuesta.value, huella: previa.value?.huella,
+        });
+        if (actual !== revision) return;
+        if (guardar) window.location.assign(data.url);
+        else previa.value = data;
+    } catch (error) {
+        if (actual !== revision) return;
+        previa.value = null;
+        errores.value = Object.values(error.response?.data?.errors ?? {}).flat();
+        if (!errores.value.length) errores.value = ["No se pudo preparar la oferta. Revisa los permisos y la sucursal."];
+    } finally {
+        ocupado.value = false;
+    }
+};
+onBeforeUnmount(() => { revision++; });
+
+const emitir = () => {
+    if (!selectedVersion.value || emitForm.processing) return;
+    const payload = datosCotizacion();
     emitForm
         .transform(() => payload)
         .post(route("cotizaciones.store"), {
@@ -382,6 +430,7 @@ onBeforeUnmount(() => {
         <template #card-content>
             <div class="space-y-6">
                 <EmpresaOperacionBanner operacion="documentar" />
+                <Message v-if="prefill?.producto_version_id && !selectedVersion" severity="warn">La versión de origen ya no está disponible. Inicia una nueva cotización con una versión vigente.</Message>
 
                 <Message v-if="!sucursalActiva" severity="warn" :closable="false">
                     Selecciona una sucursal activa autorizada antes de emitir una cotización.
@@ -721,6 +770,21 @@ onBeforeUnmount(() => {
                         <Message :severity="simulation.cat_disponible ? 'info' : 'warn'" :closable="false">
                             {{ simulation.cat_leyenda_visible }}
                         </Message>
+                    </section>
+                    <section class="space-y-4 rounded-xl border border-primary-300 p-4">
+                        <h2 class="text-lg font-semibold">Preparar oferta {{ prefill?.anterior_id ? "desde propuesta #" + prefill.anterior_id : "" }}</h2>
+                        <p>Selecciona una persona física confirmada. La propuesta siempre incluye la proyección de impuestos.</p>
+                        <div class="grid gap-4 md:grid-cols-2">
+                            <label class="grid gap-1">Vigencia de oferta (días)<InputText v-model="oferta" inputmode="numeric" /></label>
+                            <label class="grid gap-1">Reserva (días)<InputText v-model="reserva" placeholder="Usar política vigente" inputmode="numeric" /></label>
+                        </div>
+                        <p class="text-sm text-muted-color">Ambos plazos admiten de 1 a 365 días naturales.</p>
+                        <Button type="button" outlined label="Vista previa de oferta" :disabled="!selectedVersion || ocupado" @click="preparar(false)" />
+                        <Message v-for="msg in errores" :key="msg" severity="warn">{{ msg }}</Message>
+                        <template v-if="previa">
+                            <VistaPropuesta :vista="previa.vista" />
+                            <Button type="button" label="Guardar propuesta" icon="pi pi-save" :loading="ocupado" @click="preparar(true)" />
+                        </template>
                     </section>
                 </div>
             </div>

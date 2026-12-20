@@ -46,6 +46,7 @@ class CotizacionController extends Controller
         Gate::forUser($actor)->authorize('create', Cotizacion::class);
 
         $query = $request->validate([
+            'anterior_id' => ['nullable', 'integer', 'min:1'],
             'version_id' => ['nullable', 'integer', 'min:1'],
             'antecedente_id' => ['nullable', 'integer', 'min:1'],
             'cliente_id' => ['nullable', 'integer', 'min:1'],
@@ -61,6 +62,18 @@ class CotizacionController extends Controller
             'comisiones_opcionales.*' => ['integer', 'min:1'],
             'ajustes' => ['nullable', 'string', 'max:4096'],
         ]);
+
+        $revision = null;
+        if (isset($query['anterior_id'])) {
+            $revision = \App\Models\Propuesta::visibles($actor)->where('sucursal_id', $actor->current_sucursal_id)->findOrFail($query['anterior_id']);
+            $entrada = $revision->snapshot['entrada'];
+            $query = [
+                'antecedente_id' => $revision->antecedente_id,
+                'persona_id' => $entrada['persona_id'] ?? null,
+                'cliente_id' => $entrada['cliente_id'] ?? null,
+                'captura_id' => $entrada['captura_comercial_id'] ?? null,
+            ];
+        }
 
         $antecedente = null;
         if (! empty($query['antecedente_id'])) {
@@ -132,6 +145,20 @@ class CotizacionController extends Controller
             ->all();
 
         $prefill = $this->construirPrefill($query, $antecedente, $hoy->toDateString());
+        if ($revision) {
+            $pers = $entrada['condiciones_personalizadas'] ?? [];
+            $ajustes = array_intersect_key($pers, array_flip(['tasa_ordinaria_anual', 'tasa_moratoria_anual']));
+            foreach ($pers['comisiones'] ?? [] as $cargo) {
+                $ajustes[$cargo['id']] = $cargo['importe'];
+            }
+            $prefill = [
+                'anterior_id' => $revision->id,
+                'ajustes' => $ajustes,
+                'monto' => (float) $entrada['monto'],
+                'producto_version_id' => $revision->producto_version_id,
+                ...array_intersect_key($entrada, array_flip(['periodicidad', 'metodo', 'plazo', 'fecha', 'comisiones_opcionales', 'oferta_dias', 'reserva_dias'])),
+            ];
+        }
 
         return Inertia::render('Cotizaciones/Create', [
             'versiones' => $versiones,

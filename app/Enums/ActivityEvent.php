@@ -167,6 +167,7 @@ enum ActivityEvent: string
     case DocumentGenerationFailed = 'documento.generacion.failed';
     case DocumentViewed = 'documento.viewed';
     case DocumentDownloaded = 'documento.downloaded';
+    case ProposalPrepared = 'propuesta.prepared';
     case QuoteIssued = 'cotizacion.issued';
     case QuotePdfGenerated = 'cotizacion.pdf_generated';
     case QuotePdfFailed = 'cotizacion.pdf_failed';
@@ -342,6 +343,7 @@ enum ActivityEvent: string
             self::DocumentGenerationFailed => 'Generación de documento fallida',
             self::DocumentViewed => 'Documento visualizado',
             self::DocumentDownloaded => 'Documento descargado',
+            self::ProposalPrepared => 'Propuesta de oferta preparada',
             self::QuoteIssued => 'Cotización informativa emitida',
             self::QuotePdfGenerated => 'PDF de cotización generado',
             self::QuotePdfFailed => 'Generación de PDF de cotización fallida',
@@ -446,7 +448,7 @@ enum ActivityEvent: string
             self::QuotePdfGenerated => 'pi-file-pdf',
             self::DocumentGenerationFailed,
             self::QuotePdfFailed => 'pi-exclamation-triangle',
-            self::QuoteIssued => 'pi-calculator',
+            self::ProposalPrepared, self::QuoteIssued => 'pi-calculator',
             self::QuotePdfRetried => 'pi-refresh',
             self::DocumentViewed,
             self::QuotePdfViewed,

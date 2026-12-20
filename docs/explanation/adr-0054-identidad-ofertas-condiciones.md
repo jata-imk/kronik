@@ -87,3 +87,7 @@ la referencia original y comparar los cargos negociados, se mantiene el CAT base
 del ADR 0007 y se añade el CAT efectivo con el mismo servicio. El [contrato del
 simulador](../reference/productos-crediticios.md#condiciones-efectivas-del-simulador)
 separa selección y valor. Los textos de emisión siguen diferidos a 08 y 10.
+
+## Incremento 10
+
+El [ADR 0064](adr-0064-preparacion-ofertas.md) concreta la preparación y la evidencia previa a la autorización.

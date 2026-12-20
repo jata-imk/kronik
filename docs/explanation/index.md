@@ -110,3 +110,4 @@
 - [ADR 0062 · Continuidad financiera de la revisión a cartera](adr-0062-continuidad-financiera.md).
 
 - [ADR 0063 · Cotizaciones informativas y conservación del PDF original](adr-0063-cotizaciones-pdf-informativo.md).
+- [ADR 0064 · Preparación de ofertas PF](adr-0064-preparacion-ofertas.md).

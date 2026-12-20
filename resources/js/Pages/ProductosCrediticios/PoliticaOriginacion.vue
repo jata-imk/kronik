@@ -23,7 +23,7 @@ const datos = (politica, extra = {}) => {
     const c = politica?.condiciones ?? {};
     return { version_anterior: props.politica?.numero ?? 0, origen_politica_id: null, modalidad: c.modalidad ?? null, sic: c.sic ?? null,
         sic_apis: [...(c.sic_apis ?? [])], sic_sin_score: c.sic_sin_score ?? null,
-        monto_maximo: c.monto_maximo == null ? null : Number(c.monto_maximo), vigencia_dias: c.vigencia_dias ?? "",
+        monto_maximo: c.monto_maximo == null ? null : Number(c.monto_maximo), reserva_dias: c.reserva_dias ?? "", vigencia_dias: c.vigencia_dias ?? "",
         documentos: [...(c.documentos ?? [])], criterio_capacidad: c.criterio_capacidad ?? "", confirmacion: false, ...extra };
 };
 const form = useForm(datos(editando.value ? props.politica : props.politicaSeleccionada));
@@ -101,6 +101,11 @@ function seleccionar(id) {
                         <fieldset class="k-surface min-w-0 space-y-4 p-4"><legend class="font-semibold">Límite y vigencia</legend>
                             <div class="flex flex-col gap-1"><label for="pol-maximo">Límite de aprobación (MXN)</label><InputNumber input-id="pol-maximo" v-model="form.monto_maximo" :disabled="readonly" :invalid="fueraDeRango || !!form.errors.monto_maximo" aria-describedby="pol-maximo-ayuda" mode="currency" currency="MXN" locale="es-MX" :min-fraction-digits="2" :max-fraction-digits="2" fluid required /><small id="pol-maximo-ayuda">Importe máximo aprobable con esta política, dentro del rango del producto: {{ rango }}.</small>
                                 <Message v-if="fueraDeRango" severity="warn" :closable="false" role="status">{{ origen ? 'El límite heredado (' + money(form.monto_maximo) + ' MXN) está fuera del rango de esta versión (' + rango + '). Ajústalo antes de guardar.' : 'El límite está fuera del rango de esta versión (' + rango + '). Ajústalo antes de guardar.' }}</Message></div>
+                            <div class="flex flex-col gap-1">
+                                <label for="pol-reserva">Reserva de condiciones en días (opcional)</label>
+                                <InputText id="pol-reserva" v-model="form.reserva_dias" :readonly="readonly" inputmode="numeric" placeholder="Sin reserva" />
+                                <small>De 1 a 365 días desde el primer envío válido a revisión. Sin reserva solo se permiten cotizaciones informativas y solicitudes ordinarias.</small>
+                            </div>
                             <div class="flex flex-col gap-1"><label for="pol-vigencia">Vigencia de aprobación en días</label><InputText id="pol-vigencia" v-model="form.vigencia_dias" :readonly="readonly" inputmode="numeric" required /><small>Entre 1 y 365; cuenta la fecha de aprobación como primer día. No es un plazo legal predeterminado ni la fecha de activación del producto.</small></div>
                         </fieldset>
                         <fieldset class="k-surface min-w-0 p-4 md:col-span-2"><legend class="mb-2 font-semibold">Documentos requeridos por esta política</legend><div class="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3"><div v-for="tipo in tiposDocumento" :key="tipo.value" class="mb-2 flex items-center gap-2"><Checkbox :input-id="'pol-doc-' + tipo.value" v-model="form.documentos" :disabled="readonly" :value="tipo.value" /><label :for="'pol-doc-' + tipo.value">{{ tipo.label }}</label></div></div><small>Selecciona de uno a cinco tipos del expediente que la institución exige para aprobar. No constituye un checklist legal universal.</small></fieldset>
