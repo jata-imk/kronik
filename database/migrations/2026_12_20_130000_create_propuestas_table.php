@@ -21,7 +21,7 @@ return new class extends Migration
             $t->uuid('clave_creacion');
             $t->unique(['creada_por', 'clave_creacion']);
             $t->string('nombre');
-            $t->json('snapshot');
+            $t->longText('snapshot');
             $t->char('snapshot_hash', 64);
             $t->timestamps();
         });

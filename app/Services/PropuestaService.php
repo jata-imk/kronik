@@ -65,6 +65,9 @@ final class PropuestaService
             if (! $persona || $persona->tipo_persona !== 'fisica' || $dest['snapshot']['tipo_persona'] !== 'fisica') {
                 $this->error('Selecciona una persona física confirmada. Puedes emitir una cotización informativa sin ella.');
             }
+            if (isset($anterior) && $anterior->persona_id != $persona->id) {
+                $this->error('Para cambiar de destinatario inicia una propuesta independiente.');
+            }
             abort_unless(DB::table('persona_sucursal')->where('persona_id', $persona->id)->where('sucursal_id', $s)->exists()
                 || Cliente::where('persona_id', $persona->id)->where('sucursal_id', $s)->exists(), 403);
             try {
@@ -81,10 +84,11 @@ final class PropuestaService
             $reserva = (int) ($data['reserva_dias'] ?? $dias);
             $vista = [
                 'nombre' => $persona->nombre ?: $dest['snapshot']['nombre_visible_pdf'],
-                'producto' => $v->producto->nombre, 'version' => $v->numero, 'politica' => $p->numero,
+                'producto' => $v->producto->nombre, 'moneda' => $v->moneda ?: 'MXN', 'version' => $v->numero, 'politica' => $p->numero,
                 'fecha' => $hoy->toDateString(), 'oferta_dias' => (int) $data['oferta_dias'], 'reserva_dias' => $reserva, 'reserva_base' => $dias,
                 'fin_oferta' => $hoy->copy()->addDays($data['oferta_dias'] - 1)->toDateString(),
                 'fin_reserva' => $hoy->copy()->addDays($reserva - 1)->toDateString(),
+                'fiscalidad' => $calc['resultado']['fiscalidad'],
                 'tabla' => $calc['resultado']['tabla'], ...Arr::only($calc, ['condiciones', 'cat_visible', 'cat_leyenda', 'cat_etiqueta']),
                 ...Arr::only($data, ['monto', 'periodicidad', 'plazo', 'metodo']),
             ];
@@ -104,7 +108,7 @@ final class PropuestaService
                 isset($anterior) ? ['related' => ['type' => 'propuesta', 'id' => $anterior->id]] : [], $actor, sucursalId: $s);
 
             return $propuesta;
-        }, 5);
+        }, attempts: 15);
     }
 
     private function error(string $mensaje): never

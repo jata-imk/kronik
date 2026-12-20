@@ -30,7 +30,7 @@ if (! app()->environment('testing') || DB::connection()->getDriverName() !== 'my
 }
 
 try {
-    if (in_array($argv[1] ?? null, ['same_key', 'distinct', 'retry_pdf'], true)) {
+    if (in_array($argv[1] ?? null, ['same_key', 'distinct', 'retry_pdf', 'propuesta'], true)) {
         $data = json_decode($argv[2], true, flags: JSON_THROW_ON_ERROR);
         $mode = $argv[1];
         $espera = max(0, $data['inicio'] - microtime(true));
@@ -52,6 +52,10 @@ try {
 
         Queue::fake();
         $actor = User::findOrFail($data['actor']);
+        if ($mode === 'propuesta') {
+            app(\App\Services\PropuestaService::class)->preparar($data['entrada'], $actor, true);
+            exit(0);
+        }
         $payload = [
             'clave_creacion' => $mode === 'same_key' ? $data['clave'] : (string) Str::uuid(),
             'producto_version_id' => $data['version_id'],
@@ -107,10 +111,45 @@ try {
             'vigente_desde' => null,
             'periodicidades' => [['periodicidad' => 'mensual', 'plazo_minimo' => 3, 'plazo_maximo' => 24, 'plazo_predeterminado' => 12]],
             'reglas' => ['metodos_amortizacion' => ['cuota_nivelada', 'capital_fijo'], 'permite_prepago_parcial' => true, 'permite_liquidacion_anticipada' => true, 'monto_minimo_prepago' => '500.00', 'aplicacion_prepago' => 'reducir_plazo'],
+            'fiscalidad' => [
+                'uso' => 'institucional', 'referencia' => 'Escenario sintético',
+                'ordinario' => ['tratamiento' => 'gravado', 'tasa' => '16', 'base' => 'importe_concepto'],
+                'moratorio' => ['tratamiento' => 'exento', 'tasa' => null, 'base' => null],
+            ],
             'comisiones' => [],
         ],
     ], $actor->id);
     $version = $prodSvc->activar($producto->versiones()->sole(), app(FechaEmpresa::class)->hoy()->toDateString());
+
+    app(\App\Services\OriginacionPoliticaService::class)->crear($version, [
+        'version_anterior' => 0, 'modalidad' => 'individual', 'sic' => 'manual_permitido',
+        'monto_maximo' => '40000.00', 'vigencia_dias' => 20, 'reserva_dias' => 10,
+        'documentos' => ['ine'], 'confirmacion' => true,
+    ], $actor);
+    $persona = \App\Models\Persona::create(['tipo_persona' => 'fisica', 'nombre' => 'PF Sintética']);
+    $cliente = \App\Models\Cliente::factory()->create(['sucursal_id' => $sucursal->id]);
+    $cliente->forceFill(['persona_id' => $persona->id])->save();
+    $entrada = [
+        'contexto' => [$team->id, $sucursal->id], 'cliente_id' => $cliente->id,
+        'clave_creacion' => (string) Str::uuid(), 'producto_version_id' => $version->id,
+        'monto' => '12000', 'plazo' => 6, 'periodicidad' => 'mensual', 'metodo' => 'cuota_nivelada',
+        'fecha' => '2026-01-01', 'oferta_dias' => 30,
+    ];
+    $entrada['huella'] = app(\App\Services\PropuestaService::class)->preparar($entrada, $actor, false)['huella'];
+    $args = json_encode(['inicio' => microtime(true) + 1.5, 'actor' => $actor->id, 'entrada' => $entrada], JSON_THROW_ON_ERROR);
+    $procesos = [];
+    foreach (range(1, 3) as $i) {
+        $proceso = new Process([PHP_BINARY, __FILE__, 'propuesta', $args], base_path());
+        $proceso->start();
+        $procesos[] = $proceso;
+    }
+    foreach ($procesos as $proceso) {
+        if ($proceso->wait() !== 0) {
+            throw new RuntimeException($proceso->getErrorOutput());
+        }
+    }
+    $guardada = \App\Models\Propuesta::where('sucursal_id', $sucursal->id)->sole();
+    DB::table('activity_log')->where('event', 'propuesta.prepared')->where('subject_id', $guardada->id)->sole();
 
     // 1. 6 procesos paralelos con la misma clave_creacion -> 1 sola cotización y 1 solo folio COT.
     $claveCompartida = (string) Str::uuid();

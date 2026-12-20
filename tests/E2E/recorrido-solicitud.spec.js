@@ -209,7 +209,7 @@ for (const width of [390, 768, 1024, 1440]) {
 
 test("prepara propuesta PF sin emitir y consulta una revisión en móvil", async ({ page }, testInfo) => {
     await login(page, users.superAdmin);
-    await page.goto('/cotizaciones/nueva?cliente_id=1&version_id='+fixture().versionOferta+'&monto=12000&periodicidad=mensual&plazo=2&metodo=bullet');
+    await page.goto('/cotizaciones/nueva?cliente_id='+fixture().clienteOferta+'&version_id='+fixture().versionOferta+'&monto=12000&periodicidad=mensual&plazo=2&metodo=bullet');
     await page.getByRole("button", { name: "Vista previa de oferta" }).click();
     await expect(page.getByText("Reserva · 12 días")).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("propuesta.png"), fullPage: true });

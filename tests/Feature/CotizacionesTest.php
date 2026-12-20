@@ -879,6 +879,9 @@ test('prepara propuesta PF con reserva personalizada y rechaza política reempla
     $data = cotizacionPayload($version, ['contexto' => [$actor->current_team_id, $actor->current_sucursal_id], 'cliente_id' => $cliente->id, 'oferta_dias' => 1, 'reserva_dias' => 365]);
     $this->actingAs($actor);
     $url = route('propuestas.previa');
+    $this->postJson($url, ['clave_creacion' => 'x', 'contexto' => ['a' => 1, 'b' => 2]] + $data)
+        ->assertJsonPath('errors.clave_creacion.0', 'La clave de creación no es válida. Actualiza la página.')
+        ->assertJsonPath('errors.contexto.0', 'Revisa el equipo y la sucursal seleccionados.');
     $this->postJson($url, $data)->assertUnprocessable()->assertJsonValidationErrors('propuesta');
     $policy = app(\App\Services\OriginacionPoliticaService::class);
     $rules = ['version_anterior' => 0, 'modalidad' => 'individual', 'sic' => 'manual_permitido', 'monto_maximo' => '40000.00', 'vigencia_dias' => 20, 'documentos' => ['ine'], 'confirmacion' => true, 'reserva_dias' => 15];
@@ -899,7 +902,7 @@ test('prepara propuesta PF con reserva personalizada y rechaza política reempla
     foreach ([0, 366] as $days) {
         $this->postJson($url, ['reserva_dias' => $days, 'oferta_dias' => $days] + $data)->assertJsonValidationErrors(['reserva_dias', 'oferta_dias']);
     }
-    $prev = $this->postJson($url, $data)->assertOk()->assertJsonPath('vista.reserva_dias', 365)->assertJsonPath('vista.fin_oferta', app(FechaEmpresa::class)->hoy()->toDateString());
+    $prev = $this->postJson($url, $data)->assertOk()->assertJsonPath('vista.fiscalidad.uso', 'institucional')->assertJsonPath('vista.reserva_dias', 365)->assertJsonPath('vista.fin_oferta', app(FechaEmpresa::class)->hoy()->toDateString());
     $policy->crear($version, ['version_anterior' => 2] + $rules, $actor);
     $this->postJson(route('propuestas.store'), $data + ['huella' => $prev->json('huella')])->assertUnprocessable();
     $data['huella'] = $this->postJson($url, $data)->assertOk()->json('huella');
@@ -910,7 +913,26 @@ test('prepara propuesta PF con reserva personalizada y rechaza política reempla
     $this->assertDatabaseHas('activity_log', ['event' => 'propuesta.prepared', 'subject_id' => $p->id, 'causer_id' => $actor->id, 'sucursal_id' => $actor->current_sucursal_id]);
     $this->get(route('propuestas.index', ['buscar' => 'Elena']))->assertOk();
     $this->get(route('cotizaciones.create', ['anterior_id' => $p->id]))->assertOk();
+    expect($p->snapshot_hash)->toBe(app(\App\Services\Credito\EvidenciaFinanciera::class)->hash($p->snapshot));
+    $this->seed(ModulesAndPermissionsSeeder::class);
+    $team = Team::findOrFail($actor->current_team_id);
+    $lector = User::factory()->create(['current_team_id' => $team->id, 'current_sucursal_id' => $p->sucursal_id, 'sucursal_principal_id' => $p->sucursal_id]);
+    $lector->teams()->attach($team->id);
+    $lector->sucursales()->attach($p->sucursal_id);
+    grantTeamPermissions($lector, $team, ['read cotizaciones']);
+    $this->actingAs($lector)->get(route('propuestas.show', $p->id))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('detalle.editable', false)->missing('detalle.snapshot'));
+    $this->postJson(route('propuestas.store'), $data)->assertForbidden();
+    $otraSucursal = Sucursal::create(['nombre' => 'Sucursal B', 'clave' => 'SUCB', 'prefijo_folio' => 'SCB', 'activa' => true]);
+    $lector->sucursales()->sync([$otraSucursal->id]);
+    $lector->forceFill(['current_sucursal_id' => $otraSucursal->id, 'sucursal_principal_id' => $otraSucursal->id])->save();
+    $this->actingAs($lector->fresh())->get(route('propuestas.show', $p->id))->assertNotFound();
+    $this->actingAs($actor);
     $data['anterior_id'] = $p->id;
+    $otra = Persona::create(['tipo_persona' => 'fisica', 'nombre' => 'Otra persona']);
+    $otro = Cliente::factory()->create(['sucursal_id' => $actor->current_sucursal_id]);
+    $otro->forceFill(['persona_id' => $otra->id])->save();
+    $this->postJson($url, ['cliente_id' => $otro->id] + $data)->assertJsonValidationErrors('propuesta');
     $data['clave_creacion'] = (string) Str::uuid();
     $data['reserva_dias'] = null;
     $data['huella'] = $this->postJson($url, $data)->assertOk()->assertJsonPath('vista.reserva_dias', 15)->json('huella');

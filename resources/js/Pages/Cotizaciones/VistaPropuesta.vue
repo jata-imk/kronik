@@ -1,12 +1,14 @@
 <script setup>
 defineProps({ vista: { type: Object, required: true } });
+const decimal = (valor) => String(valor).replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1");
+const monto = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 </script>
 
 <template>
     <div class="min-w-0 space-y-4">
         <Message severity="warn" :closable="false">Propuesta en preparación. No reserva condiciones ni autoriza el crédito.</Message>
         <h3 class="text-lg font-semibold">{{ vista.nombre }} · {{ vista.producto }} v{{ vista.version }}</h3>
-        <p>{{ vista.monto }} MXN · {{ vista.plazo }} pagos · {{ vista.periodicidad }} · {{ vista.metodo.replaceAll("_", " ") }}</p>
+        <p>{{ monto.format(vista.monto) }} {{ vista.moneda }} · {{ vista.plazo }} pagos · {{ vista.periodicidad }} · {{ vista.metodo.replaceAll("_", " ") }}</p>
         <div class="grid gap-3 md:grid-cols-2">
             <div class="rounded-lg bg-surface-100 p-3 dark:bg-surface-800">
                 <strong>Oferta · {{ vista.oferta_dias }} días</strong>
@@ -24,19 +26,24 @@ defineProps({ vista: { type: Object, required: true } });
                 <thead><tr><th>Concepto</th><th>Base</th><th>Propuesta</th></tr></thead>
                 <tbody>
                     <tr v-for="(tasa, campo) in vista.condiciones.tasas" :key="campo">
-                        <td class="py-2 capitalize">{{ campo.replaceAll("_", " ") }}</td><td>{{ tasa.base }}%</td><td>{{ tasa.efectiva }}%</td>
+                        <td class="py-2 capitalize">{{ campo.replaceAll("_", " ") }}</td><td>{{ decimal(tasa.base) }}%</td><td>{{ decimal(tasa.efectiva) }}%</td>
                     </tr>
                     <tr v-for="c in vista.condiciones.comisiones" :key="c.id">
-                        <td class="py-2">{{ c.concepto }} ({{ c.tipo_importe === "porcentaje" ? "%" : "MXN" }}) · {{ c.contingente ? "Por evento" : c.aplicada ? "Aplicada" : "No seleccionada" }}</td>
-                        <td>{{ c.base }}</td><td>{{ c.efectiva }}</td>
+                        <td class="py-2">{{ c.concepto }} ({{ c.tipo_importe === "porcentaje" ? "%" : vista.moneda }}) · {{ c.contingente ? "Por evento" : c.aplicada ? "Aplicada" : "No seleccionada" }}</td>
+                        <td>{{ decimal(c.base) }}</td><td>{{ decimal(c.efectiva) }}</td>
                     </tr>
                 </tbody>
             </table>
         </div>
         <p><strong>{{ vista.cat_visible == null ? "CAT no disponible" : vista.cat_etiqueta + " " + vista.cat_visible + "%" }}</strong> · {{ vista.cat_leyenda }}</p>
-        <h3 class="font-semibold">Tabla con impuestos proyectados (MXN)</h3>
+        <h3 class="font-semibold">Tabla con impuestos proyectados ({{ vista.moneda }})</h3>
+        <p class="text-xs text-muted-color md:hidden">Desliza la tabla para consultar impuestos, pagos y saldos.</p>
+        <Message v-if="vista.fiscalidad" :severity="vista.fiscalidad.uso === 'prueba' ? 'warn' : 'info'" :closable="false">
+            <strong>{{ vista.fiscalidad.uso === "prueba" ? "Configuración fiscal de prueba / QA" : "Configuración fiscal declarada por la institución" }}</strong>
+            <p>{{ vista.fiscalidad.leyenda }}</p>
+        </Message>
         <DataTable :value="vista.tabla" size="small" paginator :rows="12" scrollable striped-rows>
-            <Column field="fecha" header="Fecha" />
+            <Column field="fecha" header="Fecha" body-class="whitespace-nowrap" />
             <Column field="capital" header="Capital" />
             <Column field="interes" header="Interés" />
             <Column field="comisiones" header="Comisiones" />

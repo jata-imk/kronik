@@ -449,12 +449,13 @@ describe("Cotizaciones · Index y Show", () => {
 it("consulta la propuesta histórica sin acciones de escritura y explica la ausencia del CAT", () => {
     const wrapper = mount(Propuestas, {
         props: { detalle: { id: 5, revisiones: [3], editable: false, vista: {
-            nombre: "Elena", metodo: "capital_fijo", condiciones: { tasas: {}, comisiones: [] },
+            nombre: "Elena", fiscalidad: { uso: "prueba" }, metodo: "capital_fijo", condiciones: { tasas: {}, comisiones: [] },
             cat_visible: null, cat_leyenda: "Sin flujos suficientes", tabla: [],
         } } },
         global: { stubs, mocks: { route: (name) => name } },
     });
     expect(wrapper.text()).toContain("CAT no disponible");
+    expect(wrapper.text()).toContain("Configuración fiscal de prueba");
     expect(wrapper.text()).toContain("Sin flujos suficientes");
     expect(wrapper.text()).toContain("Anterior #3");
     expect(wrapper.text()).not.toContain("Preparar nueva revisión");

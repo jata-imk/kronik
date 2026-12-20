@@ -4,6 +4,14 @@ namespace App\Http\Requests;
 
 class PropuestaRequest extends SimularCotizacionRequest
 {
+    public function messages(): array
+    {
+        return [...parent::messages(),
+            'clave_creacion.uuid' => 'La clave de creación no es válida. Actualiza la página.',
+            'contexto.list' => 'Revisa el equipo y la sucursal seleccionados.',
+        ];
+    }
+
     public function rules(): array
     {
         return [...parent::rules(),

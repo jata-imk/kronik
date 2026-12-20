@@ -42,6 +42,6 @@ class PropuestaController extends Controller
     {
         $p = $service->preparar($request->validated(), $request->user(), true);
 
-        return ['url' => route('propuestas.show',$p->id)];
+        return ['url' => route('propuestas.show', $p->id)];
     }
 }

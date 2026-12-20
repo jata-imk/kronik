@@ -52,6 +52,12 @@ final class E2eRecorridoSolicitudSeeder extends Seeder
         ], $operador);
         $revision = $this->solicitud($operador, $documental, 'Renata', 'Revisión');
         $fixtures['versionOferta'] = $documental->id;
+        $clienteOferta = BulletScenario::cliente($operador);
+        if (! $clienteOferta->persona_id) {
+            $persona = \App\Models\Persona::create(['tipo_persona' => 'fisica', 'nombre' => $clienteOferta->denominacion()]);
+            $clienteOferta->forceFill(['persona_id' => $persona->id])->save();
+        }
+        $fixtures['clienteOferta'] = $clienteOferta->id;
         $fixtures['revision'] = $service->enviar($revision, $revision->lock_version, $operador)->id;
 
         $lista = $this->solicitud($operador, $producto, 'Laura', 'Aprobable');

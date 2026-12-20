@@ -11,7 +11,7 @@ const filtro = ref(props.buscar ?? "");
 <template>
     <AppLayout title="Propuestas de oferta">
         <template #card-header>
-            <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-3 px-4 pt-4">
                 <h1 class="text-xl font-semibold">{{ detalle ? "Propuesta #" + detalle.id : "Propuestas de oferta" }}</h1>
                 <Link class="text-primary" :href="route(detalle ? 'propuestas.index' : 'cotizaciones.index')">{{ detalle ? "Ver propuestas" : "Cotizaciones" }}</Link>
             </div>
