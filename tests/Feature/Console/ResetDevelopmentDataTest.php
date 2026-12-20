@@ -42,6 +42,10 @@ it('resets development data and recreates demo records', function () {
         'email' => 'discard@example.test',
     ]);
 
+    $tables = app(\App\Services\Development\ResetDevelopmentDataService::class)->plan('demo', null)['tables'];
+    expect($tables)->toContain('propuestas');
+    expect(array_search('propuestas', $tables, true))->toBeLessThan(array_search('cotizaciones', $tables, true));
+
     $this->artisan('dev:reset-data', ['--confirm-qa' => true])->assertSuccessful();
 
     expect(User::where('email', 'discard@example.test')->exists())->toBeFalse()

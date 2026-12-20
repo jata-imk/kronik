@@ -75,6 +75,7 @@ El comando solo permite mutaciones con `APP_ENV=local`, `APP_ENV=testing` o `APP
 - Todas las entradas y submenús de **Administración → Menú contextual por módulos**, junto con sus asociaciones a módulos y rutas (`menubar_items`, `menubar_item_module`). En mínimo y vacío quedan sin entradas; en demo se eliminan y `SystemSeeder` reconstruye el catálogo de navegación con rutas de activación vacías. Para cargarlo después del modo mínimo usa el [seeder existente del menú](configurar-menu-contextual.md).
 - Usuarios, equipos y sucursales, salvo las excepciones del modo mínimo; invitaciones, membresías, tokens API, sesiones, solicitudes de recuperación de contraseña y recordar sesión.
 - Roles de equipo y asignaciones directas de roles/permisos. En modo mínimo se copian nuevamente las plantillas de roles globales al equipo conservado, sin asignarlas a otros usuarios.
+- Propuestas de oferta y sus revisiones, antes de eliminar las cotizaciones de origen.
 - Actividad histórica QA, trabajos en cola, fallidos, lotes y tablas de caché de esta base.
 - Archivos **registrados** de documentos de clientes, consentimientos SIC, documentos generados, firmas, recursos gráficos y fotos de usuarios eliminados.
 
