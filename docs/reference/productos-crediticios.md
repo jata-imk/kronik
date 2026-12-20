@@ -168,3 +168,7 @@ La moratoria y los importes por evento o liquidación quedan disponibles sin gen
 `cat` conserva el producto original y `cat_efectivo` usa tasa y cargos obligatorios
 efectivos bajo las mismas exclusiones y calendario. Ambos son informativos. El simulador
 requiere el permiso habitual de simulación y no genera una oferta ni guarda el cálculo.
+
+## Aplicación en solicitudes
+
+El [flujo directo](originacion-solicitudes.md#condiciones-financieras-del-incremento-09) reutiliza la elegibilidad del simulador. Negociar el importe de una comisión no la selecciona. Las opcionales de evento se eligen al ocurrir el evento. El simulador público conserva su interfaz del 07.

@@ -49,6 +49,20 @@ class SolicitudRequisitosService
             ? 'Esta revisión no conserva política de originación. Revisa '.$guia['ubicacion'].'. '.$guia['siguiente'].' Devuelve y envía una nueva revisión para conservar la política.'
             : 'Selecciona un producto activo y vigente; después configura su política y envía una nueva revisión.', $orientacion);
         $evidencia = ['revision_id' => $revision?->id, 'revision_hash' => $revision?->snapshot_hash, 'documentos' => []];
+        if ($revision && (($revision->snapshot['formato'] ?? 1) !== 1 || isset($revision->snapshot['financiera']))) {
+            $valida = false;
+            try {
+                if ($versionProducto) {
+                    $finanzas = app(\App\Services\Credito\EvidenciaFinanciera::class);
+                    $finanzas->verificar($revision, $versionProducto);
+                    $evidencia['financiera_hash'] = $finanzas->hash($revision->snapshot['financiera']);
+                    $valida = !$paraPaquete || ($aprobacion?->evidencia['financiera_hash'] ?? null) === $evidencia['financiera_hash'];
+                }
+            } catch (\Illuminate\Validation\ValidationException) {
+                $valida = false;
+            }
+            $add('financiera', $valida, 'Verifica las condiciones financieras de la revisión y la versión del producto.');
+        }
         if (! $politica || ! $revision) {
             return ['requisitos' => $items, 'puede_aprobar' => false, 'evidencia' => $evidencia, 'politica' => null];
         }

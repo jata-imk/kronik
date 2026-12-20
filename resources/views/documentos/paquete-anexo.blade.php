@@ -1,3 +1,4 @@
+@php($producto = $snapshot['financiera']['producto_efectivo'] ?? $snapshot['producto'])
 <section style="page-break-before: always; font-size: 9pt">
     <h1>Anexo informativo · Solicitud {{ $snapshot['solicitud_folio'] ?? 'SOL-'.$snapshot['solicitud_id'] }}</h1>
     @if (isset($snapshot['contrato_folio']))
@@ -33,9 +34,9 @@
     @if (filled($snapshot['condiciones']['destino'] ?? null))
         <p>Destino: {{ $snapshot['condiciones']['destino'] }}</p>
     @endif
-    <p>Producto versión {{ $snapshot['producto']['numero'] }} · Tasa ordinaria anual: {{ $snapshot['producto']['tasa_ordinaria_anual'] }}% · Tasa moratoria anual: {{ $snapshot['producto']['tasa_moratoria_anual'] }}% · Días de gracia configurados: {{ $snapshot['producto']['dias_gracia_mora'] }}.</p>
-    <p>Convención: {{ $snapshot['producto']['reglas']['convencion_interes'] }}. Esta tabla proyecta curso normal, sin atraso.</p>
-    @php($reglasAnticipo = $snapshot['producto']['reglas'])
+    <p>Producto versión {{ $producto['numero'] }} · Tasa ordinaria anual: {{ $producto['tasa_ordinaria_anual'] }}% · Tasa moratoria anual: {{ $producto['tasa_moratoria_anual'] }}% · Días de gracia configurados: {{ $producto['dias_gracia_mora'] }}.</p>
+    <p>Convención: {{ $producto['reglas']['convencion_interes'] }}. Esta tabla proyecta curso normal, sin atraso.</p>
+    @php($reglasAnticipo = $producto['reglas'])
     @php($esBullet = ($reglasAnticipo['metodos_amortizacion'] ?? []) === ['bullet'])
     @if ($esBullet)
         <p>Bullet: capital al vencimiento. {{ ['periodicos' => 'Intereses exigibles en cada vencimiento del calendario.', 'al_vencimiento' => 'Intereses exigibles junto con el capital al vencimiento final, sin capitalización.'][$reglasAnticipo['politica_interes_bullet']] }}</p>
@@ -47,7 +48,14 @@
         Capital anticipado mínimo: ${{ number_format((float) ($reglasAnticipo['monto_minimo_prepago'] ?? 0), 2) }} MXN.
         Aplicación: {{ ['reducir_plazo' => 'reducir plazo', 'reducir_pago' => 'reducir pago', 'conservar_fecha' => 'conservar vencimiento'][$reglasAnticipo['aplicacion_prepago'] ?? ''] ?? 'sin definir en esta versión histórica' }}.
         Liquidación anticipada: {{ ($reglasAnticipo['permite_liquidacion_anticipada'] ?? false) ? 'permitida' : 'no permitida' }}.</p>
-    @foreach ($snapshot['producto']['comisiones'] ?? [] as $comision)
+    @foreach ($snapshot['financiera']['comparacion']['comisiones'] ?? [] as $cargo)
+        @if ($cargo['aplicada'])
+            <p>{{ $cargo['concepto'] }} · {{ $cargo['efectiva'] }} {{ $cargo['tipo_importe'] === 'porcentaje' ? '%' : 'MXN' }} ·
+                {{ $cargo['obligatoria'] ? 'Obligatoria' : 'Opcional seleccionada' }} ·
+                {{ ['financiada' => 'Financiada', 'pago_separado' => 'Pago separado', 'descuento_desembolso' => 'Descuento al desembolso'][$cargo['modalidad_cobro']] ?? match ($cargo['momento_cobro']) { 'cada_pago' => 'En cada pago', 'desembolso_descuento' => 'Descuento al desembolso', default => 'Pago separado' } }}.</p>
+        @endif
+    @endforeach
+    @foreach ($producto['comisiones'] ?? [] as $comision)
         @if (in_array($comision['momento_cobro'], ['evento', 'liquidacion'], true))
             <p>{{ $comision['concepto']['nombre'] }}:
                 {{ ['prepago' => 'Anticipo parcial', 'liquidacion_anticipada' => 'Liquidación anticipada', 'liquidacion_ordinaria' => 'Liquidación ordinaria'][$comision['evento_cobro'] ?? ''] ?? 'Evento no definido en esta versión histórica' }}.
@@ -61,8 +69,8 @@
             </p>
         @endif
     @endforeach
-    @if (!empty($snapshot['producto']['politica_mora']))
-        @php($mora = $snapshot['producto']['politica_mora'])
+    @if (!empty($producto['politica_mora']))
+        @php($mora = $producto['politica_mora'])
         @if ($esBullet)
         <p>Política de atraso conservada: {{ $mora['gracia'] === 'efectiva' ? 'A: los días de gracia no generan mora; comienza el día siguiente a terminar la gracia.' : 'B: si supera la gracia con obligación vencida impagada, la mora se calcula desde el día posterior al vencimiento.' }}</p>
         <p>{{ $mora['intereses'] === 'ambos' ? 'Durante la mora se generan ordinario y moratorio sobre sus respectivas bases.' : 'El moratorio sustituye al ordinario conforme a la gracia y base moratoria conservadas; con B la sustitución es retroactiva al superar la gracia. No se cobran ambos por los mismos días y base afectados.' }}</p>

@@ -28,6 +28,15 @@ final class LecturaCreditoService
             if (! is_array($original->snapshot['tabla'] ?? null)) {
                 $this->error();
             }
+            $producto = $condiciones['producto'];
+            $nuevo = isset($condiciones['formato']) || isset($condiciones['financiera']);
+            if ($nuevo) {
+                $producto = $condiciones['financiera']['producto_efectivo'] ?? null;
+                if (($condiciones['formato'] ?? null) !== 2 || ($condiciones['financiera']['formato'] ?? null) !== 1
+                    || !is_array($producto) || ($condiciones['tabla_hash'] ?? null) !== $original->snapshot_hash) {
+                    $this->error();
+                }
+            }
             $fin = $corte === null ? null : FechaEmpresa::finExclusivoDelDia($corte);
             $pago = $credito->pagos()->when($fin, fn ($q) => $q->where('fecha_efectiva', '<', $fin))->latest('id')->first();
             if ($pago) {
@@ -38,8 +47,11 @@ final class LecturaCreditoService
                 $estado = $pago->snapshot['despues'];
                 $estado['cronograma_version'] ??= 1;
             } else {
-                $estado = empty($condiciones['producto']['politica_mora']) ? null
-                    : [...$this->motor->iniciar($condiciones['producto'], $original->snapshot), 'cronograma_version' => 1];
+                $estado = empty($producto['politica_mora']) ? null
+                    : [...$this->motor->iniciar($producto, $original->snapshot), 'cronograma_version' => 1];
+            }
+            if ($nuevo && $estado !== null && ($estado['producto'] ?? null) !== $producto) {
+                $this->error();
             }
             $version = $estado['cronograma_version'] ?? 1;
             $vigente = $version === 1 ? $original

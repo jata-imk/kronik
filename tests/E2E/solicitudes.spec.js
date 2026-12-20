@@ -55,6 +55,8 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await expect(page.getByLabel("Fecha estimada de desembolso", { exact: true })).toHaveValue("");
     await page.getByLabel("Producto y versión", { exact: true }).click();
     await page.getByRole("option", { name: /Crédito Simple Esencial/ }).click();
+    await page.getByRole("checkbox", { name: /Asistencia opcional/ }).check();
+    await page.locator("fieldset").filter({ hasText: "Comisiones del producto" }).screenshot({ path: testInfo.outputPath("opcionales-09.png") });
     await page.getByLabel("Monto solicitado (MXN)").pressSequentially("10000.00");
     await page.getByLabel("Monto solicitado (MXN)").blur();
     await expect(page.getByLabel("Monto solicitado (MXN)")).toHaveValue(/10,000\.00/);
@@ -111,6 +113,7 @@ test("crea, reanuda y envía una solicitud sin aprobar ni consultar SIC", async 
     await page.getByRole("button", { name: "Enviar a revisión", exact: true }).click();
     await expect(page.getByRole("heading", { name: "En revisión", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Datos enviados en la revisión 1" })).toBeVisible();
+    await expect(page.getByText(/Asistencia opcional.*Incluida/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Enviar a revisión", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Confirmar aprobación", exact: true })).toBeDisabled();
     await expect(page.getByText("En modalidad dual debe aprobar una persona que no haya capturado ni enviado la solicitud.", { exact: true })).toBeVisible();

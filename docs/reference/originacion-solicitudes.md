@@ -363,7 +363,7 @@ umbral ni score. El dictamen no adjunta evidencia: la huella del expediente
 identifica los datos y documentos evaluados.
 Pendientes: tareas por especialidad/asignación independiente, requisitos calculados,
 consulta paginada de toda la historia y prueba concurrente multi-conexión.
-Sin SIC productivo, selección de comisiones opcionales, exportación, acción masiva,
+Sin SIC productivo, exportación, acción masiva,
 alertas externas ni movimientos monetarios en este incremento.
 
 ## Alcance de consulta por sucursal
@@ -509,7 +509,7 @@ sección no está disponible para el usuario, el foco vuelve al estado.
 | --- | --- | --- |
 | Nueva o `borrador` | Solicitud · en curso | Completar captura o ir al envío. |
 | `devuelta` | Solicitud · devuelta; el aviso indica desde qué etapa se devolvió (último evento de estado previo). | Ir a corregir la captura; «Consultar motivo». |
-| `en_revision` con requisito que exige reenviar (`politica`, `politica_vigente`, `producto`, `cliente`, `persona_fisica`, `monto`, `fecha`) | Revisión · bloqueada | Devolver para corrección. |
+| `en_revision` con requisito que exige reenviar (`financiera`, `politica`, `politica_vigente`, `producto`, `cliente`, `persona_fisica`, `monto`, `fecha`) | Revisión · bloqueada | Devolver para corrección. |
 | `en_revision` con Evaluación desfavorable o PLD bloqueada en la revisión | Revisión · bloqueada; el frente queda «Bloqueado» | Devolver o rechazar (no registrar otro dictamen). |
 | `en_revision` con tareas pendientes | Revisión · en curso («Faltan N tareas para aprobar») | Primera tarea resoluble: documentos → SIC → evaluación → PLD. |
 | `en_revision` con tareas completas | Aprobación · en curso (bloqueada si falla `empresa` o `habilitacion`, con aviso breve) | Ir a la aprobación; en modalidad dual, quien capturó no recibe la acción. |
@@ -586,3 +586,11 @@ La ruta web de participantes bajo la solicitud ofrece opciones mediante GET, alt
 La consulta GET de `solicitudes/{solicitud}/revisiones/{revision}/participantes` usa lectura de solicitud y el ID exacto. Verificar dos revisiones tras modificar el expediente. Las versiones anteriores sin registro conservan ese estado. El anexo QA muestra la selección aprobada y el crédito guarda referencias. No genera saldos adicionales.
 
 Aplicar la migración aditiva de participantes tras verificar entorno y respaldo. Mantener la escritura institucional del 02 y las migraciones del 05. Sin permisos, seeders ni configuración adicionales. Para reversión conservar ambas tablas si existen participaciones. [ADR 0061](../explanation/adr-0061-participantes-operacion.md).
+
+## Condiciones financieras del incremento 09
+
+Al crear o guardar, `comisiones_opcionales` admite IDs distintos de inicio o cada pago de la versión seleccionada. Una lista vacía quita la selección. Omitir el campo conserva la selección al editar la misma versión. Cambiar de producto limpia la selección anterior. Las obligatorias se aplican automáticamente. No se admiten precios negociados desde el formulario.
+
+La revisión 2 conserva la comparación interna y la resolución guarda su huella. La falta de impuestos permite aprobar con aviso. Para el paquete 3 se requieren los tratamientos de intereses, cargos aplicados y posibles eventos habilitados, incluidas opcionales de liquidación. Corregir mediante otra versión y reenviar para aprobación. El anexo QA muestra los precios efectivos. Los paquetes fiscales 2 se mantienen y los previos a impuestos siguen sin habilitar firma.
+
+La migración aditiva de `solicitudes.comisiones_opcionales` no requiere relleno ni seeder. Revertir la columna pierde la selección del borrador. Conservar lectores de evidencia nueva mientras existan operaciones con ella.

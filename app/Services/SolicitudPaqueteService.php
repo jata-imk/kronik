@@ -94,16 +94,20 @@ class SolicitudPaqueteService
                 $compiler->variables($version->encabezado_html ?? '', $version->contenido_html, $version->pie_html ?? ''), $cliente,
                 contextoFolios: ['solicitud.folio' => $solicitud->folio, 'contrato.folio' => $folioContrato]);
             $snapshot = [
-                'formato' => 2, 'modo' => 'qa', 'fiscalidad' => 'proyeccion', 'solicitud_id' => $solicitud->id,
+                ...array_intersect_key($revision->snapshot, ['financiera' => true]),
+                'formato' => isset($revision->snapshot['financiera']) ? 3 : 2, 'modo' => 'qa', 'fiscalidad' => 'proyeccion', 'solicitud_id' => $solicitud->id,
                 'solicitud_folio' => $solicitud->folio, 'contrato_folio' => $folioContrato,
                 ...array_intersect_key($revision->snapshot, array_flip(['participantes','acreditada'])),
                 'revision_id' => $revision->id, 'revision_hash' => $revision->snapshot_hash,
                 'condiciones' => $revision->snapshot['condiciones'], 'producto' => $revision->snapshot['producto'],
-                'tabla' => $this->tablaFiscal($solicitud),
+                'tabla' => $this->tablaFiscal($solicitud, $revision),
                 'plantilla' => ['nombre' => $version->plantilla->nombre, 'numero' => $version->numero,
                     ...$version->only(['encabezado_html', 'contenido_html', 'pie_html', 'contenido_hash', 'presentacion'])],
                 'variables' => $resolved['values'],
             ];
+            if ($snapshot['formato'] === 3) {
+                $snapshot['tabla_hash'] = app(\App\Services\Credito\EvidenciaFinanciera::class)->hash($snapshot['tabla']);
+            }
             $paquete = SolicitudPaquete::create([
                 'folio' => $folioContrato,
                 'solicitud_id' => $solicitud->id, 'solicitud_revision_id' => $revision->id,
@@ -160,9 +164,9 @@ class SolicitudPaqueteService
         }
     }
 
-    private function tablaFiscal(Solicitud $solicitud): array
+    public function tablaFiscal(Solicitud $solicitud, ?\App\Models\SolicitudRevision $revision = null): array
     {
-        $revision = $solicitud->revisiones()->latest('numero')->firstOrFail();
+        $revision ??= $solicitud->revisiones()->latest('numero')->firstOrFail();
         $snapshot = $revision->snapshot;
         $producto = ProductoVersion::findOrFail($revision->producto_version_id);
         if (! hash_equals($revision->snapshot_hash, hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR)))
@@ -172,17 +176,28 @@ class SolicitudPaqueteService
         $condiciones = $snapshot['condiciones'];
         $simulacion = $snapshot['simulacion_informativa'];
 
+        $datos = null;
+        if (($snapshot['formato'] ?? 1) !== 1 || isset($snapshot['financiera'])) {
+            $servicio = app(\App\Services\Credito\EvidenciaFinanciera::class);
+            $datos = $servicio->verificar($revision, $producto);
+            $servicio->validarFiscalidad($snapshot['financiera']['producto_efectivo']);
+            if (!isset($simulacion['condiciones'])) {
+                $datos = null;
+            }
+        }
         $tabla = app(SimuladorCreditoSimple::class)->simular($producto, (string) $condiciones['monto'],
             PeriodicidadCredito::from($condiciones['periodicidad']), (int) $condiciones['plazo'],
             MetodoAmortizacion::from($condiciones['metodo']),
             CarbonImmutable::parse($simulacion['tabla'][0]['fecha'], app(FechaEmpresa::class)->zonaHoraria()),
+            comisionesOpcionales: $snapshot['financiera']['opcionales'] ?? [],
+            personalizadas: $datos,
             incluirImpuestos: true,
             calendarioCongelado: $simulacion['calendario_crediticio'] ?? null,
             reproducir: true,
             calcularCat: ! array_key_exists('cat', $simulacion));
 
         return array_replace($tabla, array_intersect_key($simulacion, array_flip([
-            'cat', 'cat_contexto', 'cat_leyenda', 'monto_recibido_cat',
+            'cat', 'cat_efectivo', 'cat_contexto', 'cat_leyenda', 'monto_recibido_cat',
         ])));
     }
 

@@ -42,3 +42,5 @@ sus documentos específicos.
 - [Recorrido reproducible de desembolsos históricos](../how-to/qa-desembolsos-historicos.md).
 
 - [ADR 0061 · Participantes por operación](../explanation/adr-0061-participantes-operacion.md).
+
+- [ADR 0062 · Continuidad financiera de la revisión a cartera](../explanation/adr-0062-continuidad-financiera.md).

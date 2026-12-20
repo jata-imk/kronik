@@ -566,3 +566,7 @@ nuevos códigos a `ActivityEvent`:
   en consulta ni eventos de lectura adicionales.
 - Evidencia de pruebas: `CommunicationCreditEventsTest`, `CommunicationExtensibleBaseTest`,
   `CreditoPagosTest`, `CommunicationReadinessTest` y `tests/Concurrency/comunicaciones.php`.
+
+## Continuidad financiera del 09
+
+Se mantienen las filas de solicitudes, generación, firma, desembolso y pagos con sus permisos, resultados y contexto. Seleccionar opcionales se guarda junto con el alta o actualización del borrador en SolicitudService (ApplicationCreated y ApplicationUpdated). La revisión y la resolución identifican la evidencia protegida. El evento de desembolso referencia el crédito y los de pago su operación. No se registran precios ni fotografías en metadatos. Consultar la comparación y calcular el aviso no generan actividad adicional. Evidencia en SolicitudesTest, BulletCicloQaTest y AuditDomainCoverageTest.
