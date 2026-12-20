@@ -20,6 +20,7 @@
 - [Validar el menú contextual y la navegación](validar-menu-contextual.md)
 - [Desplegar Kronik en una VPS Debian 12](desplegar-vps-nuevo.md)
 - [Editar plantillas documentales](editar-plantillas-documentales.md)
+- [Emitir, consultar y recuperar cotizaciones informativas](emitir-y-recuperar-cotizaciones.md)
 - [Migrar VPS](migrar-vps.md)
 - [Migrar y conciliar la identidad de los clientes](migrar-identidad-clientes.md)
 - [Probar correos de acceso y seguridad](probar-correos-acceso.md)

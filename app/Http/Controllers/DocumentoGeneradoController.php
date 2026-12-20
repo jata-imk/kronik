@@ -9,6 +9,7 @@ use App\Http\Requests\ConsultarDocumentoGeneradoRequest;
 use App\Http\Requests\GenerarDocumentoRequest;
 use App\Models\Cliente;
 use App\Models\ClienteGarantia;
+use App\Models\Cotizacion;
 use App\Models\DocumentoGenerado;
 use App\Models\DocumentoPlantillaVersion;
 use App\Services\ActivityLogService;
@@ -94,10 +95,33 @@ class DocumentoGeneradoController extends Controller
     private function ensureReady(DocumentoGenerado $document): void
     {
         abort_unless($document->estado === DocumentoGeneradoEstado::Generado && $document->disk && $document->path, 404);
+        if ($document->documentable_type === (new Cotizacion)->getMorphClass()) {
+            abort_unless($document->archivo_hash && \Illuminate\Support\Facades\Storage::disk($document->disk)->exists($document->path), 404);
+            $absolute = \Illuminate\Support\Facades\Storage::disk($document->disk)->path($document->path);
+            abort_unless(hash_equals($document->archivo_hash, hash_file('sha256', $absolute)), 409, 'La integridad del PDF original conservado no coincide con su huella.');
+        }
     }
 
     private function log(ActivityEvent $event, string $description, DocumentoGenerado $document): void
     {
+        if ($document->documentable_type === (new Cotizacion)->getMorphClass()) {
+            $cotizacion = $document->documentable;
+            $quoteEvent = $event === ActivityEvent::DocumentDownloaded ? ActivityEvent::QuotePdfDownloaded : ActivityEvent::QuotePdfViewed;
+            $result = $event === ActivityEvent::DocumentDownloaded ? 'downloaded' : 'viewed';
+            app(ActivityLogService::class)->log(
+                $quoteEvent,
+                $quoteEvent->label(),
+                $cotizacion,
+                ['related' => ['type' => 'documento_generado', 'id' => $document->id], 'result' => $result],
+                request()->user(),
+                teamId: request()->user()->current_team_id,
+                sucursalId: $cotizacion?->sucursal_id ?? $document->sucursal_id,
+                inheritActorContext: false,
+            );
+
+            return;
+        }
+
         app(ActivityLogService::class)->log($event, $description, $document->cliente, ['related' => ['type' => 'documento_generado', 'id' => $document->id]], request()->user(), teamId: request()->user()->current_team_id, sucursalId: $document->sucursal_id, inheritActorContext: false);
     }
 }

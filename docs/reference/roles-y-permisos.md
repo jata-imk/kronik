@@ -72,3 +72,7 @@ El módulo plantillas-notificaciones separa read, create, update, version, activ
 ## Relaciones de empresa
 
 El [expediente PM](expediente-clientes.md#expediente-de-persona-moral) mantiene los permisos de Clientes del 03. Consultar una empresa no habilita la consulta del expediente de un participante. Buscar coincidencias para crear una relación requiere edición en la responsable. No hay permisos nuevos.
+
+## Cotizaciones informativas
+
+El módulo `cotizaciones` (Incremento 08) define tres permisos Spatie evaluados en el equipo actual y combinados con el acceso por sucursal (`CotizacionPolicy`): `read cotizaciones` (listado, consulta histórica, estado y visor privado de PDF), `create cotizaciones` (formulario, simulación, búsqueda de personas confirmadas de la sucursal activa, emisión y reintento de PDF fallido) y `download cotizaciones` (descarga del PDF original privado). Ver [contrato de cotizaciones](cotizaciones.md).

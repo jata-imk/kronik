@@ -21,6 +21,7 @@
 - [CI](ci.md)
 - [Comandos Artisan](comandos-artisan.md)
 - [Configuracion de Empresa](configuracion-empresa.md)
+- [Cotizaciones informativas y PDF original](cotizaciones.md)
 - [Decisiones funcionales: fiscalidad, contratos y gracia de mora](decisiones-fiscales-contractuales-mora.md)
 - [Definicion de Terminado](definicion-terminado.md)
 - [Sistema de diseño UI/UX de Kronik](diseno-ui-ux.md)

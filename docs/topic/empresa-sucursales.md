@@ -34,6 +34,7 @@ responsable de una operación.
 - [Entrega de estatus operativo](../agent-notes/empresa-estatus-operativo.md).
 
 - [Folios de negocio](../reference/folios.md).
+- [Cotizaciones informativas y folio `COT`](../reference/cotizaciones.md).
 - [ADR 0030: numeración estable](../explanation/adr-0030-folios-negocio.md).
 - [Entrega de folios y ayuda](../agent-notes/folios-ayuda-contextual.md).
 

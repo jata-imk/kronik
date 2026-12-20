@@ -26,7 +26,7 @@ final class SimuladorCreditoSimple
     ) {}
 
     /** @return array<string, mixed> */
-    public function simular(ProductoVersion $version, string $monto, PeriodicidadCredito $periodicidad, int $plazo, MetodoAmortizacion $metodo, CarbonImmutable $fecha, array $comisionesOpcionales = [], bool $incluirFormula = false, bool $incluirImpuestos = false, ?array $calendarioCongelado = null, bool $reproducir = false, bool $calcularCat = true, ?array $personalizadas = null): array
+    public function simular(ProductoVersion $version, string $monto, PeriodicidadCredito $periodicidad, int $plazo, MetodoAmortizacion $metodo, CarbonImmutable $fecha, array $comisionesOpcionales = [], bool $incluirFormula = false, bool $incluirImpuestos = false, ?array $calendarioCongelado = null, bool $reproducir = false, bool $calcularCat = true, ?array $personalizadas = null, bool $permitirCatIndisponible = false): array
     {
         $version->loadMissing(['periodicidades', 'reglas', 'comisiones.concepto']);
         $base = $version;
@@ -149,9 +149,11 @@ final class SimuladorCreditoSimple
         if ($condiciones && Decimal::compare($flujoNetoInicial, '0') <= 0) {
             throw ValidationException::withMessages(['comisiones' => 'Los cargos iniciales deben dejar un flujo neto positivo.']);
         }
+        $catIndisponibleMotivo = null;
         $cat = $calcularCat && $version->cat_aplica
             ? $this->catInformativo($montoRecibidoCat, $pagosCat, $periodicidad,
-                $usaDiasRealesCat ? (new DiasReales360)->dias($fecha, end($fechas)) : null)
+                $usaDiasRealesCat ? (new DiasReales360)->dias($fecha, end($fechas)) : null,
+                $permitirCatIndisponible, $catIndisponibleMotivo)
             : null;
 
         $totalIntereses = $this->sumar($tabla, 'interes');
@@ -170,7 +172,7 @@ final class SimuladorCreditoSimple
             'metodo' => $metodo->value,
             'cat' => $cat,
             'cat_contexto' => 'base_obligatorio',
-            'cat_leyenda' => $cat === null ? $version->cat_no_aplica_motivo : 'CAT base informativo del producto. Incluye únicamente cargos obligatorios del curso normal, sin IVA.',
+            'cat_leyenda' => $cat === null ? ($catIndisponibleMotivo ?? $version->cat_no_aplica_motivo) : 'CAT base informativo del producto. Incluye únicamente cargos obligatorios del curso normal, sin IVA.',
             'total_intereses' => $totalIntereses,
             'total_comisiones' => $totalComisiones,
             'total_pagar' => $totalPagar,
@@ -235,22 +237,34 @@ final class SimuladorCreditoSimple
         if ($condiciones !== null) {
             $respuesta['condiciones'] = $condiciones->comparacion;
             $respuesta['cat_efectivo'] = $cat;
+            if ($cat === null && $catIndisponibleMotivo !== null) {
+                $respuesta['cat_efectivo_indisponible_motivo'] = $catIndisponibleMotivo;
+            }
             $obligatorias = $this->resolverComisiones->resolver($base, $comisionesOpcionales)['obligatorias'];
             [$recibido, $pagos] = $this->flujosCatBase($base, $monto, $metodo, $fecha, $obligatorias, $fechas);
             $respuesta['monto_recibido_cat'] = $recibido;
+            $catBaseIndisponible = null;
             $respuesta['cat'] = $calcularCat && $base->cat_aplica
-                ? $this->catInformativo($recibido, $pagos, $periodicidad, $usaDiasRealesCat ? (new DiasReales360)->dias($fecha, end($fechas)) : null)
+                ? $this->catInformativo($recibido, $pagos, $periodicidad, $usaDiasRealesCat ? (new DiasReales360)->dias($fecha, end($fechas)) : null, $permitirCatIndisponible, $catBaseIndisponible)
                 : null;
+            $respuesta['cat_leyenda'] = $respuesta['cat'] === null
+                ? ($catBaseIndisponible ?? $base->cat_no_aplica_motivo)
+                : 'CAT base informativo del producto. Incluye únicamente cargos obligatorios del curso normal, sin IVA.';
         }
 
         return $respuesta;
     }
 
-    private function catInformativo(string $recibido, array $pagos, PeriodicidadCredito $periodicidad, ?int $dias): string
+    private function catInformativo(string $recibido, array $pagos, PeriodicidadCredito $periodicidad, ?int $dias, bool $permitirIndisponible = false, ?string &$motivoIndisponible = null): ?string
     {
         try {
             return $this->catService->calcular($recibido, $pagos, $periodicidad, $dias);
         } catch (\InvalidArgumentException|\RuntimeException $error) {
+            if ($permitirIndisponible) {
+                $motivoIndisponible = 'No fue posible determinar el CAT informativo con las condiciones y flujos de este escenario.';
+
+                return null;
+            }
             throw ValidationException::withMessages(['cat' => 'No se puede calcular el CAT con estos flujos. Revisa las comisiones y la tasa.']);
         }
     }

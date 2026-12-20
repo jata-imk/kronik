@@ -108,3 +108,5 @@
 - [ADR 0061 · Participantes por operación](adr-0061-participantes-operacion.md).
 
 - [ADR 0062 · Continuidad financiera de la revisión a cartera](adr-0062-continuidad-financiera.md).
+
+- [ADR 0063 · Cotizaciones informativas y conservación del PDF original](adr-0063-cotizaciones-pdf-informativo.md).

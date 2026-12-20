@@ -15,6 +15,7 @@ class PermissionCatalog
         'plantillas-documentos' => 'Plantillas documentales', 'documentos' => 'Documentos',
         'historial-crediticio' => 'Historial crediticio', 'circulo-credito' => 'Consultas SIC',
         'teams' => 'Equipos', 'solicitudes' => 'Solicitudes',
+        'cotizaciones' => 'Cotizaciones',
         'evaluacion-solicitudes' => 'Evaluación de solicitudes', 'cumplimiento' => 'Cumplimiento',
         'creditos' => 'Créditos y pagos',
     ];

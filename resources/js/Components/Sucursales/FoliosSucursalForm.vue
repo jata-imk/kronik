@@ -11,6 +11,7 @@ const tipos = [
     { tipo: "contrato", codigo: "CTO", nombre: "contrato", uso: "Aparece en el contrato y la tabla preparados antes de recibir la firma." },
     { tipo: "credito", codigo: "CRE", nombre: "crédito", uso: "Identifica el crédito en cartera y los futuros reportes SIC, retirando solo los guiones al exportar." },
     { tipo: "recibo", codigo: "REC", nombre: "recibo", uso: "Identifica cada pago, anticipo, liquidación y reverso. El recibo original siempre conserva su número." },
+    { tipo: "cotizacion", codigo: "COT", nombre: "cotización", uso: "Identifica cada cotización informativa emitida y su PDF original conservado." },
 ];
 const preview = (item) => {
     const numero = form.siguientes[item.tipo];

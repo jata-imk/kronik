@@ -6,6 +6,9 @@ import Captura from "./Partials/Captura.vue";
 const solicitud = useForm({});
 const props = defineProps({
     puedeSolicitar: Boolean,
+    personaId: Number,
+    puedeCotizar: Boolean,
+    puedeVerCotizaciones: Boolean,
     capturas: Object,
     seleccion: Object,
     candidatos: Array,
@@ -36,8 +39,14 @@ const estados = {
     <template #card-content>
     <section class="mx-auto grid max-w-6xl gap-4 p-4">
         <h1 class="text-2xl font-semibold">Prospectos</h1>
-        <div v-if="puedeSolicitar && seleccion">
-            <Button v-empresa-operacion="'capturar'" :loading="solicitud.processing" :label="'Nueva solicitud para ' + seleccion.nombre" @click="iniciar" />
+        <div v-if="seleccion && (puedeSolicitar || puedeCotizar || puedeVerCotizaciones)" class="flex flex-wrap items-center gap-2">
+            <Button v-if="puedeSolicitar" v-empresa-operacion="'capturar'" :loading="solicitud.processing" :label="'Nueva solicitud para ' + seleccion.nombre" @click="iniciar" />
+            <Link v-if="puedeCotizar" :href="route('cotizaciones.create', { captura_id: seleccion.id })">
+                <Button label="Nueva cotización" icon="pi pi-calculator" severity="secondary" />
+            </Link>
+            <Link v-if="puedeVerCotizaciones && personaId" :href="route('cotizaciones.index', { persona_id: personaId })">
+                <Button label="Cotizaciones" icon="pi pi-file-pdf" severity="secondary" text />
+            </Link>
             <Message v-for="error in solicitud.errors" :key="error" severity="error">{{ error }}</Message>
         </div>
         <Captura

@@ -2,7 +2,7 @@
 
 ## Alcance
 
-El catálogo administra plantillas globales de consentimiento SIC, garantías y contratos. Cada plantilla conserva versiones borrador, activas y retiradas. Los contratos no generan archivo final hasta que exista el contexto de originación.
+El catálogo administra plantillas globales de consentimiento SIC, garantías, contratos y cotizaciones informativas (`cotizacion`, opcionales). Cada plantilla conserva versiones borrador, activas y retiradas. Los contratos no generan archivo final hasta que exista el contexto de originación; las plantillas `cotizacion` se utilizan exclusivamente en el módulo de [Cotizaciones](cotizaciones.md) y no están habilitadas en el generador KYC de clientes.
 
 ## Estados y reglas
 
@@ -52,6 +52,8 @@ snapshots y errores sanitizados del flujo documental.
 ## Identificadores conservados
 
 Los contratos nuevos admiten `solicitud.folio` y `contrato.folio`, congelados al preparar. El anexo los imprime también. Los PDF históricos no se reescriben al completar folios. [Contrato de folios](folios.md).
+
+Las plantillas de tipo `cotizacion` admiten variables `empresa.*`, `documento.*`, `cotizacion.folio`, `cotizacion.fecha_emision`, `cotizacion.destinatario` y `cotizacion.sucursal` (sin variables `cliente.*` ni `garantia.*`). Para cotizaciones informativas, `documentos_generados` permite `documento_plantilla_version_id` y `cliente_id` nulos (formato institucional propio de Kronik y cotizaciones sin cliente vinculado), conservando `documentable` hacia `Cotizacion` y verificación de integridad SHA-256 en visor y descarga. Ver [Cotizaciones informativas](cotizaciones.md).
 
 ## Consulta y paginación
 

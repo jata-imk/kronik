@@ -97,6 +97,20 @@ export const moduleScenarioRules = [
         ],
     },
     {
+        name: "cotizaciones",
+        scenarios: ["cotizaciones"],
+        patterns: [
+            /^app\/Http\/Controllers\/CotizacionController\.php$/,
+            /^app\/Http\/Requests\/(Emitir|Simular)CotizacionRequest\.php$/,
+            /^app\/Models\/Cotizacion\.php$/,
+            /^app\/Policies\/CotizacionPolicy\.php$/,
+            /^app\/Services\/Cotizacion(Listado)?Service\.php$/,
+            /^resources\/js\/Pages\/Cotizaciones\//,
+            /^tests\/(Feature|Unit)\/.*Cotizacion.*Test\.php$/,
+            /^tests\/E2E\/cotizaciones\.spec\.js$/,
+        ],
+    },
+    {
         name: "navegacion",
         scenarios: ["navegacion", "menubar-pantalla"],
         patterns: [

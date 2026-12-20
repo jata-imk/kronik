@@ -7,12 +7,14 @@ use App\Interfaces\BrowserClientInterface;
 use App\Interfaces\GeocodingServiceInterface;
 use App\Models\Cliente;
 use App\Models\ClienteGarantia;
+use App\Models\Cotizacion;
 use App\Models\DocumentoGenerado;
 use App\Models\DocumentoPlantilla;
 use App\Models\DocumentoPlantillaVersion;
 use App\Models\Permission;
 use App\Models\ProductoCrediticio;
 use App\Models\ProductoVersion;
+use App\Policies\CotizacionPolicy;
 use App\Policies\DocumentoGeneradoPolicy;
 use App\Policies\DocumentoPlantillaPolicy;
 use App\Policies\ProductoCrediticioPolicy;
@@ -80,8 +82,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ProductoVersion::class, ProductoVersionPolicy::class);
         Gate::policy(DocumentoPlantilla::class, DocumentoPlantillaPolicy::class);
         Gate::policy(DocumentoPlantillaVersion::class, DocumentoPlantillaPolicy::class);
+        Gate::policy(Cotizacion::class, CotizacionPolicy::class);
         Gate::policy(DocumentoGenerado::class, DocumentoGeneradoPolicy::class);
         Relation::morphMap([
+            'cotizaciones' => Cotizacion::class,
             'solicitud_paquetes' => \App\Models\SolicitudPaquete::class,
             'solicitudes' => \App\Models\Solicitud::class,
             'solicitud_revisiones' => \App\Models\SolicitudRevision::class,

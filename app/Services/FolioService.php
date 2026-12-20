@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 final class FolioService
@@ -41,7 +42,10 @@ final class FolioService
         return DB::transaction(function () use ($sucursal) {
             $sucursal = Sucursal::lockForUpdate()->findOrFail($sucursal->id);
             if ($sucursal->folio_ambito_id) {
-                return DB::table('folio_ambitos')->where('id', $sucursal->folio_ambito_id)->lockForUpdate()->first();
+                $ambito = DB::table('folio_ambitos')->where('id', $sucursal->folio_ambito_id)->lockForUpdate()->first();
+                $this->asegurarSecuencias($ambito, $sucursal);
+
+                return $ambito;
             }
             // A QA reset may recreate the same logical branch. Its namespace,
             // reservations and counters survive, independently of its new ID.
@@ -60,11 +64,26 @@ final class FolioService
                     DB::table('folio_secuencias')->insert(['ambito_id' => $id, 'tipo' => $tipo->value, 'siguiente' => $siguiente]);
                 }
                 $ambito = DB::table('folio_ambitos')->find($id);
+            } else {
+                $this->asegurarSecuencias($ambito, $sucursal);
             }
             DB::table('sucursales')->where('id', $sucursal->id)->update(['folio_ambito_id' => $ambito->id, 'prefijo_folio' => $ambito->prefijo]);
 
             return $ambito;
         });
+    }
+
+    private function asegurarSecuencias(object $ambito, Sucursal $sucursal): void
+    {
+        $existentes = DB::table('folio_secuencias')->where('ambito_id', $ambito->id)->pluck('tipo')->all();
+        foreach (TipoFolio::cases() as $tipo) {
+            if (in_array($tipo->value, $existentes, true)) {
+                continue;
+            }
+            $siguiente = (int) ($sucursal->getAttribute('consecutivo_'.$tipo->value) ?? 1);
+            $this->formatear($ambito->prefijo, $tipo, $siguiente);
+            DB::table('folio_secuencias')->insertOrIgnore(['ambito_id' => $ambito->id, 'tipo' => $tipo->value, 'siguiente' => $siguiente]);
+        }
     }
 
     private function reservarPrefijo(int $ambitoId, string $prefijo): void
@@ -144,12 +163,13 @@ final class FolioService
             $secuencias = DB::table('folio_secuencias')->where('ambito_id', $ambito->id)->orderBy('id')->lockForUpdate()->get()->keyBy('tipo');
             $cambios = $prefijo !== $prefijoAnterior ? ['prefijo_folio'] : [];
             foreach (TipoFolio::cases() as $tipo) {
-                $numero = (int) $data['siguientes'][$tipo->value];
-                if ($numero < (int) $secuencias[$tipo->value]->siguiente) {
+                $actual = (int) $secuencias[$tipo->value]->siguiente;
+                $numero = array_key_exists($tipo->value, $data['siguientes']) ? (int) $data['siguientes'][$tipo->value] : $actual;
+                if ($numero < $actual) {
                     $this->error('siguientes.'.$tipo->value, 'No puedes reducir el siguiente número. Los folios emitidos o reservados nunca se reutilizan.');
                 }
                 $this->formatear($prefijo, $tipo, $numero);
-                if ($numero !== (int) $secuencias[$tipo->value]->siguiente) {
+                if ($numero !== $actual) {
                     $cambios[] = 'siguientes.'.$tipo->value;
                 }
             }
@@ -158,7 +178,9 @@ final class FolioService
             }
             $this->reservarPrefijo($ambito->id, $prefijo);
             foreach ($secuencias as $tipo => $secuencia) {
-                DB::table('folio_secuencias')->where('id', $secuencia->id)->update(['siguiente' => $data['siguientes'][$tipo]]);
+                if (array_key_exists($tipo, $data['siguientes'])) {
+                    DB::table('folio_secuencias')->where('id', $secuencia->id)->update(['siguiente' => $data['siguientes'][$tipo]]);
+                }
             }
             DB::table('folio_ambitos')->where('id', $ambito->id)->update(['prefijo' => $prefijo, 'version' => (int) $ambito->version + 1]);
             DB::table('sucursales')->where('id', $sucursal->id)->update(['prefijo_folio' => $prefijo]);
@@ -182,7 +204,11 @@ final class FolioService
             }
         }
 
-        return collect(TipoFolio::cases())->mapWithKeys(fn ($tipo) => [$tipo->value => DB::table((new ($tipo->modelo()))->getTable())->whereNull('folio')->count()])->all();
+        return collect(TipoFolio::cases())->mapWithKeys(function ($tipo) {
+            $tabla = (new ($tipo->modelo()))->getTable();
+
+            return [$tipo->value => Schema::hasTable($tabla) ? DB::table($tabla)->whereNull('folio')->count() : 0];
+        })->all();
     }
 
     public function completarHistoricos(): array
@@ -195,6 +221,9 @@ final class FolioService
             foreach (TipoFolio::cases() as $tipo) {
                 $clase = $tipo->modelo();
                 $tabla = (new $clase)->getTable();
+                if (! Schema::hasTable($tabla)) {
+                    continue;
+                }
                 while (($registros = DB::table($tabla)->whereNull('folio')->orderBy('created_at')->orderBy('id')->limit(200)->lockForUpdate()->get())->isNotEmpty()) {
                     foreach ($registros as $datos) {
                         $registro = $clase::findOrFail($datos->id);

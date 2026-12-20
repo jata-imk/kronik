@@ -7,6 +7,7 @@ export const scenarios = [
     { id: "calendario", shard: 1, flags: [], specs: ["calendario-crediticio.spec.js"] },
     { id: "navegacion", shard: 2, flags: [], specs: ["menubar.spec.js", "menubar-navegacion.spec.js", "sidebar.spec.js"] },
     { id: "gracia", shard: 2, flags: [], specs: ["dias-gracia.spec.js"] },
+    { id: "cotizaciones", shard: 2, flags: [], specs: ["cotizaciones.spec.js"] },
     { id: "bullet", shard: 3, flags: ["E2E_BULLET_FIXTURES"], specs: ["bullet-ciclo.spec.js", "productos-bullet.spec.js"] },
     { id: "politica", shard: 3, flags: ["E2E_POLITICA_ORIGINACION"], specs: ["politica-originacion.spec.js"] },
     { id: "historico", shard: 4, flags: ["E2E_HISTORICO_FIXTURES"], specs: ["historico-ciclo.spec.js"] },

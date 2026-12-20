@@ -901,6 +901,20 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                         @click="router.visit(route('solicitudes.create', { cliente_id: cliente.id }))"
                     />
                     <Button
+                        v-if="page.props.auth.is_super_admin || page.props.auth.permissions?.['create-cotizaciones']"
+                        label="Nueva cotización"
+                        severity="secondary"
+                        outlined
+                        @click="router.visit(route('cotizaciones.create', { cliente_id: cliente.id }))"
+                    />
+                    <Button
+                        v-if="page.props.auth.is_super_admin || page.props.auth.permissions?.['read-cotizaciones'] || page.props.auth.permissions?.['create-cotizaciones']"
+                        label="Cotizaciones"
+                        severity="secondary"
+                        outlined
+                        @click="router.visit(route('cotizaciones.index', { cliente_id: cliente.id }))"
+                    />
+                    <Button
                         v-if="can.update"
                         label="Datos generales"
                         severity="contrast"
