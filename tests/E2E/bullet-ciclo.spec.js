@@ -1,6 +1,6 @@
 import { fixturePath } from "./support/paths.js";
 import { expect, test } from "@playwright/test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { login, failOnConsoleErrors } from "./support/auth.js";
 
 const clockFile = fixturePath("bullet-e2e-clock.txt");
@@ -10,7 +10,10 @@ const fixturesFile = fixturePath("bullet-e2e-fixtures.json");
 test.describe.configure({ retries: 0 });
 
 async function fecha(page, day) {
-    writeFileSync(clockFile, `${day}T12:00:00-06:00\n`);
+    // Concurrent requests must see either complete timestamp, never a truncated file.
+    const nextClock = clockFile + ".next";
+    writeFileSync(nextClock, `${day}T12:00:00-06:00\n`);
+    renameSync(nextClock, clockFile);
     await page.clock.setFixedTime(new Date(`${day}T12:00:00-06:00`));
 }
 

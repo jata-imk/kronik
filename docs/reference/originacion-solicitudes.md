@@ -509,7 +509,7 @@ sección no está disponible para el usuario, el foco vuelve al estado.
 | --- | --- | --- |
 | Nueva o `borrador` | Solicitud · en curso | Completar captura o ir al envío. |
 | `devuelta` | Solicitud · devuelta; el aviso indica desde qué etapa se devolvió (último evento de estado previo). | Ir a corregir la captura; «Consultar motivo». |
-| `en_revision` con requisito que exige reenviar (`politica`, `politica_vigente`, `producto`, `cliente`, `persona_fisica`, `monto`, `fecha`) | Revisión · bloqueada | Devolver para corrección. |
+| `en_revision` con requisito que exige reenviar (`financiera`, `politica`, `politica_vigente`, `producto`, `cliente`, `persona_fisica`, `monto`, `fecha`) | Revisión · bloqueada | Devolver para corrección. |
 | `en_revision` con Evaluación desfavorable o PLD bloqueada en la revisión | Revisión · bloqueada; el frente queda «Bloqueado» | Devolver o rechazar (no registrar otro dictamen). |
 | `en_revision` con tareas pendientes | Revisión · en curso («Faltan N tareas para aprobar») | Primera tarea resoluble: documentos → SIC → evaluación → PLD. |
 | `en_revision` con tareas completas | Aprobación · en curso (bloqueada si falla `empresa` o `habilitacion`, con aviso breve) | Ir a la aprobación; en modalidad dual, quien capturó no recibe la acción. |
