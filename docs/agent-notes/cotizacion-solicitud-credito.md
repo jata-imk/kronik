@@ -148,4 +148,7 @@ La [PR #132](https://github.com/jata-imk/kronik/pull/132) quedó integrada en fe
 
 Rama feat/07-condiciones-efectivas desde 0f53735. Contrato transitorio en
 [productos](../reference/productos-crediticios.md#condiciones-efectivas-del-simulador).
-Sin migraciones, seeders ni configuración nueva. Pendientes revisión, integración, despliegue y QA.
+Sin migraciones, seeders ni configuración nueva. En 1d2be91 pasaron Vite, Vitest (379), Pest (1516, 2 omitidas, 54843 aserciones) y Chromium aislado (5).
+Revisión completa Antigravity medium en modo plan con diff local 0f53735...1d2be91 y contratos.
+Se precisan mensajes por regla con pruebas exactas, presentación de opcionales y cobertura de CAT.
+Pendientes revisión incremental, integración, despliegue y QA.

@@ -17,10 +17,10 @@ final readonly class CondicionesSimulacion
         $campo = 'condiciones_personalizadas';
         $reglas = [
             $campo => ['sometimes', 'array:version_id,tasa_ordinaria_anual,tasa_moratoria_anual,comisiones'],
-            "$campo.version_id" => ['required_with:'.$campo, 'integer', 'min:1'],
+            "$campo.version_id" => ['required_with:'.$campo, 'regex:/^[1-9][0-9]*$/D', 'integer', 'min:1'],
             "$campo.comisiones" => ['sometimes', 'array', 'list'],
             "$campo.comisiones.*" => ['array:id,importe'],
-            "$campo.comisiones.*.id" => ['required', 'integer', 'min:1', 'distinct'],
+            "$campo.comisiones.*.id" => ['required', 'regex:/^[1-9][0-9]*$/D', 'integer', 'min:1', 'distinct'],
             "$campo.comisiones.*.importe" => ['required', 'string', 'regex:/^[0-9]{1,11}(\.[0-9]{1,8})?$/D'],
         ];
         foreach (self::TASAS as $tasa) {
@@ -66,7 +66,7 @@ final readonly class CondicionesSimulacion
 
     public static function mensajes(): array
     {
-        return [
+        $mensajes = [
             'condiciones_personalizadas' => 'Solo puedes ajustar tasas e importes de esta versión.',
             'condiciones_personalizadas.comisiones.*.importe' => 'Indica un importe no negativo con hasta once enteros y ocho decimales.',
             'condiciones_personalizadas.comisiones.*.id' => 'Cada comisión requiere un identificador válido y único.',
@@ -76,6 +76,14 @@ final readonly class CondicionesSimulacion
             'condiciones_personalizadas.tasa_ordinaria_anual' => 'La tasa ordinaria debe estar entre 0 y 1000 con hasta ocho decimales.',
             'condiciones_personalizadas.tasa_moratoria_anual' => 'La tasa moratoria debe estar entre 0 y 1000 con hasta ocho decimales.',
         ];
+        $porRegla = [];
+        foreach (self::reglas() as $campo => $reglas) {
+            foreach ($reglas as $regla) {
+                $porRegla[$campo.'.'.explode(':', $regla)[0]] = $mensajes[$campo];
+            }
+        }
+
+        return $porRegla;
     }
 
     public function aplicar(ProductoVersion $base): ProductoVersion

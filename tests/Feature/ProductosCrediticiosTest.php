@@ -667,7 +667,14 @@ test('condiciones efectivas conservan la base y concilian interés e IVA indepen
     foreach ([['version_id' => 999], ['tasa_ordinaria_anual' => '-1'], ['tasa_moratoria_anual' => '0.000000001'],
         ['comisiones' => [['id' => 999, 'importe' => '1']]], ['moneda' => 'USD']] as $error) {
         $res = $this->postJson($url, $entrada + ['condiciones_personalizadas' => $error + $datos])->assertUnprocessable();
-        expect(json_encode($res->json('errors')))->not->toContain('validation.');
+        $mensaje = match (array_key_first($error)) {
+            'version_id' => 'La versión seleccionada no coincide con el escenario.',
+            'tasa_ordinaria_anual' => 'La tasa ordinaria debe estar entre 0 y 1000 con hasta ocho decimales.',
+            'tasa_moratoria_anual' => 'La tasa moratoria debe estar entre 0 y 1000 con hasta ocho decimales.',
+            'comisiones' => 'Selecciona únicamente comisiones de esta versión.',
+            'moneda' => 'Solo puedes ajustar tasas e importes de esta versión.',
+        };
+        expect(collect($res->json('errors'))->flatten()->first())->toBe($mensaje);
     }
     expect($version->refresh()->tasa_ordinaria_anual)->toBe('36.00000000')->and($version->usos()->count())->toBe(0);
 })->with(['capital_fijo', 'cuota_nivelada']);
@@ -706,6 +713,15 @@ test('condiciones efectivas separan selección, importe y contingencia', functio
     }
     if ($modalidad === 'financiada') {
         $resultado->assertJsonPath('escenario.saldo_financiado', '10100.00');
+    }
+    if ($modalidad === 'descuento_desembolso') {
+        // 9900 = 3333.33/q + 3333.33/q² + 3333.34/q³. q^12 - 1 = 6.2211%.
+        $resultado->assertJsonPath('cat_efectivo', '6.2');
+        $invalida = $entrada;
+        $invalida['condiciones_personalizadas']['comisiones'][0]['importe'] = '10000';
+        $this->postJson($url, $invalida)->assertUnprocessable()->assertJsonValidationErrors('comisiones');
+        $invalida['condiciones_personalizadas']['comisiones'][0]['importe'] = '9999.99';
+        $this->postJson($url, $invalida)->assertUnprocessable()->assertJsonValidationErrors('cat');
     }
     $entrada['condiciones_personalizadas']['comisiones'][0]['tipo_importe'] = 'fijo';
     $this->postJson($url, $entrada)->assertUnprocessable();

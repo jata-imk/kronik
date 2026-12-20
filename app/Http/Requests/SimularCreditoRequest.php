@@ -35,6 +35,12 @@ class SimularCreditoRequest extends FormRequest
 
     public function attributes(): array
     {
-        return ['monto' => 'monto', 'periodicidad' => 'periodicidad', 'plazo' => 'plazo', 'metodo' => 'método de amortización', 'fecha' => 'fecha de disposición', 'comisiones_opcionales' => 'comisiones opcionales'];
+        return [
+            'condiciones_personalizadas.version_id' => 'versión del producto',
+            'condiciones_personalizadas.comisiones.*.importe' => 'importe de comisión',
+            'condiciones_personalizadas.comisiones.*.id' => 'comisión del escenario',
+            'condiciones_personalizadas.tasa_ordinaria_anual' => 'tasa ordinaria anual',
+            'condiciones_personalizadas.tasa_moratoria_anual' => 'tasa moratoria anual',
+            'monto' => 'monto', 'periodicidad' => 'periodicidad', 'plazo' => 'plazo', 'metodo' => 'método de amortización', 'fecha' => 'fecha de disposición', 'comisiones_opcionales' => 'comisiones opcionales'];
     }
 }
