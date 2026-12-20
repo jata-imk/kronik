@@ -145,3 +145,7 @@ Capturas con datos sintéticos: [escritorio](../images/tablero/escritorio.png),
 [móvil](../images/tablero/movil.png) y [modo oscuro](../images/tablero/oscuro.png).
 
 Decisión: [ADR 0046](../explanation/adr-0046-lecturas-financieras-tablero.md).
+
+## Condiciones efectivas
+
+La lectura del [crédito](core-crediticio.md#evidencia-financiera-del-crédito) comprueba la tabla original y el producto del último estado. La reconstrucción usa la misma evidencia que los pagos. No hay cambio de escritor ni devengo por consulta.

@@ -357,3 +357,7 @@ conservan sus tareas pendientes.
 ## Captura histórica y límites de módulos
 
 [Captura histórica](captura-historica-creditos.md) permite reconstruir un crédito con fechas efectivas sin cambiar reloj, contratos ni motor. Su estado incompleto es operativo y se consulta desde aplicación; no es un estado financiero ni una regla matemática de mora. LOS autoriza, documentos conservan evidencia, core calcula y aplicación registra. Comunicaciones/proyecciones consumen ese contrato y no recalculan intereses. Libro financiero no equivale a pólizas contables. Ver [ADR 0045](../explanation/adr-0045-fechas-efectivas-captura-historica.md).
+
+## Evidencia financiera del crédito
+
+En condiciones de formato 2, `producto` conserva la base y `financiera.producto_efectivo` alimenta MotorPagos y MotorAnticipos. El orden contractual de los cargos se conserva por clave de concepto y se vincula al ID de cada fila. La primera tabla se verifica contra la huella guardada. Las operaciones posteriores conservan ese producto efectivo. El crédito sin formato continúa con su producto original y su versión de motor. Ver [ADR 0062](../explanation/adr-0062-continuidad-financiera.md).

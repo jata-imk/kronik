@@ -121,6 +121,14 @@ class SolicitudController extends Controller
         $solicitud->load(['eventos' => fn ($q) => $q->latest('id')->limit(30)->with('actor:id,name')]);
         $revision = $solicitud->revisiones()->latest('numero')->first();
         $evaluacion = app(\App\Services\SolicitudRequisitosService::class)->evaluar($solicitud, auth()->user());
+        $avisoFiscal = null;
+        if ($solicitud->estado === \App\Enums\SolicitudEstado::EnRevision && isset($revision->snapshot['financiera']) && Gate::allows('approve', $solicitud)) {
+            try {
+                app(\App\Services\SolicitudPaqueteService::class)->tablaFiscal($solicitud, $revision);
+            } catch (\Illuminate\Validation\ValidationException $exception) {
+                $avisoFiscal = 'Puedes aprobar, pero antes de generar el contrato debes resolver lo siguiente. '.collect($exception->errors())->flatten()->implode(' ');
+            }
+        }
         $enfocar = request()->query('enfocar');
         $dictamenes = [];
         $numerosRevision = null;
@@ -152,6 +160,7 @@ class SolicitudController extends Controller
             'historial' => $solicitud->revisiones()->latest('numero')->get(['id', 'numero']),
             'revision' => $revision,
             'dictamenes' => $dictamenes,
+            'avisoFiscal' => $avisoFiscal,
             'aprobacion' => collect($evaluacion)->only(['requisitos', 'puede_aprobar', 'politica']),
             // Current policy state of the selected product version; drives the pre-submit notice.
             'originacion' => $solicitud->producto_version_id && ($versionProducto = \App\Models\ProductoVersion::with('producto:id,nombre')->find($solicitud->producto_version_id))
@@ -259,8 +268,12 @@ class SolicitudController extends Controller
     {
         return ProductoVersion::disponiblesParaOriginacion(app(FechaEmpresa::class)->hoy())
             ->whereHas('producto', fn ($q) => $q->where('activo', true))
-            ->with(['producto:id,nombre,clave', 'periodicidades', 'reglas', 'politicaActual:originacion_politicas.id,originacion_politicas.producto_version_id,originacion_politicas.numero,originacion_politicas.created_at'])
+            ->with(['producto:id,nombre,clave', 'periodicidades', 'reglas', 'comisiones.concepto', 'politicaActual:originacion_politicas.id,originacion_politicas.producto_version_id,originacion_politicas.numero,originacion_politicas.created_at'])
             ->orderBy('producto_crediticio_id')->get()->map(fn ($version) => $version
+            ->setAttribute('cargos', $version->comisiones->filter(fn ($c) => $c->esInicial() || $c->momento_cobro === 'cada_pago')
+                ->map(fn ($c) => ['id' => $c->id, 'nombre' => $c->concepto->nombre, 'obligatoria' => $c->obligatoria,
+                    'importe' => $c->importe, 'tipo' => $c->tipo_importe, 'cobro' => $c->esInicial() ? $c->modalidadInicial() : 'cada_pago'])->values())
+            ->unsetRelation('comisiones')
             ->setAttribute('capacidades', \App\Services\Credito\CapacidadesProducto::paraVersion($version))
             ->setAttribute('originacion', app(\App\Services\OriginacionPoliticaService::class)->resumen($version, auth()->user())));
     }

@@ -47,7 +47,7 @@ class DesembolsoService
             'mensaje' => 'Los desembolsos manuales QA solo están disponibles en entornos de desarrollo o QA. No autorizan dinero real.'];
         $items[] = ['clave' => 'sucursal', 'cumplido' => (bool) $actor->currentSucursal?->activa && (int) $actor->current_sucursal_id === (int) $solicitud->sucursal_id,
             'mensaje' => 'Selecciona la sucursal activa responsable antes de registrar el desembolso.'];
-        $items[] = ['clave' => 'formalizacion', 'cumplido' => $formalizacion?->modo === 'qa' && ($paquete?->snapshot['formato'] ?? null) === 2,
+        $items[] = ['clave' => 'formalizacion', 'cumplido' => $formalizacion?->modo === 'qa' && app(EvidenciaFinanciera::class)->coincidePaquete($paquete),
             'mensaje' => 'Falta una formalización QA vigente con tabla fiscal conservada. No se convierten contratos históricos.'];
         $items[] = ['clave' => 'fecha_desembolso', 'cumplido' => isset($tabla['escenario']['fecha_disposicion']) && $tabla['escenario']['fecha_disposicion'] <= app(FechaEmpresa::class)->hoy()->toDateString(),
             'mensaje' => 'La fecha efectiva debe coincidir con la tabla firmada y no ser futura. Si cambió, devuelve, revisa y formaliza una nueva tabla antes de registrar.'];
@@ -128,6 +128,18 @@ class DesembolsoService
                 $snapshot = $paquete->snapshot;
                 $condiciones = ['modo' => 'qa', 'paquete_hash' => $paquete->snapshot_hash, 'formalizacion_hash' => $paquete->formalizacion->snapshot_hash,
                     'condiciones' => $snapshot['condiciones'], 'producto' => $snapshot['producto']];
+                if ($snapshot['formato'] === 3) {
+                    $e = $snapshot['financiera'] ?? null;
+                    $revision = $solicitud->revisiones()->findOrFail($paquete->solicitud_revision_id);
+                    if (!$e || $e !== ($revision->snapshot['financiera'] ?? null) || $snapshot['revision_hash'] !== $revision->snapshot_hash) {
+                        $this->error('El contrato no coincide con las condiciones aprobadas.');
+                    }
+                    $condiciones['formato'] = 2;
+                    $condiciones['financiera'] = $e;
+                    $condiciones['revision_id'] = $revision->id;
+                    $condiciones['revision_hash'] = $revision->snapshot_hash;
+                    $condiciones['tabla_hash'] = app(EvidenciaFinanciera::class)->hash($snapshot['tabla']);
+                }
                 if (isset($snapshot['participantes'])) {
                     $condiciones['revision_id'] = $paquete->solicitud_revision_id;
                     $condiciones['revision_hash'] = $snapshot['revision_hash'];

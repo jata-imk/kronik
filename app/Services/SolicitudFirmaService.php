@@ -31,7 +31,7 @@ class SolicitudFirmaService
         $items[] = ['clave' => 'contrato_actual', 'cumplido' => $paquete->solicitud_id === $solicitud->id
             && $paquete->solicitud_resolucion_id === $solicitud->resoluciones()->latest('id')->value('id'),
             'mensaje' => 'Este contrato es histórico. Abre el contrato de la aprobación actual.'];
-        $items[] = ['clave' => 'tabla_fiscal', 'cumplido' => ($paquete->snapshot['formato'] ?? null) === 2
+        $items[] = ['clave' => 'tabla_fiscal', 'cumplido' => app(\App\Services\Credito\EvidenciaFinanciera::class)->coincidePaquete($paquete)
             && ($paquete->snapshot['fiscalidad'] ?? null) === 'proyeccion' && ($paquete->snapshot['modo'] ?? null) === 'qa',
             'mensaje' => 'La firma QA requiere contrato y tabla con proyección fiscal. Los documentos anteriores no se convierten: devuelve, revisa y aprueba para preparar un nuevo contrato.'];
         $doc = $paquete->documento;

@@ -20,6 +20,7 @@ const form = useForm({
     cliente_id: props.clienteInicial?.id ?? null,
     clave_creacion: crypto.randomUUID(),
     lock_version: props.solicitud?.lock_version ?? 0,
+    comisiones_opcionales: props.solicitud?.comisiones_opcionales ?? [],
     producto_version_id: props.solicitud?.producto_version_id ?? null,
     monto: props.solicitud?.monto == null ? null : Number(props.solicitud.monto),
     plazo: props.solicitud?.plazo ?? null,
@@ -38,6 +39,8 @@ const cambioProducto = ref("");
 const ayuda = (opciones, valor) => opciones.find((o) => o.value === valor)?.ayuda ?? "";
 watch(() => selectedClient.value?.id ?? null, id => { form.cliente_id = id; });
 watch(() => form.producto_version_id, () => {
+    form.comisiones_opcionales = [];
+    form.clearErrors("comisiones_opcionales");
     const cambios = [];
     if (form.periodicidad && !periodicidades.value.some((o) => o.value === form.periodicidad)) {
         form.periodicidad = null;
@@ -103,6 +106,17 @@ function save() {
                 </div>
                 <Message v-if="!productos.length" severity="warn" :closable="false">No hay productos vigentes. Puedes guardar el borrador; un administrador de productos debe activar una versión antes del envío.</Message>
                 <OriginacionAyuda v-if="selectedProduct" :info="selectedProduct.originacion" /><Message v-if="cambioProducto" severity="warn">{{ cambioProducto }}</Message><Message v-for="problema in selectedProduct?.capacidades?.problemas" :key="problema" severity="warn">{{ problema }}</Message><div class="grid gap-5 md:grid-cols-2">
+                    <fieldset v-if="selectedProduct?.cargos?.length" class="col-span-full rounded-lg border border-surface p-4">
+                        <legend class="font-semibold">Comisiones del producto</legend>
+                        <p class="mb-3 text-sm">Marca solo los servicios opcionales solicitados. Los importes los define el producto.</p>
+                        <label v-for="cargo in selectedProduct.cargos" :key="cargo.id" class="flex items-center gap-3 py-2">
+                            <input v-if="!cargo.obligatoria" v-model="form.comisiones_opcionales" type="checkbox" :value="cargo.id" />
+                            <span>{{ cargo.nombre }} · {{ cargo.importe }} {{ cargo.tipo === "porcentaje" ? "%" : "MXN" }}
+                                · {{ { cada_pago: "En cada pago", financiada: "Financiada", descuento_desembolso: "Descontada al desembolsar", pago_separado: "Pago inicial separado" }[cargo.cobro] }}
+                                · {{ cargo.obligatoria ? "Obligatoria" : "Opcional" }}</span>
+                        </label>
+                        <small v-if="form.errors.comisiones_opcionales" role="alert">{{ form.errors.comisiones_opcionales }}</small>
+                    </fieldset>
                     <div class="flex flex-col gap-1"><label for="sol-producto">Producto y versión</label><Select input-id="sol-producto" aria-label="Producto y versión" v-model="form.producto_version_id" :options="productos" option-label="label" option-value="id" filter show-clear /><small>Solo versiones activas y vigentes. Revisa las condiciones si cambias de producto.</small></div>
                     <div class="flex flex-col gap-1"><label for="sol-monto">Monto solicitado (MXN)</label><InputNumber input-id="sol-monto" v-model="form.monto" mode="currency" currency="MXN" locale="es-MX" :min-fraction-digits="2" :max-fraction-digits="2" fluid /><small v-if="selectedProduct">Rango: {{ money(selectedProduct.monto_minimo) }} a {{ money(selectedProduct.monto_maximo) }} MXN. Los cargos financiados también deben caber en el máximo.</small><small v-else>Importe solicitado en pesos, con hasta dos decimales.</small></div>
                     <div class="flex flex-col gap-1"><label for="sol-periodicidad">{{ bullet ? "Frecuencia para definir duración" : "Periodicidad" }}</label><Select input-id="sol-periodicidad" aria-label="Periodicidad" v-model="form.periodicidad" :disabled="!periodicidades.length" :options="periodicidades" option-label="label" option-value="value" /><small>{{ ayuda(periodicidades, form.periodicidad) || "Selecciona la frecuencia de pagos del producto." }}</small></div>

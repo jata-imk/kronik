@@ -156,3 +156,7 @@ En 9c34783 pasaron 10 focales (108 aserciones), pre-push Vite, 379 Vitest y 1516
 [PR #133](https://github.com/jata-imk/kronik/pull/133) integrada en [759e361](https://github.com/jata-imk/kronik/commit/759e3617b0aadc8c89cc9dbba3cf83439b47c18e), árbol idéntico al head revisado.
 [CI ampliada](https://github.com/jata-imk/kronik/actions/runs/50563188212) y [posterior al merge](https://github.com/jata-imk/kronik/actions/runs/50564137162) aprobadas 15/15, incluidas concurrencia y seis particiones E2E.
 Pendientes despliegue y QA manual de comparación, ceros, opcionales, contingentes, fiscalidad incompleta, Bullet y experiencia móvil.
+
+## 09 · Continuidad financiera · 19/12/2026
+
+En rama feat/09-continuidad-financiera desde 3c7ab12. [Decisiones](../explanation/adr-0062-continuidad-financiera.md). Migración aditiva de opcionales, sin seeder o variables nuevas. Vite, Vitest (380) y Pest SQLite (1518 aprobadas, 2 omitidas, 54860 aserciones) en el árbol previo a revisión. Pendientes revisión independiente, integración, despliegue y QA manual.
