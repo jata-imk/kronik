@@ -202,6 +202,14 @@ En 47a8f2a pasó el pre-push con Vite, 385 Vitest y 1536 Pest (dos omitidas, 552
 
 ## 11 · Oferta PF, ejercicio y crédito · 20/12/2026
 
-Rama `feat/11-oferta-pf-ejercicio-credito` desde `504a5ea`. [Tarea](https://app.notion.com/p/42c61db7db7f813ab024da6b5baf40e6) y [ADR 0065](../explanation/adr-0065-oferta-pf.md). Migración aditiva y actualización de ModulesAndPermissionsSeeder. Sin variables nuevas. En desarrollo. Chromium aislado verificó autorización, emisión, creación y ejercicio móvil. Pendientes revisión, CI, integración y QA manual en VPS de José.
+Rama `feat/11-oferta-pf-ejercicio-credito` desde `504a5ea`. [Tarea](https://app.notion.com/p/42c61db7db7f813ab024da6b5baf40e6) y [ADR 0065](../explanation/adr-0065-oferta-pf.md). Migración aditiva y actualización de ModulesAndPermissionsSeeder. Sin variables nuevas. Chromium aislado verificó autorización, emisión, creación y ejercicio móvil. La continuación hasta firma, cambio de fecha, desembolso, primer pago y reverso se probó mediante integración de servicios y HTTP con evidencia sintética.
 
 Revisión medium completa `504a5ea...80f6c9e`. Se corrigieron el control de Empresa en sustitución, la validación estricta de la aceptación y el permiso de actualización independiente de creación. Pest focal de esta corrección verificó 4 pruebas y 67 aserciones, incluidas renovación, devolución tras firma, pago y reverso. El anexo muestra el CAT efectivo o su motivo y la referencia de la oferta.
+
+### Integración del 11
+
+Integrado el 20/12/2026 mediante [PR #137](https://github.com/jata-imk/kronik/pull/137) en [4611be6](https://github.com/jata-imk/kronik/commit/4611be61af1e1f3d459ebbb7192083bb51106bc2). [CI de la PR](https://github.com/jata-imk/kronik/actions/runs/50672640453) y [CI posterior al merge](https://github.com/jata-imk/kronik/actions/runs/50673226497) aprobadas, incluida concurrencia en MariaDB. Despliegue y QA manual en VPS pendientes.
+
+Revisión incremental medium `80f6c9e..9e715b0` sin hallazgos nuevos. En `9e715b0` el pre-push aprobó Vite, 385 Vitest y 1540 Pest (2 omitidas, 55327 aserciones). Las dos CI completaron los seis grupos E2E. Las pruebas concurrentes nuevas cubren autorización, emisión y creación del borrador. El resto de controles comerciales se ejercitó con pruebas focales, sin simular en MariaDB todas las carreras entre cambios de estado.
+
+Siguiente incremento independiente [12 · Oferta y crédito PM](https://app.notion.com/p/42c61db7db7f81a1b0c1ee9929496807). Revisar dependencias 04, 06 y 11 y actualizar la base remota. Conservar la exclusión de SIC productivo y dinero real. Para VPS, José mantiene el acceso exclusivo. [Guía de QA](../how-to/emitir-y-recuperar-cotizaciones.md#comprobar-oferta-pf-en-qa).
