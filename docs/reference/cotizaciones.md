@@ -79,3 +79,17 @@ Los seis eventos del módulo (`cotizacion.issued`, `cotizacion.pdf_generated`, `
 - [Consulta histórica en escritorio](../assets/cotizaciones-08/show-desktop.png)
 - [Consulta histórica en modo oscuro](../assets/cotizaciones-08/show-dark.png)
 - [Formulario de emisión desde cliente en móvil (390px)](../assets/cotizaciones-08/create-mobile.png)
+
+## Preparación de ofertas PF
+
+`create cotizaciones` permite preparar en la sucursal operativa y consultar las propuestas propias. `read cotizaciones` permite consultar las de las sucursales accesibles. Seleccionar destinatario conserva los permisos de clientes y capturas.
+
+| Ruta web | Efecto |
+| --- | --- |
+| `GET /cotizaciones/propuestas` | Consulta paginada por nombre con `buscar` |
+| `GET /cotizaciones/propuestas/{id}` | Revisión exacta, estimaciones originales y enlaces autorizados |
+| `POST /cotizaciones/propuestas/previa` | Verifica identidad, política y proyección contractual y devuelve la vista con huella |
+| `POST /cotizaciones/propuestas` | Revalida y guarda una revisión con la huella y clave de creación por autor |
+| `GET /cotizaciones/nueva?anterior_id={id}` | Precarga la revisión para preparar otra |
+
+La migración aditiva crea `propuestas`. Los plazos civiles inclusivos se estiman con la fecha de Empresa y admiten de 1 a 365 días. La vigencia parte de 30 y la reserva de `reserva_dias` en la política vigente. La falta de CAT se explica en pantalla. Se exige fiscalidad suficiente para el escenario, la mora y cargos contingentes aplicables. El guardado no crea folio de oferta, PDF, solicitud ni reserva. [Decisión](../explanation/adr-0064-preparacion-ofertas.md).

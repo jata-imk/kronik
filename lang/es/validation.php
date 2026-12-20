@@ -153,6 +153,8 @@ return [
         'modalidad' => 'modalidad de aprobación',
         'sic' => 'política SIC',
         'monto_maximo' => 'monto máximo',
+        'reserva_dias' => 'días de reserva',
+        'oferta_dias' => 'días de vigencia de oferta',
         'vigencia_dias' => 'vigencia de aprobación en días',
         'documentos' => 'documentos requeridos',
         'documentos.*' => 'tipo de documento',

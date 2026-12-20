@@ -452,7 +452,7 @@ final class CotizacionService
     }
 
     /** @return array<string, mixed> */
-    private function calcularEscenario(ProductoVersion $version, array $data): array
+    public function calcularEscenario(ProductoVersion $version, array $data): array
     {
         $opcionales = array_values(array_map('intval', $data['comisiones_opcionales'] ?? []));
         $incluirImpuestos = (bool) ($data['incluir_impuestos'] ?? false);
@@ -543,7 +543,7 @@ final class CotizacionService
         return true;
     }
 
-    private function productoDisponible(int $versionId, bool $bloquear): ProductoVersion
+    public function productoDisponible(int $versionId, bool $bloquear): ProductoVersion
     {
         $query = ProductoVersion::disponiblesParaOriginacion($this->fecha->hoy())
             ->whereHas('producto', fn ($q) => $q->where('activo', true))
@@ -628,7 +628,7 @@ final class CotizacionService
     }
 
     /** @return array{persona_id: ?int, cliente_id: ?int, captura_comercial_id: ?int, snapshot: array<string, mixed>} */
-    private function resolverDestinatario(array $data, User $actor, int $oficina): array
+    public function resolverDestinatario(array $data, User $actor, int $oficina): array
     {
         $fuentes = array_filter([
             'captura_comercial_id' => $data['captura_comercial_id'] ?? null,

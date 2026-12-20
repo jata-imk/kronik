@@ -864,3 +864,62 @@ test('worker captura datos documentales incompletos sin reintentos y simulador m
         ->and($sim['cat'])->not->toBeNull()
         ->and($sim['cat_leyenda'])->toContain('CAT base informativo');
 });
+
+test('prepara propuesta PF con reserva personalizada y rechaza política reemplazada', function () {
+    activarEmpresaPrueba();
+    $actor = actingAsSuperAdmin();
+    $persona = Persona::create(['tipo_persona' => 'fisica', 'nombre' => 'Elena Vargas']);
+    $cliente = Cliente::factory()->create(['sucursal_id' => $actor->current_sucursal_id]);
+    $cliente->forceFill(['persona_id' => $persona->id])->save();
+    $version = productoCotizacionActivo($actor, ['comisiones' => [], 'fiscalidad' => [
+        'uso' => 'institucional', 'referencia' => 'Declaración de prueba',
+        'ordinario' => ['tratamiento' => 'gravado', 'tasa' => '16', 'base' => 'importe_concepto'],
+        'moratorio' => ['tratamiento' => 'exento', 'tasa' => null, 'base' => null],
+    ]]);
+    $data = cotizacionPayload($version, ['contexto' => [$actor->current_team_id, $actor->current_sucursal_id], 'cliente_id' => $cliente->id, 'oferta_dias' => 1, 'reserva_dias' => 365]);
+    $this->actingAs($actor);
+    $url = route('propuestas.previa');
+    $this->postJson($url, $data)->assertUnprocessable()->assertJsonValidationErrors('propuesta');
+    $policy = app(\App\Services\OriginacionPoliticaService::class);
+    $rules = ['version_anterior' => 0, 'modalidad' => 'individual', 'sic' => 'manual_permitido', 'monto_maximo' => '40000.00', 'vigencia_dias' => 20, 'documentos' => ['ine'], 'confirmacion' => true, 'reserva_dias' => 15];
+    $sinFiscal = productoCotizacionActivo($actor, [], ['clave' => 'SIN-FISCAL']);
+    $policy->crear($sinFiscal, $rules, $actor);
+    $informativa = ['producto_version_id' => $sinFiscal->id] + $data;
+    Queue::fake();
+    $this->postJson($url, $informativa)->assertUnprocessable()->assertJsonValidationErrors('fiscalidad');
+    $this->post(route('cotizaciones.store'), $informativa)->assertRedirect()->assertSessionHasNoErrors();
+    expect(Cotizacion::sole()->fiscalidad_estado)->toBe('sin_determinar');
+    $legacy = $policy->crear($version, \Illuminate\Support\Arr::except($rules, 'reserva_dias'), $actor);
+    $hash = $legacy->snapshot_hash;
+    $this->postJson($url, $data)->assertJsonValidationErrors('propuesta');
+    $policy->crear($version, ['version_anterior' => 1] + $rules, $actor);
+    expect($legacy->refresh()->snapshot_hash)->toBe($hash)->and($legacy->condiciones)->not->toHaveKey('reserva_dias');
+    $this->postJson($url, \Illuminate\Support\Arr::except($data, 'cliente_id'))->assertJsonValidationErrors('propuesta');
+
+    foreach ([0, 366] as $days) {
+        $this->postJson($url, ['reserva_dias' => $days, 'oferta_dias' => $days] + $data)->assertJsonValidationErrors(['reserva_dias', 'oferta_dias']);
+    }
+    $prev = $this->postJson($url, $data)->assertOk()->assertJsonPath('vista.reserva_dias', 365)->assertJsonPath('vista.fin_oferta', app(FechaEmpresa::class)->hoy()->toDateString());
+    $policy->crear($version, ['version_anterior' => 2] + $rules, $actor);
+    $this->postJson(route('propuestas.store'), $data + ['huella' => $prev->json('huella')])->assertUnprocessable();
+    $data['huella'] = $this->postJson($url, $data)->assertOk()->json('huella');
+    $this->postJson(route('propuestas.store'), $data)->assertOk();
+    $this->postJson(route('propuestas.store'), $data)->assertOk();
+    $p = \App\Models\Propuesta::sole();
+    $this->get(route('propuestas.show', $p->id))->assertOk();
+    $this->assertDatabaseHas('activity_log', ['event' => 'propuesta.prepared', 'subject_id' => $p->id, 'causer_id' => $actor->id, 'sucursal_id' => $actor->current_sucursal_id]);
+    $this->get(route('propuestas.index', ['buscar' => 'Elena']))->assertOk();
+    $this->get(route('cotizaciones.create', ['anterior_id' => $p->id]))->assertOk();
+    $data['anterior_id'] = $p->id;
+    $data['clave_creacion'] = (string) Str::uuid();
+    $data['reserva_dias'] = null;
+    $data['huella'] = $this->postJson($url, $data)->assertOk()->assertJsonPath('vista.reserva_dias', 15)->json('huella');
+    $this->postJson(route('propuestas.store'), $data)->assertOk();
+    expect($p->fresh()->snapshot['vista']['reserva_dias'])->toBe(365);
+    $data['clave_creacion'] = (string) Str::uuid();
+    $service = app(\App\Services\PropuestaService::class);
+    $data['huella'] = $service->preparar($data, $actor, false)['huella'];
+    $this->mock(ActivityLogService::class)->shouldReceive('log')->andThrow(new RuntimeException('Fallo de auditoría'));
+    expect(fn () => $service->preparar($data, $actor, true))->toThrow(RuntimeException::class);
+    expect(\App\Models\Propuesta::count())->toBe(2);
+});

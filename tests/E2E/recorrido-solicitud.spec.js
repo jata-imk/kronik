@@ -1,7 +1,7 @@
 import { fixturePath } from "./support/paths.js";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { failOnConsoleErrors, login } from "./support/auth.js";
+import { failOnConsoleErrors, login, users } from "./support/auth.js";
 
 test.skip(process.env.E2E_RECORRIDO_SOLICITUD !== "true", "Requiere el fixture aislado del recorrido de solicitud.");
 
@@ -206,3 +206,19 @@ for (const width of [390, 768, 1024, 1440]) {
         assertNoConsoleErrors();
     });
 }
+
+test("prepara propuesta PF sin emitir y consulta una revisión en móvil", async ({ page }, testInfo) => {
+    await login(page, users.superAdmin);
+    await page.goto('/cotizaciones/nueva?cliente_id=1&version_id='+fixture().versionOferta+'&monto=12000&periodicidad=mensual&plazo=2&metodo=bullet');
+    await page.getByRole("button", { name: "Vista previa de oferta" }).click();
+    await expect(page.getByText("Reserva · 12 días")).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("propuesta.png"), fullPage: true });
+    await page.getByRole("button", { name: "Guardar propuesta" }).click();
+    await expect(page).toHaveURL(/\/cotizaciones\/propuestas\/\d+$/);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByText(/No reserva condiciones/)).toBeVisible();
+    await sinDesbordeHorizontal(page, 390);
+    await page.screenshot({ path: testInfo.outputPath("consulta.png"), fullPage: true });
+    await page.getByText("Preparar nueva revisión").click();
+    await expect(page.getByText(/desde propuesta #/)).toBeVisible();
+});

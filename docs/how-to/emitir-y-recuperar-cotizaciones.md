@@ -55,3 +55,11 @@ Si el worker de PDF falla (por ejemplo, timeout o indisponibilidad temporal de C
 - [ ] Probar escenario con `cat_aplica = false` o CAT indisponible y confirmar leyenda `CAT no disponible` sin bloqueo.
 - [ ] Verificar permisos diferenciados (`read` sin descargar/reintentar/crear, `download` separado, bloqueo por otra sucursal y bloqueo con empresa inactiva).
 - [ ] Comprobar en Bitácora de actividad los seis eventos `cotizacion.*` sin datos personales, importes ni contenido documental en metadatos.
+
+## Preparar una oferta para persona física
+
+1. En Productos crediticios, abre la política de originación de la versión y crea una nueva con **Reserva de condiciones en días**. Si se deja vacía, siguen disponibles las cotizaciones informativas y solicitudes ordinarias. La vigencia de aprobación tiene su propio campo.
+2. Abre una nueva cotización o deriva una existente. Selecciona una persona física confirmada de la sucursal y captura las condiciones.
+3. En **Preparar oferta**, ajusta los plazos y pulsa **Vista previa de oferta**. Comprueba destinatario, comparación, impuestos, CAT y fechas estimadas de emisión y primer envío a revisión.
+4. Pulsa **Guardar propuesta**. Si cambió la política, revisa la nueva vista previa. Si falta configuración fiscal, solicita su actualización y emite solo una cotización informativa sin proyección fiscal.
+5. Recupera la propuesta por nombre en **Cotizaciones → Propuestas de oferta**. Usa **Preparar nueva revisión** para conservar el original. La leyenda «Propuesta en preparación. No reserva condiciones ni autoriza el crédito» aplica a todas las revisiones.

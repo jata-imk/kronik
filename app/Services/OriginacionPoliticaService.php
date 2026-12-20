@@ -57,6 +57,7 @@ class OriginacionPoliticaService
             'sic_apis.*' => ['required', 'distinct', Rule::in(array_keys(config('sic.servicios')))],
             'sic_sin_score' => ['exclude_unless:sic,requerido', 'required', Rule::in(['bloquear', 'evaluacion_manual'])],
             'monto_maximo' => ['required', 'numeric', 'gt:0', 'regex:/^\d{1,12}(\.\d{1,2})?$/'],
+            'reserva_dias' => 'nullable|integer|min:1|max:365',
             'vigencia_dias' => 'required|integer|min:1|max:365',
             'documentos' => 'present|array|min:1|max:5',
             'documentos.*' => ['required', 'distinct', Rule::enum(ClienteDocumentoTipo::class)],
@@ -84,7 +85,7 @@ class OriginacionPoliticaService
             'version_retirada' => $retirada,
             'herencia_disponible' => $herenciaDisponible,
             'condiciones_resumen' => $lee && $politica && is_array($politica->condiciones)
-                ? collect($politica->condiciones)->only(['modalidad', 'sic', 'monto_maximo', 'vigencia_dias', 'documentos'])->all()
+                ? collect($politica->condiciones)->only(['modalidad', 'sic', 'monto_maximo', 'vigencia_dias', 'reserva_dias', 'documentos'])->all()
                 : null,
             'mensaje' => $politica ? "Política vigente {$politica->numero}." : 'Política pendiente: puedes capturar y enviar solicitudes, pero cada solicitud enviada sin política deberá devolverse y reenviarse para incorporar la política a una nueva revisión antes de aprobarla.',
             'ubicacion' => "Productos crediticios › {$nombre} › Versión de producto {$version->numero} › Política de originación",
@@ -119,6 +120,11 @@ class OriginacionPoliticaService
             unset($data['version_anterior'], $data['confirmacion'], $data['origen_politica_id']);
             $data['monto_maximo'] = Decimal::round((string) $data['monto_maximo']);
             $data['vigencia_dias'] = (int) $data['vigencia_dias'];
+            if (isset($data['reserva_dias'])) {
+                $data['reserva_dias'] = (int) $data['reserva_dias'];
+            } else {
+                unset($data['reserva_dias']);
+            }
             $instrucciones = trim((string) ($data['criterio_capacidad'] ?? ''));
             $data['criterio_capacidad'] = $instrucciones === '' ? null : $instrucciones;
             sort($data['documentos']);

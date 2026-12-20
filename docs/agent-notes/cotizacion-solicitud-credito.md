@@ -183,3 +183,9 @@ Pendientes despliegue y QA manual de comparación, ceros, opcionales, contingent
 - [CI ampliada](https://github.com/jata-imk/kronik/actions/runs/50584117666) y [posterior al merge](https://github.com/jata-imk/kronik/actions/runs/50585117829) aprobadas 15/15 tras repetir la partición 6 por tiempos de espera en SIC sintético y sustitución documental en Tokio respectivamente.
 
 Pendientes despliegue exclusivo de José y QA manual de opcionales, aviso y bloqueo fiscal, anexo, pagos y reversos. Vigilar intermitencias de E2E y reforzar aserciones de orientación ante evidencia alterada. El 11 integrará la entrada comercial con sus dependencias. No se habilitaron ofertas, aprobación PM ni operaciones reales.
+
+## 10 · Preparación de ofertas PF · 20/12/2026
+
+Rama `feat/10-politica-reserva-ofertas` desde e640dae de feat/comunicaciones-notificaciones. [Tarea](https://app.notion.com/p/42c61db7db7f81b59108fa63c0c5e449) y [ADR 0064](../explanation/adr-0064-preparacion-ofertas.md). Migración aditiva de propuestas, sin seeders operativos ni configuración nueva. Reserva opcional, dos plazos personalizables de 1 a 365 días, permisos existentes, vista previa en pantalla y CAT ausente con motivo. Solo se guardan propuestas completas.
+
+En rama. Pest focal PF en SQLite pasó 38 aserciones con reemplazo de política, fiscalidad insuficiente, reintentos, historial y rollback. Pendientes revisión, CI, integración y QA del operador. El 11 habilitará autorización, PDF de oferta y ejercicio.

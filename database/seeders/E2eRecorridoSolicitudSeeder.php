@@ -47,10 +47,11 @@ final class E2eRecorridoSolicitudSeeder extends Seeder
         $documental = BulletScenario::producto($operador, 'periodicos');
         app(OriginacionPoliticaService::class)->crear($documental, [
             'version_anterior' => 1, 'modalidad' => 'individual', 'sic' => 'manual_permitido', 'monto_maximo' => '50000.00',
-            'vigencia_dias' => 15, 'documentos' => ['ine', 'comprobante_domicilio'], 'confirmacion' => true,
+            'vigencia_dias' => 15, 'reserva_dias' => 12, 'documentos' => ['ine', 'comprobante_domicilio'], 'confirmacion' => true,
             'criterio_capacidad' => 'Revisar ingresos y egresos sintéticos.',
         ], $operador);
         $revision = $this->solicitud($operador, $documental, 'Renata', 'Revisión');
+        $fixtures['versionOferta'] = $documental->id;
         $fixtures['revision'] = $service->enviar($revision, $revision->lock_version, $operador)->id;
 
         $lista = $this->solicitud($operador, $producto, 'Laura', 'Aprobable');

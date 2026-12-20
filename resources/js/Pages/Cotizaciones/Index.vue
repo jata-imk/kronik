@@ -184,6 +184,7 @@ const nuevaRuta = () => {
                 description="Consulta escenarios conservados, recupera folios y descarga el PDF original sin alterar su evidencia."
             >
                 <template #actions>
+                    <Link :href="route('propuestas.index')" class="font-semibold text-primary">Propuestas de oferta</Link>
                     <Link v-if="puedeCrear" :href="nuevaRuta()">
                         <Button label="Nueva cotización" icon="pi pi-plus" />
                     </Link>
