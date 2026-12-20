@@ -41,11 +41,11 @@ class NavigationService
         if ($clientes) {
             $operacion[] = $group('Clientes', 'pi pi-users', $clientes);
         }
-        if ($gate->any(['read cotizaciones', 'create cotizaciones'])) {
-            $operacion[] = $item('Cotizaciones', 'pi pi-calculator', $allowed(['read cotizaciones']) ? 'cotizaciones.index' : 'cotizaciones.create', ['cotizaciones.*']);
-        }
         if ($solicitudes) {
             $operacion[] = $group('Originación', 'pi pi-folder-open', $solicitudes);
+        }
+        if ($gate->any(['read cotizaciones', 'create cotizaciones'])) {
+            $operacion[] = $item('Cotizaciones', 'pi pi-calculator', $allowed(['read cotizaciones']) ? 'cotizaciones.index' : 'cotizaciones.create', ['cotizaciones.*']);
         }
         if ($allowed(['read creditos', 'read solicitudes', 'read clientes'])) {
             $operacion[] = $item('Créditos y pagos', 'pi pi-wallet', 'creditos.index', ['creditos.show', 'creditos.pagos.*']);

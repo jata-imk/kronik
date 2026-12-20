@@ -288,7 +288,7 @@ final class CotizacionService
                 GenerarDocumentoPdf::dispatch($documento->id)->afterCommit();
 
                 return $cotizacion;
-            }, attempts: 5);
+            }, attempts: 15);
         } catch (UniqueConstraintViolationException $exception) {
             $existente = Cotizacion::query()
                 ->where('creada_por', $actor->id)
