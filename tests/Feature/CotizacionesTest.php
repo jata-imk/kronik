@@ -507,6 +507,14 @@ test('empresa no activa bloquea emisión HTTP y detiene worker de cotización au
         ->and($fallo->team_id)->toBe($teamOrig)
         ->and($fallo->sucursal_id)->toBe($sucOrig)
         ->and($fallo->properties['result'])->toBe('blocked');
+
+    // Usuario sin autorización recibe 403 al intentar reintentar incluso con empresa suspendida, sin auditar bloqueo de empresa
+    $bloqueosAntes = Activity::where('event', ActivityEvent::CompanyOperationBlocked->value)->count();
+    $otroUsuario = User::factory()->create(['current_team_id' => $actor->current_team_id, 'current_sucursal_id' => $actor->current_sucursal_id]);
+    $otroUsuario->teams()->attach($actor->current_team_id);
+    $otroUsuario->sucursales()->attach($actor->current_sucursal_id);
+    $this->actingAs($otroUsuario)->post(route('cotizaciones.retry', $cotizacion))->assertForbidden();
+    expect(Activity::where('event', ActivityEvent::CompanyOperationBlocked->value)->count())->toBe($bloqueosAntes);
 });
 
 test('permisos, aislamiento por sucursal/equipo, consulta sin mutación y auditoría completa sin datos sensibles', function () {

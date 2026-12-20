@@ -303,6 +303,11 @@ final class CotizacionService
 
     public function reintentar(Cotizacion $cotizacion, User $actor): Cotizacion
     {
+        Gate::forUser($actor)->authorize('retry', $cotizacion);
+        if (! $actor->operaEnSucursal($cotizacion->sucursal_id)) {
+            $this->error('sucursal', 'Selecciona la sucursal activa emisora de la cotización para reintentar su PDF.');
+        }
+
         return DB::transaction(function () use ($cotizacion, $actor): Cotizacion {
             $empresaSvc = app(EmpresaOperacionService::class);
             $empresaSvc->exigir(OperacionEmpresa::Documentar, $actor, $cotizacion);

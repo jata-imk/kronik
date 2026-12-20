@@ -264,6 +264,7 @@ class CotizacionController extends Controller
 
     public function retry(Request $request, Cotizacion $cotizacion, CotizacionService $service)
     {
+        Gate::forUser($request->user())->authorize('retry', $cotizacion);
         $service->reintentar($cotizacion, $request->user());
 
         return back()->with('success', 'Se solicitó el reintento de generación del PDF original.');
