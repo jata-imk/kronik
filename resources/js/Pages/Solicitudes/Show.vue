@@ -173,7 +173,7 @@ function asignar() {
                     <Message v-for="(error, key) in assignment.errors" :key="key" severity="error" :closable="false">{{ error }}</Message>
                 </form>
                 <div class="originacion-dictamenes grid items-start gap-4 xl:grid-cols-2">
-                    <SolicitudDictamenPanel v-if="dictamenes.evaluacion !== null" ref="evaluacionPanel" :key="reporteSicId" :reporte-sic-id="reporteSicId" :empresa="!!revision?.snapshot?.representacion" tipo="evaluacion" :solicitud="solicitud" :registros="dictamenes.evaluacion" :puede-registrar="can.evaluate" :instrucciones="aprobacion?.politica?.condiciones?.criterio_capacidad ?? ''" />
+                    <SolicitudDictamenPanel v-if="dictamenes.evaluacion !== null" ref="evaluacionPanel" :reporte-sic-id="reporteSicId" :empresa="!!revision?.snapshot?.representacion" tipo="evaluacion" :solicitud="solicitud" :registros="dictamenes.evaluacion" :puede-registrar="can.evaluate" :instrucciones="aprobacion?.politica?.condiciones?.criterio_capacidad ?? ''" />
                     <SolicitudDictamenPanel v-if="dictamenes.pld !== null" ref="pldPanel" tipo="pld" :solicitud="solicitud" :registros="dictamenes.pld" :puede-registrar="can.compliance" />
                 </div>
                 <Message v-if="avisoFiscal" severity="warn" :closable="false">{{ avisoFiscal }}</Message>

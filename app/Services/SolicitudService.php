@@ -447,6 +447,9 @@ class SolicitudService
             $pld = $data['tipo_dictamen'] === 'pld';
             $reglasSic = $revision->snapshot['politica_originacion']['condiciones'] ?? [];
             $reporte = $pld ? null : app(\App\Services\SICs\SicRequisito::class)->evaluar($revision->id, $cliente, $reglasSic);
+            if ($reporte && $data['resultado'] === 'favorable' && (! Gate::forUser($actor)->allows('read historial-crediticio') || ! Gate::forUser($actor)->allows('view', $cliente))) {
+                $this->error('reporte_sic_id', 'Necesitas permiso para consultar el historial crediticio y el expediente del cliente antes de evaluar este reporte.');
+            }
             if (! $pld && $data['resultado'] === 'favorable' && (int) ($reporte['consulta_id'] ?? 0) !== (int) ($data['reporte_sic_id'] ?? 0)) {
                 $this->error('reporte_sic_id','El reporte SIC cambió. Actualiza la solicitud y revisa el resultado antes de dictaminar.');
             }

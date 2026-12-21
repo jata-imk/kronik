@@ -1,6 +1,6 @@
 # Estado de la integración SIC
 
-Actualización: 25/10/2026. P7 recupera lectura histórica y tres servicios de
+Actualización 21/12/2026. P7 recuperó lectura histórica y tres servicios de
 simulación mediante adaptador nuevo. Los seis puntos de entrada del SDK antiguo
 siguen cerrados por los motivos de [ADR 0011](../explanation/adr-0011-integracion-sic-segura.md).
 Véase [ADR 0022](../explanation/adr-0022-sic-qa-evidencia.md).
@@ -12,8 +12,9 @@ Véase [ADR 0022](../explanation/adr-0022-sic-qa-evidencia.md).
 | `fico_score_v2` | `/sandbox/v2/ficoscore` | Score, modelo, razones y fecha. |
 | `fintech` | `/sandbox/v1/fintechscore/` | Score, modelo, razones y fecha. |
 | `rc_fico_score` | `/sandbox/v1/rcficoscore` | Base común y secciones presentes de cuentas, consultas, domicilios, empleos, identidad y mensajes. |
+| `rcc_pm_v2` | `/sandbox/reporte-pm/v2/rcc-pm` | Reporte empresarial sin score. |
 
-El catálogo conserva siete APIs; solo estas tres tienen adaptador. La respuesta
+El catálogo conserva ocho APIs. Estas cuatro tienen adaptador. La respuesta
 original se conserva cifrada aunque un campo no tenga gráfica. Las gráficas
 separan monedas MX/US/UD, distinguen cero de dato ausente y no inventan rangos de
 score ni umbrales de riesgo. La evolución compara el mismo servicio, modelo
@@ -45,6 +46,7 @@ se reemplazan los paréntesis por espacios y se compactan los espacios. Esto per
 enviar colonias como `Centro (Área 1)`; el expediente y el catálogo conservan su
 nombre original. No se alteran las respuestas históricas.
 
+- Dictamen favorable con reporte: se exige acceso al cliente y lectura del historial. Si el reporte cambia durante la captura se conserva el borrador y se solicita revisar la consulta actual.
 - Historial/detalle: lectura de historial y clientes; política de acceso al cliente.
 - Consulta: permiso de creación SIC, actualización del cliente, equipo/sucursal
   activos, consentimiento vigente con archivo y revisión actual si corresponde.

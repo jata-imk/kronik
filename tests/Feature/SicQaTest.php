@@ -352,3 +352,34 @@ test('cola SIC conserva equipo y sucursal originales aunque el iniciador cambie 
     expect($event->team_id)->toBe($q->team_id)->and($event->sucursal_id)->toBe($q->sucursal_id)
         ->and($event->causer_id)->toBeNull()->and($event->properties['related']['id'])->toBe($actor->id);
 });
+
+test('PF reutiliza al reenviar sin pagar otro envío y descarta el reporte al cambiar la identidad', function () {
+    [$actor, $solicitud, $cliente] = prepararSolicitudAprobable($this, sic: 'requerido', prepararCliente: function ($cliente, $actor) use (&$datos) {
+        [, , $datos] = sicQaFixture($cliente, $actor);
+    });
+    $revision = $solicitud->revisiones()->sole();
+    Http::fakeSequence()->push(['score'=>['nombreScore'=>'FICO','valor'=>680]])->push([],503)->push([],204);
+    $service = app(SicOperacionService::class);
+    $consultar = function ($r) use ($service,$datos,$actor,$cliente) {
+        $q = $service->preparar($cliente->fresh(), [...$datos,'idempotency_key'=>(string)Str::uuid(),'solicitud_revision_id'=>$r->id], $actor);
+        $service->ejecutar($q->id);
+        return $q->id;
+    };
+    $id = $consultar($revision);
+    $this->post(route('solicitudes.resolver',$solicitud),['lock_version'=>3,'accion'=>'devolver','motivo'=>'Verificar ingresos','responsable_id'=>$actor->id])->assertSessionHasNoErrors();
+    $cliente->forceFill(['ingresos_mensuales'=>50000])->save();
+    $this->post(route('solicitudes.enviar',$solicitud),['lock_version'=>$solicitud->refresh()->lock_version])->assertSessionHasNoErrors();
+    $nueva = $solicitud->revisiones()->latest('numero')->first();
+    $evaluar = fn () => app(\App\Services\SICs\SicRequisito::class)->evaluar($nueva->id,$cliente->fresh(),['sic_apis'=>['fico_score_v2'],'sic_sin_score'=>'bloquear']);
+    expect($evaluar()['revision_origen'])->toBe($revision->id);
+    Http::assertSentCount(1);
+    $consultar($nueva);
+    expect($evaluar()['consulta_id'])->toBe($id);
+    $nombre=$cliente->primer_nombre;
+    $cliente->forceFill(['primer_nombre'=>'Otra'])->save();
+    expect($evaluar())->toBeNull();
+    $cliente->forceFill(['primer_nombre'=>$nombre])->save();
+    $consultar($nueva);
+    expect($evaluar())->toBeNull();
+    Http::assertSentCount(3);
+});
