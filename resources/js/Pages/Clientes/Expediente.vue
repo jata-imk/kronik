@@ -122,7 +122,7 @@ function puedeCargarDocumento(documento) {
 function puedeRevisarDocumento(documento) {
     return !!props.can.update && (props.documentoSolicitud
         ? esDocumentoContexto(documento) && !!props.documentoSolicitud.revision_url
-        : documento.estado==="recibido");
+        : ["recibido", "validado"].includes(documento.estado));
 }
 function vigenciaDocumento(documento) {
     if (!documento.nombre_original) return "";
@@ -603,7 +603,7 @@ const uploadDocument = () => {
 const openReview = (documento) => {
     if (!puedeRevisarDocumento(documento)) return;
     selectedDocument.value = documento;
-    reviewForm.defaults({ estado: "validado", motivo_rechazo: "" });
+    reviewForm.defaults({ estado: documento.estado === "validado" ? "vencido" : "validado", motivo_rechazo: "" });
     reviewForm.reset();
     reviewForm.clearErrors();
     reviewDialog.value = true;
@@ -1124,7 +1124,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                                     <Button v-if="documento.archivo_disponible" v-tooltip.top="'Descargar'" text rounded severity="secondary" aria-label="Descargar documento" @click="download(route('clientes.documentos.download', [cliente.id, documento.id]))">
                                         <template #icon><Download :size="18" /></template>
                                     </Button>
-                                    <Button v-if="puedeRevisarDocumento(documento)" label="Revisar documento" outlined @click="openReview(documento)">
+                                    <Button v-if="puedeRevisarDocumento(documento)" :label="documento.estado === 'validado' ? 'Marcar como vencido' : 'Revisar documento'" outlined @click="openReview(documento)">
                                         <template #icon><FileCheck2 :size="18" /></template>
                                     </Button>
                                     <Button v-if="!documento.titular_persona_id && puedeCargarDocumento(documento)" :label="documento.nombre_original ? 'Sustituir documento' : 'Cargar documento'" outlined @click="openDocumentUpload(documento)">
@@ -1329,7 +1329,8 @@ function formatCurrency(value, currency = props.opciones.moneda) {
 
         <Dialog :visible="reviewDialog" @update:visible="visible => !visible && closeEditor('review')" modal header="Revisión documental" class="expediente-dialog expediente-dialog-narrow">
             <form class="dialog-form" @submit.prevent="updateDocumentStatus">
-                <SelectButton aria-label="Estado documental" v-model="reviewForm.estado" :options="[{ label: 'Validar', value: 'validado' }, { label: 'Rechazar', value: 'rechazado' }, { label: 'Vencido', value: 'vencido' }]" optionLabel="label" optionValue="value" :allowEmpty="false" />
+                <p v-if="selectedDocument?.estado === 'validado'">Este archivo dejará de acreditar el requisito al marcarlo como vencido. Se conservará en el historial.</p>
+                <SelectButton v-else aria-label="Estado documental" v-model="reviewForm.estado" :options="[{ label: 'Validar', value: 'validado' }, { label: 'Rechazar', value: 'rechazado' }, { label: 'Vencido', value: 'vencido' }]" optionLabel="label" optionValue="value" :allowEmpty="false" />
                 <div v-if="reviewForm.estado === 'rechazado'"><label for="document-rejection-reason">Motivo de rechazo</label><Textarea id="document-rejection-reason" aria-describedby="document-rejection-hint" v-model="reviewForm.motivo_rechazo" rows="4" maxlength="2000" fluid /><small id="document-rejection-hint">Entre 10 y 2000 caracteres.</small></div>
                 <Message v-for="error in reviewForm.errors" :key="error" severity="error" size="small">{{ error }}</Message>
                 <div class="dialog-actions"><Button type="button" label="Cancelar" text @click="closeEditor('review')" /><Button type="submit" label="Aplicar estado" :loading="reviewForm.processing" /></div>

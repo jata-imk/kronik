@@ -199,3 +199,36 @@ test('la vía manual PM no se combina con SIC obligatorio ni se habilita fuera d
     expect(fn () => $crear('manual_permitido'))->toThrow(\Illuminate\Validation\ValidationException::class);
     expect($version->politicaActual)->toBeNull();
 });
+
+test('un reenvío legado incorpora el producto nuevo sin exigir retroactivamente la política general', function () {
+    $s = $this->s;
+    $lock = fn () => ['lock_version' => $s->refresh()->lock_version];
+    $enviar = fn () => $this->post(route('solicitudes.enviar', $s), $lock())->assertSessionHasNoErrors();
+    $enviar();
+    $primera = $s->revisiones()->sole();
+    $legada = \Illuminate\Support\Arr::except($primera->snapshot, ['expediente_version', 'expediente_envio']);
+    $json = json_encode($legada, JSON_THROW_ON_ERROR);
+    DB::table('solicitud_revisiones')->where('id', $primera->id)->update(['snapshot' => $json, 'snapshot_hash' => hash('sha256', $json)]);
+    $this->post(route('admin.configuracion-empresa.expediente'), [
+        'numero' => 0, 'confirmacion' => true, 'aviso' => null, 'documental' => 'envio', 'economico' => 'envio',
+        'fisica' => ['cantidad' => 1, 'unidad' => 'meses'], 'moral' => null, 'retirados' => [], 'nuevos' => ['Carta de referencia'], 'requisitos' => [],
+    ])->assertSessionHasNoErrors();
+    $clave = array_search('Carta de referencia', app(\App\Services\ConfiguracionExpedienteService::class)->leer()['tipos']);
+    $version = \App\Models\ProductoVersion::findOrFail($s->producto_version_id);
+    app(\App\Services\OriginacionPoliticaService::class)->crear($version, ['expediente' => [['tipo' => $clave, 'titular' => 'fisica']]] + politicaSolicitudDatos(), $this->u);
+    $svc = app(\App\Services\PendientesExpedienteService::class);
+    expect($svc->operacion($s->refresh(), $this->c))->toBe([]);
+    $this->post(route('solicitudes.resolver', $s), $lock() + [
+        'accion' => 'devolver', 'motivo' => 'Revisar nueva documentación', 'responsable_id' => $this->u->id,
+    ])->assertSessionHasNoErrors();
+    expect(collect($svc->operacion($s->refresh(), $this->c))->firstWhere('tipo', $clave)['desde'])->toBe(2);
+    $enviar();
+    expect($primera->refresh()->snapshot)->toEqual($legada)
+        ->and($s->revisiones()->latest('numero')->first()->snapshot['expediente_version'])->toBe(0);
+    $control = fn () => collect(app(\App\Services\SolicitudRequisitosService::class)->evaluar($s->refresh(), $this->u)['requisitos'])
+        ->firstWhere('etiqueta', 'Carta de referencia');
+    expect($control()['cumplido'])->toBeFalse();
+    $this->post(route('clientes.documentos.store', $this->c), ['tipo' => 'adicional', 'tipo_institucional' => $clave, 'nombre' => 'Carta de referencia',
+        'archivo' => \Illuminate\Http\UploadedFile::fake()->createWithContent('carta.pdf', "%PDF-1.4\n% QA\n%%EOF")])->assertSessionHasNoErrors();
+    expect($control()['cumplido'])->toBeTrue();
+});

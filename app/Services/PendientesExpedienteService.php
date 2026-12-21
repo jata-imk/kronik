@@ -14,11 +14,12 @@ final class PendientesExpedienteService
 
     public function __construct(private ConfiguracionExpedienteService $config, private FechaEmpresa $fecha, private ClienteDocumentoService $archivos) {}
 
-    public function version(Solicitud $solicitud): ?int
+    private function versionParaEnvio(Solicitud $solicitud): int
     {
         $primera = $solicitud->revisiones()->oldest('numero')->first();
 
-        return $primera ? ($primera->snapshot['expediente_version'] ?? null) : $this->config->leer()['numero'];
+        // Un reenvío legado incorpora el producto actual, sin imponer reglas generales retroactivas.
+        return $primera ? ($primera->snapshot['expediente_version'] ?? 0) : $this->config->leer()['numero'];
     }
 
     public function operacion(Solicitud $s, Cliente $c): array
@@ -26,16 +27,12 @@ final class PendientesExpedienteService
         if (! in_array($s->estado->value, ['borrador', 'devuelta', 'en_revision', 'aprobada', 'formalizada']) || $s->cliente_id != $c->id) {
             return [];
         }
-        $version = $this->version($s);
-        if ($version === null) {
-            return [];
-        }
         $foto = $s->estado->editable() ? [
-            'expediente_version' => $version, 'participantes' => app(ParticipantesService::class)->lista($s),
+            'expediente_version' => $this->versionParaEnvio($s), 'participantes' => app(ParticipantesService::class)->lista($s),
             'politica_originacion' => ['condiciones' => $s->producto_version_id ? app(OriginacionPoliticaService::class)->vigente($s->producto_version_id)?->condiciones : []],
         ] : $s->revisiones()->latest('numero')->first()?->snapshot;
 
-        return $foto ? $this->evaluar($c, $foto) : [];
+        return isset($foto['expediente_version']) ? $this->evaluar($c, $foto) : [];
     }
 
     public function confirmar(Solicitud $s, int $participante, int $documento): void
@@ -66,10 +63,7 @@ final class PendientesExpedienteService
 
     public function envio(Solicitud $s, Cliente $c, array $participantes, array $politica): array
     {
-        $version = $this->version($s);
-        if ($version === null) {
-            return [];
-        }
+        $version = $this->versionParaEnvio($s);
         $foto = ['expediente_version' => $version, 'participantes' => $participantes, 'politica_originacion' => ['condiciones' => $politica]];
         $items = $this->evaluar($c, $foto);
         foreach ($items as $item) {

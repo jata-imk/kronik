@@ -152,3 +152,21 @@ test('dos operadores que abren el mismo faltante no sustituyen en silencio el ar
 test('el aniversario de un día bisiesto se ajusta al último día disponible', function () {
     expect(ConfiguracionExpedienteService::hasta('2028-02-29', ['unidad' => 'anios', 'cantidad' => 1]))->toBe('2029-02-28');
 });
+
+test('el filtro de vigencia desconocida distingue la INE de la titular y la de un aval', function () {
+    $this->post(route('clientes.documentos.store', $this->cliente), ['tipo' => 'ine', 'archivo' => ($this->archivo)()])->assertSessionHasNoErrors();
+    $this->cliente->documentos()->sole()->update(['configuracion' => null]);
+    $configurar = function ($numero, $titular) {
+        $this->post($this->publicar, ['numero' => $numero, 'nuevos' => [], 'requisitos' => [
+            ['tipo' => 'ine', 'titular' => $titular, 'modo' => 'archivo', 'plazo' => null, 'obligatorio' => true],
+        ]] + $this->datos)->assertSessionHasNoErrors();
+    };
+    $lista = fn ($total) => $this->get(route('clientes.expedientes.index', ['pendiente' => 'desconocido', 'inactivos' => 1]))
+        ->assertOk()->assertInertia(fn ($p) => $p->where('clientes.total', $total));
+    $configurar(0, 'aval');
+    $lista(0);
+    $configurar(1, 'representante');
+    $lista(0);
+    $configurar(2, 'fisica');
+    $lista(1);
+});

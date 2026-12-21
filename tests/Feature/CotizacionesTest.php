@@ -1121,3 +1121,25 @@ test('oferta PF revierte ejercicio si falla auditoría o se cruza el expediente'
     expect(fn () => $service->enviar($s, $s->lock_version, $actor, aceptacion: $o->id))->toThrow(RuntimeException::class);
     expect($o->refresh()->reserva_hasta)->toBeNull()->and($s->revisiones()->count())->toBe(0);
 });
+
+test('la renovación económica no extiende la reserva agotada de una oferta ejercida', function () {
+    [$svc, $actor, $p, $data, $o] = autorizarOfertaPrueba($this);
+    $emitida = $svc->ejecutar($actor, $p->id, 'emitir', $data);
+    $s = $svc->ejecutar($actor, $p->id, 'solicitud', $data);
+    app()->call([new GenerarDocumentoPdf($emitida->documento->documento_generado_id), 'handle']);
+    $s = app(\App\Services\SolicitudService::class)->enviar($s->refresh(), $s->lock_version, $actor, aceptacion: $o->id);
+    $s = app(\App\Services\SolicitudService::class)->resolver($s->refresh(), [
+        'accion' => 'devolver', 'motivo' => 'Confirmar el perfil económico del titular',
+        'responsable_id' => $actor->id, 'lock_version' => $s->lock_version,
+    ], $actor);
+    $fecha = $o->refresh()->reserva_hasta;
+    $ultimo = \Carbon\CarbonImmutable::parse($fecha.' 12:00:00', app(FechaEmpresa::class)->zonaHoraria());
+    $this->travelTo($ultimo);
+    $svc->verificar($o, $s);
+    $this->travelTo($ultimo->addDay());
+    \Tests\Support\ExpedienteHorizonte::preparar($this, $s->cliente);
+    expect(fn () => $svc->verificar($o->refresh(), $s))->toThrow(ValidationException::class, 'Venció el plazo')
+        ->and($svc->resumen($s->refresh(), $actor)['aviso'])->toContain('Sustituye la oferta')
+        ->and($o->reserva_hasta)->toBe($fecha)
+        ->and($s->revisiones()->count())->toBe(1);
+});

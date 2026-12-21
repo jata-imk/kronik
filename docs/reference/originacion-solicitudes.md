@@ -7,7 +7,7 @@ La [configuración del expediente](expediente-clientes.md#configuración-institu
 | Momento | Comportamiento |
 | --- | --- |
 | Prospecto, alta, simulación, cotización, oferta, ejercicio y borrador | Sin restricciones nuevas. El borrador puede anticipar los pendientes. |
-| Primer envío y reenvío | Se fija la versión institucional al primer envío. Se revisan requisitos de envío y se conservan sus IDs. Las revisiones previas sin versión siguen el contrato anterior. |
+| Primer envío y reenvío | Se fija la versión institucional al primer envío. Se revisan requisitos de envío y se conservan sus IDs. Las revisiones previas sin versión siguen el contrato anterior. Al reenviar una de ellas se registra la versión institucional inicial (0) y se aplican los requisitos de la política de producto capturada en esa nueva revisión. |
 | Dictámenes y aprobación | La identidad incluye datos económicos. La huella nueva incluye documentos relevantes para aprobar, representación y participantes. La aprobación verifica el producto y los controles exigibles hasta esa etapa. |
 | Contrato y firma | Se vuelve a comprobar la evidencia aprobada. Un cambio material exige corregir la solicitud y renovar los dictámenes correspondientes. No se reemplaza el original. |
 | Desembolso QA | Se agregan los requisitos de desembolso y se vuelven a comprobar vigencia y evidencia previa. |

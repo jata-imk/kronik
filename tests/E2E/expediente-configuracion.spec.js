@@ -48,5 +48,9 @@ test("publica requisitos, consulta su versión y confirma el perfil sin recaptur
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.screenshot({ path: testInfo.outputPath("expediente.png"), fullPage: true });
+    await page.getByRole("article", { name: "Carta laboral" }).getByRole("button", { name: "Marcar como vencido" }).click();
+    await expect(dialog).toContainText("dejará de acreditar");
+    await dialog.getByRole("button", { name: "Aplicar estado" }).click();
+    await expect(carta).toContainText("Vencido");
     revisar();
 });

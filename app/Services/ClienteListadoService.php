@@ -102,6 +102,39 @@ final class ClienteListadoService
 
             return;
         }
+        if ($filtro === 'desconocido') {
+            $query->where(function ($clientes) use ($config) {
+                $clientes->whereRaw('1 = 0');
+                foreach ($config['requisitos'] as $regla) {
+                    if (! in_array($regla['modo'], ['archivo', 'plazo'], true)) {
+                        continue;
+                    }
+                    $rol = $regla['titular'];
+                    $clientes->orWhere(function ($cliente) use ($regla, $rol) {
+                        if (in_array($rol, ['fisica', 'moral'], true)) {
+                            $cliente->whereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', 'moral'), $rol === 'moral' ? '>=' : '<', 1);
+                        }
+                        $cliente->whereHas('documentos', function ($docs) use ($rol, $regla) {
+                            $docs->where('es_actual', true)->whereNotNull('path')->whereNull('configuracion')
+                                ->whereNull('vence_en')->where('estado', 'validado')
+                                ->whereRaw('COALESCE(tipo_institucional,clase_pm,tipo) = ?', [$regla['tipo']]);
+                            if (in_array($rol, ['fisica', 'moral'], true)) {
+                                $docs->whereNull('participacion_id')->whereNull('titular_persona_id');
+                            } else {
+                                $docs->where(function ($d) use ($rol) {
+                                    $d->where('rol_titular', $rol);
+                                    if ($rol === 'representante') {
+                                        $d->orWhereIn('participacion_id', fn ($p) => $p->from('cliente_participaciones')->select('id')->where('rol', $rol)->whereNull('hasta')->whereColumn('cliente_id', 'clientes.id'));
+                                    }
+                                });
+                            }
+                        });
+                    });
+                }
+            });
+
+            return;
+        }
         if ($filtro === 'faltante') {
             $query->where(function ($q) use ($config) {
                 $q->whereRaw('1 = 0');
@@ -122,13 +155,11 @@ final class ClienteListadoService
 
             return;
         }
-        $query->whereHas('documentos', function ($d) use ($dia, $aviso, $filtro, $config) {
+        $query->whereHas('documentos', function ($d) use ($dia, $aviso, $filtro) {
             $d->where('es_actual', true)->whereNotNull('path');
             match ($filtro) {
                 'vence' => $d->where('estado', 'validado')->whereBetween('vence_en', [$dia, $aviso]),
                 'vencido' => $d->where(fn ($f) => $f->where('estado', 'vencido')->orWhere(fn ($f) => $f->where('estado', 'validado')->where('vence_en', '<', $dia))),
-                'desconocido' => $d->whereNull('configuracion')->whereNull('vence_en')->where('estado', 'validado')
-                    ->whereIn(\Illuminate\Support\Facades\DB::raw('COALESCE(tipo_institucional,clase_pm,tipo)'), collect($config['requisitos'])->whereIn('modo', ['archivo', 'plazo'])->pluck('tipo')),
                 default => $d->where('estado', $filtro === 'revision' ? 'recibido' : 'rechazado')
             };
         });
