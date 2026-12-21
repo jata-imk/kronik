@@ -2,7 +2,7 @@
 
 ## Referencias
 
-- [Roadmap de 13 incrementos](../explanation/roadmap-cotizacion-solicitud-credito.md) y [ADR 0054 de identidad y condiciones particulares](../explanation/adr-0054-identidad-ofertas-condiciones.md).
+- [Roadmap de 14 incrementos](../explanation/roadmap-cotizacion-solicitud-credito.md) y [ADR 0054 de identidad y condiciones particulares](../explanation/adr-0054-identidad-ofertas-condiciones.md).
 - [Checklist de Notion](https://app.notion.com/p/3fe61db7db7f8103a39dc48d310b981f) · [Entrega documental 01](https://app.notion.com/p/42c61db7db7f81c3a49deba4c185c614) · [Identidad y migración 02](https://app.notion.com/p/42c61db7db7f8175a326ff5ccab3523e).
 - Rama funcional y destino de integración: `feat/comunicaciones-notificaciones`. Rama del incremento 01: `docs/roadmap-cotizacion-credito`.
 - Base funcional para el barrido acumulado y base de 01: `b4de52ab6206858c203a6b58ec0bacecd4164bd9`. Usar el remoto actualizado al iniciar cada incremento.
@@ -216,7 +216,16 @@ Siguiente incremento independiente [12 · Oferta y crédito PM](https://app.noti
 
 ## 12 · Crédito PM manual · 20/12/2026
 
-Rama `feat/12-oferta-credito-pm-manual` desde `cb310cb`. [Tarea](https://app.notion.com/p/42c61db7db7f81a1b0c1ee9929496807) · [ADR 0066](../explanation/adr-0066-originacion-pm-manual.md) · [Guía de presentación](../how-to/presentar-originacion-pf-pm.md). Solicitud directa y oferta, representación conjunta, una copia, documentos del producto y respaldos para PF y PM. Sin migraciones, variables ni seeders operativos. El 13 conserva RCC PM y se añadió el [14 documental](https://app.notion.com/p/43c61db7db7f81e19f10d9171e1aba92). Validación en curso. Despliegue y QA manual pendientes de José.
+Rama `feat/12-oferta-credito-pm-manual` desde `cb310cb`. [Tarea](https://app.notion.com/p/42c61db7db7f81a1b0c1ee9929496807) · [ADR 0066](../explanation/adr-0066-originacion-pm-manual.md) · [Guía de presentación](../how-to/presentar-originacion-pf-pm.md). Solicitud directa y oferta, representación conjunta, una copia, documentos del producto y respaldos para PF y PM. Sin migraciones, variables ni seeders operativos. El 13 conserva RCC PM y se añadió el [14 documental](https://app.notion.com/p/43c61db7db7f81e19f10d9171e1aba92).
 
-- Revisión completa medium de `cb310cb...381885e`. Correcciones de P1 (variables PF legadas en plantilla PM) y P2 (comparar firmantes en reintentos), con regresiones. Se precisaron las indicaciones de devolución y el bloqueo de SIC empresarial, y se amplió la carrera de autorización, emisión y vinculación en MariaDB.
-- En el árbol de corrección pasaron 143 pruebas focales con 2686 aserciones en SQLite. Ambos recorridos PM conservaron una representación conjunta, una copia, la empresa, el pago, el reverso y la reconstrucción de cortes. En Chromium aislado pasaron 11 escenarios en el primer intento. Se corrigió la búsqueda del selector de rol en la prueba PM y pasó al repetirla en base nueva. [Captura móvil sintética](../assets/originacion-12/representantes.png).
+Revisión medium completa `cb310cb...381885e`. En `21d34b8` se corrigieron los datos PF legados en plantillas PM y la comprobación de firmantes al reintentar. La incremental `381885e..21d34b8` detectó un cambio en la comparación de expedientes antiguos. En `9025d7b` se preservó la comparación original y se probó que un cambio real de razón social sigue detectándose. El aviso de la incremental `21d34b8..9025d7b` sobre el formato empresarial sin marcador solo afecta al commit local intermedio. Se contrastó con `cb310cb`, donde ese formato no existía. No se publicó ni se desplegó el commit intermedio por separado.
+
+En `9025d7b` pasaron Vite, 386 pruebas Vitest, 1546 Pest (55 630 aserciones, dos omitidas en local) y 12 escenarios de Chromium aislado, incluidos el ejercicio móvil PF y el de PM con dos representantes. [Captura móvil sintética](../assets/originacion-12/representantes.png). Las pruebas HTTP y de servicios cubrieron la vía directa y desde oferta hasta contrato conjunto, desembolso QA, pago, reverso y reconstrucción de proyecciones. La omisión local de PDF se cubre en CI. La medición opcional de capacidad del tablero no se ejecutó.
+
+### Integración del 12
+
+Integrado el 20/12/2026 mediante [PR #138](https://github.com/jata-imk/kronik/pull/138) en [2d56203](https://github.com/jata-imk/kronik/commit/2d56203be22d617fae69e3eb8bf1c8b95af836c8). [CI de la PR](https://github.com/jata-imk/kronik/actions/runs/50705129742) y [CI posterior al merge](https://github.com/jata-imk/kronik/actions/runs/50705823623) aprobadas, incluida concurrencia en MariaDB. Despliegue y QA manual en VPS pendientes.
+
+Para QA, José conserva el acceso exclusivo a la VPS. En una nueva política habilitar la evaluación manual de empresas y verificar los requisitos al aprobar y al reenviar. La suficiencia del poder y la presencia de todas las firmas requieren comprobación humana. Siguen abiertos los insumos de negocio del [04](https://app.notion.com/p/40561db7db7f81f684fef6872bff0641).
+
+Siguiente entrega independiente [13 · RCC PM v2 en QA](https://app.notion.com/p/42c61db7db7f81ba8fbcf01ea2d15c4e). Actualizar la rama funcional antes de empezar. Sin SIC productivo ni operaciones con dinero real.
