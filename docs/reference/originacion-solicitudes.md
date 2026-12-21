@@ -561,7 +561,8 @@ siguiente paso. Los avisos usan `Message` de PrimeVue (`size="small"`). Semánti
 con foco visible y transiciones solo sin movimiento reducido.
 
 Pruebas: `SolicitudRecorridoTest`, `SolicitudRecorrido.test.js` y
-`tests/E2E/recorrido-solicitud.spec.js` (`E2E_RECORRIDO_SOLICITUD=true`, seeder
+`tests/E2E/recorrido-solicitud.spec.js` (`E2E_RECORRIDO_SOLICITUD=true` y
+`E2E_SIC_FIXTURES=true` para incluir RCC PM v2 sin red, seeder
 `E2eRecorridoSolicitudSeeder` con un folio sintético por estado y los usuarios
 `operador.recorrido@example.test` y `lector.recorrido@example.test`).
 

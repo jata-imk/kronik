@@ -241,3 +241,5 @@ Revisión 1a656ac..9fa2d22: se exige lectura de evidencia al dictaminar y se con
 Revisión 9fa2d22..adf23a4: se vincula el borrador de Evaluación y PLD al ID de revisión actual y se prueban denegaciones de historial y de acceso al cliente al presentar el ID correcto. Pasaron ambas pruebas HTTP y los 16 casos del panel.
 
 Incremental adf23a4..d962a4f sin hallazgos. En la segunda ejecución de Chromium el escenario RCC pasó y la oferta PF agotó la espera del folio. Ambos casos pasaron al repetirlos en SQLite nueva. Se excluyó la barra fija solo de la captura del componente para evitar superposición. [Escritorio](../assets/originacion-13/rcc-1280.png) y [móvil](../assets/originacion-13/rcc-390.png).
+
+[PR #139](https://github.com/jata-imk/kronik/pull/139) en d094e51. Incremental limpia, 387 pruebas frontend y 1 560 backend aprobadas localmente (56 025 aserciones, dos omisiones). La [primera CI](https://github.com/jata-imk/kronik/actions/runs/50818193090) detectó un caso omitido en el grupo 1. Se activa el transporte SIC aislado junto al escenario de recorrido.
