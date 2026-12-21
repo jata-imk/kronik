@@ -109,26 +109,10 @@ final class ClienteListadoService
                     if (! in_array($regla['modo'], ['archivo', 'plazo'], true)) {
                         continue;
                     }
-                    $rol = $regla['titular'];
-                    $clientes->orWhere(function ($cliente) use ($regla, $rol) {
-                        if (in_array($rol, ['fisica', 'moral'], true)) {
-                            $cliente->whereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', 'moral'), $rol === 'moral' ? '>=' : '<', 1);
-                        }
-                        $cliente->whereHas('documentos', function ($docs) use ($rol, $regla) {
-                            $docs->where('es_actual', true)->whereNotNull('path')->whereNull('configuracion')
-                                ->whereNull('vence_en')->where('estado', 'validado')
-                                ->whereRaw('COALESCE(tipo_institucional,clase_pm,tipo) = ?', [$regla['tipo']]);
-                            if (in_array($rol, ['fisica', 'moral'], true)) {
-                                $docs->whereNull('participacion_id')->whereNull('titular_persona_id');
-                            } else {
-                                $docs->where(function ($d) use ($rol) {
-                                    $d->where('rol_titular', $rol);
-                                    if ($rol === 'representante') {
-                                        $d->orWhereIn('participacion_id', fn ($p) => $p->from('cliente_participaciones')->select('id')->where('rol', $rol)->whereNull('hasta')->whereColumn('cliente_id', 'clientes.id'));
-                                    }
-                                });
-                            }
-                        });
+                    $clientes->orWhere(function ($cliente) use ($regla) {
+                        $this->filtrarTitular($cliente, $regla['titular']);
+                        $cliente->whereHas('documentos', fn ($docs) => $this->archivosDelRequisito($docs, $regla)
+                            ->whereNull('configuracion')->whereNull('vence_en')->where('estado', 'validado'));
                     });
                 }
             });
@@ -142,14 +126,10 @@ final class ClienteListadoService
                     if (! $r['obligatorio'] || ! in_array($r['titular'], ['fisica', 'moral'])) {
                         continue;
                     }
-                    $q->orWhere(fn ($q) => $q->where(function ($q) use ($r) {
-                        $q->whereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', $r['titular']));
-                        if ($r['titular'] === 'fisica') {
-                            $q->orWhereDoesntHave('datosFiscales');
-                        }
-                    })
-                        ->whereDoesntHave('documentos', fn ($d) => $d->where('es_actual', true)->whereNull('participacion_id')->whereNull('titular_persona_id')->whereNotNull('path')
-                            ->whereRaw('COALESCE(tipo_institucional,clase_pm,tipo) = ?', [$r['tipo']])));
+                    $q->orWhere(function ($cliente) use ($r) {
+                        $this->filtrarTitular($cliente, $r['titular']);
+                        $cliente->whereDoesntHave('documentos', fn ($docs) => $this->archivosDelRequisito($docs, $r));
+                    });
                 }
             });
 
@@ -162,6 +142,37 @@ final class ClienteListadoService
                 'vencido' => $d->where(fn ($f) => $f->where('estado', 'vencido')->orWhere(fn ($f) => $f->where('estado', 'validado')->where('vence_en', '<', $dia))),
                 default => $d->where('estado', $filtro === 'revision' ? 'recibido' : 'rechazado')
             };
+        });
+    }
+
+    private function filtrarTitular(\Illuminate\Database\Eloquent\Builder $clientes, string $titular): void
+    {
+        if (in_array($titular, ['fisica', 'moral'], true)) {
+            $clientes->whereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', 'moral'), $titular === 'moral' ? '>=' : '<', 1);
+        }
+    }
+
+    private function archivosDelRequisito(\Illuminate\Database\Eloquent\Builder $docs, array $regla): \Illuminate\Database\Eloquent\Builder
+    {
+        $docs->where('es_actual', true)->whereNotNull('path')
+            ->whereRaw('COALESCE(tipo_institucional,clase_pm,tipo) = ?', [$regla['tipo']]);
+        $representantes = fn ($p) => $p->from('cliente_participaciones')->select('id')
+            ->where('rol', 'representante')->whereNull('hasta')->whereColumn('cliente_id', 'cliente_documentos.cliente_id');
+        $rol = $regla['titular'];
+        if (in_array($rol, ['fisica', 'moral'], true)) {
+            return $docs->whereNull('titular_persona_id')->where(function ($titular) use ($regla, $representantes) {
+                $titular->whereNull('participacion_id');
+                if ($regla['tipo'] === 'poder') {
+                    $titular->orWhereIn('participacion_id', $representantes);
+                }
+            });
+        }
+
+        return $docs->where(function ($doc) use ($rol, $representantes) {
+            $doc->where('rol_titular', $rol);
+            if ($rol === 'representante') {
+                $doc->orWhereIn('participacion_id', $representantes);
+            }
         });
     }
 

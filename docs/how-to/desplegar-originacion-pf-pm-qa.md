@@ -19,7 +19,7 @@ Continuar solo sobre la rama correcta, con árbol limpio y el corte previsto ya 
 
 ## 2. Actualizar y comprobar requisitos
 
-Detener entradas de trabajo y drenar los workers mediante el gestor de procesos instalado. Conservar el valor de APP_KEY. Confirmar `APP_ENV=qa`, `APP_DEBUG=false`, `COMMUNICATIONS_SEND_ENABLED=false`, almacenamiento privado y auditoría habilitada en la misma conexión. Conservar `CLIENTES_IDENTIDAD_ESCRITURA_HABILITADA=true` únicamente tras la conciliación. Mantener el renderizador y Chrome de la [instalación documental](../reference/expediente-clientes.md). No activar un proveedor productivo.
+Detener entradas de trabajo y drenar los workers mediante el gestor de procesos instalado. Conservar el valor de APP_KEY. Confirmar `APP_ENV=qa`, `APP_DEBUG=false`, `COMMUNICATIONS_SEND_ENABLED=false`, almacenamiento privado y auditoría habilitada en la misma conexión. Conservar `CLIENTES_IDENTIDAD_ESCRITURA_HABILITADA=true` únicamente tras la conciliación. Mantener el renderizador y Chrome de la [instalación en la VPS](desplegar-vps-nuevo.md). No activar un proveedor productivo.
 
 ```bash
 php artisan down
@@ -28,13 +28,14 @@ git rev-parse HEAD
 composer install --no-dev --optimize-autoloader
 npm ci
 npm run build
+./node_modules/.bin/puppeteer browsers list
 php artisan config:clear
 php artisan route:clear
 php artisan migrate:status
 php artisan migrate --pretend
 ```
 
-Contrastar las migraciones con el código. La simulación puede omitir resultados de consultas, como se explica en [Comunicaciones](preparar-comunicaciones-vps.md). Para el incremento 14 se espera `2026_12_21_180000_configurar_expedientes`. La migración es aditiva y deja sin rellenar fechas desconocidas. No ejecutar reinicios de desarrollo, seeders E2E ni migraciones destructivas.
+Verificar que el usuario del worker tenga acceso a Chrome, mediante la instalación de Puppeteer o la ruta configurada en `DOCUMENTOS_CHROME_PATH`. Contrastar las migraciones con el código. La simulación puede omitir resultados de consultas, como se explica en [Comunicaciones](preparar-comunicaciones-vps.md). Para el incremento 14 se espera `2026_12_21_180000_configurar_expedientes`. La migración es aditiva y deja sin rellenar fechas desconocidas. No ejecutar reinicios de desarrollo, seeders E2E ni migraciones destructivas.
 
 ## 3. Aplicar los cambios pendientes
 

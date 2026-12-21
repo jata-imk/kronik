@@ -115,6 +115,16 @@ final class PendientesExpedienteService
         }
         $catalogo = $this->config->leer();
         $docs = $c->documentos()->where('es_actual', true)->latest('version')->latest('id')->get();
+        $poderesVinculados = [];
+        if (isset($requisitos['moral:poder']) && $titular === 'moral') {
+            $representantes = DB::table('cliente_participaciones')->where('cliente_id', $c->id)->where('rol', 'representante')->whereNull('hasta')->pluck('id');
+            $poderesVinculados = $docs->where('clase_pm', 'poder')->whereIn('participacion_id', $representantes)->pluck('id')->all();
+            if (array_key_exists('participantes', $foto)) {
+                // Al operar solo sirven los instrumentos elegidos para los representantes de esta solicitud.
+                $elegidos = collect($participantes)->where('rol', 'representante')->pluck('documento_id')->all();
+                $poderesVinculados = array_intersect($poderesVinculados, $elegidos);
+            }
+        }
         $seleccion = DB::table('solicitud_documentos_confirmados')->whereIn('participante_id', array_column($participantes, 'id'))->get()->groupBy('participante_id');
         $items = [];
         foreach ($requisitos as $r) {
@@ -122,12 +132,12 @@ final class PendientesExpedienteService
             $tipo = $r['tipo'];
             $nombre = $reglas['tipos'][$tipo] ?? $catalogo['tipos'][$tipo] ?? $tipo;
             foreach ($rol === $titular ? [null] : array_filter($participantes, fn ($p) => $p['rol'] === $rol) as $p) {
-                $candidatos = $docs->filter(function ($d) use ($p, $tipo) {
+                $candidatos = $docs->filter(function ($d) use ($p, $tipo, $poderesVinculados) {
                     if (($d->tipo_institucional ?? $d->clase_pm ?? $d->tipo->value) !== $tipo) {
                         return false;
                     }
                     if (! $p) {
-                        return ! $d->participacion_id && ! $d->titular_persona_id;
+                        return ! $d->titular_persona_id && (! $d->participacion_id || in_array($d->id, $poderesVinculados, true));
                     }
                     if ($d->titular_persona_id) {
                         return $d->titular_persona_id == $p['persona_id'] && $d->rol_titular === $p['rol'];
@@ -191,7 +201,7 @@ final class PendientesExpedienteService
 
     private function item(string $nombre, string $estado, int $desde, bool $ok, ?int $documento): array
     {
-        return compact('nombre','estado','desde','ok','documento') + ['mensaje' => $nombre.' · '.$estado.'.',
+        return compact('nombre', 'estado', 'desde', 'ok', 'documento') + ['mensaje' => $nombre.' · '.$estado.'.',
             'bloquea_envio' => ! $ok && $desde === 1];
     }
 }

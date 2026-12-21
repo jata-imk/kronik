@@ -423,3 +423,32 @@ test('una revisión previa conserva la comparación y la huella originales de PM
     $pm->datosFiscales()->update(['razon_social'=>'Empresa modificada']);
     expect($servicio->huella($pm->fresh(),$anterior))->not->toBe($huella);
 });
+
+test('un poder vinculado sin fecha aparece en su empresa y solo acredita la operación que lo selecciona', function () {
+    activarEmpresaPrueba();
+    $this->withoutVite();
+    $pm = altaPmPrueba($this->datos);
+    $otro = altaPmPrueba($this->datos);
+    $representante = vinculoPmPrueba($pm, $this->participante);
+    vinculoPmPrueba($otro, $this->participante);
+    $this->post(route('clientes.documentos.store', $pm), archivoPmPrueba('poder', $representante))->assertSessionHasNoErrors();
+    $doc = $pm->documentos()->where('clase_pm', 'poder')->sole();
+    $doc->update(['configuracion' => null]);
+    $this->post(route('admin.configuracion-empresa.expediente'), [
+        'numero' => 0, 'confirmacion' => true, 'aviso' => null, 'documental' => 'envio', 'economico' => 'aviso',
+        'fisica' => null, 'moral' => null, 'retirados' => [], 'nuevos' => [],
+        'requisitos' => [['tipo' => 'poder', 'titular' => 'moral', 'obligatorio' => true, 'modo' => 'archivo', 'plazo' => null]],
+    ])->assertSessionHasNoErrors();
+    $lista = fn ($filtro, $id) => $this->get(route('clientes.expedientes.index', ['pendiente' => $filtro, 'inactivos' => 1]))
+        ->assertOk()->assertInertia(fn ($p) => $p->where('clientes.total', 1)->where('clientes.data.0.id', $id));
+    $lista('desconocido', $pm->id);
+    $lista('faltante', $otro->id);
+    $control = fn ($contexto) => app(\App\Services\PendientesExpedienteService::class)->evaluar($pm, ['expediente_version' => 1] + $contexto)[0];
+    expect($control([])['estado'])->toBe('Vigencia por confirmar')
+        ->and($control(['participantes' => []])['estado'])->toBe('Faltante');
+    $doc->update(['vence_en' => app(FechaEmpresa::class)->hoy()->toDateString()]);
+    $seleccion = ['participantes' => [['id' => 1, 'rol' => 'representante', 'participacion_id' => $representante, 'documento_id' => $doc->id]]];
+    expect($control($seleccion)['ok'])->toBeTrue();
+    DB::table('cliente_participaciones')->where('id', $representante)->update(['hasta' => app(FechaEmpresa::class)->hoy()->toDateString()]);
+    expect($control($seleccion)['ok'])->toBeFalse();
+});
