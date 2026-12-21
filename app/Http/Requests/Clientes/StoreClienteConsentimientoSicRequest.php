@@ -18,6 +18,7 @@ class StoreClienteConsentimientoSicRequest extends FormRequest
     {
         return [
             'medio' => ['required', Rule::enum(ConsentimientoSicMedio::class)],
+            'poderes' => ['sometimes', 'array'], 'poderes.*' => ['integer', 'distinct'],
             'otorgado_en' => ['required', 'date', 'before_or_equal:now'],
             'vence_en' => ['nullable', 'date', 'after_or_equal:otorgado_en'],
             'evidencia' => ['required', 'file', new ArchivoDocumentoSeguro, 'max:'.config('documentos.max_upload_kb', 10240)],

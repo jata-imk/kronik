@@ -30,11 +30,12 @@ final class SicEscenariosQa
             $row['fuente'] = match ($api) {
                 'fico_score_v2' => 'https://developer.circulodecredito.com.mx/sites/default/files/postman/1747669029/Ficoscore%20v2%20sandbox.postman_collection.json',
                 'fintech' => 'https://developer.circulodecredito.com.mx/sites/default/files/postman/1669825486/fintech-score-sandbox-collection.json',
+                'rcc_pm_v2' => 'https://developer.circulodecredito.com.mx/sites/default/files/postman/1746831324/RCC%20PM%20V2%20-%20Simulacio%CC%81n.postman_collection.json',
                 default => 'https://developer.circulodecredito.com.mx/sites/default/files/postman/1675875186/reporte-de-credito-fico-score-sandox-collection.json',
             };
         }
         unset($row);
-        foreach (self::INTERNOS as $key => $nombre) {
+        foreach (($api === 'rcc_pm_v2' ? RccPm::CASOS + array_intersect_key(self::INTERNOS, array_flip(['validacion', 'autenticacion', 'permisos', 'limite'])) : self::INTERNOS) as $key => $nombre) {
             $rows[] = ['clave' => 'interno_'.$key, 'nombre' => 'Simulación interna · '.$nombre,
                 'version' => 1, 'procedencia' => 'simulacion_interna', 'caso' => $key, 'peticion' => []];
         }
@@ -77,6 +78,9 @@ final class SicEscenariosQa
             return $escenario['simulacion'];
         }
         $caso = $escenario['caso'];
+        if (($escenario['servicio'] ?? null) === 'rcc_pm_v2' && isset(RccPm::CASOS[$caso])) {
+            return RccPm::simular($caso);
+        }
         if ($caso === 'incierta') {
             throw new \RuntimeException('Transporte sintético incierto.');
         }

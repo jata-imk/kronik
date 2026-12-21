@@ -14,7 +14,7 @@ class ClienteConsentimientoSic extends Model
 
     protected $fillable = [
         'cliente_id',
-        'registrado_por',
+        'registrado_por', 'firmantes_pm',
         'medio',
         'otorgado_en',
         'vence_en',
@@ -28,13 +28,13 @@ class ClienteConsentimientoSic extends Model
     ];
 
     protected $casts = [
-        'medio' => ConsentimientoSicMedio::class,
+        'firmantes_pm' => 'encrypted:array', 'medio' => ConsentimientoSicMedio::class,
         'otorgado_en' => 'datetime',
         'vence_en' => 'date',
         'revocado_en' => 'datetime',
     ];
 
-    protected $hidden = ['evidencia_disk', 'evidencia_path'];
+    protected $hidden = ['firmantes_pm', 'evidencia_disk', 'evidencia_path'];
 
     public function cliente()
     {

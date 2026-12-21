@@ -10,13 +10,13 @@ class ProbarSicSandbox extends Command
 {
     protected $signature = 'sic:probar-sandbox {servicio} {--confirmar-qa : Autoriza una petición sintética al sandbox}';
 
-    protected $description = 'Verifica uno de los tres servicios QA con el caso sintético publicado por el proveedor';
+    protected $description = 'Verifica uno de los servicios QA con el caso sintético publicado por el proveedor';
 
     public function handle(CirculoSandboxGateway $gateway): int
     {
         $api = $this->argument('servicio');
         if (! $this->option('confirmar-qa') || ! in_array($api, array_keys(config('sic.servicios')), true)) {
-            $this->error('Selecciona fico_score_v2, fintech o rc_fico_score y confirma --confirmar-qa. No se realizó ninguna petición.');
+            $this->error('Selecciona fico_score_v2, fintech , rc_fico_score o rcc_pm_v2 y confirma --confirmar-qa. No se realizó ninguna petición.');
 
             return self::INVALID;
         }
@@ -25,6 +25,7 @@ class ProbarSicSandbox extends Command
             'ciudad' => 'CIUDAD DE MEXICO', 'CP' => '07730', 'delegacionMunicipio' => 'GUSTAVO A MADERO', 'estado' => 'CDMX'];
         $persona = ['apellidoPaterno' => 'RATCLIFFE', 'apellidoMaterno' => 'BERBEL', 'fechaNacimiento' => '1965-08-09', 'RFC' => 'SEPJ650809JG1', 'domicilio' => $dom];
         $payload = match ($api) {
+            'rcc_pm_v2' => app(\App\Services\SICs\SicEscenariosQa::class)->resolver($api, null)['peticion'],
             'fico_score_v2' => ['folio' => '240101000003', 'persona' => [...$persona, 'nombres' => 'CARLO']],
             'fintech' => ['folioOtorgante' => '20210304', 'persona' => [...$persona, 'apellidoPaterno' => 'SESENTAYDOS', 'apellidoMaterno' => 'PRUEBA',
                 'primerNombre' => 'JUAN', 'segundoNombre' => 'JUAN', 'domicilio' => [...$dom, 'pais' => 'MX']]],
@@ -37,7 +38,7 @@ class ProbarSicSandbox extends Command
                 'http_status' => $result['http_status'], 'estado' => $result['resultado']['estado'],
                 'scores_recibidos' => count($result['resultado']['scores']), 'secciones_recibidas' => array_keys($result['resultado']['secciones'])], JSON_UNESCAPED_UNICODE));
 
-            return in_array($result['resultado']['estado'], ['con_score', 'sin_score', 'bloqueado'], true) ? self::SUCCESS : self::FAILURE;
+            return in_array($result['resultado']['estado'], ['con_score', 'sin_score', 'bloqueado', 'historial', 'sin_historial', 'no_encontrada'], true) ? self::SUCCESS : self::FAILURE;
         } catch (\Throwable $exception) {
             $cause = $exception;
             while ($cause && ! method_exists($cause, 'getHandlerContext')) {

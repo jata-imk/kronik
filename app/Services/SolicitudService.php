@@ -441,12 +441,15 @@ class SolicitudService
                 app(OfertaService::class)->disponible(ProductoVersion::findOrFail($solicitud->producto_version_id));
             }
             if (isset($revision->snapshot['representacion']) && $data['resultado'] === 'favorable' && blank($data['fundamento'] ?? null)) {
-                $this->error('fundamento', 'Explica el fundamento de la evaluación manual de la empresa.');
+                $this->error('fundamento', 'Explica el fundamento de la evaluación de la empresa.');
             }
-            $dictamen = $solicitud->dictamenes()->create([
+            $pld=$data['tipo_dictamen']==='pld';
+$reglasSic=$revision->snapshot['politica_originacion']['condiciones']??[];
+$reporte=$pld?null:app(\App\Services\SICs\SicRequisito::class)->evaluar($revision->id,$cliente,$reglasSic);
+$dictamen = $solicitud->dictamenes()->create([
                 'solicitud_revision_id' => $revision->id, 'actor_id' => $actor->id,
                 'tipo' => $data['tipo_dictamen'], 'resultado' => $data['resultado'],
-                'contenido' => [...Arr::only($data, ['fundamento', 'nivel_riesgo']),
+                'contenido' => [...($pld?[]:['reporte_sic'=>$reporte]),...Arr::only($data, ['fundamento', 'nivel_riesgo']),
                     'expediente_hash' => app(SolicitudExpedienteService::class)->huella($cliente, $revision->snapshot)],
             ]);
             $solicitud->update(['lock_version' => $solicitud->lock_version + 1]);
@@ -477,7 +480,10 @@ class SolicitudService
             if (! $resultado['puede_aprobar']) {
                 $this->error('aprobacion', collect($resultado['requisitos'])->where('cumplido', false)->pluck('mensaje')->implode(' '));
             }
-            $limite = $this->fecha->hoy()->addDays($resultado['politica']['condiciones']['vigencia_dias'] - 1)->toDateString();
+            if(isset($resultado['evidencia']['sic']['revision_origen'])){
+app(ActivityLogService::class)->log(ActivityEvent::SicReportReused,'Reporte SIC reutilizado al aprobar',$solicitud,['related'=>['type'=>'sic_query','id'=>$resultado['evidencia']['sic']['consulta_id']]],$actor,teamId:$actor->current_team_id,sucursalId:$solicitud->sucursal_id);
+}
+$limite = $this->fecha->hoy()->addDays($resultado['politica']['condiciones']['vigencia_dias'] - 1)->toDateString();
             if ($oferta = Oferta::actual($solicitud)) {
                 app(OfertaService::class)->verificar($oferta, $solicitud);
                 $limite = min($limite, $oferta->aprobacion_hasta ?? $limite);

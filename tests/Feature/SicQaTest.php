@@ -259,7 +259,10 @@ test('required SIC approves only current revision evidence and invalidates revok
     expect($evidencia['consulta_id'])->toBe($q->id)->and($evidencia['ambiente'])->toBe('qa');
     expect($requisito->evaluar($revision->id + 1, $cliente, $reglas))->toBeNull();
     expect($requisito->evaluar($revision->id, $cliente, [...$reglas, 'sic_apis' => ['fintech']]))->toBeNull();
-    $this->post(route('solicitudes.aprobar', $solicitud), ['lock_version' => 3, 'motivo' => 'Aprobación QA con SIC vigente y revisión manual.'])->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.aprobar', $solicitud), ['lock_version'=>3,'motivo'=>'Dictamen anterior al reporte'])->assertSessionHasErrors('aprobacion');
+    $this->post(route('solicitudes.dictaminar',$solicitud),solicitudDictamenDatos(3))->assertSessionHasNoErrors();
+    Http::assertSentCount(1);
+    $this->post(route('solicitudes.aprobar', $solicitud), ['lock_version' => 4, 'motivo' => 'Aprobación QA con SIC vigente y revisión manual.'])->assertSessionHasNoErrors();
     expect($solicitud->fresh()->estado)->toBe(\App\Enums\SolicitudEstado::Aprobada);
     $consent->update(['revocado_en' => now()]);
     expect($requisito->evaluar($revision->id, $cliente, $reglas, $evidencia))->toBeNull();

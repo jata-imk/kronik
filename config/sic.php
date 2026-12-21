@@ -16,6 +16,7 @@ return [
     'connect_timeout' => 10,
     'timeout' => 30,
     'servicios' => [
+        'rcc_pm_v2' => ['nombre' => 'RCC PM v2', 'ruta' => '/sandbox/reporte-pm/v2/rcc-pm'],
         'fico_score_v2' => ['nombre' => 'FICO Score v2', 'ruta' => '/sandbox/v2/ficoscore'],
         'fintech' => ['nombre' => 'Fintech Score', 'ruta' => '/sandbox/v1/fintechscore/', 'folio_sandbox' => '20210304'],
         'rc_fico_score' => ['nombre' => 'Reporte de Crédito + FICO', 'ruta' => '/sandbox/v1/rcficoscore'],

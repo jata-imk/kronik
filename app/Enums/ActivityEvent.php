@@ -140,8 +140,10 @@ enum ActivityEvent: string
     case ClientSicConsentRevoked = 'cliente.consentimiento_sic.revoked';
     case ClientSicConsentEvidenceDownloaded = 'cliente.consentimiento_sic.evidence_downloaded';
     case ClientSicFicoScoreV2Queried = 'cliente.sic.fico_score_v2.queried';
+    case SicReportReused = 'sic.report_reused';
     case SicEvidenceViewed = 'cliente.sic.evidence_viewed';
     case ClientSicFintechScoreQueried = 'cliente.sic.fintech_score.queried';
+    case ClientSicRccPmQueried = 'cliente.sic.rcc_pm_v2.queried';
     case ClientSicCreditReportFicoQueried = 'cliente.sic.credit_report_fico.queried';
     case CreditCalendarDraftSaved = 'calendario_crediticio.draft_saved';
     case CreditCalendarPublished = 'calendario_crediticio.published';
@@ -324,9 +326,11 @@ enum ActivityEvent: string
             self::ClientSicConsentRevoked => 'Consentimiento SIC revocado',
             self::ClientSicConsentEvidenceDownloaded => 'Evidencia de consentimiento SIC descargada',
             self::ClientSicFicoScoreV2Queried => 'Consulta SIC FICO Score v2',
+            self::SicReportReused => 'Reporte SIC reutilizado al aprobar',
             self::SicEvidenceViewed => 'Resultado SIC visualizado',
             self::SicAttemptReconciled => 'Intento SIC conciliado',
             self::ClientSicFintechScoreQueried => 'Consulta SIC Fintech Score',
+            self::ClientSicRccPmQueried => 'Consulta de reporte empresarial RCC PM v2',
             self::ClientSicCreditReportFicoQueried => 'Consulta de reporte de crédito con FICO Score',
             self::CreditCalendarDraftSaved => 'Borrador de calendario crediticio guardado',
             self::CreditCalendarPublished => 'Calendario crediticio publicado',
@@ -447,6 +451,7 @@ enum ActivityEvent: string
             self::ClientSicConsentEvidenceDownloaded => 'pi-download',
             self::ClientSicFicoScoreV2Queried,
             self::ClientSicFintechScoreQueried,
+            self::ClientSicRccPmQueried => 'pi-search',
             self::ClientSicCreditReportFicoQueried => 'pi-search',
             self::CreditProductCreated => 'pi-plus',
             self::CreditProductUpdated => 'pi-pencil',

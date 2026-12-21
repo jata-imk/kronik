@@ -12,6 +12,7 @@ const props = defineProps({
     servicios: Array,
     consentimientos: Array,
     revisiones: Array,
+    previas: {type:Array,default:()=>[]},
     revisionInicial: { type: Number, default: null },
     motivoNoDisponible: String,
 });
@@ -33,6 +34,7 @@ watch(() => form.escenario_qa, () => { form.idempotency_key = crypto.randomUUID(
 watch(() => props.cliente?.id, () => {
     form.reset(); form.clearErrors(); form.idempotency_key = crypto.randomUUID();
 });
+const previa = computed(()=>props.previas.find(q=>q.servicio===form.api && q.solicitud===(props.revisiones.find(r=>r.id===form.solicitud_revision_id)?.solicitud_id??null)));
 const buscar = ref("");
 const opciones = ref([]);
 const buscando = ref(false);
@@ -87,7 +89,7 @@ function enviar() {
                     <h2 class="text-lg font-semibold">Seleccionar cliente de tu sucursal</h2>
                     <form class="flex flex-wrap items-end gap-3" @submit.prevent="buscarClientes">
                         <div class="min-w-0 flex-1">
-                            <label for="sic-cliente" class="mb-2 block">Nombre o apellido</label
+                            <label for="sic-cliente" class="mb-2 block">Nombre, apellido o razón social</label
                             ><InputText
                                 id="sic-cliente"
                                 v-model="buscar"
@@ -192,7 +194,9 @@ function enviar() {
                             :closable="false"
                             >{{ message }}</Message
                         >
-                        <label class="flex items-start gap-3"
+                        <Message v-if="!form.solicitud_revision_id" severity="info" :closable="false">Sin solicitud, el reporte solo quedará en el historial y no acreditará una solicitud posterior.</Message>
+<Message v-if="previa" severity="warn" :closable="false">Ya existe un resultado del {{ previa.fecha }}. <Link class="underline" :href="route('consultas-sic.show',previa.id)">Ver reporte</Link>. Volver a consultar generará otro intento.</Message>
+<label class="flex items-start gap-3"
                             ><Checkbox
                                 v-model="form.confirmacion_qa"
                                 input-id="sic-confirmacion"
@@ -204,7 +208,7 @@ function enviar() {
                         >
                         <Button
                             type="submit"
-                            label="Consultar en sandbox"
+                            :label="previa ? 'Consultar de nuevo' : 'Consultar en sandbox'"
                             icon="pi pi-search"
                             :loading="form.processing"
                             v-empresa-operacion="'consultar_sic'" :disabled="!habilitado || !form.confirmacion_qa"

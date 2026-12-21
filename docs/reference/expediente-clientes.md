@@ -236,3 +236,5 @@ Los vínculos y propietarios no se incorporan automáticamente a [Participantes 
 ## Crédito empresarial en QA
 
 Constitución y poderes vigentes se vuelven a comprobar al originar. La participación de una persona en la empresa no la convierte en aval. [Contrato de originación](originacion-solicitudes.md#crédito-empresarial-manual-y-respaldos).
+
+El consentimiento SIC de PM asocia los poderes seleccionados a la evidencia firmada. Una copia puede cubrir varias firmas. Ver [ADR 0067](../explanation/adr-0067-rcc-pm-reutilizacion.md).

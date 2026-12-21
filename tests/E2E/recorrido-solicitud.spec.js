@@ -281,3 +281,26 @@ test("oferta PM con representantes conjuntos y ejercicio en móvil", async ({ pa
     await sinDesbordeHorizontal(page, 390);
     await page.screenshot({ path: testInfo.outputPath("reserva.png"), fullPage: true });
 });
+
+test("RCC empresarial abre accionistas y avales en escritorio y móvil", async ({ page }) => {
+    test.skip(process.env.E2E_SIC_FIXTURES !== "true", "Requiere transporte SIC aislado.");
+    await login(page, operador);
+    await page.goto("/consultas-sic/nueva/" + fixture().empresaOferta);
+    await page.getByLabel("Servicio", { exact: false }).click();
+    await page.getByRole("option", { name: "RCC PM v2" }).click();
+    await page.getByLabel("Escenario QA").click();
+    await page.getByRole("option", { name: "Simulación interna · Reporte completo" }).click();
+    await page.getByLabel("Consentimiento", { exact: false }).click();
+    await page.getByRole("option").first().click();
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: /Consultar en sandbox|Consultar de nuevo/ }).click();
+    await expect(page.getByText("Reporte empresarial · RCC PM v2")).toBeVisible();
+    for (const [width, seccion, persona] of [[1280, /Accionistas/, "Ana QA"],[390, /Avales/, "Juan QA"]]) {
+        await page.setViewportSize({width,height:844});
+        await page.screenshot({path:test.info().outputPath("rcc-"+width+".png"),fullPage:true});
+        await page.getByRole("button",{name:seccion}).click();
+        await expect(page.getByText(persona,{exact:true})).toBeVisible();
+        await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+        await page.getByRole("button",{name:"Volver al resumen"}).click();
+    }
+});

@@ -350,13 +350,12 @@ final class SolicitudRecorridoService
 
     private function pistaSic(RecorridoContexto $ctx, SolicitudRevision $revision, array $reglas, bool $cumplido, ?array $evidenciaSic, \Closure $pista): array
     {
-        if (($reglas['sic'] ?? null) === 'manual_permitido') {
+        $pm = $ctx->solicitud->cliente?->esMoral();
+        if ($pm ? ($reglas['pm_via'] ?? null) !== 'sic' : ($reglas['sic'] ?? null) === 'manual_permitido') {
             return $pista('sic', 'SIC', 'no_aplica', 'No requerido');
         }
         $cliente = Cliente::find($ctx->solicitud->cliente_id, ['id', 'sucursal_id']);
-        if ($cliente?->esMoral()) {
-            return $pista('sic', 'SIC', 'bloqueado', 'Se requiere una consulta empresarial. La consulta personal no es aplicable.');
-        }
+
         $gate = Gate::forUser($ctx->actor);
         if ($cumplido) {
             $consultaId = $evidenciaSic['consulta_id'] ?? null;
@@ -364,16 +363,27 @@ final class SolicitudRecorridoService
                 ? $this->ruta('consultas-sic.show', ['consulta' => $consultaId, 'solicitud' => $ctx->solicitud->id], 'Ver resultado SIC')
                 : null;
 
-            return $pista('sic', 'SIC', 'cumplido', 'Consulta válida', $accion, 'consultar');
+            $texto = 'Consulta válida';
+            if ($accion) {
+                $q = \App\Models\SicQuery::with('api', 'solicitudRevision')->find($consultaId);
+                if ($q) {
+                    $texto .= ' · '.$q->api->nombre.' · '.$q->fecha_consulta->toDateString().' · Revisión '.$q->solicitudRevision->numero;
+                    if ($q->id && \App\Models\SicQuery::where('id', '>', $q->id)->where('cliente_id', $cliente->id)->where('sic_api_id', $q->sic_api_id)->whereHas('solicitudRevision', fn ($r) => $r->where('solicitud_id', $ctx->solicitud->id))->whereIn('estado_operacion', ['error', 'incierta', 'conciliada_sin_resultado'])->exists()) {
+                        $texto .= ' · El último intento falló o quedó incierto. Se conserva el reporte anterior.';
+                    }
+                }
+            }
+
+            return $pista('sic', 'SIC', 'cumplido', $texto, $accion, 'consultar');
         }
-        if (empty($reglas['sic_apis']) || ! isset($reglas['sic_sin_score'])) {
+        if (! $pm && (empty($reglas['sic_apis']) || ! isset($reglas['sic_sin_score']))) {
             return $pista('sic', 'SIC', 'bloqueado', 'Política sin servicios SIC');
         }
         // Same checks as CirculoCreditoController::create, so the link never ends in a 403.
         if ($cliente && $gate->allows('create circulo-credito') && $gate->allows('viewAny', Cliente::class) && $gate->allows('update', $cliente)
             && $ctx->actor->operaEnSucursal($cliente->sucursal_id)) {
             $hoy = $this->fecha->hoy()->toDateString();
-            $consentimiento = ClienteConsentimientoSic::where('cliente_id', $cliente->id)->whereNull('revocado_en')
+            $consentimiento = ClienteConsentimientoSic::where('cliente_id', $cliente->id)->when($pm, fn ($q) => $q->whereNotNull('firmantes_pm'))->whereNull('revocado_en')
                 ->whereNotNull('otorgado_en')->where('otorgado_en', '<=', now())
                 ->where(fn ($q) => $q->whereNull('vence_en')->orWhereDate('vence_en', '>=', $hoy))->exists();
 

@@ -153,3 +153,5 @@ anteriores inequívocamente identificados, invalida salidas y desactiva reglas S
 Exige `COMMUNICATIONS_SEND_ENABLED=false`; fuera de `local`/`testing` exige mantenimiento y `--confirm-qa`, y está bloqueado en `production`.
 No purga colas compartidas ni modifica correo/Meta. Revisar el
 [procedimiento y sus límites](../how-to/limpiar-sms-prueba.md).
+
+- `php artisan sic:probar-sandbox rcc_pm_v2 --confirmar-qa` envía una petición de simulación empresarial. [Preparación](../how-to/qa-sic.md).

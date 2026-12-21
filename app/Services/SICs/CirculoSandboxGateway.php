@@ -11,7 +11,7 @@ final class CirculoSandboxGateway implements SicGateway
     {
         self::habilitado();
         $ruta = config('sic.servicios.'.$servicio.'.ruta');
-        if (! is_string($ruta) || ! in_array($ruta, ['/sandbox/v2/ficoscore', '/sandbox/v1/fintechscore/', '/sandbox/v1/rcficoscore'], true)) {
+        if (! is_string($ruta) || ! in_array($ruta, ['/sandbox/reporte-pm/v2/rcc-pm', '/sandbox/v2/ficoscore', '/sandbox/v1/fintechscore/', '/sandbox/v1/rcficoscore'], true)) {
             throw ValidationException::withMessages(['sic' => 'Este servicio SIC no está implementado.']);
         }
         // No retries: a POST may already have been processed by the provider.
@@ -20,7 +20,7 @@ final class CirculoSandboxGateway implements SicGateway
             ->withOptions(['verify' => config('sic.ca_bundle') ?: true, 'allow_redirects' => false])
             ->post(rtrim(config('sic.host'), '/').$ruta, $peticion);
         $body = $response->json();
-        $resultado = app(SicResultado::class)->interpretar($response->status(), $body);
+        $resultado = $servicio === 'rcc_pm_v2' ? RccPm::interpretar($response->status(), $body, $peticion) : app(SicResultado::class)->interpretar($response->status(), $body);
 
         return ['http_status' => $response->status(), 'respuesta' => is_array($body) ? $body : ['contenido_no_json' => $response->body()],
             'resultado' => $resultado ?? ['estado' => 'error', 'scores' => [], 'razones' => [], 'secciones' => [], 'folio' => null]];

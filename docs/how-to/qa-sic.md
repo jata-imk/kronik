@@ -96,3 +96,7 @@ Capturas **sintéticas aisladas de Entrega 8 (resumen y detalle SIC)**:
 [incierto](../assets/sic-resumen-detalle/sic-incierta-1440-claro.png),
 [histórico escala desconocida](../assets/sic-resumen-detalle/sic-historico-desconocido-1440-claro.png),
 [sin score 390](../assets/sic-resumen-detalle/sic-sin-score-390-claro.png).
+
+## RCC PM v2
+
+Confirmar entorno local o QA y respaldo antes de migrar. Aplicar la migración aditiva de firmantes mediante `php artisan migrate`, actualizar el catálogo con `php artisan db:seed --class=SicsSeeder`, reconstruir configuración y reiniciar workers. Sin variables nuevas. Para una única petición sintética autorizada ejecutar `php artisan sic:probar-sandbox rcc_pm_v2 --confirmar-qa`. Verificar estado HTTP, clasificación y secciones. No registrar cuerpos ni credenciales. Ante fallo comprobar CA, conectividad y asociación del producto antes de decidir otro envío.

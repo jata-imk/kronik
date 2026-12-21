@@ -66,3 +66,7 @@ Véanse [guía QA](../how-to/qa-sic.md), [ADR 0043](../explanation/adr-0043-esce
 y [tema SIC](../topic/sic-circulo-credito.md).
 
 [Captura móvil con datos E2E sintéticos](../assets/sic-escenarios-qa-mobile.png).
+
+## RCC PM v2
+
+[Seis ejemplos oficiales](https://developer.circulodecredito.com.mx/sites/default/files/postman/1746831324/RCC%20PM%20V2%20-%20Simulacio%CC%81n.postman_collection.json). El primero se preselecciona. La colección publica peticiones. Las respuestas internas son sintéticas. El escenario interno permite completar QA y no acredita conexión. Para comprobar el proveedor usa [la guía QA](../how-to/qa-sic.md).

@@ -112,7 +112,7 @@ class OfertaService
             $this->exigir($persona->tipo_persona === ($p->snapshot['vista']['tipo_persona'] ?? 'fisica'), 'Cambió la identidad destinataria.');
             if ($persona->tipo_persona === 'moral') {
                 $this->exigir(app(RequisitosOperacionService::class)->habilitada($pol->condiciones)
-                    && $persona->nombre === $p->snapshot['vista']['nombre'], 'Revisa la razón social y la política manual de la empresa.');
+                    && $persona->nombre === $p->snapshot['vista']['nombre'], 'Revisa la razón social y la política de la empresa.');
                 $datos['mostrar_nombre_pdf'] = true;
             }
             $m = $p->snapshot['entrada']['monto'];

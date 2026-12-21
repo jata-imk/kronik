@@ -229,3 +229,7 @@ Integrado el 20/12/2026 mediante [PR #138](https://github.com/jata-imk/kronik/pu
 Para QA, José conserva el acceso exclusivo a la VPS. En una nueva política habilitar la evaluación manual de empresas y verificar los requisitos al aprobar y al reenviar. La suficiencia del poder y la presencia de todas las firmas requieren comprobación humana. Siguen abiertos los insumos de negocio del [04](https://app.notion.com/p/40561db7db7f81f684fef6872bff0641).
 
 Siguiente entrega independiente [13 · RCC PM v2 en QA](https://app.notion.com/p/42c61db7db7f81ba8fbcf01ea2d15c4e). Actualizar la rama funcional antes de empezar. Sin SIC productivo ni operaciones con dinero real.
+
+## 13 · RCC PM v2 · 21/12/2026
+
+Rama feat/13-rcc-pm-v2-credito-empresarial desde 70062e5. [Tarea](https://app.notion.com/p/42c61db7db7f81ba8fbcf01ea2d15c4e). Activación confirmada por el usuario. Diagnóstico local contra CDC el 21/12 UTC con HTTP 200, historial y cuentas financieras y comerciales. Pruebas internas directas y desde oferta hasta cartera. Pendientes revisión, integración, despliegue y QA manual. [ADR 0067](../explanation/adr-0067-rcc-pm-reutilizacion.md).

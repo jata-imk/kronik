@@ -17,6 +17,7 @@ class SicsSeeder extends Seeder
         $circuloCredito = Sic::updateOrCreate(['clave' => 'circulo-credito'], ['nombre' => 'Círculo de Crédito']);
 
         $apis = [
+            ['nombre' => 'RCC PM v2', 'clave' => 'rcc_pm_v2'],
             ['nombre' => 'FICO® Score', 'clave' => 'fico_score_v2'],
             ['nombre' => 'Fintech Score', 'clave' => 'fintech'],
             ['nombre' => 'Reporte de Crédito Fico Score', 'clave' => 'rc_fico_score'],

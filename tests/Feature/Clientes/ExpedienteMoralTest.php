@@ -253,7 +253,7 @@ test('firmante seleccionado representa solo a su empresa y no asume aval',functi
  expect(array_column($foto['participantes'],'rol'))->toBe(['representante'])->and($foto['acreditada']['persona_id'])->toBe($pm->persona_id);
 });
 
-test('crédito PM conserva representación conjunta, respaldos, evidencia, firma y cartera', function (bool $oferta) {
+test('crédito PM conserva representación conjunta, respaldos, evidencia, firma y cartera', function (bool $oferta,bool $sic) {
     $this->withoutVite();
     activarEmpresaPrueba();
     BulletScenario::habilitar();
@@ -276,7 +276,7 @@ test('crédito PM conserva representación conjunta, respaldos, evidencia, firma
     }
     $version = solicitudProducto($actor->id, true, true);
     $politica = app(\App\Services\OriginacionPoliticaService::class);
-    $politica->crear($version, ['pm_manual'=>true,'documentos_pm'=>['composicion'],'respaldos'=>['aval'],'reserva_dias'=>30]+politicaSolicitudDatos(), $actor);
+    $politica->crear($version, ($sic?['pm_via'=>'sic','pm_sin_historial'=>'bloquear']:['pm_manual'=>true])+['documentos_pm'=>['composicion'],'respaldos'=>['aval'],'reserva_dias'=>30]+politicaSolicitudDatos(), $actor);
     $datos = solicitudDatos($pm,$version);
     $datos['fecha_estimada'] = app(FechaEmpresa::class)->hoy()->toDateString();
     $o = null;
@@ -307,6 +307,20 @@ test('crédito PM conserva representación conjunta, respaldos, evidencia, firma
     $enviar(false)->assertSessionHasErrors('facultades');
     $enviar()->assertSessionHasNoErrors();
     $reserva = $o?->refresh()->reserva_hasta;
+if($sic){
+    config(['sic.qa_habilitado'=>true,'sic.api_key'=>'QA-FAKE','sic.sandbox'=>true,'originacion.aprobaciones_habilitadas'=>true]);
+    $this->seed(\Database\Seeders\SicsSeeder::class);
+    $cliente=$pm->fresh();
+    $consent=app(\App\Services\ClienteConsentimientoSicService::class)->store($cliente,['medio'=>'firma_autografa','otorgado_en'=>now()->subMinute()->toISOString(),'poderes'=>[$poder['id']]],\Illuminate\Http\UploadedFile::fake()->create('firma.pdf',10,'application/pdf'),$actor);
+    $service=app(\App\Services\SICs\SicOperacionService::class);
+    $q=$service->preparar($cliente,['api'=>'rcc_pm_v2','consentimiento_id'=>$consent->id,'escenario_qa'=>'interno_historial','idempotency_key'=>(string)Str::uuid(),'solicitud_revision_id'=>$s->revisiones()->sole()->id],$actor);
+    $service->ejecutar($q->id);
+    expect($q->refresh()->estado_operacion)->toBe('completada');
+    expect(\App\Models\Activity::where('event','cliente.sic.rcc_pm_v2.queried')->count())->toBe(1);
+    $this->get(route('consultas-sic.show',$q))->assertInertia(fn(Assert $page)=>$page->where('resultado.estado','historial')->has('resultado.monedas.MXN'));
+
+}
+
     $clave = 'documento_pm_composicion_0';
     $this->get(route('clientes.expediente.show', ['cliente'=>$pm, 'pestana'=>'documentos','solicitud'=>$s->id,'requisito_pm'=>$clave]))
         ->assertInertia(fn (Assert $page) => $page->where('requisitoPm.clase','composicion'));
@@ -325,7 +339,11 @@ test('crédito PM conserva representación conjunta, respaldos, evidencia, firma
     $this->post(route('solicitudes.dictaminar',$s),$lock()+solicitudDictamenDatos(0))->assertSessionHasNoErrors();
     $this->post(route('solicitudes.dictaminar',$s),$lock()+['resultado'=>'sin_observaciones']+solicitudDictamenDatos(0,'pld'))->assertSessionHasNoErrors();
     $aprobar()->assertSessionHasNoErrors();
-    $paq = BulletScenario::formalizar($s->refresh(),$actor,false);
+    if($sic){
+    expect(Activity::where('event','sic.report_reused')->count())->toBe(1);
+    expect($s->resoluciones()->latest('id')->first()->evidencia['sic']['revision_origen'])->toBe($q->solicitud_revision_id);
+}
+$paq = BulletScenario::formalizar($s->refresh(),$actor,false);
     $firmantes = array_column($paq->snapshot['firmantes'],'id');
     expect($firmantes)->toHaveCount(3);
     $review = route('solicitudes.firmas.review',[$s,$paq->firmas()->sole()]);
@@ -367,7 +385,7 @@ test('crédito PM conserva representación conjunta, respaldos, evidencia, firma
     app(\App\Services\Credito\ProyeccionCreditoService::class)->sincronizar($credito, reconstruir: true);
     expect($lecturas())->toBe($antes);
     assertDomainAudit(['solicitud.returned','solicitud.submitted','solicitud.approved','solicitud.signature_reviewed','credito.disbursed'], $actor, $s->sucursal_id, ['Transportes del Sureste','Agregar aval de respaldo','Facultades verificadas en QA']);
-})->with(['directo'=>false, 'oferta'=>true]);
+})->with(['directo'=>[false,false], 'oferta'=>[true,false],'directo RCC'=>[false,true],'oferta RCC'=>[true,true]]);
 
 test('la empresa conserva su razón social y no publica datos personales legados en contrato ni revisión', function () {
     $this->datos['datos_fiscales']['razon_social'] = 'TRANSPORTES QA S.A.';

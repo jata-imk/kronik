@@ -2000,5 +2000,127 @@
                 }
             }
         }
+    ],
+    "rcc_pm_v2": [
+        {
+            "clave": "cdc_rcc_pm_v2_01",
+            "nombre": "CDC · Ejemplo 01",
+            "peticion": {
+                "folioOtorgante": "3930",
+                "persona": {
+                    "RFC": "VJS231120T20",
+                    "nombre": "VIVERO LA JIRAFA SPR DE RL",
+                    "domicilio": {
+                        "direccion": "MOTOLINIA 47",
+                        "CP": "49900",
+                        "coloniaPoblacion": "CENTRO",
+                        "delegacionMunicipio": "TECALITLAN",
+                        "ciudad": "TECALITLAN",
+                        "estado": "JAL",
+                        "pais": "MX"
+                    }
+                }
+            }
+        },
+        {
+            "clave": "cdc_rcc_pm_v2_02",
+            "nombre": "CDC · Ejemplo 02",
+            "peticion": {
+                "folioOtorgante": "0125",
+                "persona": {
+                    "RFC": "ZSC990824DU9",
+                    "nombre": "ZAPATITOS SA DE CV",
+                    "domicilio": {
+                        "direccion": "IA LACTEA 164",
+                        "CP": "03100",
+                        "coloniaPoblacion": "DESARROLLO URBANO TRES RIOS",
+                        "delegacionMunicipio": "IZTACALCO",
+                        "ciudad": "CIUDAD DE MEXICO",
+                        "estado": "SIN",
+                        "pais": "MX"
+                    }
+                }
+            }
+        },
+        {
+            "clave": "cdc_rcc_pm_v2_03",
+            "nombre": "CDC · Ejemplo 03",
+            "peticion": {
+                "folioOtorgante": "0125",
+                "persona": {
+                    "RFC": "PSC1506264F5",
+                    "nombre": "PLASTICOS SA DE CV",
+                    "domicilio": {
+                        "direccion": "LEO 112",
+                        "CP": "03100",
+                        "coloniaPoblacion": "ANZURES",
+                        "delegacionMunicipio": "CULIACAN",
+                        "ciudad": "CULIACAN",
+                        "estado": "SIN",
+                        "pais": "MX"
+                    }
+                }
+            }
+        },
+        {
+            "clave": "cdc_rcc_pm_v2_04",
+            "nombre": "CDC · Ejemplo 04",
+            "peticion": {
+                "folioOtorgante": "3930",
+                "persona": {
+                    "RFC": "VJS231120T20",
+                    "nombre": "VIVERO LA JIRAFA SPR DE RL",
+                    "domicilio": {
+                        "direccion": "MOTOLINIA 47",
+                        "CP": "49900",
+                        "coloniaPoblacion": "CENTRO",
+                        "delegacionMunicipio": "TECALITLAN",
+                        "ciudad": "TECALITLAN",
+                        "estado": "JAL",
+                        "pais": "MX"
+                    }
+                }
+            }
+        },
+        {
+            "clave": "cdc_rcc_pm_v2_05",
+            "nombre": "CDC · Ejemplo 05",
+            "peticion": {
+                "folioOtorgante": "3937",
+                "persona": {
+                    "RFC": "SOC231120T28",
+                    "nombre": "SOLUCIONES CIRCALAB SPR DE RL",
+                    "domicilio": {
+                        "direccion": "CASCADAS 47",
+                        "CP": "49902",
+                        "coloniaPoblacion": "CENTRO",
+                        "delegacionMunicipio": "TEPATITLAN",
+                        "ciudad": "TEPATITLAN",
+                        "estado": "JAL",
+                        "pais": "MX"
+                    }
+                }
+            }
+        },
+        {
+            "clave": "cdc_rcc_pm_v2_06",
+            "nombre": "CDC · Ejemplo 06",
+            "peticion": {
+                "folioOtorgante": "1000001",
+                "persona": {
+                    "nombre": "EMPRESA TESTER SA DE CV",
+                    "RFC": "ETS980201AN1",
+                    "domicilio": {
+                        "direccion": "CALLE DEL CENTENO 14 0",
+                        "coloniaPoblacion": "LAS PALMAS",
+                        "delegacionMunicipio": "CUAJIMALPA DE MORELOS",
+                        "ciudad": "CUAJIMALPA DE MORELOS",
+                        "estado": "DF",
+                        "pais": "MX",
+                        "CP": "05210"
+                    }
+                }
+            }
+        }
     ]
 }

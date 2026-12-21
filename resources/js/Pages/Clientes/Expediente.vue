@@ -506,7 +506,7 @@ const guaranteeDefaults = () => ({
 const guaranteeForm = useForm(guaranteeDefaults());
 
 const consentDialog = ref(false);
-const consentForm = useForm({
+const consentForm = useForm({ poderes: [],
     medio: "firma_autografa",
     otorgado_en: new Date(),
     vence_en: null,
@@ -515,7 +515,7 @@ const consentForm = useForm({
 });
 watch(consentDialog, (visible) => {
     if (!visible) return;
-    consentForm.defaults({ medio: "firma_autografa", otorgado_en: new Date(), vence_en: null, evidencia: null, notas: "" });
+    consentForm.defaults({ poderes: [], medio: "firma_autografa", otorgado_en: new Date(), vence_en: null, evidencia: null, notas: "" });
     consentForm.reset();
     consentForm.clearErrors();
 });
@@ -1324,7 +1324,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
 
         <Dialog :visible="consentDialog" @update:visible="visible => !visible && closeEditor('consent')" modal header="Registrar consentimiento SIC" class="expediente-dialog">
             <form class="dialog-form two-columns" @submit.prevent="saveConsent">
-                <div><label id="expediente-consent-medium-label">Medio</label><Select aria-labelledby="expediente-consent-medium-label" v-model="consentForm.medio" :options="opciones.medios_consentimiento" optionLabel="label" optionValue="value" fluid /></div>
+                <div><fieldset v-if="sociedad"><legend>Representantes que firman la autorización SIC</legend><label class="block" v-for="p in sociedad.poderes.filter(x=>x.acreditado)" :key="p.id"><input type="checkbox" v-model="consentForm.poderes" :value="p.id"/> {{ titular(p)?.nombre }} · Poder #{{ p.id }} · {{ p.facultades }}</label></fieldset><label id="expediente-consent-medium-label">Medio</label><Select aria-labelledby="expediente-consent-medium-label" v-model="consentForm.medio" :options="opciones.medios_consentimiento" optionLabel="label" optionValue="value" fluid /></div>
                 <div><label for="expediente-consent-granted">Fecha y hora</label><DatePicker input-id="expediente-consent-granted" v-model="consentForm.otorgado_en" dateFormat="dd-mm-yy" showTime hourFormat="24" showIcon fluid /></div>
                 <div><label for="expediente-consent-expiry">Vigencia declarada</label><DatePicker input-id="expediente-consent-expiry" v-model="consentForm.vence_en" dateFormat="dd-mm-yy" showIcon fluid /></div>
                 <div><label for="expediente-consent-evidencia">Evidencia privada</label><DocumentFileInput input-id="expediente-consent-evidencia" error-id="expediente-consent-evidence-error" v-model="consentForm.evidencia" :error="consentForm.errors.evidencia" @clear-error="consentForm.clearErrors('evidencia')" /></div>
