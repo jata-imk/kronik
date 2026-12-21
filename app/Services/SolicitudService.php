@@ -275,6 +275,7 @@ class SolicitudService
                 'politica_originacion' => $politica?->only(['id', 'numero', 'condiciones', 'snapshot_hash']),
                 'persona_id' => $solicitud->persona_id ?? $cliente->persona_id,
                 'avisos_expediente' => $preparacion['avisos'],
+                ...($cliente->esMoral() ? ['formato_expediente_pm' => 2] : []),
                 'identidad_cliente' => app(SolicitudExpedienteService::class)->identidad($cliente),
                 'condiciones' => $solicitud->only(self::CAMPOS),
                 'cliente_id' => $solicitud->cliente_id,
@@ -446,7 +447,7 @@ class SolicitudService
                 'solicitud_revision_id' => $revision->id, 'actor_id' => $actor->id,
                 'tipo' => $data['tipo_dictamen'], 'resultado' => $data['resultado'],
                 'contenido' => [...Arr::only($data, ['fundamento', 'nivel_riesgo']),
-                    'expediente_hash' => app(SolicitudExpedienteService::class)->huella($cliente)],
+                    'expediente_hash' => app(SolicitudExpedienteService::class)->huella($cliente, $revision->snapshot)],
             ]);
             $solicitud->update(['lock_version' => $solicitud->lock_version + 1]);
             $this->evento($solicitud, $actor, 'dictamen_registrado', ActivityEvent::ApplicationAssessmentRecorded,

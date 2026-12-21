@@ -115,7 +115,7 @@ class SolicitudRequisitosService
             }
             $add('participantes', $valido, 'Cambió la participación o su evidencia. Devuelve y envía una nueva revisión.');
         }
-        $identidad = $this->expediente->identidad($cliente);
+        $identidad = $this->expediente->identidad($cliente, $revision->snapshot);
         $partes = $revision->snapshot['participantes'] ?? [];
         $pedidos = $operacion->devoluciones($solicitud);
         foreach ($operacion->faltan(array_unique([...($reglas['respaldos'] ?? []), ...$pedidos]), $partes) as $rol) {
@@ -148,7 +148,7 @@ class SolicitudRequisitosService
         }
         $add('cliente', json_encode($identidad, JSON_THROW_ON_ERROR) === json_encode($revision->snapshot['identidad_cliente'] ?? null, JSON_THROW_ON_ERROR),
             'Los datos evaluados del cliente cambiaron. Devuelve y reenvía una nueva revisión.');
-        $huella = $this->expediente->huella($cliente);
+        $huella = $this->expediente->huella($cliente, $revision->snapshot);
         foreach (['evaluacion' => 'favorable', 'pld' => 'sin_observaciones'] as $tipo => $resultado) {
             $dictamen = $solicitud->dictamenes()->where('solicitud_revision_id', $revision->id)->where('tipo', $tipo)->latest('id')->first();
             $add($tipo, $dictamen?->resultado === $resultado, $tipo === 'pld' ? 'Cumplimiento debe concluir la revisión aplicable sin bloqueos pendientes.' : 'Falta evaluación favorable de la revisión actual.');

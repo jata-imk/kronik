@@ -382,3 +382,20 @@ test('la empresa conserva su razón social y no publica datos personales legados
     expect($identidad['persona'])->not->toHaveKeys(['primer_nombre','fecha_nacimiento']);
     expect($identidad['fiscales'])->not->toHaveKey('curp');
 });
+
+test('una revisión previa conserva la comparación y la huella originales de PM', function () {
+    $pm = altaPmPrueba($this->datos);
+    $anterior = ['identidad_cliente' => [
+        'persona' => $pm->only(['primer_nombre', 'segundo_nombre', 'apellido_paterno', 'apellido_materno',
+            'fecha_nacimiento', 'ocupacion', 'actividad_economica', 'ingresos_mensuales', 'egresos_mensuales', 'origen_recursos']),
+        'fiscales' => $pm->datosFiscales->only(['tipo_persona','regimen_fiscal_id','curp','rfc','razon_social']),
+        'domicilios' => $pm->direcciones()->orderBy('id')->get(['id','tipo','pais_id','codigo_postal_id','linea_uno','linea_dos','linea_tres','division_admin_uno_id','division_admin_dos_id','division_admin_tres_id'])->toArray(),
+    ]];
+    $huella = hash('sha256', json_encode(['cliente'=>$anterior['identidad_cliente'],'documentos'=>[]], JSON_THROW_ON_ERROR));
+    $servicio = app(\App\Services\SolicitudExpedienteService::class);
+    expect($servicio->identidad($pm,$anterior))->toBe($anterior['identidad_cliente'])
+        ->and($servicio->huella($pm,$anterior))->toBe($huella)
+        ->and($servicio->huella($pm))->not->toBe($huella);
+    $pm->datosFiscales()->update(['razon_social'=>'Empresa modificada']);
+    expect($servicio->huella($pm->fresh(),$anterior))->not->toBe($huella);
+});
