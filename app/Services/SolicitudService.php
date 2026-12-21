@@ -406,7 +406,7 @@ class SolicitudService
         Gate::forUser($actor)->authorize($ability, $solicitud);
         // La evaluación manual empresarial también exige justificar un resultado favorable.
         // Methodology and sources are no longer captured; historical records keep them untouched.
-        $data = Arr::only($data, ['lock_version', 'tipo_dictamen', 'resultado', 'fundamento', 'nivel_riesgo']);
+        $data = Arr::only($data, ['reporte_sic_id','lock_version', 'tipo_dictamen', 'resultado', 'fundamento', 'nivel_riesgo']);
         if (is_string($data['fundamento'] ?? null)) {
             // Unicode-aware trim so a non-breaking space cannot pass as an explanation.
             $comentario = preg_replace('/^[\s\p{Z}]+|[\s\p{Z}]+$/u', '', $data['fundamento']) ?? trim($data['fundamento']);
@@ -415,6 +415,7 @@ class SolicitudService
         $adverso = $pld ? 'bloqueada' : 'desfavorable';
         $data = Validator::make($data, [
             'lock_version' => 'required|integer|min:0',
+            'reporte_sic_id'=>['nullable','integer','min:1'],
             'tipo_dictamen' => ['required', Rule::in(['evaluacion', 'pld'])],
             'resultado' => ['required', Rule::in($pld ? ['sin_observaciones', 'pendiente', 'bloqueada'] : ['favorable', 'pendiente', 'desfavorable'])],
             'fundamento' => [Rule::requiredIf(($data['resultado'] ?? null) === $adverso), 'nullable', 'string', 'max:4000'],
@@ -443,10 +444,13 @@ class SolicitudService
             if (isset($revision->snapshot['representacion']) && $data['resultado'] === 'favorable' && blank($data['fundamento'] ?? null)) {
                 $this->error('fundamento', 'Explica el fundamento de la evaluación de la empresa.');
             }
-            $pld=$data['tipo_dictamen']==='pld';
-$reglasSic=$revision->snapshot['politica_originacion']['condiciones']??[];
-$reporte=$pld?null:app(\App\Services\SICs\SicRequisito::class)->evaluar($revision->id,$cliente,$reglasSic);
-$dictamen = $solicitud->dictamenes()->create([
+            $pld = $data['tipo_dictamen'] === 'pld';
+            $reglasSic = $revision->snapshot['politica_originacion']['condiciones'] ?? [];
+            $reporte = $pld ? null : app(\App\Services\SICs\SicRequisito::class)->evaluar($revision->id, $cliente, $reglasSic);
+            if (! $pld && $data['resultado'] === 'favorable' && (int) ($reporte['consulta_id'] ?? 0) !== (int) ($data['reporte_sic_id'] ?? 0)) {
+                $this->error('reporte_sic_id','El reporte SIC cambió. Actualiza la solicitud y revisa el resultado antes de dictaminar.');
+            }
+            $dictamen = $solicitud->dictamenes()->create([
                 'solicitud_revision_id' => $revision->id, 'actor_id' => $actor->id,
                 'tipo' => $data['tipo_dictamen'], 'resultado' => $data['resultado'],
                 'contenido' => [...($pld?[]:['reporte_sic'=>$reporte]),...Arr::only($data, ['fundamento', 'nivel_riesgo']),
@@ -480,10 +484,12 @@ $dictamen = $solicitud->dictamenes()->create([
             if (! $resultado['puede_aprobar']) {
                 $this->error('aprobacion', collect($resultado['requisitos'])->where('cumplido', false)->pluck('mensaje')->implode(' '));
             }
-            if(isset($resultado['evidencia']['sic']['revision_origen'])){
-app(ActivityLogService::class)->log(ActivityEvent::SicReportReused,'Reporte SIC reutilizado al aprobar',$solicitud,['related'=>['type'=>'sic_query','id'=>$resultado['evidencia']['sic']['consulta_id']]],$actor,teamId:$actor->current_team_id,sucursalId:$solicitud->sucursal_id);
-}
-$limite = $this->fecha->hoy()->addDays($resultado['politica']['condiciones']['vigencia_dias'] - 1)->toDateString();
+            if (isset($resultado['evidencia']['sic']['revision_origen'])) {
+                $this->actividad->log(ActivityEvent::SicReportReused, 'Reporte SIC reutilizado al aprobar', $solicitud,
+                    ['related' => ['type' => 'sic_query', 'id' => $resultado['evidencia']['sic']['consulta_id']]],
+                    $actor, teamId: $actor->current_team_id, sucursalId: $solicitud->sucursal_id);
+            }
+            $limite = $this->fecha->hoy()->addDays($resultado['politica']['condiciones']['vigencia_dias'] - 1)->toDateString();
             if ($oferta = Oferta::actual($solicitud)) {
                 app(OfertaService::class)->verificar($oferta, $solicitud);
                 $limite = min($limite, $oferta->aprobacion_hasta ?? $limite);

@@ -5,6 +5,7 @@ import SolicitudDictamenRegistro from "@/Components/Solicitudes/SolicitudDictame
 import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 
 const props = defineProps({
+    reporteSicId: Number,
     tipo: String,
     empresa: Boolean,
     solicitud: Object,
@@ -43,7 +44,7 @@ const sugerencia = computed(() => sugerencias[props.tipo]?.[form.resultado] ?? "
 const error = campo => errores.value[campo] ?? form.errors[campo];
 const generales = computed(() => Object.entries(form.errors).filter(([clave]) => !["resultado", "nivel_riesgo", "fundamento"].includes(clave)));
 const id = campo => `${props.tipo}-${campo}`;
-const mensajeComentario = () => props.empresa && form.resultado === "favorable" ? "Explica el fundamento de la evaluación manual de la empresa." : (pld.value ? "Escribe un comentario que explique por qué la revisión PLD queda Bloqueada." : "Escribe un comentario que explique por qué la evaluación es Desfavorable.");
+const mensajeComentario = () => props.empresa && form.resultado === "favorable" ? "Explica el fundamento de la evaluación de la empresa." : (pld.value ? "Escribe un comentario que explique por qué la revisión PLD queda Bloqueada." : "Escribe un comentario que explique por qué la evaluación es Desfavorable.");
 
 function validar() {
     const encontrados = {};
@@ -66,6 +67,7 @@ function guardar() {
     form.transform(data => {
         const payload = { ...data, fundamento: data.fundamento.trim() };
         if (!pld.value) delete payload.nivel_riesgo;
+        if (!pld.value && props.reporteSicId) payload.reporte_sic_id = props.reporteSicId;
         return payload;
     }).post(route("solicitudes.dictaminar", props.solicitud.id), {
         preserveScroll: true,

@@ -78,7 +78,7 @@ final class SicEscenariosQa
             return $escenario['simulacion'];
         }
         $caso = $escenario['caso'];
-        if (($escenario['servicio'] ?? null) === 'rcc_pm_v2' && isset(RccPm::CASOS[$caso])) {
+        if (($escenario['servicio'] ?? null) === 'rcc_pm_v2' && $caso!=='incierta' && isset(RccPm::CASOS[$caso])) {
             return RccPm::simular($caso);
         }
         if ($caso === 'incierta') {

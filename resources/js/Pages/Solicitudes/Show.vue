@@ -14,7 +14,8 @@ import SolicitudAprobacion from "@/Components/Solicitudes/SolicitudAprobacion.vu
 import SolicitudRecorrido from "@/Components/Solicitudes/SolicitudRecorrido.vue";
 import "../../../css/originacion.css";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
-const props = defineProps({ empresaSolicitante: Boolean, respaldosSolicitados: Array, oferta: Object, avisoFiscal: String, participantes: Array, historial: Array, preparacion: Object, vinculable: Number, completar: Boolean, solicitud: Object, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
+const props = defineProps({
+    reporteSicId: Number, empresaSolicitante: Boolean, respaldosSolicitados: Array, oferta: Object, avisoFiscal: String, participantes: Array, historial: Array, preparacion: Object, vinculable: Number, completar: Boolean, solicitud: Object, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
 const estadoSolicitud = ref(null);
 const checklist = ref(null);
 const evaluacionPanel = ref(null);
@@ -172,7 +173,7 @@ function asignar() {
                     <Message v-for="(error, key) in assignment.errors" :key="key" severity="error" :closable="false">{{ error }}</Message>
                 </form>
                 <div class="originacion-dictamenes grid items-start gap-4 xl:grid-cols-2">
-                    <SolicitudDictamenPanel v-if="dictamenes.evaluacion !== null" ref="evaluacionPanel" :empresa="!!revision?.snapshot?.representacion" tipo="evaluacion" :solicitud="solicitud" :registros="dictamenes.evaluacion" :puede-registrar="can.evaluate" :instrucciones="aprobacion?.politica?.condiciones?.criterio_capacidad ?? ''" />
+                    <SolicitudDictamenPanel v-if="dictamenes.evaluacion !== null" ref="evaluacionPanel" :key="reporteSicId" :reporte-sic-id="reporteSicId" :empresa="!!revision?.snapshot?.representacion" tipo="evaluacion" :solicitud="solicitud" :registros="dictamenes.evaluacion" :puede-registrar="can.evaluate" :instrucciones="aprobacion?.politica?.condiciones?.criterio_capacidad ?? ''" />
                     <SolicitudDictamenPanel v-if="dictamenes.pld !== null" ref="pldPanel" tipo="pld" :solicitud="solicitud" :registros="dictamenes.pld" :puede-registrar="can.compliance" />
                 </div>
                 <Message v-if="avisoFiscal" severity="warn" :closable="false">{{ avisoFiscal }}</Message>

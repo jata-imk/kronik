@@ -91,6 +91,7 @@ return [
     ],
 
     'attributes' => [
+        'reporte_sic_id'=>'reporte SIC revisado',
         'pm_via' => 'evaluación empresarial', 'pm_sin_historial' => 'tratamiento de empresas sin historial', 'poderes' => 'poderes de los firmantes', 'poderes.*' => 'poder de representación',
         'format' => 'formato',
         'version_id' => 'versión',

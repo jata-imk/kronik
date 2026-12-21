@@ -336,12 +336,15 @@ if($sic){
     $enviar()->assertSessionHasNoErrors();
     expect($o?->refresh()->reserva_hasta)->toBe($reserva);
     $this->post(route('solicitudes.dictaminar',$s),$lock()+['tipo_dictamen'=>'evaluacion','resultado'=>'favorable'])->assertSessionHasErrors('fundamento');
-    $this->post(route('solicitudes.dictaminar',$s),$lock()+solicitudDictamenDatos(0))->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.dictaminar',$s),$lock()+['reporte_sic_id'=>$q->id??null]+solicitudDictamenDatos(0))->assertSessionHasNoErrors();
     $this->post(route('solicitudes.dictaminar',$s),$lock()+['resultado'=>'sin_observaciones']+solicitudDictamenDatos(0,'pld'))->assertSessionHasNoErrors();
     $aprobar()->assertSessionHasNoErrors();
     if($sic){
     expect(Activity::where('event','sic.report_reused')->count())->toBe(1);
     expect($s->resoluciones()->latest('id')->first()->evidencia['sic']['revision_origen'])->toBe($q->solicitud_revision_id);
+        $incierta=$service->preparar($pm->fresh(),['api'=>'rcc_pm_v2','consentimiento_id'=>$consent->id,'escenario_qa'=>'interno_incierta','idempotency_key'=>(string)Str::uuid()],$actor);
+        $service->ejecutar($incierta->id);
+        expect($incierta->refresh()->estado_operacion)->toBe('incierta');
 }
 $paq = BulletScenario::formalizar($s->refresh(),$actor,false);
     $firmantes = array_column($paq->snapshot['firmantes'],'id');

@@ -32,6 +32,12 @@ final class RccPm
         $r['fuentes'] = [$a, $b];
         $r['folio'] = $body['folioConsulta'] ?? null;
         $r['fecha'] = $body['fechaConsulta'] ?? null;
+        $esperado = $peticion['persona']['RFC'] ?? null;
+        $recibido = $body['persona']['RFC'] ?? null;
+        if ($esperado !== null && (!is_string($recibido) || strtoupper($recibido)!==strtoupper($esperado))) {
+            if ($recibido===null && $a==='0' && in_array($b,['0','4'],true)) $r['estado']='no_encontrada';
+            return $r;
+        }
         $r['secciones'] = array_filter([
             'empresa' => isset($body['persona']) ? [$body['persona']] : null,
             ...array_intersect_key($body, array_flip(['accionistas', 'avales', 'clavePrevenciones', 'calificacionCartera', 'declarativas'])),
@@ -41,9 +47,6 @@ final class RccPm
             'comerciales' => data_get($body, 'credito.cuentasComerciales'),
         ], fn ($v) => is_array($v) && array_is_list($v));
         $r['consultasInstitucionales'] = collect($body['consultasInstitucionales'] ?? [])->only(['financieras', 'comerciales'])->all();
-        if (isset($peticion['persona']['RFC'],$body['persona']['RFC']) && strtoupper($body['persona']['RFC']) !== strtoupper($peticion['persona']['RFC'])) {
-            return $r;
-        }
         if ($a === '0' && in_array($b, ['0', '4'], true)) {
             $r['estado'] = 'no_encontrada';
 
@@ -61,13 +64,17 @@ final class RccPm
             if (! is_array($cuenta)) {
                 continue;
             }
-            if ((filled($cuenta['moneda'] ?? null) && array_filter(array_intersect_key($cuenta, array_flip(self::MONTOS)), 'is_numeric')) ||
+            if ((self::monedaValida($cuenta['moneda'] ?? null) && array_filter(array_intersect_key($cuenta, array_flip(self::MONTOS)), 'is_numeric')) ||
                 is_numeric($cuenta['atrasoMayor'] ?? null) || is_numeric($cuenta['pagoEfectivo'] ?? null) || filled($cuenta['fechaCierre'] ?? null)) {
                 $r['estado'] = 'historial';
             }
         }
 
         return $r;
+    }
+
+    private static function monedaValida(mixed $moneda):bool{
+        return is_string($moneda) && preg_match('/^[A-Z]{2,3}$/D',$moneda)===1;
     }
 
     public static function presentar(array $resultado): array
@@ -92,7 +99,7 @@ final class RccPm
                     }
                 }
                 $moneda = $cuenta['moneda'] ?? '';
-                if (! is_string($moneda) || ! preg_match('/^[A-Z]{2,3}$/D', $moneda)) {
+                if (!self::monedaValida($moneda)) {
                     $avisos[] = "$etiqueta · Moneda no informada";
 
                     continue;
@@ -149,7 +156,14 @@ final class RccPm
         },
             'credito' => ['cuentasFinancieras' => [['nombreOtorgante' => 'Banco QA', 'moneda' => 'MXN', 'saldoTotal' => 500000, 'vigente' => 480000, '29dias' => 20000, 'atrasoMayor' => 12], ['fechaCierre' => '2025-02-01', 'quita' => 100]], 'cuentasComerciales' => []],
             'accionistas' => [['nombre' => 'Ana QA', 'porcentaje' => 60]], 'avales' => [['nombre' => 'Juan QA', 'cantidad' => 10000]]];
-        if ($caso === 'sin_historial') {
+        if ($caso === 'historial') {
+    $cero=array_fill_keys(array_slice(self::MONTOS,2),0);
+    $body['credito']['cuentasFinancieras'][0]+=$cero+['historia'=>'111111------'];
+    $body['credito']['cuentasFinancieras'][1]+=['nombreOtorgante'=>'Financiera QA','moneda'=>'MXN','saldoTotal'=>0];
+    $body['credito']['cuentasComerciales'][]=['nombreOtorgante'=>'Proveedor QA','moneda'=>'MXN','saldoTotal'=>100000,'vigente'=>95000,'59dias'=>5000]+$cero;
+    $body['consultasInstitucionales']=['consultas'=>[['nombreOtorgante'=>'Banco QA','fechaConsulta'=>'2026-01-02']],'financieras'=>['ultimos3meses'=>1,'ultimos12meses'=>2]];
+}
+if ($caso === 'sin_historial') {
             $body['credito']['cuentasFinancieras'] = [];
         }
         if ($caso === 'no_encontrada') {

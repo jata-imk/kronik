@@ -159,8 +159,8 @@ class SolicitudRequisitosService
                     ? 'El dictamen anterior no conserva la referencia del expediente evaluado. '.$equipo.' debe revisar la evidencia actual y registrar un nuevo dictamen.'
                     : 'El expediente cambió después del dictamen (datos, domicilio o documentos, incluida su validación). '.$equipo.' debe revisar la evidencia actual y registrar un nuevo dictamen. Recargar la pantalla no lo renueva.');
             $add($tipo.'_vigente', $dictamen !== null && ($dictamen->contenido['expediente_hash'] ?? null) === $huella, $mensajeVigencia);
-            if ($tipo === 'evaluacion' && $sic && $dictamen && array_key_exists('reporte_sic', $dictamen->contenido)) {
-                $add('evaluacion_sic', $dictamen->contenido['reporte_sic'] == $sic, 'Revisa el reporte SIC actualizado y registra nuevamente la evaluación.');
+            if ($tipo === 'evaluacion' && $sic && $dictamen && (!$paraPaquete || array_key_exists('reporte_sic', $dictamen->contenido))) {
+                $add('evaluacion_sic', ($dictamen->contenido['reporte_sic']??null) == $sic, 'Revisa el reporte SIC actualizado y registra nuevamente la evaluación.');
             }
             $evidencia[$tipo.'_id'] = $dictamen?->id;
         }

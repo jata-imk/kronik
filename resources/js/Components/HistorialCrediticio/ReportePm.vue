@@ -8,7 +8,7 @@ const abrir = async (clave) => {
     await nextTick();
     titulo.value?.focus();
 };
-const etiquetas = {
+const etiquetas = { ultimos3meses:'Últimos 3 meses', ultimos12meses:'Últimos 12 meses', ultimos24meses:'Últimos 24 meses',mas24meses:'Más de 24 meses',
     empresa: "Empresa y domicilio", financieras: "Créditos financieros", comerciales: "Cuentas comerciales",
     accionistas: "Accionistas", avales: "Avales", consultas: "Consultas institucionales",
     clavePrevenciones: "Prevenciones", declarativas: "Declarativas", calificacionCartera: "Calificación de cartera",
@@ -31,7 +31,7 @@ const maximo = g => Math.max(1,...tramos.map(k=>Number(g[k]??0)));
 </script>
 
 <template>
-    <section class="space-y-5">
+    <section data-testid="rcc-pm" class="space-y-5">
         <h2 ref="titulo" tabindex="-1" class="text-xl font-semibold">{{ activa ? nombre(activa) : "Reporte empresarial · RCC PM v2" }}</h2>
         <template v-if="activa">
             <Button label="Volver al resumen" icon="pi pi-arrow-left" text @click="abrir(null)" />
@@ -59,7 +59,7 @@ const maximo = g => Math.max(1,...tramos.map(k=>Number(g[k]??0)));
             <p class="text-muted-color">Solo se suman importes informados en las cuentas con moneda. Un dato ausente no equivale a cero.</p>
             <div v-for="(g,moneda) in resultado.monedas" :key="moneda" class="grid gap-4 lg:grid-cols-2">
                 <div class="k-surface p-5 space-y-3">
-                    <h3 class="font-semibold">{{ moneda }} · {{ g.cuentas }} cuentas</h3>
+                    <h3 class="font-semibold">{{ moneda }} · {{ g.cuentas }} {{ g.cuentas===1 ? 'cuenta' : 'cuentas' }}</h3>
                     <div v-for="k in ['saldoTotal','vigente','vencido','financieras','comerciales']" :key="k" class="flex justify-between gap-3">
                         <span>{{ nombre(k) }}</span><strong class="k-financial">{{ dinero(g[k]) }}</strong>
                     </div>

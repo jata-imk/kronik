@@ -233,3 +233,5 @@ Siguiente entrega independiente [13 · RCC PM v2 en QA](https://app.notion.com/p
 ## 13 · RCC PM v2 · 21/12/2026
 
 Rama feat/13-rcc-pm-v2-credito-empresarial desde 70062e5. [Tarea](https://app.notion.com/p/42c61db7db7f81ba8fbcf01ea2d15c4e). Activación confirmada por el usuario. Diagnóstico local contra CDC el 21/12 UTC con HTTP 200, historial y cuentas financieras y comerciales. Pruebas internas directas y desde oferta hasta cartera. Pendientes revisión, integración, despliegue y QA manual. [ADR 0067](../explanation/adr-0067-rcc-pm-reutilizacion.md).
+
+En 1a656ac se verificó el escenario oficial 01 con transporte local autorizado y una oferta sintética en SQLite en memoria. HTTP 200, dictamen, reutilización tras devolución, contrato, desembolso QA, pago, reverso y reconstrucción (140 aserciones, ejecución puntual separada de la suite sin red). No acredita coincidencia de identidad propia. Chromium aislado pasó 14 casos. Revisión medium 70062e5...1a656ac con cinco hallazgos sobre identidad, dictamen, vigencia histórica, incertidumbre y moneda. Corrección focal con 94 pruebas aprobadas.

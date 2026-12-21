@@ -618,3 +618,5 @@ Las nuevas revisiones PM guardan formato_expediente_pm = 2. Las anteriores se co
 ## Incremento 13 · Política empresarial
 
 La vía pm_via permite ninguna, manual o sic independientemente del requisito PF. La anterior pm_manual conserva su significado. Con SIC se exige elegir pm_sin_historial entre bloquear y evaluacion_manual con fundamento. Se aplica a la vía directa y desde oferta. [Suficiencia, evidencia y reutilización PF/PM](sic-estado-integracion.md).
+
+El dictamen favorable de una revisión con evidencia SIC debe indicar el identificador presentado (reporte_sic_id). Si llega un resultado diferente antes de guardar, se pide actualizar la solicitud. Las aprobaciones históricas conservan su evidencia. Los dictámenes previos sin referencia se renuevan antes de aprobar.
