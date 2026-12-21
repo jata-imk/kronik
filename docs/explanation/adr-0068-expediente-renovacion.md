@@ -1,6 +1,6 @@
 # ADR 0068 · Requisitos de expediente y revisión económica PF/PM
 
-Estado propuesto para integración en el [incremento 14](roadmap-cotizacion-solicitud-credito.md). Ámbito de desarrollo y QA.
+Decisión aceptada e integrada mediante la [PR #140](https://github.com/jata-imk/kronik/pull/140) del [incremento 14](roadmap-cotizacion-solicitud-credito.md). Ámbito de desarrollo y QA.
 
 ## Contexto
 

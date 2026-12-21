@@ -3,7 +3,7 @@
 Este roadmap coordina catorce incrementos para que una cotización pueda recorrerse hasta solicitud, contrato, desembolso y cartera con las condiciones autorizadas. El primer resultado comercial utilizable es el PDF informativo. La reserva de condiciones se habilita después de comprobar la continuidad financiera. Los números identifican incrementos y cada uno tiene su propia PR y sesión.
 
 - [ADR 0054 · Modelo, acuerdos, etapas y decisiones pendientes](adr-0054-identidad-ofertas-condiciones.md).
-- [Agent Note · Última integración y siguiente sesión](../agent-notes/cotizacion-solicitud-credito.md).
+- [Agent Note · Integraciones, barrido y pendientes de QA](../agent-notes/cotizacion-solicitud-credito.md).
 - [Checklist del proyecto en Notion](https://app.notion.com/p/3fe61db7db7f8103a39dc48d310b981f). Los ítems 04 y 08 reutilizan las tareas de expediente PM y PDF.
 - [Base funcional examinada](https://github.com/jata-imk/kronik/tree/b4de52ab6206858c203a6b58ec0bacecd4164bd9). El 03/12/2026 la rama remota `feat/comunicaciones-notificaciones` estaba en `b4de52a`. Comparada con `main` en `48eabfd`, contenía 67 commits exclusivos y `main` tenía dos de pruebas/documentación del menú. Conservar las notificaciones de devolución y asignación, las correcciones de expediente y los estilos PDF compartidos de la base funcional.
 
@@ -135,5 +135,7 @@ En cualquier operación que cambie crédito, pagos, saldos, obligaciones o calen
 Repetir PF, PM manual y PM con SIC y actualizar la [guía de presentación](../how-to/presentar-originacion-pf-pm.md).
 
 ## Cierre funcional
+
+Los 14 incrementos se integraron en la rama funcional hasta [7415d23](https://github.com/jata-imk/kronik/commit/7415d230fb248007b37893be30592856787748de) el 21/12/2026. Consultar el [balance por entrega](../agent-notes/cotizacion-solicitud-credito.md#barrido-acumulado-del-21122026) y la [guía para la VPS de QA](../how-to/desplegar-originacion-pf-pm-qa.md). El cierre funcional sigue abierto hasta completar las comprobaciones manuales.
 
 Revisar el diff acumulado desde `b4de52ab6206858c203a6b58ec0bacecd4164bd9` hasta el último merge, identificando las PR propias y las interacciones con otros cambios de la rama. Conciliar cotización, PDF original, revisión, resolución, contrato, firma, desembolso, cronograma y cartera para un crédito PF, un crédito PM manual y otro PM con RCC PM v2 en QA. Incluir aval reutilizado, versión retirada, devolución, reserva agotada, cambio de fecha y crédito legado. Registrar entorno, fecha y evidencia real de cada caso. El despliegue corresponde al operador con acceso a la VPS. Los resultados sintéticos de QA no habilitan dinero real ni SIC productivo.

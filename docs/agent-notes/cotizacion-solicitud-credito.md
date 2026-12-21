@@ -1,5 +1,11 @@
 # Cotización a crédito · Agent Note transversal
 
+## Estado vigente · 21/12/2026
+
+Los catorce incrementos están integrados en `feat/comunicaciones-notificaciones`. El [barrido acumulado](#barrido-acumulado-del-21122026) distingue integración y QA. Las secciones por entrega conservan la evidencia y las previsiones de cada fecha.
+
+**Siguiente paso de José.** [Desplegar el corte y verificar los tres recorridos en VPS QA](../how-to/desplegar-originacion-pf-pm-qa.md). Registrar SHA, evidencia de cada caso y diferencias. Mantener abierto el cierre funcional.
+
 ## Referencias
 
 - [Roadmap de 14 incrementos](../explanation/roadmap-cotizacion-solicitud-credito.md) y [ADR 0054 de identidad y condiciones particulares](../explanation/adr-0054-identidad-ofertas-condiciones.md).
@@ -50,12 +56,6 @@
 - **Activación coordinada.** Después del cotejo inicial, José confirmó en la VPS el entorno `qa`, la escritura de identidad activa y los envíos automáticos desactivados. Se activó y verificó la misma configuración de escritura y envíos en la PC con `APP_ENV=local`. La pasada final en la VPS alcanzó el ID 12 con cero cambios y cero incidencias. Comparada con la referencia original, conservó identidad, titulares y archivos, sin faltantes, expedientes sin conciliar ni enlaces inválidos.
 - **Comprobaciones locales en `8e16462`.** Pasaron 67 pruebas focales de entorno, correo, identidad y reinicio con 804 aserciones en SQLite en memoria, 357 pruebas de Vitest y la compilación de Vite. Sin cambios de datos en QA ni acciones nuevas de negocio que auditar.
 - **Pruebas locales tras la activación.** Tres casos de identidad dependían de la bandera local al preparar expedientes antiguos. Se desactivó la escritura explícitamente en esa preparación sin cambiar las reglas de negocio ni los eventos auditables. En SQLite en memoria pasaron los ocho casos de identidad con 158 aserciones por configuración (activa e inactiva) y las 59 pruebas de Clientes con 834 aserciones con la escritura activa.
-
-## Siguiente paso
-
-Continuar con [11 · Oferta PF, ejercicio y crédito](https://app.notion.com/p/42c61db7db7f813ab024da6b5baf40e6) desde el SHA remoto vigente de feat/comunicaciones-notificaciones. Dependencias 05, 08, 09 y 10 integradas.
-
-Al terminar cada incremento registrar aquí fecha, decisiones, rama, SHA base, commits, PR y merge, migraciones/configuración, pruebas y entorno, revisión medium y resolución de hallazgos, estado de despliegue y QA, pendientes y una sola acción siguiente. Actualizar también el ítem de Notion y la casilla de integración. Al finalizar el 13 ejecutar y registrar el barrido acumulado descrito en el roadmap.
 
 ## Incremento 03 · Captura comercial y coincidencias
 
@@ -252,10 +252,45 @@ Para QA aplicar la migración aditiva y SicsSeeder, actualizar la caché de conf
 
 Rama `feat/14-configuracion-documental-perfil-economico` desde `6aec3ee`. [Tarea](https://app.notion.com/p/43c61db7db7f81e19f10d9171e1aba92) y [ADR 0068](../explanation/adr-0068-expediente-renovacion.md). Migración aditiva, sin variables ni seeders propios de instalación. En SQLite aislado pasaron 107 pruebas focales con 2 876 aserciones. Incluyen tres créditos sintéticos, confirmaciones, renovación documental, devolución y reconstrucción. Chromium local validó publicación, histórico y confirmación móvil. Se conserva por separado el resultado de sandbox del 13. No hubo conexión al proveedor para el 14.
 
-Pendientes al preparar la PR, revisión completa, integración, CI y barrido final. [Presentación](../how-to/presentar-originacion-pf-pm.md) y [despliegue y QA manual](../how-to/desplegar-originacion-pf-pm-qa.md) reservados al operador. La iniciativa sigue abierta.
+La [presentación](../how-to/presentar-originacion-pf-pm.md) y el [despliegue y QA manual](../how-to/desplegar-originacion-pf-pm-qa.md) quedan a cargo del operador. La iniciativa sigue abierta.
 
 Revisión manual de severidad media sobre `6aec3ee...7317d11`. Se detectaron avisos desactualizados al recargar parcialmente, sustitución involuntaria en la primera carga concurrente y admisión del modo de vigencia legado en requisitos nuevos. Se corrigieron junto con la lectura del participante bajo bloqueo y la consulta repetida del expediente al evaluar. Pasaron 22 pruebas backend (365 aserciones) y 17 de navegación. La revisión automática se ejecutó después mediante `codex review` en nivel medio.
 
 [PR #140](https://github.com/jata-imk/kronik/pull/140). En `2347819` pasaron 1 570 pruebas backend con dos omisiones locales (PDF Chromium y capacidad optativa) y 387 de frontend. Tras reanudar la sesión se completó la revisión medium `6aec3ee...2347819`. Hallazgos corregidos en este cambio: un reenvío legado debe aplicar los nuevos requisitos del producto, la recepción automática debe conservar la opción de marcar vencimiento manual y la búsqueda de fechas desconocidas debe distinguir titular y tipo. Se añadieron pruebas de reserva agotada y pago y reverso con política posterior al desembolso. Los saltos del reloj de prueba requieren ejecutar la sincronización diaria antes de pagar. Pasaron en Chromium la configuración y el vencimiento manual, el checklist y la verificación visual de temas con sus respectivos datos aislados.
 
 En `6f9f7a1` pasaron 1 574 pruebas backend, 56 432 aserciones y dos omisiones, más 387 pruebas frontend. La revisión incremental `2347819..6f9f7a1` encontró que el filtro no incluía poderes previos asociados a un representante de la empresa. Se alinearon listado y detalle y se comprobó que solo el instrumento elegido sirve al operar. Pasaron las 32 pruebas de configuración y expediente PM (1 141 aserciones), incluido el representante compartido por dos empresas.
+
+[PR #140](https://github.com/jata-imk/kronik/pull/140) integrada en [7415d23](https://github.com/jata-imk/kronik/commit/7415d230fb248007b37893be30592856787748de). [CI de la PR](https://github.com/jata-imk/kronik/actions/runs/50897654500) y [CI posterior al merge](https://github.com/jata-imk/kronik/actions/runs/50898926186) aprobadas con 15 trabajos cada una, incluidos los dos grupos backend, la concurrencia en MariaDB, el PDF con Chromium y los seis grupos E2E. La revisión incremental medium `6f9f7a1..aafd824` no encontró defectos adicionales. La CI intermedia en `6f9f7a1` se canceló al actualizar la rama. En `aafd824` pasaron 1 575 pruebas backend con 56 468 aserciones y se ejecutaron aparte las dos optativas de PDF y capacidad (24 aserciones). También pasaron las 13 pruebas del contrato de CI.
+
+### Barrido acumulado del 21/12/2026
+
+Corte `b4de52ab6206858c203a6b58ec0bacecd4164bd9..7415d230fb248007b37893be30592856787748de` en `feat/comunicaciones-notificaciones`. Son 160 commits y 518 archivos de la rama compartida. El árbol del merge coincide con `aafd824` y `git diff --check` terminó sin incidencias. Se revisaron los padres de los merges y se contrastaron tareas 01–14, checklist, ADR 0054–0068, código y pruebas.
+
+| Incremento | Integración en la rama funcional | Evidencia y verificación pendiente |
+| --- | --- | --- |
+| 01 · Arquitectura | [#117](https://github.com/jata-imk/kronik/pull/117) · bfc1b11 | ADR 0054, roadmap y seguimiento documental. Sin despliegue propio. |
+| 02 · Identidad | [#121](https://github.com/jata-imk/kronik/pull/121) · 2000698 y [#124](https://github.com/jata-imk/kronik/pull/124) · 5d7c18f | José confirmó en VPS siete expedientes conciliados y escritura activa. Faltan altas, ediciones y consultas manuales PF/PM. |
+| 03 · Captura comercial | [#125](https://github.com/jata-imk/kronik/pull/125) · fe636f7 | Incluido por ascendencia en el corte de Comunicaciones 9cd75a2 comunicado para QA. Falta validación funcional de prospectos, coincidencias y permisos. |
+| 04 · Empresa | [#130](https://github.com/jata-imk/kronik/pull/130) · e96d9f6 | Expediente PM y controles de representación. Contrastar los cinco insumos solicitados al equipo al recibirlos. |
+| 05 · Solicitud mínima | [#131](https://github.com/jata-imk/kronik/pull/131) · b3b8d29 | Conversión al crear el primer borrador, vinculación de expediente e identidad completa al enviar. |
+| 06 · Participantes | [#132](https://github.com/jata-imk/kronik/pull/132) · fa30f05 | Aval reutilizado, garantías, roles y versión por revisión. |
+| 07 · Simulación | [#133](https://github.com/jata-imk/kronik/pull/133) · 759e361 | Condiciones efectivas, opcionales, comisiones, impuestos y comparación. |
+| 08 · Cotizaciones | [#135](https://github.com/jata-imk/kronik/pull/135) · 8ce2af9 | Folio, permisos, instantánea y recuperación del PDF privado. Queda contrastar el formato externo ofrecido si se recibe. |
+| 09 · Continuidad financiera | [#134](https://github.com/jata-imk/kronik/pull/134) · 9f7e01d | Se integró antes del 08. Evidencia financiera, anexo, fiscalidad, calendario y cartera. |
+| 10 · Preparación de oferta | [#136](https://github.com/jata-imk/kronik/pull/136) · f772973 | Política de reserva, propuesta y autorización exacta. |
+| 11 · Oferta PF | [#137](https://github.com/jata-imk/kronik/pull/137) · 4611be6 | Ejercicio, reserva, versión retirada, cambio de fecha y nueva firma. |
+| 12 · PM manual | [#138](https://github.com/jata-imk/kronik/pull/138) · 2d56203 | Empresa acreditada, política explícita, revisión de poderes y firma conjunta. |
+| 13 · PM con SIC | [#139](https://github.com/jata-imk/kronik/pull/139) · dc105bd | Reutilización compatible por solicitud y consulta empresarial. HTTP 200 de sandbox con identidad oficial sintética, en la sesión del 13. |
+| 14 · Expediente | [#140](https://github.com/jata-imk/kronik/pull/140) · 7415d23 | Requisitos generales y de producto, confirmaciones por rol, vigencia, renovación económica y avisos. |
+
+**Validación del merge.** En `7415d23` pasaron 1 577 pruebas backend con 56 492 aserciones en 390,11 segundos, incluidas las dos optativas de Chromium y capacidad, y 387 de frontend en 102 archivos. En la primera ejecución con almacenamiento temporal faltaba el directorio `app/public` y fallaron tres pruebas de `ResetDevelopmentDataMinimalTest`. Se completaron los directorios del entorno aislado y se repitió toda la suite backend con SQLite en memoria, sin cambios de código.
+
+**Interacciones.** De los 26 merges de primera línea, 15 pertenecen a la iniciativa, incluido el seguimiento #124. También entraron CI #116, Comunicaciones #118–120, #123 y #126–129, entornos #122 y la sincronización de main `e24f56e`. Se localizaron 47 archivos compartidos entre ambos grupos fuera de documentación, contando scripts y pruebas. Los puntos revisados fueron la derivación de QA desde APP_ENV, la consulta por razón social, los permisos por equipo y sucursal, los eventos de desembolso y pago, privacidad de SIC, la conservación de capturas históricas, catálogo y menú, las particiones de CI y el aislamiento E2E. El expediente no dispara envíos externos. Desembolso comprueba revisión, paquete y firma y sincroniza la proyección en su transacción. El barrido no cambia el motor financiero.
+
+**Recorridos automatizados en QA aislada.** `CotizacionesTest` comprueba oferta PF con versión retirada, devolución por fecha, nuevo contrato, pago, reverso y comparación de las lecturas reconstruidas. La prueba de reserva agotada comprueba que renovar el perfil no la prolonga. `Clientes/ExpedienteMoralTest` ejecuta PM manual y PM RCC en variantes directa y desde oferta, con empresa acreditada, dos representantes, devolución por aval, Evaluación, PLD, firma conjunta, desembolso y cartera. La variante RCC usa simulación interna y comprueba reutilización tras reenvío. Cada caso se crea en su propia prueba y no deja crédito persistente en la VPS.
+
+`ExpedienteHorizonte` publica reglas, renueva el archivo y confirma dos veces el perfil. `ParticipantesTest` cubre identidad de aval usada después como solicitante y reenvío de revisión legada. `SicQaTest` prueba reutilización PF compatible y descarte al cambiar la identidad. `TableroFinancieroTest` mantiene la lectura no disponible para un contrato sin política y prueba pagos y reversos con pendientes posteriores al desembolso. El PDF de los ciclos usa un renderizador de prueba. El renderizado real de Chromium, el PDF original y la concurrencia MariaDB tienen verificaciones separadas. No se repitió la llamada externa a Círculo.
+
+**Rendimiento local.** Medición puntual en `aafd824` con SQLite en memoria, 1 000 clientes PF sintéticos sin ficha fiscal asociada y 750 metadatos de archivos. Con todos los expedientes incluidos, `ClienteListadoService::pagina` ejecutó ocho consultas para cada filtro de faltantes, próximos, vencidos, vigencia desconocida y perfil, en páginas de 10, 25 y 50. La medición cubre el servicio, no el tiempo total de navegador o MariaDB. La prueba optativa de tablero verificó por separado 100 créditos sintéticos de 12 cuotas, avance de día y reconstrucción.
+
+**Pendientes de cierre funcional.** No hay constancia del despliegue de 04–14 ni de los tres recorridos manuales completos en VPS. Usar la [guía operativa](../how-to/desplegar-originacion-pf-pm-qa.md) y la [demostración](../how-to/presentar-originacion-pf-pm.md). Conservar los insumos de negocio del 04 y la muestra del 08 como contraste pendiente. Las casillas antiguas sobre la alternativa comercial y la futura emisión de PDF se interpretan con los ADR y pruebas ya integrados. La [tarea PF con FICO y PLD Check](https://app.notion.com/p/43d61db7db7f81b3b98bf013398582aa) sigue independiente. No se agregó otra entrega ni se habilitaron campos personalizados, SIC productivo o dinero real.
