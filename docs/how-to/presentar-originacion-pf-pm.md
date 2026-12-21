@@ -54,15 +54,9 @@ Genera el contrato con una plantilla compatible con empresa. Revisa razón socia
 
 Registra el desembolso QA. Busca la empresa en Cartera, compara la primera cuota con la tabla, aplica un pago y su reverso. Verifica que ningún participante tenga un crédito adicional por esta operación.
 
-## 7. Qué queda para las siguientes entregas
+## 7. Presentar RCC PM v2 en QA
 
-- El 13 incorporará la consulta empresarial de prueba. Si es obligatoria, la vía manual no permite aprobar.
-- El 14 permitirá configurar documentos generales, vigencias y renovación del perfil económico. Hoy cada archivo puede tener una fecha de vencimiento y el producto establece sus requisitos.
-- Los campos personalizados y las operaciones reales quedan fuera de esta demostración.
-
-[Contrato de originación](../reference/originacion-solicitudes.md#crédito-empresarial-manual-y-respaldos) · [Expediente de empresa](../reference/expediente-clientes.md#expediente-de-persona-moral).
-
-## Presentar RCC PM v2 en QA
+Si la política exige SIC empresarial, la vía manual y una consulta personal del representante no sustituyen el reporte de la empresa.
 
 1. En Financiera Horizonte configura el producto con SIC para empresas y selecciona el criterio sin historial. Mantén independientes los servicios PF.
 2. Registra a Transportes del Sureste con Juan y María. En Consentimientos SIC selecciona el poder acreditado de Juan y adjunta la copia firmada de prueba. Ambos pueden firmar el contrato si sus facultades lo requieren.
@@ -73,3 +67,10 @@ Registra el desembolso QA. Busca la empresa en Cartera, compara la primera cuota
 7. Repite desde oferta vinculante. Completa Evaluación y PLD, aprobación, contrato conjunto, firmas, desembolso QA, calendario y cartera. Distingue la evidencia interna de la consulta efectiva al sandbox.
 
 Ejemplo sintético del reporte en [escritorio](../assets/originacion-13/rcc-1280.png) y [móvil](../assets/originacion-13/rcc-390.png). Las capturas corresponden a la simulación interna.
+
+## 8. Qué queda para las siguientes entregas
+
+- El 14 permitirá configurar documentos generales, vigencias y renovación del perfil económico. Hoy cada archivo puede tener una fecha de vencimiento y el producto establece sus requisitos.
+- Los campos personalizados y las operaciones reales quedan fuera de esta demostración.
+
+[Contrato de originación](../reference/originacion-solicitudes.md#crédito-empresarial-manual-y-respaldos) · [Expediente de empresa](../reference/expediente-clientes.md#expediente-de-persona-moral).

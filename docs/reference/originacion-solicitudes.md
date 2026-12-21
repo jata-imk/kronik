@@ -606,7 +606,7 @@ La [oferta](cotizaciones.md#oferta-vinculante-pf) conserva precios, opcionales y
 
 ## Crédito empresarial manual y respaldos
 
-En desarrollo, E2E y QA, crear una revisión de política con `pm_manual` y `sic=manual_permitido`. La lista `documentos` corresponde a PF. La lista independiente `documentos_pm` admite fiscal, domicilio, composicion, financiero e identificacion (por cada representante). La vigencia es la del archivo. Elegir una política sin habilitación conserva el envío directo anterior, sin aprobación PM. La consulta empresarial exigida queda pendiente del 13.
+En desarrollo, E2E y QA, crear una revisión de política con `pm_manual` y `sic=manual_permitido`. La lista `documentos` corresponde a PF. La lista independiente `documentos_pm` admite fiscal, domicilio, composicion, financiero e identificacion (por cada representante). La vigencia es la del archivo. Elegir una política sin habilitación conserva el envío directo anterior, sin aprobación PM. Si se exige consulta empresarial, aplica la política del incremento 13 descrita a continuación.
 
 Al enviar la solicitud directa o ejercer la oferta, seleccionar representantes en Participantes y confirmar `facultades`. Se conserva responsable, fecha, acta, huella de constitución e instrumentos. El cambio de representantes o poderes exige devolución y nueva revisión. La composición accionaria incompleta solo avisa. Cuando falta un respaldo al aprobar, el recorrido indica la devolución. El historial muestra las opciones que se pidieron en cada devolución. Los dictámenes se renuevan al cambiar el expediente. Evaluación favorable PM requiere fundamento. PLD y separación de funciones conservan sus controles.
 
