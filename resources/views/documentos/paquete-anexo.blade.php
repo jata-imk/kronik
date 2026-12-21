@@ -34,8 +34,20 @@
                     · {{ ($parte['bien'] ?? $parte['nueva'])['descripcion'] }} · Sin obligación personal por la aportación.
                 @elseif ($parte['rol'] === 'representante')
                     · Firma en representación, sin obligación personal.
+                    @isset($snapshot['firmantes'])
+                        Instrumento #{{ $parte['poder_id'] }}.
+                    @endisset
                 @endif
             </p>
+        @endforeach
+    @endisset
+    @isset($snapshot['firmantes'])
+        <h2>Firmas de la operación · {{ $snapshot['acreditada']['nombre'] }}</h2>
+        @foreach ($snapshot['firmantes'] as $firmante)
+            <div style="page-break-inside: avoid; padding-top: 44pt;">
+                __________________________________________<br>
+                {{ $firmante['nombre'] }} · {{ $firmante['funcion'] }}
+            </div>
         @endforeach
     @endisset
     <p>Monto: ${{ number_format((float) $snapshot['tabla']['monto'], 2) }} MXN · {{ $snapshot['tabla']['plazo'] }} periodos · {{ $snapshot['tabla']['periodicidad'] }} · {{ $snapshot['tabla']['metodo'] }}</p>

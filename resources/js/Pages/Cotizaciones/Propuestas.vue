@@ -39,7 +39,8 @@ function accion(tipo, anterior) {
                     <div class="flex flex-wrap items-center gap-3">
                         <Button v-if="comercial.autorizar" label="Autorizar propuesta" :loading="pendiente" @click="accion('autorizar')" />
                         <template v-if="comercial.emitir">
-                            <label><input v-model="visible" type="checkbox" /> Mostrar nombre en el PDF</label>
+                            <p v-if="detalle.vista.tipo_persona === 'moral'">La oferta incluye la razón social de la empresa.</p>
+                            <label v-else><input v-model="visible" type="checkbox" /> Mostrar nombre en el PDF</label>
                             <Button label="Emitir oferta de prueba" :loading="pendiente" @click="accion('emitir')" />
                         </template>
                         <Link v-if="comercial.documento" class="text-primary underline" :href="route('cotizaciones.show', comercial.documento)">Consultar oferta y PDF</Link>

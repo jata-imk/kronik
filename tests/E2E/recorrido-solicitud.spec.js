@@ -246,3 +246,38 @@ test("oferta PF con PDF y ejercicio en móvil", async ({ page }, testInfo) => {
     await sinDesbordeHorizontal(page, 390);
     await page.screenshot({ path: testInfo.outputPath("reserva.png"), fullPage: true });
 });
+
+test("oferta PM con representantes conjuntos y ejercicio en móvil", async ({ page }, testInfo) => {
+    test.setTimeout(180000);
+    await login(page, users.superAdmin);
+    await page.goto('/cotizaciones/nueva?cliente_id='+fixture().empresaOferta+'&version_id='+fixture().versionOferta+'&monto=12000&periodicidad=mensual&plazo=2&metodo=bullet');
+    await page.getByRole("button", { name: "Vista previa de oferta" }).click();
+    await expect(page.getByText("Reserva · 12 días")).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("propuesta.png"), fullPage: true });
+    await page.getByRole("button", { name: "Guardar propuesta" }).click();
+    await expect(page).toHaveURL(/\/cotizaciones\/propuestas\/\d+$/);
+
+    page.on("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "Autorizar propuesta" }).click();
+    await page.getByRole("button", { name: "Emitir oferta de prueba" }).click();
+    await expect(page.getByText(/-OFE-\d+/).first()).toBeVisible({ timeout: 90000 });
+    await page.screenshot({ path: testInfo.outputPath("oferta.png"), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Crear solicitud" }).click();
+    await expect(page.getByText(/Transportes del Sureste QA/).first()).toBeVisible();
+    for (const nombre of ["Juan QA", "María QA"]) {
+        await page.getByRole("button", { name: "Agregar participante" }).click();
+        await page.getByRole("combobox", { name: /^Rol/ }).selectOption("representante");
+        const instrumento = page.getByRole("combobox", { name: /Representante e instrumento vigente/ });
+        await instrumento.selectOption(await instrumento.locator("option").filter({ hasText: nombre }).getAttribute("value"));
+        await page.getByRole("button", { name: "Guardar participación" }).click();
+        await expect(page.getByRole("button", { name: "Agregar participante" })).toBeVisible();
+    }
+    await page.getByLabel(/Revisé el acta/).check();
+    await page.getByLabel(/Confirmo la aceptación/).check();
+    await page.screenshot({ path: testInfo.outputPath("representantes.png"), fullPage: true });
+    await page.getByRole("button", { name: "Enviar a revisión", exact: true }).last().click();
+    await expect(page.getByText(/Reserva hasta/).first()).toBeVisible();
+    await sinDesbordeHorizontal(page, 390);
+    await page.screenshot({ path: testInfo.outputPath("reserva.png"), fullPage: true });
+});

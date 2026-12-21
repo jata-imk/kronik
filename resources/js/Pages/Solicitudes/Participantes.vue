@@ -102,6 +102,12 @@ function guardar(retirar = null) {
     <Button v-if="editable && !consulta && !opciones" label="Agregar participante" outlined @click="iniciar(null)" />
     <form v-if="editable && opciones && !consulta" class="grid gap-3" @submit.prevent="guardar()">
         <label>Rol<select v-model="form.rol" @change="form.reset('poder_id','garantia_id'); elegir()"><option v-for="(label,key) in roles" :key="key" :value="key">{{ label }}</option></select></label>
+        <div v-if="form.rol === 'representante' && form.poder_id" class="break-words rounded-lg border p-3">
+            <template v-for="poder in opciones.poderes.filter(p => p.id === form.poder_id)" :key="poder.id">
+                <p>Vigencia desde {{ poder.desde }} · {{ poder.hasta ? "Hasta " + poder.hasta : "Sin fecha de término" }}</p>
+                <p class="whitespace-pre-wrap">{{ poder.facultades }}</p>
+            </template>
+        </div>
         <label v-if="form.rol==='representante'">Representante e instrumento vigente<select v-model="form.poder_id" required @change="elegir"><option v-for="p in opciones.poderes" :key="p.id" :value="p.id">{{ p.nombre }} · Instrumento #{{ p.id }}</option></select></label>
         <template v-if="form.rol==='aportante'">
             <label>Garantía<select v-model="form.garantia_id" @change="elegir"><option :value="null">Nueva exclusiva de esta solicitud</option><option v-for="g in opciones.garantias" :key="g.id" :value="g.id">{{ g.descripcion }} · Propietario #{{ g.persona_id }}</option></select></label>

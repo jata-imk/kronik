@@ -6,6 +6,7 @@ import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 
 const props = defineProps({
     tipo: String,
+    empresa: Boolean,
     solicitud: Object,
     registros: Array,
     puedeRegistrar: Boolean,
@@ -32,7 +33,7 @@ const labels = { favorable: "Favorable", desfavorable: "Desfavorable", pendiente
 const opciones = computed(() => (pld.value ? ["sin_observaciones", "pendiente", "bloqueada"] : ["favorable", "pendiente", "desfavorable"]).map(value => ({ value, label: labels[value] })));
 const riesgos = [{ label: "Bajo", value: "bajo" }, { label: "Medio", value: "medio" }, { label: "Alto", value: "alto" }, { label: "Sin determinar", value: "sin_determinar" }];
 const adverso = computed(() => (pld.value ? "bloqueada" : "desfavorable"));
-const comentarioObligatorio = computed(() => form.resultado === adverso.value);
+const comentarioObligatorio = computed(() => form.resultado === adverso.value || (props.empresa && form.resultado === "favorable"));
 const sugerencias = {
     evaluacion: { favorable: "Opcional: anota algún matiz de la capacidad de pago.", pendiente: "Indica qué falta por confirmar.", desfavorable: "Explica brevemente por qué no procede." },
     pld: { sin_observaciones: "Opcional: anota algún matiz de la revisión.", pendiente: "Indica qué falta por confirmar.", bloqueada: "Explica brevemente qué impide continuar." },
@@ -42,7 +43,7 @@ const sugerencia = computed(() => sugerencias[props.tipo]?.[form.resultado] ?? "
 const error = campo => errores.value[campo] ?? form.errors[campo];
 const generales = computed(() => Object.entries(form.errors).filter(([clave]) => !["resultado", "nivel_riesgo", "fundamento"].includes(clave)));
 const id = campo => `${props.tipo}-${campo}`;
-const mensajeComentario = () => (pld.value ? "Escribe un comentario que explique por qué la revisión PLD queda Bloqueada." : "Escribe un comentario que explique por qué la evaluación es Desfavorable.");
+const mensajeComentario = () => props.empresa && form.resultado === "favorable" ? "Explica el fundamento de la evaluación manual de la empresa." : (pld.value ? "Escribe un comentario que explique por qué la revisión PLD queda Bloqueada." : "Escribe un comentario que explique por qué la evaluación es Desfavorable.");
 
 function validar() {
     const encontrados = {};

@@ -773,7 +773,7 @@ onBeforeUnmount(() => {
                     </section>
                     <section class="space-y-4 rounded-xl border border-primary-300 p-4">
                         <h2 class="text-lg font-semibold">Preparar oferta {{ prefill?.anterior_id ? "desde propuesta #" + prefill.anterior_id : "" }}</h2>
-                        <p>Selecciona una persona física confirmada. La propuesta siempre incluye la proyección de impuestos.</p>
+                        <p>Selecciona una persona física o empresa confirmada. Para empresas se requiere una política de evaluación manual. La propuesta siempre incluye la proyección de impuestos.</p>
                         <div class="grid gap-4 md:grid-cols-2">
                             <label class="grid gap-1">Vigencia de oferta (días)<InputText v-model="oferta" inputmode="numeric" /></label>
                             <label class="grid gap-1">Reserva (días)<InputText v-model="reserva" placeholder="Usar política vigente" inputmode="numeric" /></label>

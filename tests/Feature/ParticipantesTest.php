@@ -142,3 +142,37 @@ test('los identificadores de otra oficina no autorizan asumir deuda personal', f
     $this->assertDatabaseCount('solicitud_participantes', 0);
     $this->assertDatabaseMissing('activity_log', ['event' => 'solicitud.participante_alta']);
 });
+
+test('devolver por texto libre permite reenviar y una exigencia expresa persiste entre devoluciones PF', function () {
+    $s = $this->s;
+    $lock = fn () => ['lock_version' => $s->refresh()->lock_version];
+    $enviar = fn () => $this->post(route('solicitudes.enviar', $s), $lock());
+    $devolver = fn ($roles) => $this->post(route('solicitudes.resolver', $s), $lock() + [
+        'accion' => 'devolver', 'motivo' => 'Revisar condiciones de la operación',
+        'responsable_id' => $this->u->id, 'respaldos' => $roles,
+    ]);
+    $enviar()->assertSessionHasNoErrors();
+    $devolver([])->assertSessionHasNoErrors();
+    $enviar()->assertSessionHasNoErrors();
+    $devolver(['representante'])->assertSessionHasErrors('respaldos.0');
+    expect(session('errors')->first('respaldos.0'))->not->toContain('validation.');
+    $devolver(['aval'])->assertSessionHasNoErrors();
+    $enviar()->assertSessionHasErrors('participantes');
+    $this->post($this->url, $lock() + $this->datos)->assertSessionHasNoErrors();
+    $enviar()->assertSessionHasNoErrors();
+    $devolver([])->assertSessionHasNoErrors();
+    $this->delete(route('participantes.retirar', [$s, DB::table('solicitud_participantes')->sole()->id]), $lock())->assertSessionHasNoErrors();
+    $enviar()->assertSessionHasErrors('participantes');
+    expect($s->revisiones()->count())->toBe(3);
+    assertDomainAudit(['solicitud.returned'], $this->u, $s->sucursal_id, ['Revisar condiciones de la operación']);
+});
+
+test('la vía manual PM no se combina con SIC obligatorio ni se habilita fuera de QA', function () {
+    $version = \App\Models\ProductoVersion::findOrFail($this->s->producto_version_id);
+    $crear = fn ($sic) => app(\App\Services\OriginacionPoliticaService::class)->crear($version, ['pm_manual'=>true]+politicaSolicitudDatos('individual',$sic), $this->u);
+    config(['originacion.qa_habilitado'=>true]);
+    expect(fn () => $crear('requerido'))->toThrow(\Illuminate\Validation\ValidationException::class);
+    config(['originacion.qa_habilitado'=>false]);
+    expect(fn () => $crear('manual_permitido'))->toThrow(\Illuminate\Validation\ValidationException::class);
+    expect($version->politicaActual)->toBeNull();
+});

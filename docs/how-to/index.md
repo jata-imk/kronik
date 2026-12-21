@@ -46,3 +46,5 @@
 - [Desembolsos pasados y pagos cronológicos QA](qa-desembolsos-historicos.md).
 
 - [Editar Notificaciones y comprobar texto/HTML sin envíos](editar-notificaciones.md).
+
+- [Presentar solicitudes, ofertas y créditos PF y PM al equipo](presentar-originacion-pf-pm.md).

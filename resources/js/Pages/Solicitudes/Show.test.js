@@ -29,6 +29,20 @@ function render(overrides = {}, can = { update: true, assign: true, sic: true },
 }
 
 describe("Detalle de solicitud", () => {
+    it("muestra respaldos solicitados y reserva la confirmación de facultades para edición PM", async () => {
+        const wrapper = render({ estado: "devuelta" }, { update: true }, {
+            empresaSolicitante: true, preparacion: { faltantes: [], avisos: [] },
+            participantes: [], respaldosSolicitados: ["aval"],
+        });
+        expect(wrapper.text()).toContain("Aval · Pendiente de agregar");
+        expect(wrapper.text()).toContain("Revisé el acta");
+        await wrapper.setProps({ participantes: [{ id: 51, rol: "aval" }] });
+        expect(wrapper.text()).toContain("Registrado, se comprobará");
+        await wrapper.setProps({ can: { update: false } });
+        expect(wrapper.text()).not.toContain("Revisé el acta");
+        wrapper.unmount();
+    });
+
     it("permite completar un expediente pendiente sin ofrecer SIC ni enlaces vacíos", () => {
         const wrapper = render({ cliente: null, cliente_id: null, persona: { nombre: "Ana" } }, { update: true, sic: true }, {
             completar: true, preparacion: { faltantes: ["Expediente pendiente"], avisos: [] },

@@ -1,4 +1,5 @@
 <script setup>
+import { respaldos } from "@/Components/Solicitudes/respaldos";
 import Participantes from "./Participantes.vue";
 import { useOpcionesRemotas } from "@/Composables/useOpcionesRemotas";
 import PageHeader from "@/Components/PageHeader.vue";
@@ -13,7 +14,7 @@ import SolicitudAprobacion from "@/Components/Solicitudes/SolicitudAprobacion.vu
 import SolicitudRecorrido from "@/Components/Solicitudes/SolicitudRecorrido.vue";
 import "../../../css/originacion.css";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
-const props = defineProps({ oferta: Object, avisoFiscal: String, participantes: Array, historial: Array, preparacion: Object, vinculable: Number, completar: Boolean, solicitud: Object, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
+const props = defineProps({ empresaSolicitante: Boolean, respaldosSolicitados: Array, oferta: Object, avisoFiscal: String, participantes: Array, historial: Array, preparacion: Object, vinculable: Number, completar: Boolean, solicitud: Object, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
 const estadoSolicitud = ref(null);
 const checklist = ref(null);
 const evaluacionPanel = ref(null);
@@ -47,7 +48,11 @@ function vincular() {
     vinculo.transform(() => ({ cliente_id: props.vinculable, lock_version: props.solicitud.lock_version })).post(route("solicitudes.vincular", props.solicitud.id), { preserveState: "errors" });
 }
 const cambiosOferta = useForm({ fecha_estimada: props.solicitud.fecha_estimada, destino: props.solicitud.destino, lock_version: props.solicitud.lock_version });
-const envio = useForm({ aceptacion: null, lock_version: props.solicitud.lock_version });
+const envio = useForm({ facultades: false, aceptacion: null, lock_version: props.solicitud.lock_version });
+watch(() => [props.solicitud.id, props.solicitud.lock_version, props.oferta?.id], () => {
+    envio.facultades = false;
+    envio.aceptacion = null;
+});
 const assignment = useForm({ lock_version: props.solicitud.lock_version, responsable_id: props.solicitud.responsable_id });
 const choices = useOpcionesRemotas(() => [...(props.responsables ?? []), ...(props.solicitud.responsable ? [props.solicitud.responsable] : [])], () => route("solicitudes.responsables.index", props.solicitud.id), () => assignment.responsable_id);
 // Required capture only: destino is optional and shown with the conditions when present.
@@ -116,6 +121,10 @@ function asignar() {
                         <Message v-for="(e,k) in cambiosOferta.errors" :key="k" severity="error">{{ e }}</Message>
                     </form>
                 </section>
+                <section v-if="respaldosSolicitados?.length && preparacion" class="k-surface space-y-2 p-4">
+                    <h2 class="font-semibold">Respaldos solicitados para reenviar</h2>
+                    <p v-for="rol in respaldosSolicitados" :key="rol">{{ respaldos[rol] }} · {{ participantes?.some(p => p.rol === rol) ? "Registrado, se comprobará su vigencia al enviar" : "Pendiente de agregar" }}</p>
+                </section>
                 <Participantes v-if="historial" :key="[solicitud.id, solicitud.lock_version, can.update, !!preparacion].join('-')" :solicitud="solicitud" :editable="!!(preparacion && can.update && solicitud.cliente_id)" :lista="participantes" :historial="historial" />
                 <section class="rounded border border-surface-200 p-4 dark:border-surface-700">
                     <h2 ref="estadoSolicitud" tabindex="-1" class="text-lg font-semibold">{{ solicitudEstados[solicitud.estado]?.label }}</h2>
@@ -149,6 +158,10 @@ function asignar() {
                     <Message v-for="(error, key) in envio.errors" :key="key" severity="error" :closable="false">{{ error }}</Message>
                     <Message v-if="originacion?.estado === 'pendiente' && originacion.version_retirada" severity="warn" :closable="false" class="mb-3">La versión del producto está retirada y no admite una política nueva. Corrige la solicitud para elegir una versión vigente antes de enviarla.</Message>
                     <Message v-else-if="originacion?.estado === 'pendiente'" severity="warn" :closable="false" class="mb-3">Este producto aún no tiene política de originación. Puedes enviar, pero después de configurarla habrá que devolver y reenviar la solicitud para incorporar la política a una nueva revisión antes de aprobar.</Message>
+                    <div v-if="empresaSolicitante" class="mb-3 space-y-2">
+                        <p>En Participantes, elige a quienes representan a la empresa. Si seleccionas a varias personas, todas deberán firmar.</p>
+                        <label class="flex gap-2"><input v-model="envio.facultades" type="checkbox" /> Revisé el acta o poder de cada representante seleccionado y confirmo sus facultades para esta operación.</label>
+                    </div>
                     <label v-if="oferta && !oferta.reserva" class="mb-3 block"><input v-model="envio.aceptacion" type="checkbox" :true-value="oferta.id" :false-value="null" /> Confirmo la aceptación de la oferta {{ oferta.folio }} por la persona destinataria.</label>
                     <Button ref="envioBoton" v-empresa-operacion="'originar'" :disabled="Boolean(preparacion?.faltantes?.length)" label="Enviar a revisión" :loading="envio.processing" @click="enviar" />
                     <p class="mt-2 text-sm">Al enviar, los datos quedan guardados para revisión. Para cambiarlos después, devuelve la solicitud para corrección.</p>
@@ -159,12 +172,12 @@ function asignar() {
                     <Message v-for="(error, key) in assignment.errors" :key="key" severity="error" :closable="false">{{ error }}</Message>
                 </form>
                 <div class="originacion-dictamenes grid items-start gap-4 xl:grid-cols-2">
-                    <SolicitudDictamenPanel v-if="dictamenes.evaluacion !== null" ref="evaluacionPanel" tipo="evaluacion" :solicitud="solicitud" :registros="dictamenes.evaluacion" :puede-registrar="can.evaluate" :instrucciones="aprobacion?.politica?.condiciones?.criterio_capacidad ?? ''" />
+                    <SolicitudDictamenPanel v-if="dictamenes.evaluacion !== null" ref="evaluacionPanel" :empresa="!!revision?.snapshot?.representacion" tipo="evaluacion" :solicitud="solicitud" :registros="dictamenes.evaluacion" :puede-registrar="can.evaluate" :instrucciones="aprobacion?.politica?.condiciones?.criterio_capacidad ?? ''" />
                     <SolicitudDictamenPanel v-if="dictamenes.pld !== null" ref="pldPanel" tipo="pld" :solicitud="solicitud" :registros="dictamenes.pld" :puede-registrar="can.compliance" />
                 </div>
                 <Message v-if="avisoFiscal" severity="warn" :closable="false">{{ avisoFiscal }}</Message>
                 <SolicitudAprobacion ref="checklist" :solicitud="solicitud" :estado="aprobacion" :puede-aprobar="can.approve" />
-                <SolicitudResolucionForm ref="resolucionForm" :solicitud="solicitud" :can="can" :responsables="responsables" />
+                <SolicitudResolucionForm :key="solicitud.id" ref="resolucionForm" :solicitud="solicitud" :can="can" :responsables="responsables" />
                 <section v-if="resoluciones.length">
                     <h2 ref="resolucionesTitulo" tabindex="-1" class="text-lg font-semibold">Decisiones recientes</h2>
                     <p class="text-sm">Puedes consultar las decisiones anteriores aunque la solicitud haya cambiado.</p>

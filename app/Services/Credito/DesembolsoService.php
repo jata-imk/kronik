@@ -170,8 +170,10 @@ class DesembolsoService
                 if (! $historica) {
                     app(\App\Services\CommunicationEventService::class)->creditDisbursed($credito, $desembolso);
                 }
-                app(ActivityLogService::class)->log(ActivityEvent::CreditDisbursed, 'Desembolso manual QA registrado', $solicitud,
-                    ['related' => ['type' => 'credito', 'id' => $credito->id], 'state' => $historica ? 'captura_historica_pendiente' : 'registrado'], $actor, sucursalId: $solicitud->sucursal_id);
+                if (! app(ActivityLogService::class)->log(ActivityEvent::CreditDisbursed, 'Desembolso manual QA registrado', $solicitud,
+                    ['related' => ['type' => 'credito', 'id' => $credito->id], 'state' => $historica ? 'captura_historica_pendiente' : 'registrado'], $actor, sucursalId: $solicitud->sucursal_id)) {
+                    $this->error('No se pudo registrar la actividad de la operación.');
+                }
 
                 return $credito;
             }, attempts: 5);
@@ -186,6 +188,7 @@ class DesembolsoService
         $firma = SolicitudFirma::find($formalizacion->solicitud_firma_id);
         $snapshot = $formalizacion->snapshot;
         if (! hash_equals($formalizacion->snapshot_hash, hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR)))
+            || ($snapshot['firmantes'] ?? null) !== ($paquete->snapshot['firmantes'] ?? null)
             || ! $firma || $firma->estado !== 'aceptada' || $firma->solicitud_paquete_id !== $paquete->id
             || ($snapshot['paquete_hash'] ?? null) !== $paquete->snapshot_hash || ($snapshot['firma_hash'] ?? null) !== $firma->archivo_hash
             || ($snapshot['original_hash'] ?? null) !== $paquete->documento?->archivo_hash

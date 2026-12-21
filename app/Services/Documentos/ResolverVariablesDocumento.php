@@ -88,6 +88,10 @@ final class ResolverVariablesDocumento
 
     private function nombre(Cliente $cliente): string
     {
+        if ($cliente->esMoral()) {
+            return $cliente->denominacion();
+        }
+
         return collect([$cliente->primer_nombre, $cliente->segundo_nombre, $cliente->apellido_paterno, $cliente->apellido_materno])
             ->filter()->implode(' ');
     }

@@ -602,3 +602,15 @@ El primer envío válido requiere PDF íntegro, confirmación explícita del ope
 Tras aprobar rige el vencimiento de la aprobación. Para cambiar disposición, devolver, guardar la fecha, comparar pagos, reenviar, dictaminar, aprobar y generar otro paquete. El vencimiento original limita la nueva aprobación. Los originales y firmas anteriores siguen disponibles para consulta. Solo el paquete vigente permite formalizar y desembolsar.
 
 La [oferta](cotizaciones.md#oferta-vinculante-pf) conserva precios, opcionales y calendario. Revisar la [suspensión](productos-crediticios.md#suspensión-expresa) antes de continuar.
+
+## Crédito empresarial manual y respaldos
+
+En desarrollo, E2E y QA, crear una revisión de política con `pm_manual` y `sic=manual_permitido`. La lista `documentos` corresponde a PF. La lista independiente `documentos_pm` admite fiscal, domicilio, composicion, financiero e identificacion (por cada representante). La vigencia es la del archivo. Elegir una política sin habilitación conserva el envío directo anterior, sin aprobación PM. La consulta empresarial exigida queda pendiente del 13.
+
+Al enviar la solicitud directa o ejercer la oferta, seleccionar representantes en Participantes y confirmar `facultades`. Se conserva responsable, fecha, acta, huella de constitución e instrumentos. El cambio de representantes o poderes exige devolución y nueva revisión. La composición accionaria incompleta solo avisa. Los dictámenes se renuevan al cambiar el expediente. Evaluación favorable PM requiere fundamento. PLD y separación de funciones conservan sus controles.
+
+La política y las devoluciones admiten `respaldos` con aval, obligado_solidario y aportante. Se exige al menos uno por rol al aprobar y, para los pedidos expresos acumulados, al reenviar. El texto libre no añade condiciones automáticas. Comprobar el titular y la evidencia por participación, incluso si una misma persona interviene en dos funciones.
+
+El contrato PM conserva la lista de firmantes. Revisar una copia única requiere enviar en `firmantes` los IDs exactos de las participaciones del paquete, sin omisiones, duplicados ni suplencias. Un rechazo permite corregir la copia. Se revalida la evidencia hasta desembolsar. La solicitud directa no crea reserva. Las ofertas conservan los límites del 11.
+
+Sin migraciones, seeders operativos ni variables nuevas. Conservar los lectores de evidencia durante cualquier reversión. [Guía funcional](../how-to/presentar-originacion-pf-pm.md) · [ADR 0066](../explanation/adr-0066-originacion-pm-manual.md).

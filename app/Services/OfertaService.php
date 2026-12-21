@@ -108,7 +108,13 @@ class OfertaService
             $v = $this->disponible(app(CotizacionService::class)->productoDisponible($p->producto_version_id, true));
             $pol = OriginacionPolitica::where('producto_version_id', $v->id)->latest('numero')->lockForUpdate()->first();
             $this->exigir($pol?->id == $p->politica_id && $pol->snapshot_hash === $p->snapshot['politica_hash'] && ! empty($pol->condiciones['reserva_dias']), 'Cambió la política. Prepara y autoriza otra propuesta.');
-            $this->exigir(Persona::lockForUpdate()->findOrFail($p->persona_id)->tipo_persona === 'fisica', 'Selecciona una persona física.');
+            $persona = Persona::lockForUpdate()->findOrFail($p->persona_id);
+            $this->exigir($persona->tipo_persona === ($p->snapshot['vista']['tipo_persona'] ?? 'fisica'), 'Cambió la identidad destinataria.');
+            if ($persona->tipo_persona === 'moral') {
+                $this->exigir(app(RequisitosOperacionService::class)->habilitada($pol->condiciones)
+                    && $persona->nombre === $p->snapshot['vista']['nombre'], 'Revisa la razón social y la política manual de la empresa.');
+                $datos['mostrar_nombre_pdf'] = true;
+            }
             $m = $p->snapshot['entrada']['monto'];
             $this->exigir(bccomp($m, bcadd($m, '0', 2), 4) === 0, 'Prepara otra propuesta con el monto en centavos.');
             $f = $p->snapshot['financiera'];

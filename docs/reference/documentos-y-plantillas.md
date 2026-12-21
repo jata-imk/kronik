@@ -73,3 +73,7 @@ Actualizar/activar/retirar serializan por plantilla y revalidan la versión
 persistida, rechazando instancias desactualizadas. Ver [contrato transversal](consulta-edicion-historicos.md).
 
 La vista HTML reutiliza compilador, saneamiento, recursos verificados y estilos/fuentes locales del PDF, en un iframe aislado. Los cambios sin guardar usan una ruta propia autorizada por creación o edición efectiva; la consulta usa el ID exacto. Ver [previas compartidas](plantillas-notificaciones.md#previsualización).
+
+## Crédito empresarial en QA
+
+En empresa, cliente.nombre_completo resuelve la razón social. El anexo contractual conserva funciones y espacios de firma. Utilizar una plantilla sin variables personales exclusivas de PF. [Contrato de originación](originacion-solicitudes.md#crédito-empresarial-manual-y-respaldos).

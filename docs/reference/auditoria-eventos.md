@@ -586,3 +586,18 @@ nuevos códigos a `ActivityEvent`:
 ## Continuidad financiera del 09
 
 Se mantienen las filas de solicitudes, generación, firma, desembolso y pagos con sus permisos, resultados y contexto. Seleccionar opcionales se guarda junto con el alta o actualización del borrador en SolicitudService (ApplicationCreated y ApplicationUpdated). La revisión y la resolución identifican la evidencia protegida. El evento de desembolso referencia el crédito y los de pago su operación. No se registran precios ni fotografías en metadatos. Consultar la comparación y calcular el aviso no generan actividad adicional. Evidencia en SolicitudesTest, BulletCicloQaTest y AuditDomainCoverageTest.
+
+## Incremento 12 · Crédito PM y respaldos PF/PM
+
+Se mantienen los emisores y permisos de consulta de los eventos de política, cotización, participantes, solicitud, contrato y crédito. Las confirmaciones son parte de la transición y no generan un registro duplicado. Contexto del actor y sucursal de operación. Solo identificadores, resultado y estado en actividad. Evidencia protegida en el dominio.
+
+| Acción y código existente | Actor, sujeto y resultado | Emisor y prueba |
+| --- | --- | --- |
+| Política creada o heredada, originacion.politica_created / politica_inherited | Gestor y producto, nueva versión | OriginacionPoliticaService, ParticipantesTest |
+| Confirmar representación y atender respaldos, solicitud.submitted | Operador y solicitud, revisión enviada | SolicitudService, ExpedienteMoralTest |
+| Pedir respaldos o corrección libre, solicitud.returned | Revisor y solicitud devuelta, responsable en resolución | SolicitudService, ParticipantesTest |
+| Evaluar y aprobar, solicitud.assessment_recorded y solicitud.approved | Evaluación, Cumplimiento y aprobador sobre la solicitud | SolicitudService, ExpedienteMoralTest |
+| Recibir y comprobar copia, solicitud.signature_received y solicitud.signature_reviewed | Receptor y revisor, solicitud y referencia de copia | SolicitudFirmaService, ExpedienteMoralTest |
+| Desembolsar, credito.disbursed | Operador, solicitud y crédito registrado | DesembolsoService, ExpedienteMoralTest |
+
+Se conservan las restricciones de consulta de dictámenes y documentos. Abrir las opciones o consultar los pendientes no genera acciones nuevas. No trasladar facultades, motivos, nombres ni documentos al registro técnico.

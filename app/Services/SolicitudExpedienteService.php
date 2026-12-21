@@ -13,6 +13,11 @@ class SolicitudExpedienteService
             ->orderBy('id')->get(['id', 'tipo', 'version', 'estado', 'vence_en', 'revisado_en', 'tamano_bytes']);
 
         return hash('sha256', json_encode([
+            ...($cliente->esMoral() ? [
+                'constitucion' => \Illuminate\Support\Facades\DB::table('cliente_constituciones')->where('cliente_id', $cliente->id)->first(),
+                'sociedad' => \Illuminate\Support\Facades\DB::table('cliente_participaciones')->where('cliente_id', $cliente->id)->orderBy('id')->get(),
+                'titulares' => $cliente->documentos()->where('es_actual', true)->orderBy('id')->get(['id', 'clase_pm', 'participacion_id']),
+            ] : []),
             'cliente' => $this->identidad($cliente), 'documentos' => $documentos->toArray(),
         ], JSON_THROW_ON_ERROR));
     }
