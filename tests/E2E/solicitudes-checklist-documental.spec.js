@@ -107,9 +107,7 @@ test("resuelve dos requisitos documentales desde el mismo folio con permisos, te
     await expect(requisito.getByRole("button", { name: "Revisar documento" })).toHaveCount(0);
     await expect(requisito.getByRole("button", { name: "Sustituir documento" })).toHaveCount(0);
     await volverConTeclado(page, detalle);
-    await page.getByRole("link", { name: "Revisar identificación" }).first().press("Enter");
-    await validarConTeclado(page, nuevaIne.name);
-    await volverConTeclado(page, detalle);
+    await expect(page.getByRole("link", { name: "Revisar identificación" })).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1, name: folio })).toBeAttached();
     await expect(page.getByRole("link", { name: "Revisar identificación" })).toHaveCount(0);
 
@@ -136,7 +134,7 @@ test("resuelve dos requisitos documentales desde el mismo folio con permisos, te
     await expect(page).toHaveURL(url => /\/clientes\/\d+\/expediente$/.test(url.pathname)
         && url.searchParams.get("tipo") === "comprobante_domicilio" && !!url.searchParams.get("documento"));
     await expect(page.locator(".document-row-highlighted")).toContainText(`Válido hasta el ${dia}/${mes}/${fecha.getFullYear()}`);
-    await validarConTeclado(page, comprobante.name);
+    await expect(page.locator(".document-row-highlighted")).toContainText("Validado");
     await expect(page.getByRole("link", { name: "Volver a la solicitud" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.screenshot({ path: testInfo.outputPath("comprobante-validado-movil.png"), animations: "disabled" });

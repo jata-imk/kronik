@@ -93,6 +93,7 @@ Route::middleware([
     Route::post('solicitudes/{solicitud}/desembolso', [\App\Http\Controllers\CreditoController::class, 'store'])->name('solicitudes.desembolso.store');
     Route::get('evaluacion-solicitudes', [\App\Http\Controllers\SolicitudController::class, 'index'])->name('evaluacion-solicitudes.index');
     Route::get('cumplimiento', [\App\Http\Controllers\SolicitudController::class, 'index'])->name('cumplimiento.index');
+    Route::post('solicitudes/{solicitud}/participantes/{participante}/documentos/{documento}', [\App\Http\Controllers\ParticipanteController::class,'confirmar'])->whereNumber(['participante','documento'])->name('solicitudes.participantes.confirmar');
     Route::get('solicitudes/clientes', [\App\Http\Controllers\SolicitudController::class, 'clientes'])->name('solicitudes.clientes');
     Route::get('solicitudes/{solicitud}/participantes', [\App\Http\Controllers\ParticipanteController::class, 'opciones'])->name('participantes.opciones');
     Route::post('solicitudes/{solicitud}/participantes/{participante?}', [\App\Http\Controllers\ParticipanteController::class, 'guardar'])->whereNumber('participante')->name('participantes.guardar');
@@ -273,6 +274,7 @@ Route::middleware([
         Route::post('users/{user}/invitation', [UserController::class, 'resendInvitation'])->name('users.invitation.resend');
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::get('configuracion-empresa', [EmpresaConfiguracionController::class, 'index'])->name('configuracion-empresa.index');
+        Route::post('configuracion-empresa/expediente', [EmpresaConfiguracionController::class, 'publicar'])->name('configuracion-empresa.expediente');
         Route::put('configuracion-empresa', [EmpresaConfiguracionController::class, 'update'])->name('configuracion-empresa.update');
         Route::resource('sucursales', SucursalController::class)
             ->only(['index', 'store', 'update', 'destroy'])

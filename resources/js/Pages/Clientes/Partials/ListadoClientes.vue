@@ -23,11 +23,13 @@ const props = defineProps({
 const toast = useToast();
 const clientes = computed(() => props.clientes.data);
 const buscarServidor = ref(props.filters.buscar ?? "");
+const pendiente = ref(props.filters.pendiente ?? "");
+const inactivos = ref(Number(props.filters.inactivos)===1);
 const orden = ref(props.filters.orden ?? "id");
 const direccion = ref(props.filters.direccion ?? "asc");
 const porPagina = ref(props.clientes.per_page ?? 25);
 function consultar(page = 1) {
-    router.get(route(props.view === "expedientes" ? "clientes.expedientes.index" : "clientes.index"), { scope: scope.value, sucursal_id: scope.value === "all" ? props.filters.sucursal_id : undefined, buscar: buscarServidor.value, columnas: JSON.stringify(Object.fromEntries(Object.entries(filters.value).map(([key, value]) => [key, value.value]))), orden: orden.value, direccion: direccion.value, page, por_pagina: porPagina.value }, { preserveState: true });
+    router.get(route(props.view === "expedientes" ? "clientes.expedientes.index" : "clientes.index"), { pendiente:pendiente.value||undefined, inactivos:pendiente.value?Number(inactivos.value):undefined, scope: scope.value, sucursal_id: scope.value === "all" ? props.filters.sucursal_id : undefined, buscar: buscarServidor.value, columnas: JSON.stringify(Object.fromEntries(Object.entries(filters.value).map(([key, value]) => [key, value.value]))), orden: orden.value, direccion: direccion.value, page, por_pagina: porPagina.value }, { preserveState: true });
 }
 
 const loading = ref(false);
@@ -73,6 +75,8 @@ for (const [key, value] of Object.entries(recibidos)) {
 }
 
 watch(() => props.filters, value => {
+    pendiente.value = value.pendiente ?? "";
+    inactivos.value = Number(value.inactivos) === 1;
     buscarServidor.value = value.buscar ?? "";
     orden.value = value.orden ?? "id";
     direccion.value = value.direccion ?? "asc";
@@ -294,6 +298,16 @@ const exportData = async () => {
 
 <template>
     <div class="card !p-0">
+        <div class="flex flex-wrap items-center gap-3 p-3">
+            <label class="grid gap-1 min-w-0">Pendientes del expediente
+                <select class="k-surface rounded-lg p-2" v-model="pendiente" @change="consultar()">
+                    <option value="">Todos</option><option value="faltante">Documento obligatorio faltante</option><option value="vence">Próximo a vencer</option>
+                    <option value="vencido">Documento vencido</option><option value="revision">Pendiente de revisión</option><option value="rechazado">Rechazado</option>
+                    <option value="desconocido">Vigencia por confirmar</option><option value="perfil">Revisión económica próxima o pendiente</option>
+                </select>
+            </label>
+            <label v-if="pendiente && props.filters.verOperaciones"><input type="checkbox" v-model="inactivos" @change="consultar()"> Incluir expedientes sin solicitudes abiertas ni créditos activos</label>
+        </div>
         <div class="flex flex-wrap gap-4 justify-content-between align-items-center mb-4">
             <div class="w-full flex flex-wrap gap-2">
                 <Button v-if="can.create && view !== 'expedientes'" label="Nuevo cliente" icon="pi pi-plus" @click="navigateToCreate" />

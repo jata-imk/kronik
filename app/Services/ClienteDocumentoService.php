@@ -24,19 +24,43 @@ class ClienteDocumentoService
     public function upload(Cliente $cliente, array $data, UploadedFile $file, ?string $accionSolicitud = null, ?Closure $verificarSolicitud = null): ClienteDocumento
     {
         $disk = 'local';
-        $path = $file->store("clientes/{$cliente->id}/documentos", $disk);
+        $path = $file->storeAs("clientes/{$cliente->id}/documentos", \Illuminate\Support\Str::uuid().'.'.$file->extension(), $disk);
+        if (! $path) {
+            throw ValidationException::withMessages(['archivo' => 'No se pudo guardar el archivo privado.']);
+        }
 
         try {
             return DB::transaction(function () use ($cliente, $data, $file, $disk, $path, $accionSolicitud, $verificarSolicitud) {
                 $verificarSolicitud?->__invoke();
+                $parte = null;
+                if (! empty($data['participante_id'])) {
+                    $parte = DB::table('solicitud_participantes')->whereNull('retirado_en')->find($data['participante_id']);
+                    abort_unless($parte, 404);
+                    $s = \App\Models\Solicitud::lockForUpdate()->findOrFail($parte->solicitud_id);
+                    \Illuminate\Support\Facades\Gate::authorize('view', $s);
+                    $parte = DB::table('solicitud_participantes')->where('solicitud_id', $s->id)->whereNull('retirado_en')->lockForUpdate()->find($parte->id);
+                    abort_unless($parte && $s->cliente_id == $cliente->id && $s->sucursal_id == auth()->user()->current_sucursal_id, 404);
+                }
+                if (! $parte && ! empty($data['solicitud_id'])) {
+                    $s = \App\Models\Solicitud::lockForUpdate()->findOrFail($data['solicitud_id']);
+                    \Illuminate\Support\Facades\Gate::authorize('view', $s);
+                    abort_unless($s->cliente_id == $cliente->id && $s->sucursal_id == auth()->user()->current_sucursal_id, 404);
+                }
                 $cliente = Cliente::query()->lockForUpdate()->findOrFail($cliente->id);
+                \Illuminate\Support\Facades\Gate::authorize('update', $cliente);
+                app(ClienteIdentidadService::class)->exigirAuditoriaTransaccional();
+                if (! empty($data['operacion']) && ($previo = $cliente->documentos()->where('operacion', $data['operacion'])->first())) {
+                    Storage::disk($disk)->delete($path);
+
+                    return $previo;
+                }
+                if ($parte && ! collect(app(PendientesExpedienteService::class)->operacion($s, $cliente))->contains(fn ($r) => ($r['participante'] ?? null) == $parte->id && $r['tipo'] === ($data['tipo_institucional'] ?? null))) {
+                    throw ValidationException::withMessages(['archivo' => 'Este requisito no corresponde al participante de la solicitud.']);
+                }
+                $data = $this->preparar($cliente, $data, $parte, $accionSolicitud, $s ?? null);
                 $clase = $data['clase_pm'] ?? null;
                 $titular = $data['participacion_id'] ?? null;
-                if ($cliente->esMoral()) {
-                    \Illuminate\Support\Facades\Gate::authorize('update', $cliente);
-                    app(ClienteIdentidadService::class)->exigirAuditoriaTransaccional();
-                }
-                if ($cliente->esMoral() && ! $clase && $accionSolicitud === null && empty($data['reemplaza_documento_id'])) {
+                if ($cliente->esMoral() && ! $clase && ! $data['tipo_institucional'] && $accionSolicitud === null && empty($data['reemplaza_documento_id'])) {
                     throw ValidationException::withMessages(['clase_pm' => 'Selecciona la clase del documento empresarial.']);
                 }
                 if ($clase || $titular) {
@@ -63,6 +87,12 @@ class ClienteDocumentoService
                     $reemplaza = $this->findReplacement($cliente, $tipo, $reemplazaId);
                 }
 
+                if ($reemplaza && ($reemplaza->tipo_institucional !== $data['tipo_institucional'] || $reemplaza->titular_persona_id != $data['titular_persona_id'] || $reemplaza->rol_titular !== $data['rol_titular'])) {
+                    throw ValidationException::withMessages(['archivo' => 'Conserva el tipo y el titular originales al sustituir el archivo.']);
+                }
+                if ((! $reemplazaId || ! empty($data['espera_vacio'])) && $reemplaza?->path && $accionSolicitud === null) {
+                    throw ValidationException::withMessages(['archivo' => 'Ya hay una versión. Selecciona el documento que deseas sustituir.']);
+                }
                 if ($reemplaza && ($reemplaza->participacion_id != $titular || $reemplaza->clase_pm !== $clase)) {
                     throw ValidationException::withMessages(['archivo' => 'La sustitución debe conservar la clase y el titular del documento.']);
                 }
@@ -90,12 +120,12 @@ class ClienteDocumentoService
                 }
 
                 $actividad = $this->activityLog->log(
-                    event: ActivityEvent::ClientDocumentReceived,
-                    description: 'Documento de cliente recibido',
+                    event: $documento->version > 1 ? ActivityEvent::ClientDocumentRenewed : ActivityEvent::ClientDocumentReceived,
+                    description: 'Documento recibido y aceptado por el operador',
                     subject: $cliente,
                     metadata: [
                         'related' => ['type' => 'cliente_documento', 'id' => $documento->id],
-                        'state' => ClienteDocumentoEstado::Recibido->value,
+                        'state' => ClienteDocumentoEstado::Validado->value,
                     ],
                     causer: auth()->user(),
                     teamId: auth()->user()?->current_team_id,
@@ -103,7 +133,7 @@ class ClienteDocumentoService
                     inheritActorContext: false,
                 );
 
-                if ($cliente->esMoral() && ! $actividad) {
+                if (! $actividad) {
                     throw new \App\Exceptions\AuditoriaIdentidadNoDisponible;
                 }
 
@@ -117,7 +147,7 @@ class ClienteDocumentoService
 
     public function actual(Cliente $cliente, string $tipo, bool $bloquear = false): ?ClienteDocumento
     {
-        return $cliente->documentos()->whereNull('clase_pm')->where('tipo', $tipo)->where('es_actual', true)
+        return $cliente->documentos()->whereNull('clase_pm')->whereNull('tipo_institucional')->whereNull('titular_persona_id')->where('tipo', $tipo)->where('es_actual', true)
             ->when($bloquear, fn ($query) => $query->lockForUpdate())
             ->latest('version')->latest('id')->first();
     }
@@ -162,10 +192,8 @@ class ClienteDocumentoService
         return DB::transaction(function () use ($documento, $estado, $reviewer, $reason, $verificarSolicitud) {
             $verificarSolicitud?->__invoke();
             $cliente = Cliente::query()->lockForUpdate()->findOrFail($documento->cliente_id);
-            if ($cliente->esMoral()) {
-                \Illuminate\Support\Facades\Gate::authorize('update', $cliente);
-                app(ClienteIdentidadService::class)->exigirAuditoriaTransaccional();
-            }
+            \Illuminate\Support\Facades\Gate::authorize('update', $cliente);
+            app(ClienteIdentidadService::class)->exigirAuditoriaTransaccional();
             $documento = ClienteDocumento::query()->lockForUpdate()->findOrFail($documento->id);
 
             if ($verificarSolicitud && $documento->es_actual && ($this->actual($cliente, $documento->tipo->value, bloquear: true)?->id !== $documento->id
@@ -272,12 +300,55 @@ class ClienteDocumentoService
             ->first();
     }
 
+    private function preparar(Cliente $cliente, array $data, ?object $parte, ?string $accion, ?\App\Models\Solicitud $solicitud): array
+    {
+        $config = app(ConfiguracionExpedienteService::class)->leer();
+        if (isset($data['configuracion']) && (int) $data['configuracion'] !== $config['numero']) {
+            throw ValidationException::withMessages(['archivo' => 'La configuración cambió. Actualiza el expediente.']);
+        }
+        $propio = $data['tipo_institucional'] ?? null;
+        $rol = $parte?->rol ?? ($cliente->esMoral() ? 'moral' : 'fisica');
+        $tipo = $propio ?? $data['clase_pm'] ?? $data['tipo'];
+        if ($parte || $propio) {
+            if (! $propio || ! isset($config['tipos'][$tipo]) || $data['tipo'] !== 'adicional' || ! empty($data['clase_pm']) || ! empty($data['participacion_id']) || $accion || (! $parte && isset(ConfiguracionExpedienteService::BASE[$tipo])) || ! ConfiguracionExpedienteService::compatible($tipo, $rol)) {
+                throw ValidationException::withMessages(['archivo' => 'Selecciona un tipo y un titular válidos para el expediente.']);
+            }
+            if (! $parte && in_array($tipo, $config['retirados'], true) && (! $solicitud ||
+                ! collect(app(PendientesExpedienteService::class)->operacion($solicitud, $cliente))->contains(fn ($r) => $r['tipo'] === $tipo && $r['titular'] === $rol))) {
+                throw ValidationException::withMessages(['archivo' => 'El tipo está retirado. Abre una solicitud que todavía lo requiera.']);
+            }
+            if (empty($data['reemplaza_documento_id']) && $cliente->documentos()->where('tipo_institucional', $propio)
+                ->where('titular_persona_id', $parte?->persona_id)->where('rol_titular', $parte?->rol)->where('es_actual', true)->exists()) {
+                throw ValidationException::withMessages(['archivo' => 'Ya existe una versión. Recarga el expediente para sustituirla.']);
+            }
+            $data['nombre'] = $config['tipos'][$tipo];
+        }
+        if (($data['clase_pm'] ?? null) === 'identificacion') {
+            $rol = DB::table('cliente_participaciones')->where('cliente_id', $cliente->id)->where('id', $data['participacion_id'] ?? null)->value('rol');
+        }
+        $regla = collect($config['requisitos'])->first(fn ($r) => $r['tipo'] === $tipo && $r['titular'] === $rol);
+        $hoy = $this->fecha->hoy()->toDateString();
+        $inicio = $data['fecha_recepcion'] ?? $hoy;
+        if ($inicio > $hoy) {
+            throw ValidationException::withMessages(['fecha_recepcion' => 'La recepción no puede ser futura.']);
+        }
+        $vence = match ($regla['modo'] ?? 'libre') {
+            'sin' => null,
+            'plazo' => ConfiguracionExpedienteService::hasta($inicio, $regla['plazo']),
+            'archivo' => $data['vence_en'] ?? throw ValidationException::withMessages(['vence_en' => 'Indica la fecha de vencimiento del archivo.']),
+            default => $data['vence_en'] ?? null,
+        };
+
+        return ['tipo_institucional' => $propio, 'titular_persona_id' => $parte?->persona_id, 'rol_titular' => $parte?->rol, 'fecha_recepcion' => $inicio, 'vence_en' => $vence, 'configuracion' => $config['numero']] + $data;
+    }
+
     private function fileAttributes(array $data, UploadedFile $file, string $disk, string $path): array
     {
         return [
             'tipo' => $data['tipo'],
             'nombre' => $data['nombre'] ?? null,
-            'estado' => ClienteDocumentoEstado::Recibido,
+            'estado' => ClienteDocumentoEstado::Validado,
+            ...\Illuminate\Support\Arr::only($data, ['tipo_institucional', 'titular_persona_id', 'rol_titular', 'fecha_recepcion', 'configuracion', 'operacion']),
             'disk' => $disk,
             'path' => $path,
             'nombre_original' => $file->getClientOriginalName(),
@@ -285,8 +356,8 @@ class ClienteDocumentoService
             'tamano_bytes' => $file->getSize(),
             'recibido_en' => now(),
             'vence_en' => $data['vence_en'] ?? null,
-            'revisado_en' => null,
-            'revisado_por' => null,
+            'revisado_en' => now(),
+            'revisado_por' => auth()->id(),
             'motivo_rechazo' => null,
             'notas' => $data['notas'] ?? null,
         ];

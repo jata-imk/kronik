@@ -69,6 +69,8 @@ class ClienteExpedienteController extends Controller
         }
 
         return $this->expediente($cliente, null, [
+            'operacion' => $volver ? app(\App\Services\PendientesExpedienteService::class)->operacion($solicitud->refresh(), $cliente) : null,
+            'solicitudId' => $volver ? $solicitud->id : null,
             'requisitoPm' => $requisito ? \Illuminate\Support\Arr::only($requisito, ['nombre', 'clase', 'titular']) : null,
             'pestanaInicial' => is_string($pestana) && in_array($pestana, self::PESTANAS, true) ? $pestana : null,
             'volverSolicitud' => $volver,
@@ -185,6 +187,12 @@ class ClienteExpedienteController extends Controller
             ->values();
 
         return Inertia::render('Clientes/Expediente', [
+            'politicaDocumental' => app(\App\Services\ConfiguracionExpedienteService::class)->leer(),
+            'solicitudId' => $contexto['solicitudId'] ?? null,
+            'pendienteElegido' => is_string(request()->query('pendiente')) ? request()->query('pendiente') : null,
+            'pendientes' => $contexto['operacion'] ?? app(\App\Services\PendientesExpedienteService::class)->evaluar($cliente, ['expediente_version' => app(\App\Services\ConfiguracionExpedienteService::class)->leer()['numero']]),
+            'renovaciones' => app(\App\Services\RenovacionEconomicaService::class)->historial($cliente),
+            'versionPerfil' => app(\App\Services\RenovacionEconomicaService::class)->version($cliente),
             'cliente' => $cliente->ocultarDatosPersonalesLegados(),
             'sociedad' => $moral ? app(\App\Services\IntegracionMoralService::class)->leer($cliente, $fechaCorte) : null,
             'documentoSolicitud' => $documentoSolicitud,
@@ -268,7 +276,12 @@ class ClienteExpedienteController extends Controller
 
     public function updateProfile(UpdateClienteKycRequest $request, Cliente $cliente, ClienteExpedienteService $service)
     {
-        $service->updateProfile($cliente, $request->validated());
+        if ($request->boolean('confirmar')) {
+            app(\App\Services\RenovacionEconomicaService::class)->confirmar($cliente, $request->validated());
+
+            return back()->with('success', 'Revisión económica confirmada');
+        }
+        $service->updateProfile($cliente, $request->safe()->except('confirmar', 'operacion', 'version_perfil', 'configuracion'), $request->validated('version_perfil'));
 
         return back()->with('success', 'Perfil economico actualizado');
     }

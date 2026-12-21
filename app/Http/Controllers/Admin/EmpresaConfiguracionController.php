@@ -25,6 +25,13 @@ class EmpresaConfiguracionController extends Controller implements HasMiddleware
         ];
     }
 
+    public function publicar(\App\Http\Requests\Admin\PublicarExpedienteRequest $request, \App\Services\ConfiguracionExpedienteService $servicio)
+    {
+        $servicio->publicar($request->validated(), $request->user());
+
+        return redirect()->route('admin.configuracion-empresa.index')->with('success', 'Configuración de expediente publicada');
+    }
+
     public function index(\Illuminate\Http\Request $request)
     {
         $request->validate(['modo' => 'nullable|in:consulta,edicion']);
@@ -39,6 +46,14 @@ class EmpresaConfiguracionController extends Controller implements HasMiddleware
 
         return Inertia::render('Admin/ConfiguracionEmpresa/Index', [
             'configuracion' => $payload,
+            'expediente' => function () use ($request) {
+                $request->validate(['expediente_version' => 'sometimes|integer|min:1']);
+                $svc = app(\App\Services\ConfiguracionExpedienteService::class);
+
+                return ['actual' => $svc->leer(), 'seleccion' => $request->filled('expediente_version') ? $svc->leer($request->integer('expediente_version')) : null,
+                    'historial' => \Illuminate\Support\Facades\DB::table('expediente_configuraciones')->latest('numero')->get(['numero', 'created_at', 'actor_id']),
+                    'usos' => $request->user()->can('read productos-crediticios') ? $svc->usos() : []];
+            },
             'configurada' => $configuracion !== null,
             'puedeEditar' => $request->user()->can('update configuracion-empresa'),
             'modoEmpresa' => $request->user()->can('update configuracion-empresa') && $request->input('modo') !== 'consulta' ? 'edicion' : 'consulta',

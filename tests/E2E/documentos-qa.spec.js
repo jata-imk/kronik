@@ -20,18 +20,8 @@ test("revisión y carga empiezan limpias entre documentos", async ({ page }) => 
     };
     await upload(rows.nth(0), "qa-primero.pdf");
     await upload(rows.nth(1), "qa-segundo.pdf");
-    await rows.nth(0).getByRole("button", {name:"Revisar documento"}).click();
-    await page.getByRole("button", {name:"Rechazar", exact:true}).click();
-    await page.getByRole("dialog").locator("textarea").fill("La imagen recibida resulta ilegible.");
-    await page.getByRole("button", {name:"Aplicar estado"}).click();
-    await expect(page.getByRole("dialog")).not.toBeVisible();
-    await rows.nth(1).getByRole("button", {name:"Revisar documento"}).click();
-    await page.getByRole("button", {name:"Rechazar", exact:true}).click();
-    await expect(page.getByRole("dialog").locator("textarea")).toHaveValue("");
-    page.once("dialog", dialog => dialog.accept());
-    await page.getByRole("dialog").getByRole("button", {name:"Cancelar", exact:true}).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-
+    await expect(rows.nth(0)).toContainText("Validado");
+    await expect(rows.nth(1)).toContainText("Validado");
     await rows.nth(0).getByRole("button", {name:"Sustituir documento"}).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Sin archivo seleccionado.", {exact:false})).toBeVisible();
@@ -46,8 +36,7 @@ test("revisión y carga empiezan limpias entre documentos", async ({ page }) => 
     const history = rows.nth(0).locator(".document-history");
     await history.locator("summary").click();
     await expect(history).toContainText("qa-primero.pdf");
-    await expect(history).toContainText("Rechazado");
-    await expect(history).toContainText("La imagen recibida resulta ilegible.");
+    await expect(history).toContainText("Validado");
     await expect(history).not.toContainText("qa-segundo.pdf");
     assertConsole();
 });

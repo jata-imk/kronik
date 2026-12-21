@@ -13,7 +13,7 @@ class ClienteDocumento extends Model
     use HasFactory;
 
     protected $fillable = [
-        'cliente_id',
+        'cliente_id', 'configuracion', 'tipo_institucional', 'fecha_recepcion', 'operacion', 'titular_persona_id', 'rol_titular',
         'participacion_id',
         'clase_pm',
         'reemplaza_documento_id',
@@ -44,7 +44,7 @@ class ClienteDocumento extends Model
         'vence_en' => 'date:Y-m-d',
     ];
 
-    protected $hidden = ['disk', 'path'];
+    protected $hidden = ['disk', 'path', 'operacion'];
 
     protected function venceEn(): Attribute
     {

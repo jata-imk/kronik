@@ -45,6 +45,12 @@ final class E2eExpedienteTemaSeeder extends Seeder
 
         $solicitud = BulletScenario::solicitud($actor, $version);
         $solicitud = app(SolicitudService::class)->enviar($solicitud, $solicitud->lock_version, $actor);
+        // Dos recepciones heredadas para la revisión excepcional.
+        $cliente = $solicitud->cliente;
+        $base = $cliente->documentos()->where('tipo', 'ine')->firstOrFail();
+        foreach (['Ingresos anteriores', 'Identificación anterior'] as $nombre) {
+            $cliente->documentos()->create(['tipo' => 'adicional', 'estado' => 'recibido', 'es_actual' => true, 'nombre' => $nombre, 'version' => 1] + $base->only(['path', 'disk', 'mime_type', 'nombre_original', 'tamano_bytes', 'recibido_en']));
+        }
         $this->command->line('EXPEDIENTE_TEMA_SOLICITUD='.$solicitud->id);
     }
 }

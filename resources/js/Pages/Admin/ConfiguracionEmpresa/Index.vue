@@ -1,4 +1,5 @@
 <script setup>
+import ReglasExpediente from "./ReglasExpediente.vue";
 import FieldHelp from "@/Components/FieldHelp.vue";
 import PageHeader from "@/Components/PageHeader.vue";
 import CodigoPostalAutocomplete from "@/Components/CodigoPostalAutocomplete.vue";
@@ -13,6 +14,7 @@ import { useToast } from "primevue/usetoast";
 import { computed, nextTick, watch } from "vue";
 
 const props = defineProps({
+    expediente: Object,
     configurada: Boolean,
     puedeEditar: Boolean,
     modoEmpresa: String,
@@ -160,6 +162,7 @@ const error = (field) => form.errors[field];
 
         <template #card-content>
             <div class="flex flex-wrap items-center gap-3 p-4"><Message v-if="readonly" severity="info">Consulta · solo lectura.</Message><Message v-if="!configurada" severity="warn">La empresa aún no está configurada. El primer guardado autorizado crea su configuración.</Message><Link v-if="puedeEditar" :href="route('admin.configuracion-empresa.index', {modo: readonly ? 'edicion' : 'consulta'})" class="underline">{{ readonly ? 'Editar configuración' : 'Consultar configuración' }}</Link></div>
+            <ReglasExpediente v-if="expediente && configurada" :key="[expediente.actual.numero,expediente.seleccion?.numero,readonly].join('-')" :datos="expediente" :lectura="readonly"/>
             <form v-if="configurada || !readonly" class="p-4 flex flex-col gap-8" @submit.prevent="submit">
                 <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <h3 class="md:col-span-2 text-lg font-semibold">

@@ -47,5 +47,6 @@ sus documentos específicos.
 
 ## Empresas y respaldos
 
+- [Despliegue y QA manual en la VPS](../how-to/desplegar-originacion-pf-pm-qa.md).
 - [Demostración de los recorridos PF y PM](../how-to/presentar-originacion-pf-pm.md).
 - [Decisión sobre representantes, firmas y respaldos](../explanation/adr-0066-originacion-pm-manual.md).

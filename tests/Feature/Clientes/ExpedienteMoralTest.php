@@ -82,8 +82,8 @@ test('el acta validada acredita a varios representantes y conserva versiones sin
         $this->postJson(route('clientes.moral', [$pm, 'poder']), ['participacion_id' => $id, 'documento_id' => $doc->id, 'desde' => '2020-01-01', 'facultades' => 'Actos de administración'])->assertRedirect();
     }
     $url = route('clientes.expediente.show', $pm);
-    $this->get($url)->assertInertia(fn (Assert $p) => $p->where('sociedad.estado', 'Incompleto'));
-    $this->patchJson(route('clientes.documentos.estado.update', [$pm, $doc]), ['estado' => 'validado'])->assertRedirect();
+    $this->get($url)->assertInertia(fn (Assert $p) => $p->where('sociedad.estado', 'Integrado con avisos'));
+    expect($doc->fresh()->estado->value)->toBe('validado');
     $this->postJson(route('clientes.moral', [$pm, 'finalizar-participacion']), ['id' => $id])->assertRedirect();
     $this->get($url)->assertInertia(fn (Assert $p) => $p->where('sociedad.estado', 'Integrado con avisos')->has('sociedad.poderes', 2)->where('sociedad.poderes.0.vigente', false));
     $this->post(route('clientes.documentos.store', $pm), archivoPmPrueba('acta') + ['reemplaza_documento_id' => $doc->id])->assertSessionHasNoErrors();
@@ -134,7 +134,7 @@ test('valida vigencia inclusiva, finalización de poder y ausencia de escrituras
     $id = vinculoPmPrueba($pm, $this->participante);
     $this->post(route('clientes.documentos.store', $pm), archivoPmPrueba('poder', $id))->assertSessionHasNoErrors();
     $doc = $pm->documentos()->sole();
-    $this->patchJson(route('clientes.documentos.estado.update', [$pm, $doc]), ['estado' => 'validado'])->assertRedirect();
+    expect($doc->fresh()->estado->value)->toBe('validado');
     $hoy = app(\App\Services\FechaEmpresa::class)->hoy();
     $datos = ['participacion_id' => $id, 'documento_id' => $doc->id, 'desde' => $hoy->toDateString(), 'hasta' => $hoy->toDateString(), 'facultades' => 'Facultad de prueba'];
     $url = route('clientes.moral', [$pm, 'poder']);
@@ -228,9 +228,11 @@ test('envía PM integrada con RFC genérico y bloquea expediente incompleto', fu
     $datos = solicitudDatos($pm, solicitudProducto($this->actor->id));
     $this->post(route('solicitudes.store'), $datos)->assertSessionHasNoErrors();
     $solicitud = \App\Models\Solicitud::sole();
+    $doc->update(['estado'=>'recibido','configuracion'=>null]);
     $this->post(route('solicitudes.enviar', $solicitud), ['lock_version' => 0])->assertSessionHasErrors('expediente');
+    $this->patchJson(route('clientes.documentos.estado.update',[$pm,$doc]),['estado'=>'validado'])->assertRedirect();
     expect($solicitud->revisiones()->count())->toBe(0);
-    $this->patchJson(route('clientes.documentos.estado.update', [$pm, $doc]), ['estado' => 'validado'])->assertRedirect();
+    expect($doc->fresh()->estado->value)->toBe('validado');
     $this->post(route('solicitudes.enviar', $solicitud), ['lock_version' => 0])->assertSessionHasNoErrors();
     expect($solicitud->revisiones()->sole()->snapshot['avisos_expediente'])->toContain('RFC genérico: identidad fiscal propia pendiente.');
 });
@@ -243,7 +245,7 @@ test('firmante seleccionado representa solo a su empresa y no asume aval',functi
  $doc=$pm->documentos()->sole();
  $id=vinculoPmPrueba($pm,$this->participante);
  $this->postJson(route('clientes.moral',[$pm,'poder']),['participacion_id'=>$id,'documento_id'=>$doc->id,'desde'=>'2020-01-01','facultades'=>'Administración'])->assertRedirect();
- $this->patchJson(route('clientes.documentos.estado.update',[$pm,$doc]),['estado'=>'validado'])->assertRedirect();
+ expect($doc->fresh()->estado->value)->toBe('validado');
  $this->post(route('solicitudes.store'),solicitudDatos($pm,solicitudProducto($this->actor->id)))->assertSessionHasNoErrors();
  $s=\App\Models\Solicitud::whereClienteId($pm->id)->sole();
  $p=$this->getJson(route('participantes.opciones',$s))->assertOk()->json('poderes.0');
@@ -266,9 +268,10 @@ test('crédito PM conserva representación conjunta, respaldos, evidencia, firma
     $archivo = function ($clase) use ($pm) {
         $this->post(route('clientes.documentos.store',$pm),archivoPmPrueba($clase))->assertSessionHasNoErrors();
         $doc = $pm->documentos()->latest('id')->first();
-        $this->patchJson(route('clientes.documentos.estado.update',[$pm,$doc]),['estado'=>'validado'])->assertRedirect();
+        expect($doc->fresh()->estado->value)->toBe('validado');
         return $doc;
     };
+    \Tests\Support\ExpedienteHorizonte::preparar($this,$pm);
     $acta = $archivo('acta');
     foreach (['Juan','María'] as $nombre) {
         $id = vinculoPmPrueba($pm,['nombre'=>$nombre]+$this->participante);
@@ -419,4 +422,33 @@ test('una revisión previa conserva la comparación y la huella originales de PM
         ->and($servicio->huella($pm))->not->toBe($huella);
     $pm->datosFiscales()->update(['razon_social'=>'Empresa modificada']);
     expect($servicio->huella($pm->fresh(),$anterior))->not->toBe($huella);
+});
+
+test('un poder vinculado sin fecha aparece en su empresa y solo acredita la operación que lo selecciona', function () {
+    activarEmpresaPrueba();
+    $this->withoutVite();
+    $pm = altaPmPrueba($this->datos);
+    $otro = altaPmPrueba($this->datos);
+    $representante = vinculoPmPrueba($pm, $this->participante);
+    vinculoPmPrueba($otro, $this->participante);
+    $this->post(route('clientes.documentos.store', $pm), archivoPmPrueba('poder', $representante))->assertSessionHasNoErrors();
+    $doc = $pm->documentos()->where('clase_pm', 'poder')->sole();
+    $doc->update(['configuracion' => null]);
+    $this->post(route('admin.configuracion-empresa.expediente'), [
+        'numero' => 0, 'confirmacion' => true, 'aviso' => null, 'documental' => 'envio', 'economico' => 'aviso',
+        'fisica' => null, 'moral' => null, 'retirados' => [], 'nuevos' => [],
+        'requisitos' => [['tipo' => 'poder', 'titular' => 'moral', 'obligatorio' => true, 'modo' => 'archivo', 'plazo' => null]],
+    ])->assertSessionHasNoErrors();
+    $lista = fn ($filtro, $id) => $this->get(route('clientes.expedientes.index', ['pendiente' => $filtro, 'inactivos' => 1]))
+        ->assertOk()->assertInertia(fn ($p) => $p->where('clientes.total', 1)->where('clientes.data.0.id', $id));
+    $lista('desconocido', $pm->id);
+    $lista('faltante', $otro->id);
+    $control = fn ($contexto) => app(\App\Services\PendientesExpedienteService::class)->evaluar($pm, ['expediente_version' => 1] + $contexto)[0];
+    expect($control([])['estado'])->toBe('Vigencia por confirmar')
+        ->and($control(['participantes' => []])['estado'])->toBe('Faltante');
+    $doc->update(['vence_en' => app(FechaEmpresa::class)->hoy()->toDateString()]);
+    $seleccion = ['participantes' => [['id' => 1, 'rol' => 'representante', 'participacion_id' => $representante, 'documento_id' => $doc->id]]];
+    expect($control($seleccion)['ok'])->toBeTrue();
+    DB::table('cliente_participaciones')->where('id', $representante)->update(['hasta' => app(FechaEmpresa::class)->hoy()->toDateString()]);
+    expect($control($seleccion)['ok'])->toBeFalse();
 });

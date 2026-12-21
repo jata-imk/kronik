@@ -18,6 +18,7 @@ consultas SIC se encuentran en el tema relacionado.
 
 ## Referencia
 
+- [ADR 0068 · Requisitos de expediente y revisión económica](../explanation/adr-0068-expediente-renovacion.md).
 - [Expediente de clientes](../reference/expediente-clientes.md).
 - [Reglas de identidad fiscal](../reference/reglas-identidad-fiscal.md).
 - [Validador RFC](../reference/validacion-rfc.md).

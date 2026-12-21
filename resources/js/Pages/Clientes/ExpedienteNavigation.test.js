@@ -128,7 +128,7 @@ it("paginar y actualizar generaciones refresca también el documento y sus permi
     await vm.reloadGeneratedDocuments();
     expect(get.mock.calls[0][1]).toEqual({ pestana: "documentos", documentos_page: 2 });
     for (const options of [get.mock.calls[0][2], reload.mock.calls[0][0]]) {
-        expect(options.only).toEqual(expect.arrayContaining(["documentosGenerados", "cliente", "documentoSolicitud", "can", "resumen", "auth"]));
+        expect(options.only).toEqual(expect.arrayContaining(["documentosGenerados", "cliente", "documentoSolicitud", "can", "resumen", "auth", "pendientes", "versionPerfil", "renovaciones", "politicaDocumental"]));
         expect(options.preserveState).toBe(true);
     }
 });

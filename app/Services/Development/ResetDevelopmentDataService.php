@@ -27,6 +27,7 @@ class ResetDevelopmentDataService
         'credito_capturas_historicas', 'credito_cronogramas', 'credito_movimientos', 'credito_pagos', 'credito_desembolsos', 'creditos',
         'solicitud_formalizaciones', 'solicitud_firmas', 'solicitud_paquetes',
         'sic_evidencias', 'sic_eventos', 'sic_query_results', 'sic_queries',
+        'expediente_configuraciones', 'cliente_renovaciones', 'solicitud_documentos_confirmados',
         'ofertas', 'producto_suspensiones', 'solicitud_garantias', 'solicitud_participantes', 'solicitud_dictamenes', 'solicitud_resoluciones', 'solicitud_eventos', 'solicitud_revisiones', 'solicitudes',
         'propuestas', 'cotizaciones',
         'documentos_generados', 'documento_version_recursos', 'documento_recursos',

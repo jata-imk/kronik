@@ -22,7 +22,7 @@ class SolicitudDocumentoService
         Gate::authorize('view', $cliente);
         abort_unless($revision->solicitud_id === $solicitud->id, 404);
         abort_unless($solicitud->cliente_id === $cliente->id, 404);
-        abort_if($documento && ($documento->cliente_id !== $cliente->id || $documento->tipo !== $tipo), 404);
+        abort_if($documento && ($documento->cliente_id !== $cliente->id || $documento->tipo !== $tipo || $documento->tipo_institucional || $documento->clase_pm), 404);
 
         abort_unless(in_array($tipo->value, $revision->snapshot['politica_originacion']['condiciones']['documentos'] ?? [], true), 404);
     }

@@ -36,6 +36,7 @@ class OriginacionPoliticaController extends Controller
             'herencia' => $origen ? ['politica_id' => $origen->id, 'numero' => $origen->numero,
                 'version_numero' => $origen->productoVersion->numero, 'condiciones' => $origen->condiciones] : null,
             'historial' => OriginacionPolitica::with($trazabilidad)->where('producto_version_id', $version->id)->latest('numero')->paginate(10)->withQueryString(),
+            'catalogoExpediente' => app(\App\Services\ConfiguracionExpedienteService::class)->leer(),
             'tiposDocumento' => array_map(fn ($tipo) => ['value' => $tipo->value, 'label' => ucfirst(str_replace('_', ' ', $tipo->value))], ClienteDocumentoTipo::cases()),
         ]);
     }

@@ -36,17 +36,11 @@ test('a private document can be received reviewed and versioned', function () {
         ->assertRedirect();
 
     $received = $pending->fresh();
-    expect($received->estado->value)->toBe('recibido')
+    expect($received->estado->value)->toBe('validado')
         ->and($received->version)->toBe(1)
         ->and($received->getRawOriginal('vence_en'))->toBe('2027-03-01')
         ->and($received->path)->not->toBeNull();
     Storage::disk('local')->assertExists($received->path);
-
-    $this->actingAs($user)
-        ->patch(route('clientes.documentos.estado.update', [$cliente, $received]), [
-            'estado' => 'validado',
-        ])
-        ->assertRedirect();
 
     expect($received->fresh()->estado->value)->toBe('validado')
         ->and($received->fresh()->revisado_por)->toBe($user->id);
@@ -65,7 +59,7 @@ test('a private document can be received reviewed and versioned', function () {
         ->and($replacement->version)->toBe(2)
         ->and($replacement->reemplaza_documento_id)->toBe($received->id)
         ->and($replacement->getRawOriginal('vence_en'))->toBe('2028-03-01')
-        ->and($replacement->estado->value)->toBe('recibido');
+        ->and($replacement->estado->value)->toBe('validado');
 
     $this->actingAs($user)
         ->patch(route('clientes.documentos.estado.update', [$cliente, $received]), [

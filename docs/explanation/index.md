@@ -116,3 +116,4 @@
 - [ADR 0066 · Representación y evaluación manual empresarial](adr-0066-originacion-pm-manual.md).
 
 - [ADR 0067 · Consulta empresarial y reutilización SIC](adr-0067-rcc-pm-reutilizacion.md).
+- [ADR 0068 · Requisitos de expediente y revisión económica](adr-0068-expediente-renovacion.md).

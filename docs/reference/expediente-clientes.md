@@ -40,7 +40,7 @@ En Constitución y socios seleccionar tipo y nombre o razón social. RFC propio 
 
 La ruta web `POST clientes/{cliente}/expediente/moral/{accion}` admite `buscar`, `constitucion`, `participacion`, `poder`, `finalizar-participacion` y `finalizar-poder`. La búsqueda devuelve candidatos mínimos y revisión. El servidor vuelve a comprobarla bajo bloqueo. La consulta autorizada recibe `sociedad` por Inertia. La pestaña directa es `?pestana=sociedad`.
 
-Los documentos PM nuevos usan la serie adicional, clase obligatoria y participación cuando aplica. Las sustituciones de documentos anteriores y los requisitos desde solicitudes conservan su contrato. El acta pertenece a la empresa. Un poder puede ser común o de un representante concreto. La identificación corresponde a PF. Reformas, composición, comprobantes, constancias y financieros son complementarios. Las sustituciones conservan contexto y cadena por ID. Solo acredita una versión actual, disponible, validada y vigente. Los archivos antiguos sin titular no se asignan por inferencia. No se comparten evidencias entre empresas. Los tipos base del apartado Documentos corresponden al flujo PF.
+Los documentos PM nuevos usan la serie adicional con clase empresarial o tipo institucional y participación cuando aplica. Las sustituciones de documentos anteriores y los requisitos desde solicitudes conservan su contrato. El acta pertenece a la empresa. Un poder puede ser común o de un representante concreto. Los filtros generales incluyen poderes vinculados a representantes activos de esa misma empresa. En una solicitud un poder vinculado solo cuenta si se eligió como instrumento de representación para esa operación. La identificación corresponde a PF. Reformas, composición, comprobantes, constancias y financieros son complementarios. Las sustituciones conservan contexto y cadena por ID. Solo acredita una versión actual, disponible, validada y vigente. Los archivos antiguos sin titular no se asignan por inferencia. No se comparten evidencias entre empresas. Los tipos base del apartado Documentos corresponden al flujo PF.
 
 [ADR 0060](../explanation/adr-0060-expediente-persona-moral.md) · [Migración y QA](../how-to/validar-expediente-pm.md).
 
@@ -91,6 +91,28 @@ En QA José aplicará las migraciones aditivas de captura y `2026_12_15_130000_c
 - `origen_recursos`
 
 Los importes son declaraciones mensuales en la moneda configurada para la instalacion. El flujo mostrado en UI es informativo y no es un dictamen de capacidad de pago.
+
+## Configuración institucional
+
+En Configuración de empresa, un lector autorizado puede abrir la versión exacta con `expediente_version`. Publicar con `update configuracion-empresa` requiere una empresa guardada, el número vigente y confirmación. El catálogo base se conserva. Al agregar un nombre propio se crea un tipo de archivo, sin campos nuevos en el cliente. Retirar y reactivar conservan el identificador. Un requisito se identifica por tipo y titular. No se deduce un participante por coincidencia de nombre.
+
+Sin publicación se conservan las cuatro referencias PF, con fecha opcional, avisos sin bloqueo adicional y revisión económica desactivada. Las filas faltantes se calculan al consultar. No se generan eventos de actualización, fechas ni incumplimientos masivos por migración. En el [ADR 0068](../explanation/adr-0068-expediente-renovacion.md) se explica cómo conviven estas reglas con el producto.
+
+| Modo | Fecha que se conserva en la nueva versión |
+| --- | --- |
+| Sin vencimiento | Ninguna |
+| Fecha del archivo | Fecha civil indicada por el operador |
+| Desde recepción | Recepción declarada o día de carga en la zona de la financiera, más el plazo entero de días, meses o años |
+
+No se permite recepción futura. El último día cuenta completo. El plazo de un mes desde el 31 de enero de 2028 termina el 29 de febrero. El aviso comienza cuando quedan como máximo los días configurados. Vacío desactiva el aviso anticipado y cero avisa el último día. Un archivo anterior a la migración sin fecha ante una regla fechada muestra «Vigencia por confirmar». No se altera su aceptación. Sustituir conserva el archivo y las fechas anteriores y deja una nueva versión actual. La revisión pendiente o el rechazo de un recibido previo no lo hacen utilizable.
+
+La recepción con permiso de actualización deja el archivo aceptado por el operador, con responsable y hora. Se conserva la revisión para los recibidos antiguos. En el expediente general, «Marcar como vencido» permite al operador retirar la validez de un archivo aceptado sin exigir un sustituto inmediato. El filtro de vigencia por confirmar distingue tipo y titular. La acción desde el expediente de una solicitud para un aval u otro participante usa el rol y persona de ese expediente. Se confirma la versión para la participación concreta. La identificación PM anterior sigue vinculada por participación. No se toma un poder de otra empresa ni una identificación de un expediente personal externo.
+
+En el listado, los filtros de pendientes consultan metadatos de versiones actuales. Faltante busca requisitos obligatorios generales. El filtro económico incluye revisiones próximas, vencidas y sin referencia. Quien puede consultar operaciones puede ampliar la selección inicial de solicitudes abiertas y créditos activos. Para los demás lectores se aplica directamente su alcance de expedientes. El detalle verifica además la disponibilidad del archivo. No se envían mensajes al cliente.
+
+### Renovación económica
+
+PF y PM admiten periodicidad independiente y opcional. Guardar cambios mantiene la fecha anterior. Confirmar exige algún dato informado y guarda una versión cifrada, fecha civil, actor y plazo vigente. Se admite confirmar sin cambios. No usar la fecha de alta ni la última edición como revisión. Si se deshabilita la periodicidad, una solicitud anterior con plazo obligatorio puede aplicar su plazo conservado a una confirmación posterior. El historial tiene el mismo acceso autorizado que el perfil. Se comprueba la versión del perfil al guardar desde la interfaz y se identifica la operación para evitar duplicar la renovación. La comparación con una decisión anterior se hace sobre los valores utilizados. Se mantienen independientes las revisiones de PLD y SIC.
 
 ## Documentos
 

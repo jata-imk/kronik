@@ -24,7 +24,12 @@ class ClienteExpedienteService
         if ($cliente->esMoral()) {
             return;
         }
+        $config = app(ConfiguracionExpedienteService::class)->leer();
+        $tipos = collect($config['requisitos'])->where('titular', 'fisica')->pluck('tipo');
         foreach (ClienteDocumentoTipo::requeridos() as $tipo) {
+            if (! $tipos->contains($tipo->value)) {
+                continue;
+            }
             $cliente->documentos()->firstOrCreate(
                 ['tipo' => $tipo->value, 'version' => 1],
                 ['estado' => 'pendiente', 'es_actual' => true],
@@ -32,10 +37,14 @@ class ClienteExpedienteService
         }
     }
 
-    public function updateProfile(Cliente $cliente, array $data): Cliente
+    public function updateProfile(Cliente $cliente, array $data, ?string $version = null): Cliente
     {
-        return DB::transaction(function () use ($cliente, $data) {
+        return DB::transaction(function () use ($cliente, $data, $version) {
             $cliente = Cliente::whereKey($cliente->id)->lockForUpdate()->firstOrFail();
+            \Illuminate\Support\Facades\Gate::authorize('update', $cliente);
+            if ($version !== null && ! hash_equals(app(RenovacionEconomicaService::class)->version($cliente), $version)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['perfil' => 'El perfil cambió. Actualiza el expediente antes de guardar.']);
+            }
             $cliente->fill($data);
             if (! $cliente->isDirty()) {
                 return $cliente;

@@ -14,6 +14,8 @@ final class ClienteListadoService
         $consulta = app(ConsultaSucursal::class);
         $clienteService = app(ClienteService::class);
         $filters = $request->validate([
+            'pendiente' => 'nullable|in:faltante,vence,vencido,perfil,revision,rechazado,desconocido',
+            'inactivos' => 'nullable|boolean',
             'buscar' => 'nullable|string|max:100',
             'por_pagina' => ['nullable', 'integer', Rule::in([10, 25, 50])],
             'columnas' => 'nullable|string|max:4096|json',
@@ -21,6 +23,15 @@ final class ClienteListadoService
             'direccion' => ['nullable', Rule::in(['asc', 'desc'])],
         ]);
         $query = $consulta->aplicar($clienteService->query(), $scope);
+        $filters['verOperaciones'] = $request->user()->can('viewAny', \App\Models\Credito::class);
+        if (! empty($filters['pendiente'])) {
+            $this->filtrarPendientes($query, $filters['pendiente']);
+            if ($filters['verOperaciones'] && empty($filters['inactivos'])) {
+                $solicitudes = $consulta->aplicar(\App\Models\Solicitud::query(), $scope)->whereIn('estado', ['borrador', 'devuelta', 'en_revision', 'aprobada', 'formalizada'])->select('cliente_id');
+                $creditos = $consulta->aplicar(\App\Models\Credito::query(), $scope)->where('estado', 'activo')->select('cliente_id');
+                $query->where(fn ($q) => $q->whereIn('clientes.id', $solicitudes)->orWhereIn('clientes.id', $creditos));
+            }
+        }
         if ($buscar = $filters['buscar'] ?? null) {
             $this->buscar($query, $buscar);
         }
@@ -69,6 +80,100 @@ final class ClienteListadoService
             ->paginate($filters['por_pagina'] ?? 25)->withQueryString();
 
         return [$clientes, $filters];
+    }
+
+    private function filtrarPendientes($query, string $filtro): void
+    {
+        $config = app(ConfiguracionExpedienteService::class)->leer();
+        $hoy = app(FechaEmpresa::class)->hoy();
+        $dia = $hoy->toDateString();
+        $aviso = $config['aviso'] === null ? $hoy->subDay()->toDateString() : $hoy->addDays((int) $config['aviso'])->toDateString();
+        if ($filtro === 'perfil') {
+            $titulares = array_filter(['fisica', 'moral'], fn ($rol) => ! empty($config[$rol]));
+            $query->where(function ($q) use ($titulares) {
+                $q->whereHas('datosFiscales', fn ($f) => $f->whereIn('tipo_persona', $titulares));
+                if (in_array('fisica', $titulares)) {
+                    $q->orWhereDoesntHave('datosFiscales');
+                }
+            })
+                ->whereNotExists(fn ($q) => $q->from('cliente_renovaciones as r')->whereColumn('r.cliente_id', 'clientes.id')
+                    ->where('r.id', fn ($last) => $last->from('cliente_renovaciones')->selectRaw('max(id)')->whereColumn('cliente_id', 'clientes.id'))
+                    ->where('r.vence', '>', $aviso));
+
+            return;
+        }
+        if ($filtro === 'desconocido') {
+            $query->where(function ($clientes) use ($config) {
+                $clientes->whereRaw('1 = 0');
+                foreach ($config['requisitos'] as $regla) {
+                    if (! in_array($regla['modo'], ['archivo', 'plazo'], true)) {
+                        continue;
+                    }
+                    $clientes->orWhere(function ($cliente) use ($regla) {
+                        $this->filtrarTitular($cliente, $regla['titular']);
+                        $cliente->whereHas('documentos', fn ($docs) => $this->archivosDelRequisito($docs, $regla)
+                            ->whereNull('configuracion')->whereNull('vence_en')->where('estado', 'validado'));
+                    });
+                }
+            });
+
+            return;
+        }
+        if ($filtro === 'faltante') {
+            $query->where(function ($q) use ($config) {
+                $q->whereRaw('1 = 0');
+                foreach ($config['requisitos'] as $r) {
+                    if (! $r['obligatorio'] || ! in_array($r['titular'], ['fisica', 'moral'])) {
+                        continue;
+                    }
+                    $q->orWhere(function ($cliente) use ($r) {
+                        $this->filtrarTitular($cliente, $r['titular']);
+                        $cliente->whereDoesntHave('documentos', fn ($docs) => $this->archivosDelRequisito($docs, $r));
+                    });
+                }
+            });
+
+            return;
+        }
+        $query->whereHas('documentos', function ($d) use ($dia, $aviso, $filtro) {
+            $d->where('es_actual', true)->whereNotNull('path');
+            match ($filtro) {
+                'vence' => $d->where('estado', 'validado')->whereBetween('vence_en', [$dia, $aviso]),
+                'vencido' => $d->where(fn ($f) => $f->where('estado', 'vencido')->orWhere(fn ($f) => $f->where('estado', 'validado')->where('vence_en', '<', $dia))),
+                default => $d->where('estado', $filtro === 'revision' ? 'recibido' : 'rechazado')
+            };
+        });
+    }
+
+    private function filtrarTitular(\Illuminate\Database\Eloquent\Builder $clientes, string $titular): void
+    {
+        if (in_array($titular, ['fisica', 'moral'], true)) {
+            $clientes->whereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', 'moral'), $titular === 'moral' ? '>=' : '<', 1);
+        }
+    }
+
+    private function archivosDelRequisito(\Illuminate\Database\Eloquent\Builder $docs, array $regla): \Illuminate\Database\Eloquent\Builder
+    {
+        $docs->where('es_actual', true)->whereNotNull('path')
+            ->whereRaw('COALESCE(tipo_institucional,clase_pm,tipo) = ?', [$regla['tipo']]);
+        $representantes = fn ($p) => $p->from('cliente_participaciones')->select('id')
+            ->where('rol', 'representante')->whereNull('hasta')->whereColumn('cliente_id', 'cliente_documentos.cliente_id');
+        $rol = $regla['titular'];
+        if (in_array($rol, ['fisica', 'moral'], true)) {
+            return $docs->whereNull('titular_persona_id')->where(function ($titular) use ($regla, $representantes) {
+                $titular->whereNull('participacion_id');
+                if ($regla['tipo'] === 'poder') {
+                    $titular->orWhereIn('participacion_id', $representantes);
+                }
+            });
+        }
+
+        return $docs->where(function ($doc) use ($rol, $representantes) {
+            $doc->where('rol_titular', $rol);
+            if ($rol === 'representante') {
+                $doc->orWhereIn('participacion_id', $representantes);
+            }
+        });
     }
 
     private function buscar(\Illuminate\Database\Eloquent\Builder $query, string $text, bool $soloNombre = false): void

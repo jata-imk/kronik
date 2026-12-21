@@ -189,3 +189,22 @@ test('reverso posterior corrige cierres afectados conservando capital anterior a
         ->and(CreditoLectura::where('corte', $cierrePrevio)->sole()->estado_hash)->toBe($enero->estado_hash);
     app(ProyeccionCreditoService::class)->diagnosticar($credito);
 });
+
+test('una política publicada después del desembolso no impide pagos ni reversos de cartera', function () {
+    [$actor, $credito, $data] = creditoPagableQa($this);
+    // El escenario saltó al primer vencimiento sin ejecutar el programador diario.
+    app(ProyeccionCreditoService::class)->sincronizar($credito);
+    $this->actingAs($actor)->post(route('admin.configuracion-empresa.expediente'), [
+        'numero' => 0, 'confirmacion' => true, 'aviso' => null, 'documental' => 'envio', 'economico' => 'envio',
+        'fisica' => ['cantidad' => 1, 'unidad' => 'meses'], 'moral' => null, 'retirados' => [], 'nuevos' => ['Comprobante especial'],
+        'requisitos' => [['tipo' => 'nuevo_0', 'titular' => 'fisica', 'obligatorio' => true, 'modo' => 'archivo', 'plazo' => null]],
+    ])->assertSessionHasNoErrors();
+    $pendientes = app(\App\Services\PendientesExpedienteService::class)->evaluar($credito->cliente, ['expediente_version' => 1]);
+    expect(array_column($pendientes, 'bloquea_envio'))->toBe([true, true]);
+    $service = app(PagoService::class);
+    $data['previa_hash'] = $service->previa($credito, $data, $actor)['previa_hash'];
+    $pago = $service->registrar($credito, $data, $actor);
+    $service->reversar($credito, $pago, ['motivo' => 'Corrección sintética de cartera.', 'idempotency_key' => (string) str()->uuid()], $actor);
+    app(ProyeccionCreditoService::class)->diagnosticar($credito);
+    expect($service->consultar($credito)['resumen']['capital_insoluto'])->toBe($credito->capital_inicial);
+});

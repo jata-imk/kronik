@@ -9,6 +9,13 @@ use Illuminate\Support\Facades\Gate;
 
 class ParticipanteController extends Controller
 {
+    public function confirmar(Solicitud $solicitud, int $participante, int $documento, \App\Services\PendientesExpedienteService $service)
+    {
+        $service->confirmar($solicitud, $participante, $documento);
+
+        return back()->with('success', 'Documento confirmado para este crédito.');
+    }
+
     public function opciones(Solicitud $solicitud, ParticipantesService $service)
     {
         Gate::authorize('update', $solicitud);

@@ -61,7 +61,7 @@ function needsFor(change) {
     return needs;
 }
 
-test("el modo híbrido fail-safe selecciona escenarios locales y recurre a 22 E2E ante rutas compartidas o push", () => {
+test("el modo híbrido fail-safe selecciona escenarios locales y recurre a 24 E2E ante rutas compartidas o push", () => {
     for (const rule of moduleScenarioRules) {
         for (const id of rule.scenarios) assert.ok(scenarioById.has(id), `Escenario ausente: ${id}`);
     }
@@ -219,8 +219,8 @@ test("documentación comprueba enlaces cambiados y referencias entrantes al borr
     } finally { rmSync(cwd, { recursive: true }); }
 });
 
-test("las seis particiones conservan 23 specs habituales y cubren los 45 ampliados sin duplicados", () => {
-    for (const [suite, count] of [["ci", 23], ["full", 45]]) {
+test("las seis particiones conservan 24 specs habituales y cubren los 46 ampliados sin duplicados", () => {
+    for (const [suite, count] of [["ci", 24], ["full", 46]]) {
         const all = suiteScenarios(suite).flatMap(item => item.specs);
         const partitioned = Array.from({ length: 6 }, (_, n) => suiteScenarios(suite, `${n + 1}/6`)).flat().flatMap(item => item.specs);
         assert.equal(all.length, count);
