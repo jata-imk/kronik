@@ -6,6 +6,7 @@ import { useGuardedForm as useForm } from "@/Composables/useGuardedForm";
 
 const props = defineProps({
     reporteSicId: Number,
+    revisionId: Number,
     tipo: String,
     empresa: Boolean,
     solicitud: Object,
@@ -79,7 +80,7 @@ function guardar() {
 }
 // A different application or review must never inherit the draft of the previous one.
 watch(
-    [() => props.solicitud.id, () => props.registros[0]?.solicitud_revision_id, () => props.solicitud.estado],
+    [() => props.solicitud.id, () => props.revisionId ?? props.registros[0]?.solicitud_revision_id, () => props.solicitud.estado],
     () => {
         limpiar();
         editando.value = false;

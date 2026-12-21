@@ -383,3 +383,23 @@ test('PF reutiliza al reenviar sin pagar otro envío y descarta el reporte al ca
     expect($evaluar())->toBeNull();
     Http::assertSentCount(3);
 });
+
+test('el evaluador sin acceso a ambas evidencias no puede dictaminar aunque conozca el reporte', function (string $permiso) {
+    [$admin,$s,$cliente] = prepararSolicitudAprobable($this, sic:'requerido', prepararCliente:function ($cliente,$actor) use (&$datos) {
+        [,,$datos]=sicQaFixture($cliente,$actor);
+    });
+    $service=app(SicOperacionService::class);
+    $q=$service->preparar($cliente,[...$datos,'solicitud_revision_id'=>$s->revisiones()->sole()->id,'escenario_qa'=>'interno_con_score'],$admin);
+    $service->ejecutar($q->id);
+    $evaluador=\App\Models\User::factory()->create(['current_team_id'=>$admin->current_team_id,'current_sucursal_id'=>$admin->current_sucursal_id,'sucursal_principal_id'=>$admin->current_sucursal_id]);
+    $admin->currentTeam->users()->attach($evaluador);
+    $evaluador->sucursales()->attach($admin->current_sucursal_id);
+    grantTeamPermissions($evaluador,$admin->currentTeam,['read solicitudes','read evaluacion-solicitudes','create evaluacion-solicitudes','read clientes',...($permiso==='read historial-crediticio'?[$permiso]:[])]);
+    if($permiso==='read historial-crediticio'){
+        \Illuminate\Support\Facades\Gate::before(fn($actor,$ability,$args)=> $actor->is($evaluador) && $ability==='view' && ($args[0]??null) instanceof \App\Models\Cliente ? false : null);
+    }
+    $antes=$s->dictamenes()->count();
+    $this->actingAs($evaluador)->post(route('solicitudes.dictaminar',$s),['reporte_sic_id'=>$q->id]+solicitudDictamenDatos(3))
+        ->assertSessionHasErrors(['reporte_sic_id'=>'Necesitas permiso para consultar el historial crediticio y el expediente del cliente antes de evaluar este reporte.']);
+    expect($s->dictamenes()->count())->toBe($antes);
+})->with(['read clientes','read historial-crediticio']);
