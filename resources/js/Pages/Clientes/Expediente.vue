@@ -280,7 +280,8 @@ const pendingGenerationKey = computed(() =>
     [...pendingGenerationIds.value].sort().join(","),
 );
 
-const documentRefreshProps = ["documentosGenerados", "cliente", "documentoSolicitud", "can", "resumen", "auth", "sociedad"];
+const documentRefreshProps = ["documentosGenerados", "cliente", "documentoSolicitud", "can", "resumen", "auth", "sociedad",
+    "politicaDocumental", "versionPerfil", "renovaciones", "pendientes", "solicitudId", "volverSolicitud", "requisitoPm"];
 function reloadGeneratedDocuments() {
     return new Promise((resolve) => {
         router.reload({
@@ -428,12 +429,12 @@ const datosPerfil = () => ({
 });
 
 const profileForm = useForm(datosPerfil());
-watch(()=>[props.cliente.id,props.versionPerfil,props.can.update],()=>{
+watch([() => props.cliente.id, () => props.versionPerfil, () => props.can.update], () => {
     profileForm.cancel();
     profileForm.defaults(datosPerfil());
     profileForm.reset();
     profileForm.clearErrors();
-},{deep:true});
+});
 const declaredFlow = computed(
     () =>
         (profileForm.ingresos_mensuales ?? 0) -
@@ -455,7 +456,7 @@ let cargaSolicitud = null;
 const reviewDialog = ref(false);
 const selectedDocument = ref(null);
 const documentForm = useForm({
-    operacion:null, configuracion:null, fecha_recepcion:null, tipo_institucional:null, participante_id:null,
+    espera_vacio:false, operacion:null, configuracion:null, fecha_recepcion:null, tipo_institucional:null, participante_id:null,
     tipo: "adicional",
     clase_pm: null,
     participacion_id: null,
@@ -551,7 +552,7 @@ const openDocumentUpload = (documento = null, requisito = null) => {
     cargaSolicitud = props.documentoSolicitud;
     selectedDocument.value = documento;
     const especial=requisito?.participante || requisito?.tipo.startsWith("propio_");
-    const inicial={ clase_pm: documento ? documento.clase_pm : props.requisitoPm?.clase ?? null, participacion_id: documento ? documento.participacion_id : props.requisitoPm?.titular ?? null, tipo: props.documentoSolicitud?.tipo ?? documento?.tipo ?? "adicional", nombre: documento?.nombre ?? props.requisitoPm?.nombre ?? "", archivo: null, reemplaza_documento_id: documento?.id ?? null, vence_en: null, notas: "",operacion:crypto.randomUUID(),configuracion:props.politicaDocumental?.numero, fecha_recepcion:null,
+    const inicial={ espera_vacio:!!documento && !documento.nombre_original, clase_pm: documento ? documento.clase_pm : props.requisitoPm?.clase ?? null, participacion_id: documento ? documento.participacion_id : props.requisitoPm?.titular ?? null, tipo: props.documentoSolicitud?.tipo ?? documento?.tipo ?? "adicional", nombre: documento?.nombre ?? props.requisitoPm?.nombre ?? "", archivo: null, reemplaza_documento_id: documento?.id ?? null, vence_en: null, notas: "",operacion:crypto.randomUUID(),configuracion:props.politicaDocumental?.numero, fecha_recepcion:null,
         tipo_institucional:documento?.tipo_institucional??null, participante_id:requisito?.participante??null };
     if(requisito && !documento){
         inicial.nombre=props.politicaDocumental.tipos[requisito.tipo];
@@ -635,7 +636,7 @@ const updateDocumentStatus = () => {
 };
 
 watch(
-    [() => props.cliente.id, () => props.documentoSolicitud?.volver_url,
+    [() => props.cliente.id, () => props.solicitudId, () => props.documentoSolicitud?.volver_url,
         () => props.documentoSolicitud?.tipo, () => props.documentoSolicitud?.documento?.id,
         () => props.documentoSolicitud?.archivo_disponible],
     async () => {
@@ -1071,7 +1072,7 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                             <h3 class="font-semibold">{{ solicitudId?"Requisitos de esta operación":"Requisitos del expediente" }}</h3>
                             <article v-for="(r,i) in pendientesDocumentales" :key="i" class="k-surface rounded-lg p-3 flex flex-wrap justify-between items-center gap-2" :class="{'ring-2 ring-primary':pendienteElegido===r.tipo}">
                                 <div><strong>{{r.nombre}}</strong> · {{r.obligatorio?"Obligatorio":"Opcional"}}{{r.producto?" · Producto":""}}
-                                    <p>{{r.estado}}{{r.vence?" · "+r.vence:""}}</p>
+                                    <p>{{r.estado}}{{r.vence?" · "+r.vence:""}} · {{({1:"Desde el envío",2:"Desde la aprobación",3:"Antes del desembolso"})[r.desde] ?? "Solo aviso"}}</p>
                                     <p v-if="!r.ok && !can.update">Solicita la gestión a la sucursal responsable.</p>
                                 </div>
                                 <template v-if="can.update">

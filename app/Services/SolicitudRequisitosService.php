@@ -173,7 +173,7 @@ class SolicitudRequisitosService
             $evidencia['expediente_documentos'] = $pendientes->evidencia($controles);
             $evidencia['renovacion_id'] = collect($controles)->firstWhere('tipo', 'perfil')['renovacion'] ?? null;
         }
-        $huella = $this->expediente->huella($cliente, $revision->snapshot);
+        $huella = $this->expediente->huella($cliente, $revision->snapshot, $controles ?? null);
         foreach (['evaluacion' => 'favorable', 'pld' => 'sin_observaciones'] as $tipo => $resultado) {
             $dictamen = $solicitud->dictamenes()->where('solicitud_revision_id', $revision->id)->where('tipo', $tipo)->latest('id')->first();
             $add($tipo, $dictamen?->resultado === $resultado, $tipo === 'pld' ? 'Cumplimiento debe concluir la revisión aplicable sin bloqueos pendientes.' : 'Falta evaluación favorable de la revisión actual.');

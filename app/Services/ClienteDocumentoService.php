@@ -38,7 +38,8 @@ class ClienteDocumentoService
                     abort_unless($parte, 404);
                     $s = \App\Models\Solicitud::lockForUpdate()->findOrFail($parte->solicitud_id);
                     \Illuminate\Support\Facades\Gate::authorize('view', $s);
-                    abort_unless($s->cliente_id == $cliente->id && $s->sucursal_id == auth()->user()->current_sucursal_id && DB::table('solicitud_participantes')->whereNull('retirado_en')->where('id', $parte->id)->lockForUpdate()->first(), 404);
+                    $parte = DB::table('solicitud_participantes')->where('solicitud_id', $s->id)->whereNull('retirado_en')->lockForUpdate()->find($parte->id);
+                    abort_unless($parte && $s->cliente_id == $cliente->id && $s->sucursal_id == auth()->user()->current_sucursal_id, 404);
                 }
                 if (! $parte && ! empty($data['solicitud_id'])) {
                     $s = \App\Models\Solicitud::lockForUpdate()->findOrFail($data['solicitud_id']);
@@ -89,7 +90,7 @@ class ClienteDocumentoService
                 if ($reemplaza && ($reemplaza->tipo_institucional !== $data['tipo_institucional'] || $reemplaza->titular_persona_id != $data['titular_persona_id'] || $reemplaza->rol_titular !== $data['rol_titular'])) {
                     throw ValidationException::withMessages(['archivo' => 'Conserva el tipo y el titular originales al sustituir el archivo.']);
                 }
-                if (! $reemplazaId && $reemplaza?->path && $accionSolicitud === null) {
+                if ((! $reemplazaId || ! empty($data['espera_vacio'])) && $reemplaza?->path && $accionSolicitud === null) {
                     throw ValidationException::withMessages(['archivo' => 'Ya hay una versión. Selecciona el documento que deseas sustituir.']);
                 }
                 if ($reemplaza && ($reemplaza->participacion_id != $titular || $reemplaza->clase_pm !== $clase)) {

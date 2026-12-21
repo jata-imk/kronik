@@ -13,11 +13,11 @@ class SolicitudExpedienteService
         return $cliente->esMoral() && ($revision === null || isset($revision['formato_expediente_pm']));
     }
 
-    public function huella(Cliente $cliente, ?array $revision = null): string
+    public function huella(Cliente $cliente, ?array $revision = null, ?array $controles = null): string
     {
         if (isset($revision['expediente_version'])) {
             $svc = app(PendientesExpedienteService::class);
-            $ids = $svc->evidencia($svc->evaluar($cliente, $revision));
+            $ids = $svc->evidencia($controles ?? $svc->evaluar($cliente, $revision));
             $politica = $revision['politica_originacion']['condiciones'] ?? [];
             foreach ($revision['participantes'] ?? [] as $p) {
                 $ids[] = $p['documento_id'];

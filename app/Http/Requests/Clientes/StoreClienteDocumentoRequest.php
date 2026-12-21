@@ -17,6 +17,7 @@ class StoreClienteDocumentoRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'espera_vacio' => 'sometimes|boolean',
             'operacion' => 'sometimes|nullable|uuid', 'configuracion' => 'sometimes|nullable|integer|min:0',
             'fecha_recepcion' => 'nullable|date_format:Y-m-d', 'tipo_institucional' => 'nullable|string|max:64',
             'participante_id' => 'nullable|integer|min:1', 'solicitud_id' => 'nullable|integer|min:1',

@@ -134,9 +134,21 @@ test('la política del producto eleva un opcional y mantiene la versión fijada 
     expect($svc->evaluar($this->cliente, $foto)[1]['estado'])->toBe('Vigente')
         ->and($svc->evaluar($this->cliente, ['expediente_version' => 2]))->toBe([]);
     $this->travel(1)->days();
-    expect($svc->evaluar($this->cliente,$foto)[1]['estado'])->toBe('Vencido');
+    expect($svc->evaluar($this->cliente, $foto)[1]['estado'])->toBe('Vencido');
 });
 
-test('el aniversario de un día bisiesto se ajusta al último día disponible',function () {
-    expect(ConfiguracionExpedienteService::hasta('2028-02-29',['unidad' => 'anios', 'cantidad' => 1]))->toBe('2029-02-28');
+test('dos operadores que abren el mismo faltante no sustituyen en silencio el archivo recibido', function () {
+    $cliente = $this->cliente;
+    $pendiente = $cliente->documentos()->create(['tipo' => 'ine', 'version' => 1, 'estado' => 'pendiente', 'es_actual' => true]);
+    $cargar = fn () => $this->post(route('clientes.documentos.store', $cliente), ['tipo' => 'ine', 'archivo' => ($this->archivo)(),
+        'reemplaza_documento_id' => $pendiente->id, 'espera_vacio' => true, 'operacion' => (string) Str::uuid()]);
+    $cargar()->assertSessionHasNoErrors();
+    $ruta = $pendiente->refresh()->path;
+    $cargar()->assertSessionHasErrors('archivo');
+    expect($cliente->documentos()->sole()->path)->toBe($ruta);
+    Storage::disk('local')->assertExists($ruta);
+});
+
+test('el aniversario de un día bisiesto se ajusta al último día disponible', function () {
+    expect(ConfiguracionExpedienteService::hasta('2028-02-29', ['unidad' => 'anios', 'cantidad' => 1]))->toBe('2029-02-28');
 });

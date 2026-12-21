@@ -64,12 +64,13 @@ final class ConfiguracionExpedienteService
             if ((int) $data['numero'] !== $actual['numero']) {
                 $this->error('La configuración cambió. Recarga antes de publicar.');
             }
+            $hoy = app(FechaEmpresa::class)->hoy()->toDateString();
             foreach ([$data['fisica'], $data['moral'], ...array_column($data['requisitos'], 'plazo')] as $plazo) {
                 if ($plazo !== null) {
                     if (! isset($plazo['unidad'],$plazo['cantidad'])) {
                         $this->error('Completa la duración y la unidad del plazo.');
                     }
-                    self::hasta(app(FechaEmpresa::class)->hoy()->toDateString(), $plazo);
+                    self::hasta($hoy, $plazo);
                 }
             }
             $tipos = $actual['tipos'];
@@ -99,6 +100,9 @@ final class ConfiguracionExpedienteService
                 }
                 if (isset(self::BASE[$tipo]) && ! self::compatible($tipo, $rol)) {
                     $this->error('El documento no corresponde al titular seleccionado.');
+                }
+                if ($r['modo'] === 'libre' && ! collect($actual['requisitos'])->contains(fn ($previo) => $previo['tipo'] === $tipo && $previo['titular'] === $rol && $previo['modo'] === 'libre')) {
+                    $this->error('Selecciona cómo vence el nuevo requisito.');
                 }
                 if ($r['modo'] === 'plazo' && empty($r['plazo'])) {
                     $this->error('Indica la duración de cada plazo.');
