@@ -165,6 +165,7 @@ class SolicitudController extends Controller
             'revision' => $revision,
             'dictamenes' => $dictamenes,
             'avisoFiscal' => $avisoFiscal,
+            'reporteSicId' => Gate::allows('evaluate',$solicitud) && Gate::allows('read historial-crediticio') && Gate::allows('view',$solicitud->cliente) ? ($evaluacion['evidencia']['sic']['consulta_id']??null):null,
             'aprobacion' => collect($evaluacion)->only(['requisitos', 'puede_aprobar', 'politica']),
             // Current policy state of the selected product version; drives the pre-submit notice.
             'originacion' => $solicitud->producto_version_id && ($versionProducto = \App\Models\ProductoVersion::with('producto:id,nombre')->find($solicitud->producto_version_id))
@@ -253,7 +254,7 @@ class SolicitudController extends Controller
 
     public function dictaminar(Request $request, Solicitud $solicitud, SolicitudService $service)
     {
-        $service->dictaminar($solicitud, $request->only(['tipo_dictamen', 'resultado', 'fundamento', 'nivel_riesgo', 'lock_version']), $request->user());
+        $service->dictaminar($solicitud, $request->only(['reporte_sic_id','tipo_dictamen', 'resultado', 'fundamento', 'nivel_riesgo', 'lock_version']), $request->user());
 
         return back();
     }

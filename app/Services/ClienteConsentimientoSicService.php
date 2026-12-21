@@ -19,6 +19,11 @@ class ClienteConsentimientoSicService
 
     public function store(Cliente $cliente, array $data, UploadedFile $file, User $user): ClienteConsentimientoSic
     {
+        $ids = $data['poderes'] ?? [];
+        unset($data['poderes']);
+        if ($cliente->esMoral()) {
+            $data['firmantes_pm'] = $this->firmantes($cliente, $ids, Carbon::parse($data['otorgado_en'])->setTimezone(config('app.timezone'))->toDateString());
+        }
         $disk = 'local';
         $path = $file->store("clientes/{$cliente->id}/consentimientos-sic", $disk);
 
@@ -56,6 +61,17 @@ class ClienteConsentimientoSicService
             Storage::disk($disk)->delete($path);
             throw $exception;
         }
+    }
+
+    public function firmantes(Cliente $cliente, array $ids, string $fecha): array
+    {
+        $m = app(IntegracionMoralService::class)->leer($cliente, app(FechaEmpresa::class)->hoy()->toDateString());
+        $poderes = $m['poderes']->whereIn('id', $ids)->where('acreditado', true)->filter(fn ($p) => ! $p->desde || $p->desde <= $fecha);
+        if (! $ids || count($ids) !== $poderes->count()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['poderes' => 'Selecciona los poderes vigentes de quienes firmaron la autorización empresarial.']);
+        }
+
+        return $poderes->map(fn ($p) => (array) $p)->values()->all();
     }
 
     public function revoke(ClienteConsentimientoSic $consentimiento, User $user): ClienteConsentimientoSic

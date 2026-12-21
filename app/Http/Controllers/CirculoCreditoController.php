@@ -29,15 +29,16 @@ class CirculoCreditoController extends Controller
         $qaHabilitado = ! app()->isProduction() && config('sic.qa_habilitado') === true && config('sic.sandbox') === true;
 
         return Inertia::render('HistorialCrediticio/CirculoDeCredito/Create', [
-            'cliente' => $selected?->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']),
+            'cliente' => $selected?->esMoral() ? ['id' => $selected->id, 'primer_nombre' => $selected->datosFiscales->razon_social] : $selected?->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']),
             'motivoNoDisponible' => ConsultaSicNoDisponible::MENSAJE,
             'habilitado' => $qaHabilitado,
             'escenariosQa' => $qaHabilitado
                 ? collect(array_keys(config('sic.servicios')))->mapWithKeys(fn ($api) => [$api => app(\App\Services\SICs\SicEscenariosQa::class)->opciones($api)]) : [],
-            'servicios' => collect(config('sic.servicios'))->map(fn ($v, $key) => ['clave' => $key, 'nombre' => $v['nombre']])->values(),
-            'consentimientos' => $selected?->consentimientosSic()->whereNull('revocado_en')->get(['id', 'otorgado_en', 'vence_en']) ?? [],
+            'servicios' => collect(config('sic.servicios'))->filter(fn ($v, $key) => ! $selected || $selected->esMoral() === ($key === 'rcc_pm_v2'))->map(fn ($v, $key) => ['clave' => $key, 'nombre' => $v['nombre']])->values(),
+            'consentimientos' => $selected?->consentimientosSic()->when($selected?->esMoral(), fn ($q) => $q->whereNotNull('firmantes_pm'))->whereNull('revocado_en')->get(['id', 'otorgado_en', 'vence_en']) ?? [],
             'revisiones' => $selected ? $revisiones : [],
             'revisionInicial' => $revisionInicial,
+            'previas' => $selected && Gate::allows('read historial-crediticio') && Gate::allows('view', $selected) ? \App\Models\SicQuery::where('cliente_id', $selected->id)->where('ambiente', 'qa')->where('estado_operacion', 'completada')->with('api', 'solicitudRevision')->latest('id')->limit(50)->get()->map(fn ($q) => ['servicio' => $q->api->clave, 'solicitud' => $q->solicitudRevision?->solicitud_id, 'id' => $q->id, 'fecha' => $q->fecha_consulta->toDateString()]) : [],
         ]);
     }
 
@@ -75,7 +76,7 @@ class CirculoCreditoController extends Controller
         }
 
         return response()->json(Cliente::where('sucursal_id', $request->user()->current_sucursal_id)
-            ->where(fn ($q) => $q->where('primer_nombre', 'like', '%'.$data['buscar'].'%')->orWhere('apellido_paterno', 'like', '%'.$data['buscar'].'%'))
-            ->orderBy('id')->limit(20)->get(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']))->header('Cache-Control', 'private, no-store');
+            ->where(fn ($q) => $q->whereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', 'moral')->where('razon_social', 'like', '%'.$data['buscar'].'%'))->orWhere('primer_nombre', 'like', '%'.$data['buscar'].'%')->orWhere('apellido_paterno', 'like', '%'.$data['buscar'].'%'))
+            ->orderBy('id')->limit(20)->with('datosFiscales')->get(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno'])->map(fn ($c) => $c->esMoral() ? ['id' => $c->id, 'primer_nombre' => $c->datosFiscales->razon_social] : $c->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno'])))->header('Cache-Control', 'private, no-store');
     }
 }

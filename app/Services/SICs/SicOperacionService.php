@@ -26,14 +26,18 @@ final class SicOperacionService
         CirculoSandboxGateway::habilitado();
 
         if (! array_key_exists($data['api'] ?? '', config('sic.servicios', []))) {
-            $this->error('Selecciona uno de los tres servicios SIC disponibles en QA.');
+            $this->error('Selecciona uno de los servicios SIC disponibles en QA.');
         }
 
         return DB::transaction(function () use ($cliente, $data, $actor) {
             app(\App\Services\EmpresaOperacionService::class)->exigir(\App\Enums\OperacionEmpresa::ConsultarSic, $actor, $cliente);
             $cliente = Cliente::lockForUpdate()->findOrFail($cliente->id);
             $this->autorizar($cliente, $actor);
+            if ($cliente->esMoral() !== ($data['api'] === 'rcc_pm_v2')) {
+                $this->error('El servicio no corresponde al tipo de persona.');
+            }
             $consentimiento = ClienteConsentimientoSic::where('cliente_id', $cliente->id)->findOrFail($data['consentimiento_id']);
+            $this->validarFirmantes($cliente, $consentimiento);
             $consentimientoHash = $this->consentimientoHash($consentimiento);
             $revision = isset($data['solicitud_revision_id']) ? SolicitudRevision::findOrFail($data['solicitud_revision_id']) : null;
             $identidadHash = $this->identidadHash($cliente);
@@ -106,6 +110,7 @@ final class SicOperacionService
                 $actor->forceFill(['current_team_id' => $q->team_id, 'current_sucursal_id' => $q->sucursal_id]);
                 $actor->unsetRelations();
                 $this->autorizar($q->cliente, $actor);
+                $this->validarFirmantes($q->cliente, ClienteConsentimientoSic::findOrFail($q->consentimiento_id));
                 if (! hash_equals($q->identidad_hash, $this->identidadHash($q->cliente))
                     || ! hash_equals($q->consentimiento_hash, $this->consentimientoHash(ClienteConsentimientoSic::findOrFail($q->consentimiento_id)))) {
                     $this->error('La identidad o autorización cambió antes del envío.');
@@ -132,7 +137,7 @@ final class SicOperacionService
         try {
             $escenario = $query->escenario_clave ? $this->leer($query, 'escenario') : null;
             $result = $escenario && $escenario['procedencia'] === 'simulacion_interna'
-                ? app(SicEscenariosQa::class)->simular($escenario)
+                ? ($escenario['simulacion'] ?? app(SicEscenariosQa::class)->simular($escenario))
                 : app(SicGateway::class)->consultar($query->api->clave, $this->leer($query, 'peticion'));
             DB::transaction(function () use ($query, $result) {
                 $q = SicQuery::lockForUpdate()->findOrFail($query->id);
@@ -150,9 +155,10 @@ final class SicOperacionService
                 $this->evidencia($q, 'respuesta', $result['respuesta']);
                 $this->evidencia($q, 'resultado', $result['resultado']);
                 $q->http_status = $result['http_status'];
-                $ok = in_array($result['resultado']['estado'], ['con_score', 'sin_score', 'bloqueado'], true);
+                $ok = in_array($result['resultado']['estado'], ['con_score', 'sin_score', 'bloqueado', 'historial', 'sin_historial', 'no_encontrada', 'insuficiente'], true);
                 $this->transicion($q, $ok ? 'completada' : 'error', $ok ? 'success' : 'error');
                 $event = match ($q->api->clave) {
+                    'rcc_pm_v2' => ActivityEvent::ClientSicRccPmQueried,
                     'fico_score_v2' => ActivityEvent::ClientSicFicoScoreV2Queried,
                     'fintech' => ActivityEvent::ClientSicFintechScoreQueried,
                     default => ActivityEvent::ClientSicCreditReportFicoQueried,
@@ -190,6 +196,17 @@ final class SicOperacionService
         SicEvidencia::create(['sic_query_id' => $query->id, 'tipo' => $tipo, 'contenido' => $contenido, 'contenido_hash' => self::hash($contenido)]);
     }
 
+    private function validarFirmantes(Cliente $cliente, ClienteConsentimientoSic $c): void
+    {
+        if (! $cliente->esMoral()) {
+            return;
+        }
+        $actual = app(\App\Services\ClienteConsentimientoSicService::class)->firmantes($cliente, array_column($c->firmantes_pm ?? [], 'id'), $c->otorgado_en->toDateString());
+        if ($actual !== $c->firmantes_pm) {
+            $this->error('Actualiza la autorización empresarial antes de consultar.');
+        }
+    }
+
     public function consentimientoHash(ClienteConsentimientoSic $c): string
     {
         $hoy = app(FechaEmpresa::class)->hoy();
@@ -198,7 +215,7 @@ final class SicOperacionService
             $this->error('Se necesita un consentimiento SIC vigente con evidencia disponible.');
         }
 
-        return self::hash([$c->id, $c->otorgado_en->toISOString(), $c->vence_en?->toDateString(),
+        return self::hash([...($c->firmantes_pm ? [$c->firmantes_pm] : []), $c->id, $c->otorgado_en->toISOString(), $c->vence_en?->toDateString(),
             hash('sha256', Storage::disk($c->evidencia_disk)->get($c->evidencia_path))]);
     }
 

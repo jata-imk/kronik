@@ -28,6 +28,6 @@ class ConsultarSicRequest extends FormRequest
     public function messages(): array
     {
         return ['confirmacion_qa.accepted' => 'Confirma que consultarás datos sintéticos en el sandbox de Círculo de Crédito.',
-            'api.in' => 'Selecciona uno de los tres servicios SIC implementados.'];
+            'api.in' => 'Selecciona uno de los servicios SIC implementados.'];
     }
 }

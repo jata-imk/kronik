@@ -8,6 +8,7 @@ import SerieFinanciera from "@/Components/Creditos/SerieFinanciera.vue";
 import ResumenSic from "@/Components/Creditos/ResumenSic.vue";
 import SicScoreGauge from "@/Components/HistorialCrediticio/SicScoreGauge.vue";
 import SicSectionCards from "@/Components/HistorialCrediticio/SicSectionCards.vue";
+import ReportePm from '@/Components/HistorialCrediticio/ReportePm.vue';
 import SicSectionDetail from "@/Components/HistorialCrediticio/SicSectionDetail.vue";
 import {
     SECCIONES_CATALOGO,
@@ -255,8 +256,9 @@ onUnmounted(() => clearInterval(timer));
                     </Message>
                 </div>
 
+                <ReportePm v-if="resultado?.pm" :key="consulta.id" :resultado="resultado" :evolucion="evolucion" />
                 <SicSectionDetail
-                    v-if="seccionActiva"
+                    v-else-if="seccionActiva"
                     :seccion="seccionActiva"
                     :items="itemsSeccionActiva"
                     :resumen="resumen"

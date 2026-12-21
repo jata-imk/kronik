@@ -10,17 +10,30 @@ final class SicRequisito
 {
     public function evaluar(int $revisionId, Cliente $cliente, array $reglas, ?array $aprobado = null): ?array
     {
+        $pm = $cliente->esMoral();
+        if ($pm) {
+            if (($reglas['pm_via'] ?? null) !== 'sic') {
+                return null;
+            }
+            $reglas['sic_apis'] = ['rcc_pm_v2'];
+            $reglas['sic_sin_score'] = 'bloquear';
+        }
         if (empty($reglas['sic_apis']) || ! isset($reglas['sic_sin_score'])) {
             return null; // Old policies must be explicitly versioned before accepting QA SIC.
         }
-        $queries = SicQuery::where('cliente_id', $cliente->id)->where('solicitud_revision_id', $revisionId)
+        $revision = \App\Models\SolicitudRevision::find($revisionId);
+        if (! $revision || $revision->solicitud->cliente_id !== $cliente->id) {
+            return null;
+        }
+        $queries = SicQuery::where('cliente_id', $cliente->id)->whereHas('solicitudRevision', fn ($r) => $r->where('solicitud_id', $revision->solicitud_id)->where('numero', '<=', $revision->numero))
+            ->with('solicitudRevision')
             ->where('ambiente', 'qa')->where('estado_operacion', 'completada')
             ->whereHas('api', fn ($q) => $q->whereIn('clave', $reglas['sic_apis']))
-            ->when($aprobado, fn ($q) => $q->whereKey($aprobado['consulta_id'] ?? 0))->latest('id')->get();
+            ->when($aprobado, fn ($q) => $q->whereKey($aprobado['consulta_id'] ?? 0))->latest('id')->get()->unique('sic_api_id');
         $service = app(SicOperacionService::class);
         foreach ($queries as $q) {
             try {
-                $consent = ClienteConsentimientoSic::findOrFail($q->consentimiento_id);
+                $consent = ClienteConsentimientoSic::where('cliente_id', $cliente->id)->findOrFail($q->consentimiento_id);
                 $resultado = $service->leer($q, 'resultado');
                 $escenario = $q->escenario_clave ? $service->leer($q, 'escenario') : null;
                 if ($escenario) {
@@ -36,12 +49,19 @@ final class SicRequisito
                 if (! $resultado || ($q->escenario_clave && ! $escenario) || (($resultado['demostrativo'] ?? false) && ! $escenario)) {
                     continue;
                 }
-                if (! hash_equals($q->identidad_hash, $service->identidadHash($cliente))
-                    || ! hash_equals($q->consentimiento_hash, $service->consentimientoHash($consent))) {
+                $original = $q->solicitudRevision->snapshot['identidad_cliente'] ?? [];
+                $actual = app(\App\Services\SolicitudExpedienteService::class)->identidad($cliente);
+                if (! hash_equals($q->identidad_hash, $service::hash($original)) ||
+                $service::hash($this->identidad($original)) !== $service::hash($this->identidad($actual))
+                                    || ! hash_equals($q->consentimiento_hash, $service->consentimientoHash($consent))) {
                     continue;
                 }
                 $estado = $resultado['estado'] ?? null;
-                if ($estado !== 'con_score' && ! ($estado === 'sin_score' && $reglas['sic_sin_score'] === 'evaluacion_manual')) {
+                if ($pm) {
+                    if (! $consent->firmantes_pm || ! ($resultado['pm'] ?? false) || ! ($estado === 'historial' || (in_array($estado, ['sin_historial', 'no_encontrada'], true) && ($reglas['pm_sin_historial'] ?? null) === 'evaluacion_manual'))) {
+                        continue;
+                    }
+                } elseif ($estado !== 'con_score' && ! ($estado === 'sin_score' && $reglas['sic_sin_score'] === 'evaluacion_manual')) {
                     continue;
                 }
                 $evidencia = ['consulta_id' => $q->id, 'resultado_hash' => SicOperacionService::hash($resultado),
@@ -49,6 +69,9 @@ final class SicRequisito
                 if ($escenario) {
                     $evidencia += ['uso' => 'qa', 'escenario' => $escenario['clave'], 'version' => $escenario['version'],
                         'procedencia' => $escenario['procedencia'], 'escenario_hash' => SicOperacionService::hash($escenario)];
+                }
+                if ($q->solicitud_revision_id !== $revisionId) {
+                    $evidencia['revision_origen'] = $q->solicitud_revision_id;
                 }
                 if (! $aprobado || $aprobado === $evidencia) {
                     return $evidencia;
@@ -59,5 +82,10 @@ final class SicRequisito
         }
 
         return null;
+    }
+
+    private function identidad(array $datos): array
+    {
+        return [collect($datos['persona'] ?? [])->only(['primer_nombre', 'segundo_nombre', 'apellido_paterno', 'apellido_materno', 'fecha_nacimiento'])->toArray(), collect($datos['fiscales'] ?? [])->except('regimen_fiscal_id')->all(), $datos['domicilios'][0] ?? null];
     }
 }

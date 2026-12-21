@@ -561,7 +561,8 @@ siguiente paso. Los avisos usan `Message` de PrimeVue (`size="small"`). Semánti
 con foco visible y transiciones solo sin movimiento reducido.
 
 Pruebas: `SolicitudRecorridoTest`, `SolicitudRecorrido.test.js` y
-`tests/E2E/recorrido-solicitud.spec.js` (`E2E_RECORRIDO_SOLICITUD=true`, seeder
+`tests/E2E/recorrido-solicitud.spec.js` (`E2E_RECORRIDO_SOLICITUD=true` y
+`E2E_SIC_FIXTURES=true` para incluir RCC PM v2 sin red, seeder
 `E2eRecorridoSolicitudSeeder` con un folio sintético por estado y los usuarios
 `operador.recorrido@example.test` y `lector.recorrido@example.test`).
 
@@ -614,3 +615,9 @@ La política y las devoluciones admiten `respaldos` con aval, obligado_solidario
 El contrato PM conserva la lista de firmantes. Revisar una copia única requiere enviar en `firmantes` los IDs exactos de las participaciones del paquete, sin omisiones, duplicados ni suplencias. Un rechazo permite corregir la copia. Se revalida la evidencia hasta desembolsar. La solicitud directa no crea reserva. Las ofertas conservan los límites del 11.
 
 Las nuevas revisiones PM guardan formato_expediente_pm = 2. Las anteriores se comparan con la identidad y huella originales sin exigir datos societarios nuevos. Sin migraciones, seeders operativos ni variables nuevas. Conservar los lectores de evidencia durante cualquier reversión. [Guía funcional](../how-to/presentar-originacion-pf-pm.md) · [ADR 0066](../explanation/adr-0066-originacion-pm-manual.md).
+
+## Incremento 13 · Política empresarial
+
+La vía pm_via permite ninguna, manual o sic independientemente del requisito PF. La anterior pm_manual conserva su significado. Con SIC se exige elegir pm_sin_historial entre bloquear y evaluacion_manual con fundamento. Se aplica a la vía directa y desde oferta. [Suficiencia, evidencia y reutilización PF/PM](sic-estado-integracion.md).
+
+El dictamen favorable de una revisión con evidencia SIC debe indicar el identificador presentado (reporte_sic_id). Si llega un resultado diferente antes de guardar, se pide actualizar la solicitud. Las aprobaciones históricas conservan su evidencia. Los dictámenes previos sin referencia se renuevan antes de aprobar.

@@ -317,6 +317,14 @@ describe("Captura breve", () => {
             render({ registros: [], instrucciones: "Revisar ingresos." }).text(),
         ).toContain("Instrucciones de evaluación");
     });
+    it("conserva comentarios ante cambios de reporte y los limpia si se reenvía la solicitud", async () => {
+        const wrapper = render({ registros: [], revisionId: 10, reporteSicId: 2 });
+        ultimoFormulario().fundamento = "Pendiente de revisión";
+        await wrapper.setProps({ reporteSicId: 3 });
+        expect(ultimoFormulario().fundamento).toBe("Pendiente de revisión");
+        await wrapper.setProps({ revisionId: 11 });
+        expect(ultimoFormulario().fundamento).toBe("");
+    });
     it("limpia el borrador al cambiar de solicitud o de revisión", async () => {
         const wrapper = render({ registros: [] });
         await elegir(wrapper, "evaluacion-resultado", "pendiente");

@@ -229,3 +229,17 @@ Integrado el 20/12/2026 mediante [PR #138](https://github.com/jata-imk/kronik/pu
 Para QA, José conserva el acceso exclusivo a la VPS. En una nueva política habilitar la evaluación manual de empresas y verificar los requisitos al aprobar y al reenviar. La suficiencia del poder y la presencia de todas las firmas requieren comprobación humana. Siguen abiertos los insumos de negocio del [04](https://app.notion.com/p/40561db7db7f81f684fef6872bff0641).
 
 Siguiente entrega independiente [13 · RCC PM v2 en QA](https://app.notion.com/p/42c61db7db7f81ba8fbcf01ea2d15c4e). Actualizar la rama funcional antes de empezar. Sin SIC productivo ni operaciones con dinero real.
+
+## 13 · RCC PM v2 · 21/12/2026
+
+Rama feat/13-rcc-pm-v2-credito-empresarial desde 70062e5. [Tarea](https://app.notion.com/p/42c61db7db7f81ba8fbcf01ea2d15c4e). Activación confirmada por el usuario. Diagnóstico local contra CDC el 21/12 UTC con HTTP 200, historial y cuentas financieras y comerciales. Pruebas internas directas y desde oferta hasta cartera. Pendientes revisión, integración, despliegue y QA manual. [ADR 0067](../explanation/adr-0067-rcc-pm-reutilizacion.md).
+
+En 1a656ac se verificó el escenario oficial 01 con transporte local autorizado y una oferta sintética en SQLite en memoria. HTTP 200, dictamen, reutilización tras devolución, contrato, desembolso QA, pago, reverso y reconstrucción (140 aserciones, ejecución puntual separada de la suite sin red). No acredita coincidencia de identidad propia. Chromium aislado pasó 14 casos. Revisión medium 70062e5...1a656ac con cinco hallazgos sobre identidad, dictamen, vigencia histórica, incertidumbre y moneda. Corrección focal con 94 pruebas aprobadas.
+
+Revisión 1a656ac..9fa2d22: se exige lectura de evidencia al dictaminar y se conserva el aviso y borrador si cambia el reporte. La prueba PF cubre reenvío, cambio de ingresos, cambio de identidad, fallo técnico y resultado posterior sin score. Focales PF y PM con 59 pruebas aprobadas. Suite local iniciada en 1a656ac durante la corrección con 1 557 aprobadas y dos omisiones (PDF Chromium y capacidad optativa), sin atribuir ese conteo al SHA final.
+
+Revisión 9fa2d22..adf23a4: se vincula el borrador de Evaluación y PLD al ID de revisión actual y se prueban denegaciones de historial y de acceso al cliente al presentar el ID correcto. Pasaron ambas pruebas HTTP y los 16 casos del panel.
+
+Incremental adf23a4..d962a4f sin hallazgos. En la segunda ejecución de Chromium el escenario RCC pasó y la oferta PF agotó la espera del folio. Ambos casos pasaron al repetirlos en SQLite nueva. Se excluyó la barra fija solo de la captura del componente para evitar superposición. [Escritorio](../assets/originacion-13/rcc-1280.png) y [móvil](../assets/originacion-13/rcc-390.png).
+
+[PR #139](https://github.com/jata-imk/kronik/pull/139) en d094e51. Incremental limpia, 387 pruebas frontend y 1 560 backend aprobadas localmente (56 025 aserciones, dos omisiones). La [primera CI](https://github.com/jata-imk/kronik/actions/runs/50818193090) detectó un caso omitido en el grupo 1. Se activa el transporte SIC aislado junto al escenario de recorrido.

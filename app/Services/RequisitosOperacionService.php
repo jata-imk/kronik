@@ -17,7 +17,7 @@ final class RequisitosOperacionService
 
     public function habilitada(array $reglas): bool
     {
-        return ($reglas['pm_manual'] ?? false) === true && ($reglas['sic'] ?? null) === 'manual_permitido'
+        return (in_array($reglas['pm_via']??null,['manual','sic'],true)|| ($reglas['pm_manual'] ?? false) === true && ($reglas['sic'] ?? null) === 'manual_permitido')
             && config('originacion.qa_habilitado') === true && ! app()->isProduction();
     }
 
@@ -44,7 +44,7 @@ final class RequisitosOperacionService
         }
         if (! $this->habilitada($reglas)) {
             if ($oferta || ! empty($reglas['pm_manual'])) {
-                throw ValidationException::withMessages(['politica' => 'Se requiere una política vigente que permita la evaluación manual de empresas en QA.']);
+                throw ValidationException::withMessages(['politica' => 'Se requiere una política vigente que permita la evaluación de empresas en QA.']);
             }
 
             // Las solicitudes directas anteriores conservan el envío sin habilitar aprobación.

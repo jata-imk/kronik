@@ -99,11 +99,11 @@ class SolicitudRequisitosService
         $cliente = Cliente::findOrFail($solicitud->cliente_id);
         $operacion = app(RequisitosOperacionService::class);
         $pm = $cliente->esMoral();
-        $sic = $pm ? null : app(\App\Services\SICs\SicRequisito::class)->evaluar($revision->id, $cliente, $reglas,
+        $sic = app(\App\Services\SICs\SicRequisito::class)->evaluar($revision->id, $cliente, $reglas,
             $paraPaquete ? ($aprobacion?->evidencia['sic'] ?? ['consulta_id' => 0]) : null);
-        $add('sic', $reglas['sic'] === 'manual_permitido' || $sic !== null,
+        $add('sic', ($pm ? (($reglas['pm_via'] ?? null) === 'manual' || ! empty($reglas['pm_manual'])) : $reglas['sic'] === 'manual_permitido') || $sic !== null,
             $pm ? 'La política exige una consulta empresarial. La evaluación manual y una consulta personal no cubren este requisito.' : 'La política exige SIC de la revisión vigente. Consulta en QA un servicio permitido, con consentimiento válido, y revisa su resultado. Las políticas antiguas deben definir servicios y tratamiento sin score.');
-        if ($reglas['sic'] === 'requerido' && $sic) {
+        if ($sic && ($pm || $reglas['sic'] === 'requerido')) {
             $evidencia['sic'] = $sic;
         }
         if (! empty($revision->snapshot['participantes'])) {
@@ -123,7 +123,7 @@ class SolicitudRequisitosService
         }
         if ($pm && isset($revision->snapshot['representacion'])) {
             $sociedad = $operacion->sociedad($cliente, $partes);
-            $add('politica_pm', $operacion->habilitada($reglas), 'La política debe habilitar la evaluación manual empresarial en QA.');
+            $add('politica_pm', $operacion->habilitada($reglas), 'La política debe habilitar la evaluación empresarial en QA.');
             $add('representacion', $sociedad['integrada'] && $sociedad === $revision->snapshot['representacion']['sociedad']
                 && $cliente->persona_id === $revision->snapshot['persona_id'],
                 'Revisa constitución, representantes y poderes. Devuelve para confirmar las facultades vigentes.');
@@ -144,7 +144,7 @@ class SolicitudRequisitosService
             }
         } else {
             $add('persona_fisica', ($identidad['fiscales']['tipo_persona'] ?? null) === 'fisica' && ! isset($revision->snapshot['representacion']),
-                'Esta revisión solo permite aprobar personas físicas. Para empresas usa una política manual habilitada y reenvía con representantes.');
+                'Esta revisión solo permite aprobar personas físicas. Para empresas usa una política empresarial habilitada y reenvía con representantes.');
         }
         $add('cliente', json_encode($identidad, JSON_THROW_ON_ERROR) === json_encode($revision->snapshot['identidad_cliente'] ?? null, JSON_THROW_ON_ERROR),
             'Los datos evaluados del cliente cambiaron. Devuelve y reenvía una nueva revisión.');
@@ -159,6 +159,9 @@ class SolicitudRequisitosService
                     ? 'El dictamen anterior no conserva la referencia del expediente evaluado. '.$equipo.' debe revisar la evidencia actual y registrar un nuevo dictamen.'
                     : 'El expediente cambió después del dictamen (datos, domicilio o documentos, incluida su validación). '.$equipo.' debe revisar la evidencia actual y registrar un nuevo dictamen. Recargar la pantalla no lo renueva.');
             $add($tipo.'_vigente', $dictamen !== null && ($dictamen->contenido['expediente_hash'] ?? null) === $huella, $mensajeVigencia);
+            if ($tipo === 'evaluacion' && $sic && $dictamen && (!$paraPaquete || array_key_exists('reporte_sic', $dictamen->contenido))) {
+                $add('evaluacion_sic', ($dictamen->contenido['reporte_sic']??null) == $sic, 'Revisa el reporte SIC actualizado y registra nuevamente la evaluación.');
+            }
             $evidencia[$tipo.'_id'] = $dictamen?->id;
         }
         foreach ($pm ? [] : $reglas['documentos'] as $tipo) {

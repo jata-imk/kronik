@@ -259,7 +259,11 @@ test('required SIC approves only current revision evidence and invalidates revok
     expect($evidencia['consulta_id'])->toBe($q->id)->and($evidencia['ambiente'])->toBe('qa');
     expect($requisito->evaluar($revision->id + 1, $cliente, $reglas))->toBeNull();
     expect($requisito->evaluar($revision->id, $cliente, [...$reglas, 'sic_apis' => ['fintech']]))->toBeNull();
-    $this->post(route('solicitudes.aprobar', $solicitud), ['lock_version' => 3, 'motivo' => 'Aprobación QA con SIC vigente y revisión manual.'])->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.aprobar', $solicitud), ['lock_version'=>3,'motivo'=>'Dictamen anterior al reporte'])->assertSessionHasErrors('aprobacion');
+    $this->post(route('solicitudes.dictaminar',$solicitud),solicitudDictamenDatos(3))->assertSessionHasErrors('reporte_sic_id');
+    $this->post(route('solicitudes.dictaminar',$solicitud),['reporte_sic_id'=>$q->id]+solicitudDictamenDatos(3))->assertSessionHasNoErrors();
+    Http::assertSentCount(1);
+    $this->post(route('solicitudes.aprobar', $solicitud), ['lock_version' => 4, 'motivo' => 'Aprobación QA con SIC vigente y revisión manual.'])->assertSessionHasNoErrors();
     expect($solicitud->fresh()->estado)->toBe(\App\Enums\SolicitudEstado::Aprobada);
     $consent->update(['revocado_en' => now()]);
     expect($requisito->evaluar($revision->id, $cliente, $reglas, $evidencia))->toBeNull();
@@ -348,3 +352,54 @@ test('cola SIC conserva equipo y sucursal originales aunque el iniciador cambie 
     expect($event->team_id)->toBe($q->team_id)->and($event->sucursal_id)->toBe($q->sucursal_id)
         ->and($event->causer_id)->toBeNull()->and($event->properties['related']['id'])->toBe($actor->id);
 });
+
+test('PF reutiliza al reenviar sin pagar otro envío y descarta el reporte al cambiar la identidad', function () {
+    [$actor, $solicitud, $cliente] = prepararSolicitudAprobable($this, sic: 'requerido', prepararCliente: function ($cliente, $actor) use (&$datos) {
+        [, , $datos] = sicQaFixture($cliente, $actor);
+    });
+    $revision = $solicitud->revisiones()->sole();
+    Http::fakeSequence()->push(['score'=>['nombreScore'=>'FICO','valor'=>680]])->push([],503)->push([],204);
+    $service = app(SicOperacionService::class);
+    $consultar = function ($r) use ($service,$datos,$actor,$cliente) {
+        $q = $service->preparar($cliente->fresh(), [...$datos,'idempotency_key'=>(string)Str::uuid(),'solicitud_revision_id'=>$r->id], $actor);
+        $service->ejecutar($q->id);
+        return $q->id;
+    };
+    $id = $consultar($revision);
+    $this->post(route('solicitudes.resolver',$solicitud),['lock_version'=>3,'accion'=>'devolver','motivo'=>'Verificar ingresos','responsable_id'=>$actor->id])->assertSessionHasNoErrors();
+    $cliente->forceFill(['ingresos_mensuales'=>50000])->save();
+    $this->post(route('solicitudes.enviar',$solicitud),['lock_version'=>$solicitud->refresh()->lock_version])->assertSessionHasNoErrors();
+    $nueva = $solicitud->revisiones()->latest('numero')->first();
+    $evaluar = fn () => app(\App\Services\SICs\SicRequisito::class)->evaluar($nueva->id,$cliente->fresh(),['sic_apis'=>['fico_score_v2'],'sic_sin_score'=>'bloquear']);
+    expect($evaluar()['revision_origen'])->toBe($revision->id);
+    Http::assertSentCount(1);
+    $consultar($nueva);
+    expect($evaluar()['consulta_id'])->toBe($id);
+    $nombre=$cliente->primer_nombre;
+    $cliente->forceFill(['primer_nombre'=>'Otra'])->save();
+    expect($evaluar())->toBeNull();
+    $cliente->forceFill(['primer_nombre'=>$nombre])->save();
+    $consultar($nueva);
+    expect($evaluar())->toBeNull();
+    Http::assertSentCount(3);
+});
+
+test('el evaluador sin acceso a ambas evidencias no puede dictaminar aunque conozca el reporte', function (string $permiso) {
+    [$admin,$s,$cliente] = prepararSolicitudAprobable($this, sic:'requerido', prepararCliente:function ($cliente,$actor) use (&$datos) {
+        [,,$datos]=sicQaFixture($cliente,$actor);
+    });
+    $service=app(SicOperacionService::class);
+    $q=$service->preparar($cliente,[...$datos,'solicitud_revision_id'=>$s->revisiones()->sole()->id,'escenario_qa'=>'interno_con_score'],$admin);
+    $service->ejecutar($q->id);
+    $evaluador=\App\Models\User::factory()->create(['current_team_id'=>$admin->current_team_id,'current_sucursal_id'=>$admin->current_sucursal_id,'sucursal_principal_id'=>$admin->current_sucursal_id]);
+    $admin->currentTeam->users()->attach($evaluador);
+    $evaluador->sucursales()->attach($admin->current_sucursal_id);
+    grantTeamPermissions($evaluador,$admin->currentTeam,['read solicitudes','read evaluacion-solicitudes','create evaluacion-solicitudes','read clientes',...($permiso==='read historial-crediticio'?[$permiso]:[])]);
+    if($permiso==='read historial-crediticio'){
+        \Illuminate\Support\Facades\Gate::before(fn($actor,$ability,$args)=> $actor->is($evaluador) && $ability==='view' && ($args[0]??null) instanceof \App\Models\Cliente ? false : null);
+    }
+    $antes=$s->dictamenes()->count();
+    $this->actingAs($evaluador)->post(route('solicitudes.dictaminar',$s),['reporte_sic_id'=>$q->id]+solicitudDictamenDatos(3))
+        ->assertSessionHasErrors(['reporte_sic_id'=>'Necesitas permiso para consultar el historial crediticio y el expediente del cliente antes de evaluar este reporte.']);
+    expect($s->dictamenes()->count())->toBe($antes);
+})->with(['read clientes','read historial-crediticio']);

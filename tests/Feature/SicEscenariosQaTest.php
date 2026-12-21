@@ -129,3 +129,12 @@ test('selecciones independientes conservan contexto y auditoría sin cuerpos ni 
         ->and($event->properties['provider'])->toBe('simulacion_interna')
         ->and($event->toJson())->not->toContain('QA-FAKE', 'consentimiento.pdf', 'primerNombre', 'Modelo sintético');
 });
+
+test('RCC conserva las seis peticiones oficiales sin productos personales', function(){
+    $casos=array_filter((new \App\Services\SICs\SicEscenariosQa)->catalogo('rcc_pm_v2'),fn($e)=>$e['procedencia']==='cdc_sandbox');
+    expect($casos)->toHaveCount(6);
+    foreach($casos as $caso){
+        expect($caso['peticion']['persona'])->toHaveKeys(['nombre','RFC','domicilio']);
+        expect($caso['peticion']['persona']['domicilio'])->toHaveKeys(['direccion','CP','estado','ciudad','pais','coloniaPoblacion','delegacionMunicipio']);
+    }
+});

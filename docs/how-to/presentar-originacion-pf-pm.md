@@ -61,3 +61,15 @@ Registra el desembolso QA. Busca la empresa en Cartera, compara la primera cuota
 - Los campos personalizados y las operaciones reales quedan fuera de esta demostración.
 
 [Contrato de originación](../reference/originacion-solicitudes.md#crédito-empresarial-manual-y-respaldos) · [Expediente de empresa](../reference/expediente-clientes.md#expediente-de-persona-moral).
+
+## Presentar RCC PM v2 en QA
+
+1. En Financiera Horizonte configura el producto con SIC para empresas y selecciona el criterio sin historial. Mantén independientes los servicios PF.
+2. Registra a Transportes del Sureste con Juan y María. En Consentimientos SIC selecciona el poder acreditado de Juan y adjunta la copia firmada de prueba. Ambos pueden firmar el contrato si sus facultades lo requieren.
+3. Envía una solicitud directa y abre la consulta desde la revisión. Compara el ejemplo oficial con Simulación interna · Reporte completo. El primero envía la identidad publicada al sandbox. El segundo se resuelve en Kronik.
+4. Muestra saldo por moneda y tramos de vencimiento. Abre créditos, accionistas y avales, despliega un elemento y vuelve al resumen. Repite con una fuente indisponible. Explica que la financiera decide el riesgo.
+5. Devuelve para agregar un aval y reenvía. Comprueba el reporte de la primera revisión sin otro envío. Repite con Ana en PF. Si consultas de nuevo, revisa el resultado antes del dictamen.
+6. Demuestra empresa sin cuentas bajo las dos políticas en solicitudes separadas. Comprueba la identidad en el expediente si no se encontró. Documenta el fundamento cuando corresponda.
+7. Repite desde oferta vinculante. Completa Evaluación y PLD, aprobación, contrato conjunto, firmas, desembolso QA, calendario y cartera. Distingue la evidencia interna de la consulta efectiva al sandbox.
+
+Ejemplo sintético del reporte en [escritorio](../assets/originacion-13/rcc-1280.png) y [móvil](../assets/originacion-13/rcc-390.png). Las capturas corresponden a la simulación interna.

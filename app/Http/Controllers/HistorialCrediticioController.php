@@ -54,7 +54,7 @@ class HistorialCrediticioController extends Controller
             ->when($cliente, fn ($q) => $q->where('cliente_id', $cliente->id))
             ->when($filters['estado'] ?? null, fn ($q, $estado) => $q->where('status', $estado))
             ->when($filters['buscar'] ?? null, fn ($q, $buscar) => $q->whereHas('cliente', fn ($c) => $c
-                ->where(fn ($names) => $names->where('primer_nombre', 'like', '%'.$buscar.'%')
+                ->where(fn ($names) => $names->whereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', 'moral')->where('razon_social', 'like', '%'.$buscar.'%'))->orWhere('primer_nombre', 'like', '%'.$buscar.'%')
                     ->orWhere('apellido_paterno', 'like', '%'.$buscar.'%')
                     ->orWhere('apellido_materno', 'like', '%'.$buscar.'%'))))
             ->orderByDesc('fecha_consulta')->orderByDesc('id')
@@ -62,12 +62,19 @@ class HistorialCrediticioController extends Controller
 
         $visibles = \App\Services\SucursalesPersona::visibles(Cliente::query(), $request->user())
             ->whereKey($queries->getCollection()->pluck('cliente_id')->all())->pluck('id')->flip();
+        $empresas = Cliente::whereIn('id', $visibles->keys())->whereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', 'moral'))->with('datosFiscales')->get()->keyBy('id');
+        foreach ($queries as $q) {
+            if ($empresa = $empresas->get($q->cliente_id)) {
+                $q->cliente->primer_nombre = $empresa->datosFiscales->razon_social;
+                $q->cliente->apellido_paterno = $q->cliente->apellido_materno = null;
+            }
+        }
         $queries->through(fn (SicQuery $consulta) => $consulta->setAttribute('puede_ver_expediente', $visibles->has($consulta->cliente_id)));
 
         $volverSolicitud = $cliente ? $this->resolverSolicitudContexto($request, $cliente->id) : null;
 
         return Inertia::render('HistorialCrediticio/Index', [
-            'cliente' => $cliente?->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']),
+            'cliente' => $cliente?->esMoral() ? ['id' => $cliente->id, 'primer_nombre' => $cliente->datosFiscales->razon_social] : $cliente?->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']),
             'consultas' => $queries,
             'filters' => [...$filters, ...$scope],
             'sucursales' => $consultaSucursal->opciones(),
@@ -100,6 +107,19 @@ class HistorialCrediticioController extends Controller
 
         $evolucion = [];
         $evolucionModelo = null;
+        if ($resultado['pm'] ?? false) {
+            $resultado = \App\Services\SICs\RccPm::presentar($resultado);
+            if ($expedienteVisible && ! $consulta->escenario_clave && $consulta->ambiente === 'qa' && $consulta->identidad_hash) {
+                $anteriores = SicQuery::where('cliente_id', $consulta->cliente_id)->where('sic_api_id', $consulta->sic_api_id)->where('ambiente', 'qa')->where('identidad_hash', $consulta->identidad_hash)->whereNull('escenario_clave')->where('estado_operacion', 'completada')->where('id', '<=', $consulta->id)->latest('id')->limit(20)->get();
+                foreach ($anteriores->reverse() as $fila) {
+                    $r = $service->leer($fila, 'resultado');
+                    if (($r['estado'] ?? null) !== 'historial' || ($r['fuentes'] ?? null) !== ($resultado['fuentes'] ?? null)) {
+                        continue;
+                    }
+                    $evolucion[] = ['id' => $fila->id, 'fecha' => $fila->fecha_consulta->toDateString(), 'monedas' => \App\Services\SICs\RccPm::presentar($r)['monedas']];
+                }
+            }
+        }
         $modelo = $resultado['scores'][0]['modelo'] ?? null;
         if ($expedienteVisible && ! $consulta->escenario_clave && $consulta->ambiente === 'qa' && $modelo && ! in_array($modelo, ['Modelo no informado', 'Valor heredado sin modelo acreditado'], true)) {
             $evolucionModelo = $modelo;
@@ -126,7 +146,7 @@ class HistorialCrediticioController extends Controller
             'volverSolicitud' => $volverSolicitud,
             'consulta' => [
                 ...$consulta->only(['id', 'fecha_consulta', 'status', 'ambiente', 'estado_operacion', 'http_status', 'solicitud_revision_id', 'procedencia', 'escenario_clave']),
-                'cliente' => $consulta->cliente->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']),
+                'cliente' => $expedienteVisible && $consulta->cliente->esMoral() ? ['id' => $consulta->cliente_id, 'primer_nombre' => $consulta->cliente->datosFiscales->razon_social] : $consulta->cliente->only(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno']),
                 'servicio' => $consulta->api?->nombre,
                 'api_clave' => $consulta->api?->clave,
                 'proveedor' => $consulta->sic?->nombre,

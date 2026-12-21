@@ -26,7 +26,7 @@ const datos = (politica, extra = {}) => {
     return { version_anterior: props.politica?.numero ?? 0, origen_politica_id: null, modalidad: c.modalidad ?? null, sic: c.sic ?? null,
         sic_apis: [...(c.sic_apis ?? [])], sic_sin_score: c.sic_sin_score ?? null,
         monto_maximo: c.monto_maximo == null ? null : Number(c.monto_maximo), reserva_dias: c.reserva_dias ?? "", vigencia_dias: c.vigencia_dias ?? "",
-        pm_manual: c.pm_manual ?? false, documentos_pm: [...(c.documentos_pm ?? [])], respaldos: [...(c.respaldos ?? [])],
+        pm_via: c.pm_via ?? (c.pm_manual ? 'manual':'ninguna'), pm_sin_historial:c.pm_sin_historial??null, documentos_pm: [...(c.documentos_pm ?? [])], respaldos: [...(c.respaldos ?? [])],
         documentos: [...(c.documentos ?? [])], criterio_capacidad: c.criterio_capacidad ?? "", confirmacion: false, ...extra };
 };
 const form = useForm(datos(editando.value ? props.politica : props.politicaSeleccionada));
@@ -98,7 +98,7 @@ function seleccionar(id) {
                     <div class="grid gap-5 md:grid-cols-2">
                         <fieldset class="k-surface min-w-0 space-y-4 p-4"><legend class="font-semibold">Aprobador y SIC</legend>
                             <div class="flex flex-col gap-1"><label for="pol-modalidad">Separación de funciones</label><Select input-id="pol-modalidad" aria-label="Separación de funciones" v-model="form.modalidad" :disabled="readonly" :options="[{label:'Dual: quien capturó no aprueba',value:'dual'},{label:'Individual: misma persona, decisión auditada',value:'individual'}]" option-label="label" option-value="value" fluid /><small>Individual admite la misma persona con permiso. Dual exige un aprobador distinto de quien capturó, modificó o envió, incluso con Super Admin.</small></div>
-                            <div class="flex flex-col gap-1"><label for="pol-sic">Requisito SIC</label><Select input-id="pol-sic" aria-label="Requisito SIC" v-model="form.sic" :disabled="readonly" :options="[{label:'SIC integrado requerido (sandbox para créditos QA)',value:'requerido'},{label:'Evaluación manual documentada permitida',value:'manual_permitido'}]" option-label="label" option-value="value" fluid /><small>Selecciona la evidencia admitida por la institución. La evaluación manual debe quedar documentada; no sustituye un SIC obligatorio.</small></div>
+                            <div class="flex flex-col gap-1"><label for="pol-sic">Requisito SIC para PF</label><Select input-id="pol-sic" aria-label="Requisito SIC" v-model="form.sic" :disabled="readonly" :options="[{label:'SIC integrado requerido (sandbox para créditos QA)',value:'requerido'},{label:'Evaluación manual documentada permitida',value:'manual_permitido'}]" option-label="label" option-value="value" fluid /><small>Selecciona la evidencia admitida por la institución. La evaluación manual debe quedar documentada; no sustituye un SIC obligatorio.</small></div>
                             <fieldset v-if="form.sic === 'requerido'" class="min-w-0 space-y-3"><legend>Servicios SIC aceptados</legend><label v-for="s in [{clave:'fico_score_v2',nombre:'FICO Score v2'},{clave:'fintech',nombre:'Fintech Score'},{clave:'rc_fico_score',nombre:'Reporte de Crédito + FICO'}]" :key="s.clave" class="flex items-center gap-3"><Checkbox v-model="form.sic_apis" :disabled="readonly" :value="s.clave" /><span>{{ s.nombre }}</span></label><small>La consulta de la revisión debe corresponder a uno de estos servicios permitidos.</small><label for="pol-sin-score" class="block">Resultado sin score utilizable</label><Select input-id="pol-sin-score" v-model="form.sic_sin_score" :disabled="readonly" :options="[{label:'Bloquear aprobación',value:'bloquear'},{label:'Permitir evaluación manual documentada',value:'evaluacion_manual'}]" option-label="label" option-value="value" fluid /><p class="text-sm text-muted-color">Define qué hacer cuando no existe un score utilizable, sin inventar un umbral. Evaluación y PLD siguen siendo obligatorias.</p></fieldset>
                         </fieldset>
                         <fieldset class="k-surface min-w-0 space-y-4 p-4"><legend class="font-semibold">Límite y vigencia</legend>
@@ -115,9 +115,9 @@ function seleccionar(id) {
                     </div>
                     <fieldset class="k-surface space-y-3 p-4" :disabled="readonly">
                         <legend class="font-semibold">Personas morales · QA</legend>
-                        <label class="flex gap-2"><input v-model="form.pm_manual" type="checkbox" /> Permitir evaluación manual de empresas</label>
-                        <p v-if="form.pm_manual && form.sic !== 'manual_permitido'" class="text-sm">Elige evaluación manual permitida en Requisito SIC para usar esta opción.</p>
-                        <template v-if="form.pm_manual">
+                        <label>Evaluación empresarial<select v-model="form.pm_via" :disabled="readonly" class="block w-full border rounded p-2 bg-surface-0 dark:bg-surface-900"><option value="ninguna">No habilitar empresas</option><option value="manual">Permitir evaluación manual de empresas</option><option value="sic">Exigir RCC PM v2 · QA</option></select></label>
+<label v-if="form.pm_via==='sic'">Empresa sin historial<select v-model="form.pm_sin_historial" :disabled="readonly" required class="block w-full border rounded p-2 bg-surface-0 dark:bg-surface-900"><option :value="null" disabled>Selecciona un criterio</option><option value="bloquear">Bloquear aprobación</option><option value="evaluacion_manual">Permitir evaluación humana justificada</option></select></label>
+<template v-if="form.pm_via!=='ninguna'">
                             <p class="text-sm">Documentos adicionales necesarios para aprobar. Al enviar se validan acta y representación.</p>
                             <label v-for="(nombre, id) in documentosEmpresa" :key="id" class="flex gap-2"><input v-model="form.documentos_pm" type="checkbox" :value="id" /> {{ nombre }}</label>
                         </template>

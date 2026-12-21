@@ -18,7 +18,7 @@ test("SIC displays all three services with provenance and report charts", async 
         await page.getByLabel("Consentimiento", { exact: false }).click();
         await page.getByRole("option").first().click();
         await page.getByRole("checkbox").check();
-        await page.getByRole("button", { name: "Consultar en sandbox" }).click();
+        await page.getByRole("button", { name: /Consultar en sandbox|Consultar de nuevo/ }).click();
         await expect(page).toHaveURL(/\/consultas-sic\/\d+$/);
         await expect(page.getByText("680", { exact: true })).toBeVisible();
         await expect(page.getByText("Escenario sintético QA:", { exact: false })).toBeVisible();
@@ -39,7 +39,7 @@ test("SIC displays all three services with provenance and report charts", async 
     await page.getByLabel("Consentimiento", { exact: false }).click();
     await page.getByRole("option").first().click();
     await page.getByRole("checkbox").check();
-    await page.getByRole("button", { name: "Consultar en sandbox" }).click();
+    await page.getByRole("button", { name: /Consultar en sandbox|Consultar de nuevo/ }).click();
     await expect(page).toHaveURL(/\/consultas-sic\/\d+$/);
     await expect(page.getByText("Simulación interna, sin petición a CDC.", { exact: false })).toBeVisible();
     await expect(page.getByText("No se encontró a la persona del escenario (404.1).", { exact: true })).toBeVisible();

@@ -40,6 +40,12 @@ final class E2eRecorridoSolicitudSeeder extends Seeder
             $db->table('cliente_poderes')->insert(['participacion_id' => $id, 'documento_id' => $acta->id, 'desde' => '2020-01-01', 'facultades' => 'Prueba de representación', 'datos' => '{}']);
         }
 
+        if (config('sic.e2e_fixtures')) {
+            $poderes = app(\App\Services\ClienteConsentimientoSicService::class)->firmantes($empresa->fresh(), [$db->table('cliente_poderes')->where('participacion_id', $id)->value('id')], now()->toDateString());
+            \Illuminate\Support\Facades\Storage::disk('e2e_dual')->put('sic-empresa.txt', 'QA');
+            $empresa->consentimientosSic()->create(['registrado_por' => $operador->id, 'medio' => 'firma_autografa', 'otorgado_en' => now()->subMinute(), 'firmantes_pm' => $poderes, 'evidencia_disk' => 'e2e_dual', 'evidencia_path' => 'sic-empresa.txt', 'evidencia_nombre_original' => 'sic-empresa.txt', 'evidencia_mime_type' => 'text/plain', 'evidencia_tamano_bytes' => 2]);
+        }
+
         return $empresa;
     }
 
