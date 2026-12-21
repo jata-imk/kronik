@@ -24,6 +24,10 @@ class SolicitudExpedienteService
 
     public function datosCliente(Cliente $cliente): array
     {
+        if ($cliente->esMoral()) {
+            return $cliente->only(['actividad_economica', 'ingresos_mensuales', 'egresos_mensuales', 'origen_recursos']);
+        }
+
         return $cliente->only(['primer_nombre', 'segundo_nombre', 'apellido_paterno', 'apellido_materno',
             'fecha_nacimiento', 'ocupacion', 'actividad_economica', 'ingresos_mensuales', 'egresos_mensuales', 'origen_recursos']);
     }
@@ -32,7 +36,7 @@ class SolicitudExpedienteService
     {
         return [
             'persona' => $this->datosCliente($cliente),
-            'fiscales' => $cliente->datosFiscales()->first()?->only(['tipo_persona', 'regimen_fiscal_id', 'curp', 'rfc', 'razon_social']),
+            'fiscales' => $cliente->datosFiscales()->first()?->only(['tipo_persona', 'regimen_fiscal_id', ...($cliente->esMoral() ? [] : ['curp']), 'rfc', 'razon_social']),
             'domicilios' => $cliente->direcciones()->orderBy('id')->get(['id', 'tipo', 'pais_id', 'codigo_postal_id',
                 'linea_uno', 'linea_dos', 'linea_tres', 'division_admin_uno_id', 'division_admin_dos_id', 'division_admin_tres_id'])->toArray(),
         ];

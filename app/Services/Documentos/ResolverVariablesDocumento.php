@@ -31,8 +31,8 @@ final class ResolverVariablesDocumento
             'empresa.email' => $empresa?->email,
             'cliente.nombre_completo' => $this->nombre($cliente),
             'cliente.rfc' => $cliente->datosFiscales?->rfc,
-            'cliente.curp' => $cliente->datosFiscales?->curp,
-            'cliente.fecha_nacimiento' => $cliente->fecha_nacimiento,
+            'cliente.curp' => $cliente->esMoral() ? null : $cliente->datosFiscales?->curp,
+            'cliente.fecha_nacimiento' => $cliente->esMoral() ? null : $cliente->fecha_nacimiento,
             'cliente.telefono' => trim(($cliente->telefono_codigo_pais ?? '').' '.($cliente->telefono ?? '')),
             'cliente.email' => $cliente->email,
             'garantia.tipo' => $garantia?->tipo?->value,
@@ -52,7 +52,7 @@ final class ResolverVariablesDocumento
             if ($definition['requerida'] && blank($value)) {
                 $missing[] = $definition['nombre'];
             }
-            $formatted = $this->format($value, $definition['formato']);
+            $formatted = $key === 'cliente.nombre_completo' && $cliente->esMoral() ? $value : $this->format($value, $definition['formato']);
             $values[$key] = $formatted;
             $metadata[$key] = [
                 'origen' => $definition['origen'],

@@ -15,7 +15,7 @@ defineExpose({
     },
 });
 function etiqueta(clave) {
-    if (clave === 'persona_fisica') return 'Persona física e identidad fiscal';
+    if (clave === 'persona_fisica') return 'Tipo de persona e identidad fiscal';
     if (clave.endsWith('_vigente') && ['evaluacion_vigente', 'pld_vigente'].includes(clave)) return clave === 'pld_vigente' ? 'PLD sobre el expediente actual' : 'Evaluación sobre el expediente actual';
     if (clave.startsWith('documento_')) return `Documento: ${clave.replace('documento_', '').replaceAll('_', ' ').toUpperCase()}`;
     return etiquetas[clave] ?? clave;

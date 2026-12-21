@@ -228,25 +228,49 @@ try {
         throw new RuntimeException('El PDF original generado en concurrencia debe conservar un archivo consistente con su huella.');
     }
 
-    foreach (['autorizar', 'emitir', 'solicitud'] as $modo) {
-        $args = json_encode(['inicio' => microtime(true) + 1, 'id' => $guardada->id, 'actor' => $actor->id, 'entrada' => $entrada], JSON_THROW_ON_ERROR);
-        $procesos = [];
-        foreach (range(1, 2) as $i) {
-            $proceso = new Process([PHP_BINARY, __FILE__, $modo, $args], base_path());
-            $proceso->start();
-            $procesos[] = $proceso;
-        }
-        foreach ($procesos as $proceso) {
-            if ($proceso->wait() !== 0) {
-                throw new RuntimeException($proceso->getErrorOutput());
+    $probar = static function ($guardada, array $entrada) use ($actor): void {
+        foreach (['autorizar', 'emitir', 'solicitud'] as $modo) {
+            $args = json_encode(['inicio' => microtime(true) + 1, 'id' => $guardada->id, 'actor' => $actor->id, 'entrada' => $entrada], JSON_THROW_ON_ERROR);
+            $procesos = [];
+            foreach (range(1, 2) as $i) {
+                $proceso = new Process([PHP_BINARY, __FILE__, $modo, $args], base_path());
+                $proceso->start();
+                $procesos[] = $proceso;
+            }
+            foreach ($procesos as $proceso) {
+                if ($proceso->wait() !== 0) {
+                    throw new RuntimeException($proceso->getErrorOutput());
+                }
             }
         }
-    }
-    $o = \App\Models\Oferta::where('propuesta_id', $guardada->id)->sole();
-    if (! $o->solicitud_id || ! $o->cotizacion_id || $o->ejercida_en) {
-        throw new RuntimeException('Falló la continuidad de la oferta concurrente.');
-    }
-    DB::table('activity_log')->where('event', 'oferta.linked')->where('subject_id', $o->id)->sole();
+        $o = \App\Models\Oferta::where('propuesta_id', $guardada->id)->sole();
+        if (! $o->solicitud_id || ! $o->cotizacion_id || $o->ejercida_en) {
+            throw new RuntimeException('Falló la continuidad de la oferta concurrente.');
+        }
+        DB::table('activity_log')->where('event', 'oferta.linked')->where('subject_id', $o->id)->sole();
+        if (\App\Models\Solicitud::findOrFail($o->solicitud_id)->persona_id !== $guardada->persona_id) {
+            throw new RuntimeException('La oferta no corresponde a la acreditada.');
+        }
+    };
+    $probar($guardada, $entrada);
+
+    // Comprobar ambas vías bajo las mismas carreras, cada una con su propia identidad.
+    config(['originacion.qa_habilitado' => true]);
+    app(\App\Services\OriginacionPoliticaService::class)->crear($version, [
+        'version_anterior' => 1, 'modalidad' => 'individual', 'sic' => 'manual_permitido', 'pm_manual' => true,
+        'monto_maximo' => '40000.00', 'vigencia_dias' => 20, 'reserva_dias' => 10,
+        'documentos' => ['ine'], 'confirmacion' => true,
+    ], $actor);
+    $pm = \App\Models\Persona::create(['tipo_persona' => 'moral', 'nombre' => 'Empresa concurrente QA']);
+    $empresa = \App\Models\Cliente::factory()->create(['sucursal_id' => $sucursal->id]);
+    $empresa->forceFill(['persona_id' => $pm->id])->save();
+    $empresa->datosFiscales()->create(['tipo_persona' => 'moral', 'razon_social' => $pm->nombre, 'rfc' => 'XAXX010101000']);
+    $datosPm = ['cliente_id' => $empresa->id, 'clave_creacion' => (string) Str::uuid()] + $entrada;
+    $preparar = app(\App\Services\PropuestaService::class);
+    $datosPm['huella'] = $preparar->preparar($datosPm, $actor, false)['huella'];
+    $propuestaPm = $preparar->preparar($datosPm, $actor, true);
+    $probar($propuestaPm, $datosPm);
+
     fwrite(STDOUT, "Concurrencia MariaDB de cotizaciones aprobada: idempotencia única, 7 folios COT consecutivos y PDF original inmutable.\n");
 } catch (Throwable $exception) {
     fwrite(STDERR, get_class($exception).': '.$exception->getMessage()."\n");

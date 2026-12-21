@@ -339,6 +339,9 @@ test('crédito PM conserva representación conjunta, respaldos, evidencia, firma
     $this->post($review,$lock()+['firmantes'=>$firmantes]+datosRevisionFirma())->assertSessionHasErrors('firma');
     $instrumento->update(['hasta'=>null]);
     $this->post($review,$lock()+['firmantes'=>$firmantes]+datosRevisionFirma())->assertSessionHasNoErrors();
+    $this->post($review,$lock()+['firmantes'=>array_reverse($firmantes)]+datosRevisionFirma())->assertSessionHasNoErrors();
+    $this->post($review,$lock()+datosRevisionFirma())->assertSessionHasErrors('firmantes');
+    expect($paq->formalizacion()->count())->toBe(1);
     $servicio = app(\App\Services\Credito\DesembolsoService::class);
     $pagoInicial = BulletScenario::desembolso($s,$paq);
     $credito = $servicio->registrar($s->refresh(),$pagoInicial,$actor);
@@ -365,3 +368,17 @@ test('crédito PM conserva representación conjunta, respaldos, evidencia, firma
     expect($lecturas())->toBe($antes);
     assertDomainAudit(['solicitud.returned','solicitud.submitted','solicitud.approved','solicitud.signature_reviewed','credito.disbursed'], $actor, $s->sucursal_id, ['Transportes del Sureste','Agregar aval de respaldo','Facultades verificadas en QA']);
 })->with(['directo'=>false, 'oferta'=>true]);
+
+test('la empresa conserva su razón social y no publica datos personales legados en contrato ni revisión', function () {
+    $this->datos['datos_fiscales']['razon_social'] = 'TRANSPORTES QA S.A.';
+    $pm = altaPmPrueba($this->datos);
+    $pm->forceFill(['fecha_nacimiento'=>'1980-04-10', 'primer_nombre'=>'Persona anterior'])->save();
+    $pm->datosFiscales()->update(['curp'=>'GODE561231HDFRRN09']);
+    $pm->refresh();
+    $variables = app(\App\Services\Documentos\ResolverVariablesDocumento::class)
+        ->resolve(['cliente.nombre_completo','cliente.curp','cliente.fecha_nacimiento'], $pm);
+    expect($variables['values'])->toBe(['cliente.nombre_completo'=>'TRANSPORTES QA S.A.', 'cliente.curp'=>'', 'cliente.fecha_nacimiento'=>'']);
+    $identidad = app(\App\Services\SolicitudExpedienteService::class)->identidad($pm);
+    expect($identidad['persona'])->not->toHaveKeys(['primer_nombre','fecha_nacimiento']);
+    expect($identidad['fiscales'])->not->toHaveKey('curp');
+});

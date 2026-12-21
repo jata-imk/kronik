@@ -278,9 +278,7 @@ class SolicitudService
                 'identidad_cliente' => app(SolicitudExpedienteService::class)->identidad($cliente),
                 'condiciones' => $solicitud->only(self::CAMPOS),
                 'cliente_id' => $solicitud->cliente_id,
-                'cliente' => $cliente
-                    ->only(['primer_nombre', 'segundo_nombre', 'apellido_paterno', 'apellido_materno',
-                        'fecha_nacimiento', 'ocupacion', 'actividad_economica', 'ingresos_mensuales', 'egresos_mensuales', 'origen_recursos']),
+                'cliente' => app(SolicitudExpedienteService::class)->datosCliente($cliente),
                 'sucursal_id' => $solicitud->sucursal_id,
                 'producto' => $producto->snapshot,
                 'simulacion_informativa' => $simulacion,

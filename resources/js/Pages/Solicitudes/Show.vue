@@ -185,6 +185,7 @@ function asignar() {
                         <p>{{ { devolver: 'Devolución', rechazar: 'Rechazo', cancelar: 'Cancelación', aprobar: 'Aprobación' }[item.accion] }} · {{ item.actor.name }} · {{ new Date(item.created_at).toLocaleString('es-MX') }}</p>
                         <p v-if="item.vigente_hasta">Aprobación válida hasta {{ item.vigente_hasta }}, inclusive. Si se devuelve la solicitud o cambia el expediente, debe revisarse de nuevo.</p>
                         <p class="whitespace-pre-wrap">{{ item.motivo }}</p>
+                    <p v-if="item.evidencia?.respaldos?.length">Se pidió para reenviar · {{ item.evidencia.respaldos.map(rol => respaldos[rol]).join(", ") }}</p>
                     </article>
                 </section>
                 <section v-if="revision">

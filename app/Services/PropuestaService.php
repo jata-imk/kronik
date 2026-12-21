@@ -111,8 +111,10 @@ final class PropuestaService
             $propuesta = Propuesta::create([...Arr::only($data, ['anterior_id', 'antecedente_id', 'clave_creacion']),
                 'creada_por' => $actor->id, 'team_id' => $actual->current_team_id, 'sucursal_id' => $s, 'persona_id' => $persona->id,
                 'nombre' => $vista['nombre'], 'producto_version_id' => $v->id, 'politica_id' => $p->id, 'snapshot' => $snapshot, 'snapshot_hash' => $hash]);
-            app(ActivityLogService::class)->log(ActivityEvent::ProposalPrepared, 'Propuesta de oferta preparada', $propuesta,
-                isset($anterior) ? ['related' => ['type' => 'propuesta', 'id' => $anterior->id]] : [], $actor, sucursalId: $s);
+            if (! app(ActivityLogService::class)->log(ActivityEvent::ProposalPrepared, 'Propuesta de oferta preparada', $propuesta,
+                isset($anterior) ? ['related' => ['type' => 'propuesta', 'id' => $anterior->id]] : [], $actor, sucursalId: $s)) {
+                $this->error('No se pudo registrar la actividad de la propuesta.');
+            }
 
             return $propuesta;
         }, attempts: 15);

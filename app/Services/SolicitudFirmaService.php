@@ -104,6 +104,15 @@ class SolicitudFirmaService
             $solicitud = $this->bloquear($solicitud, $paquete, $actor, 'reviewSignature');
             $firma = SolicitudFirma::lockForUpdate()->findOrFail($firma->id);
             $motivo = trim($data['motivo'] ?? '');
+            if ($data['estado_firma'] === 'aceptada') {
+                $esperados = array_column($paquete->snapshot['firmantes'] ?? [], 'id');
+                $marcados = array_map('intval', $data['firmantes'] ?? []);
+                sort($esperados);
+                sort($marcados);
+                if ($esperados !== $marcados) {
+                    $this->error('Comprueba en la copia cada firma en su función correspondiente.', 'firmantes');
+                }
+            }
             if ($firma->estado !== 'recibida') {
                 if ($firma->estado === $data['estado_firma'] && $firma->revisada_por === $actor->id && ($firma->motivo ?? '') === $motivo) {
                     return;
@@ -112,13 +121,6 @@ class SolicitudFirmaService
             }
             if ($data['estado_firma'] === 'aceptada') {
                 $this->validar($solicitud, $paquete, $actor, 'reviewSignature', $data['lock_version']);
-                $esperados = array_column($paquete->snapshot['firmantes'] ?? [], 'id');
-                $marcados = array_map('intval', $data['firmantes'] ?? []);
-                sort($esperados);
-                sort($marcados);
-                if ($esperados !== $marcados) {
-                    $this->error('Comprueba en la copia cada firma en su función correspondiente.', 'firmantes');
-                }
                 $this->originalIntacto($paquete);
                 $this->verificarArchivo($firma);
                 if ($firma->original_hash !== $paquete->documento->archivo_hash) {

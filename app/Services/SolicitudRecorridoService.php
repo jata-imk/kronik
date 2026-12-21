@@ -48,7 +48,12 @@ final class SolicitudRecorridoService
         'producto' => 'El producto ya no está vigente para originación. Devuelve para elegir otra versión.',
         'cliente' => 'Los datos del cliente cambiaron. Devuelve y reenvía una nueva revisión.',
         'participantes' => 'Cambió la evidencia de participantes. Devuelve para corregir.',
-        'persona_fisica' => 'Solo se aprueban personas físicas con identidad fiscal registrada.',
+        'persona_fisica' => 'Revisa el tipo de persona. Para empresas, habilita una política PM y vuelve a enviar con representantes.',
+        'politica_pm' => 'Se requiere una política de evaluación manual empresarial habilitada en QA.',
+        'representacion' => 'Cambió la representación. Devuelve y confirma los instrumentos actuales.',
+        'respaldo_aval' => 'Falta un aval. Devuelve para incorporarlo.',
+        'respaldo_obligado_solidario' => 'Falta un obligado solidario. Devuelve para incorporarlo.',
+        'respaldo_aportante' => 'Falta una garantía. Devuelve para incorporarla.',
         'monto' => 'El monto excede el límite de la política. Devuelve para corregirlo.',
         'fecha' => 'La fecha estimada no es compatible con la versión. Devuelve para corregirla.',
     ];
@@ -349,6 +354,9 @@ final class SolicitudRecorridoService
             return $pista('sic', 'SIC', 'no_aplica', 'No requerido');
         }
         $cliente = Cliente::find($ctx->solicitud->cliente_id, ['id', 'sucursal_id']);
+        if ($cliente?->esMoral()) {
+            return $pista('sic', 'SIC', 'bloqueado', 'Se requiere una consulta empresarial. La consulta personal no es aplicable.');
+        }
         $gate = Gate::forUser($ctx->actor);
         if ($cumplido) {
             $consultaId = $evidenciaSic['consulta_id'] ?? null;

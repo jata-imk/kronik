@@ -76,4 +76,4 @@ La vista HTML reutiliza compilador, saneamiento, recursos verificados y estilos/
 
 ## Crédito empresarial en QA
 
-En empresa, cliente.nombre_completo resuelve la razón social. El anexo contractual conserva funciones y espacios de firma. Utilizar una plantilla sin variables personales exclusivas de PF. [Contrato de originación](originacion-solicitudes.md#crédito-empresarial-manual-y-respaldos).
+En empresa, cliente.nombre_completo resuelve la razón social. El anexo contractual conserva funciones y espacios de firma. Conservar exactamente la razón social. Las variables cliente.curp y cliente.fecha_nacimiento se resuelven vacías incluso cuando existen datos personales legados. [Contrato de originación](originacion-solicitudes.md#crédito-empresarial-manual-y-respaldos).
