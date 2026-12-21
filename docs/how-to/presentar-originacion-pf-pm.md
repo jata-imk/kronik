@@ -71,3 +71,5 @@ Registra el desembolso QA. Busca la empresa en Cartera, compara la primera cuota
 5. Devuelve para agregar un aval y reenvía. Comprueba el reporte de la primera revisión sin otro envío. Repite con Ana en PF. Si consultas de nuevo, revisa el resultado antes del dictamen.
 6. Demuestra empresa sin cuentas bajo las dos políticas en solicitudes separadas. Comprueba la identidad en el expediente si no se encontró. Documenta el fundamento cuando corresponda.
 7. Repite desde oferta vinculante. Completa Evaluación y PLD, aprobación, contrato conjunto, firmas, desembolso QA, calendario y cartera. Distingue la evidencia interna de la consulta efectiva al sandbox.
+
+Ejemplo sintético del reporte en [escritorio](../assets/originacion-13/rcc-1280.png) y [móvil](../assets/originacion-13/rcc-390.png). Las capturas corresponden a la simulación interna.

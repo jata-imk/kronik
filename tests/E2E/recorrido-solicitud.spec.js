@@ -297,7 +297,7 @@ test("RCC empresarial abre accionistas y avales en escritorio y móvil", async (
     await expect(page.getByText("Reporte empresarial · RCC PM v2")).toBeVisible();
     for (const [width, seccion, persona] of [[1280, /Accionistas/, "Ana QA"],[390, /Avales/, "Juan QA"]]) {
         await page.setViewportSize({width,height:844});
-        await page.getByTestId('rcc-pm').screenshot({path:test.info().outputPath("rcc-"+width+".png"),animations:'disabled'});
+        await page.getByTestId('rcc-pm').screenshot({path:test.info().outputPath("rcc-"+width+".png"),animations:"disabled",style:".layout-topbar {visibility:hidden}"});
         await page.getByRole("button",{name:seccion}).click();
         await expect(page.getByText(persona,{exact:true})).toBeVisible();
         await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

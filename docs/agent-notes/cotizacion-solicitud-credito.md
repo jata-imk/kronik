@@ -239,3 +239,5 @@ En 1a656ac se verificó el escenario oficial 01 con transporte local autorizado 
 Revisión 1a656ac..9fa2d22: se exige lectura de evidencia al dictaminar y se conserva el aviso y borrador si cambia el reporte. La prueba PF cubre reenvío, cambio de ingresos, cambio de identidad, fallo técnico y resultado posterior sin score. Focales PF y PM con 59 pruebas aprobadas. Suite local iniciada en 1a656ac durante la corrección con 1 557 aprobadas y dos omisiones (PDF Chromium y capacidad optativa), sin atribuir ese conteo al SHA final.
 
 Revisión 9fa2d22..adf23a4: se vincula el borrador de Evaluación y PLD al ID de revisión actual y se prueban denegaciones de historial y de acceso al cliente al presentar el ID correcto. Pasaron ambas pruebas HTTP y los 16 casos del panel.
+
+Incremental adf23a4..d962a4f sin hallazgos. En la segunda ejecución de Chromium el escenario RCC pasó y la oferta PF agotó la espera del folio. Ambos casos pasaron al repetirlos en SQLite nueva. Se excluyó la barra fija solo de la captura del componente para evitar superposición. [Escritorio](../assets/originacion-13/rcc-1280.png) y [móvil](../assets/originacion-13/rcc-390.png).
