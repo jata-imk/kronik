@@ -105,3 +105,7 @@ El PDF OFE usa el archivo privado, huella y recuperación de Cotizaciones. La fe
 `solicitud` recupera el borrador o lo crea con permisos de Solicitudes. Puede crearse con PDF pendiente. La sustitución requiere referencia y versión de un borrador o devolución de la misma persona y oficina, con permiso de edición. Mantiene historial y requiere ejercer la nueva oferta. Rechazo y cancelación cierran el uso.
 
 [Emisión de prueba](../assets/ofertas-11/oferta.png) · [Reserva en móvil](../assets/ofertas-11/reserva.png) · [Continuidad](originacion-solicitudes.md#solicitudes-con-oferta-pf).
+
+## Crédito empresarial en QA
+
+La oferta PM requiere política manual habilitada en pruebas y razón social visible. El contacto comercial es opcional. La representación se confirma al ejercer. [Contrato de originación](originacion-solicitudes.md#crédito-empresarial-manual-y-respaldos).

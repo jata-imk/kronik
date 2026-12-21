@@ -232,3 +232,7 @@ Una captura confirmada permite iniciar un [borrador por identidad](originacion-s
 ## Antecedentes de una operación
 
 Los vínculos y propietarios no se incorporan automáticamente a [Participantes por operación](originacion-solicitudes.md#participantes-por-operación). Las garantías exclusivas no modifican el expediente. Una participación no cambia la categoría comercial ni concede acceso a otro expediente.
+
+## Crédito empresarial en QA
+
+Constitución y poderes vigentes se vuelven a comprobar al originar. La participación de una persona en la empresa no la convierte en aval. [Contrato de originación](originacion-solicitudes.md#crédito-empresarial-manual-y-respaldos).

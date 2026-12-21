@@ -62,8 +62,15 @@ final class PropuestaService
             }
             $dest = $this->cotizaciones->resolverDestinatario($data, $actor, $s);
             $persona = Persona::find($dest['persona_id']);
-            if (! $persona || $persona->tipo_persona !== 'fisica' || $dest['snapshot']['tipo_persona'] !== 'fisica') {
-                $this->error('Selecciona una persona física confirmada. Puedes emitir una cotización informativa sin ella.');
+            if (! $persona || ! in_array($persona->tipo_persona, ['fisica', 'moral'], true) || $dest['snapshot']['tipo_persona'] !== $persona->tipo_persona) {
+                $this->error('Selecciona una persona confirmada. Puedes emitir una cotización informativa sin ella.');
+            }
+            if ($persona->tipo_persona === 'moral') {
+                if (! app(RequisitosOperacionService::class)->habilitada($p->condiciones) || blank($persona->nombre)) {
+                    $this->error('Para ofertar a una empresa se necesita razón social y una política PM de evaluación manual habilitada en QA.');
+                }
+                $data['nombre_visible_pdf'] = $persona->nombre;
+                $data['mostrar_nombre_pdf'] = true;
             }
             if (isset($anterior) && $anterior->persona_id != $persona->id) {
                 $this->error('Para cambiar de destinatario inicia una propuesta independiente.');
@@ -83,7 +90,7 @@ final class PropuestaService
             $hoy = $this->fecha->hoy();
             $reserva = (int) ($data['reserva_dias'] ?? $dias);
             $vista = [
-                'nombre' => $persona->nombre ?: $dest['snapshot']['nombre_visible_pdf'],
+                'tipo_persona' => $persona->tipo_persona, 'nombre' => $persona->nombre ?: $dest['snapshot']['nombre_visible_pdf'],
                 'producto' => $v->producto->nombre, 'moneda' => $v->moneda ?: 'MXN', 'version' => $v->numero, 'politica' => $p->numero,
                 'fecha' => $hoy->toDateString(), 'oferta_dias' => (int) $data['oferta_dias'], 'reserva_dias' => $reserva, 'reserva_base' => $dias,
                 'fin_oferta' => $hoy->copy()->addDays($data['oferta_dias'] - 1)->toDateString(),
@@ -104,8 +111,10 @@ final class PropuestaService
             $propuesta = Propuesta::create([...Arr::only($data, ['anterior_id', 'antecedente_id', 'clave_creacion']),
                 'creada_por' => $actor->id, 'team_id' => $actual->current_team_id, 'sucursal_id' => $s, 'persona_id' => $persona->id,
                 'nombre' => $vista['nombre'], 'producto_version_id' => $v->id, 'politica_id' => $p->id, 'snapshot' => $snapshot, 'snapshot_hash' => $hash]);
-            app(ActivityLogService::class)->log(ActivityEvent::ProposalPrepared, 'Propuesta de oferta preparada', $propuesta,
-                isset($anterior) ? ['related' => ['type' => 'propuesta', 'id' => $anterior->id]] : [], $actor, sucursalId: $s);
+            if (! app(ActivityLogService::class)->log(ActivityEvent::ProposalPrepared, 'Propuesta de oferta preparada', $propuesta,
+                isset($anterior) ? ['related' => ['type' => 'propuesta', 'id' => $anterior->id]] : [], $actor, sucursalId: $s)) {
+                $this->error('No se pudo registrar la actividad de la propuesta.');
+            }
 
             return $propuesta;
         }, attempts: 15);

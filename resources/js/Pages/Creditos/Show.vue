@@ -11,7 +11,7 @@ const tipos = { capital_inicial: "Capital inicial", devengo: "Concepto devengado
 </script>
 <template>
     <AppLayout :title="`Crédito ${credito.folio ?? `CR-${credito.id}`}`">
-        <template #card-header><PageHeader eyebrow="Operación · Cartera" :title="`Crédito ${credito.folio ?? `CR-${credito.id}`}`" :description="`${credito.cliente.primer_nombre} ${credito.cliente.apellido_paterno} · ${credito.sucursal.nombre}`" /></template>
+        <template #card-header><PageHeader eyebrow="Operación · Cartera" :title="`Crédito ${credito.folio ?? `CR-${credito.id}`}`" :description="`${credito.cliente.razon_social || [credito.cliente.primer_nombre, credito.cliente.apellido_paterno].filter(Boolean).join(' ')} · ${credito.sucursal.nombre}`" /></template>
         <template #card-content>
             <Message v-if="credito.folio_historico" severity="info" :closable="false">Folio asignado posteriormente. El contrato y las condiciones conservadas no fueron modificados.</Message>
             <div class="space-y-6 p-4 md:p-6">

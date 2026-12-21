@@ -21,7 +21,7 @@ class RevisarSolicitudFirmaRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['estado_firma' => ['required', Rule::in(['aceptada', 'rechazada'])],
+        return ['firmantes' => 'sometimes|array', 'firmantes.*' => 'integer|distinct|min:1', 'estado_firma' => ['required', Rule::in(['aceptada', 'rechazada'])],
             'motivo' => ['required_if:estado_firma,rechazada', 'nullable', 'string', 'min:10', 'max:2000'],
             'confirmacion_revision' => ['accepted_if:estado_firma,aceptada'],
             'confirmacion_qa' => ['accepted'], 'lock_version' => ['required', 'integer', 'min:0']];

@@ -20,12 +20,12 @@ class CreditoController extends Controller
         $scope = $consulta->resolver($request);
         $filters = $request->validate(['buscar' => 'nullable|string|max:100', 'sucursal_id' => 'nullable|integer|exists:sucursales,id',
             'por_pagina' => ['nullable', 'integer', Rule::in([10, 25, 50])], 'orden' => ['nullable', Rule::in(['recientes', 'antiguos'])]]);
-        $creditos = $consulta->aplicar(Credito::query(), $scope)->with(['cliente:id,primer_nombre,apellido_paterno,apellido_materno', 'sucursal:id,nombre', 'responsable:id,name', 'ultimoPago', 'capturaHistorica'])
+        $creditos = $consulta->aplicar(Credito::query(), $scope)->with(['cliente' => fn ($q) => $q->select(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno'])->conRazonSocial(), 'sucursal:id,nombre', 'responsable:id,name', 'ultimoPago', 'capturaHistorica'])
 
             ->when($filters['buscar'] ?? null, fn ($q, $buscar) => $q->where(fn ($q) => $q
                 ->where('folio', 'like', '%'.$buscar.'%')
                 ->orWhere('id', ctype_digit($buscar) ? $buscar : 0)
-                ->orWhereHas('cliente', fn ($c) => $c->where('primer_nombre', 'like', '%'.$buscar.'%')->orWhere('apellido_paterno', 'like', '%'.$buscar.'%'))))
+                ->orWhereHas('cliente', fn ($c) => $c->where('primer_nombre', 'like', '%'.$buscar.'%')->orWhere('apellido_paterno', 'like', '%'.$buscar.'%')->orWhereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', 'moral')->where('razon_social', 'like', '%'.$buscar.'%')))))
             ->orderBy('id', ($filters['orden'] ?? 'recientes') === 'antiguos' ? 'asc' : 'desc')->paginate($filters['por_pagina'] ?? 25)->withQueryString();
 
         $creditos->getCollection()->each(function ($c) {
@@ -54,7 +54,7 @@ class CreditoController extends Controller
         }
 
         return Inertia::render('Creditos/Desembolso', [
-            'solicitud' => $solicitud->load(['cliente:id,primer_nombre,apellido_paterno', 'sucursal:id,nombre']),
+            'solicitud' => $solicitud->load(['cliente' => fn ($q) => $q->select(['id', 'primer_nombre', 'apellido_paterno'])->conRazonSocial(), 'sucursal:id,nombre']),
             'preparacion' => $service->requisitos($solicitud, request()->user()),
             'puedeRegistrar' => request()->user()->operaEnSucursal($solicitud->sucursal_id) && Gate::allows('disburse', $solicitud),
             'recorrido' => app(\App\Services\SolicitudRecorridoService::class)->construir($solicitud, request()->user(), 'desembolso'),
@@ -71,7 +71,7 @@ class CreditoController extends Controller
     public function show(Credito $credito, \App\Services\Credito\PagoService $pagos)
     {
         Gate::authorize('view', $credito);
-        $credito->load(['cliente:id,primer_nombre,apellido_paterno,apellido_materno', 'sucursal:id,nombre', 'responsable:id,name']);
+        $credito->load(['cliente' => fn ($q) => $q->select(['id', 'primer_nombre', 'apellido_paterno', 'apellido_materno'])->conRazonSocial(), 'sucursal:id,nombre', 'responsable:id,name']);
         $desembolso = $credito->desembolso;
         $situacion = $pagos->consultar($credito);
         $data = request()->validate(['calendario' => ['nullable', 'integer', 'min:1']]);

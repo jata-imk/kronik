@@ -1,6 +1,9 @@
 <?php
 
 use App\Models\Activity;
+use App\Services\FechaEmpresa;
+use Tests\Support\BulletScenario;
+use Illuminate\Support\Str;
 use App\Models\Cliente;
 use App\Models\Persona;
 use Illuminate\Http\UploadedFile;
@@ -248,4 +251,151 @@ test('firmante seleccionado representa solo a su empresa y no asume aval',functi
  $this->post(route('solicitudes.enviar',$s),['lock_version'=>1])->assertSessionHasNoErrors();
  $foto=$s->revisiones()->sole()->snapshot;
  expect(array_column($foto['participantes'],'rol'))->toBe(['representante'])->and($foto['acreditada']['persona_id'])->toBe($pm->persona_id);
+});
+
+test('crédito PM conserva representación conjunta, respaldos, evidencia, firma y cartera', function (bool $oferta) {
+    $this->withoutVite();
+    activarEmpresaPrueba();
+    BulletScenario::habilitar();
+    BulletScenario::pdfSintetico();
+    \Illuminate\Support\Facades\Queue::fake();
+    $actor = $this->actor;
+    $this->datos['datos_fiscales']['razon_social'] = 'Transportes del Sureste';
+    $pm = altaPmPrueba($this->datos);
+    $this->postJson(route('clientes.moral', [$pm, 'constitucion']), ['fecha'=>'2010-01-01','lugar'=>'México'])->assertRedirect();
+    $archivo = function ($clase) use ($pm) {
+        $this->post(route('clientes.documentos.store',$pm),archivoPmPrueba($clase))->assertSessionHasNoErrors();
+        $doc = $pm->documentos()->latest('id')->first();
+        $this->patchJson(route('clientes.documentos.estado.update',[$pm,$doc]),['estado'=>'validado'])->assertRedirect();
+        return $doc;
+    };
+    $acta = $archivo('acta');
+    foreach (['Juan','María'] as $nombre) {
+        $id = vinculoPmPrueba($pm,['nombre'=>$nombre]+$this->participante);
+        $this->postJson(route('clientes.moral',[$pm,'poder']),['participacion_id'=>$id,'documento_id'=>$acta->id,'desde'=>'2020-01-01','facultades'=>'Facultades verificadas en QA'])->assertRedirect();
+    }
+    $version = solicitudProducto($actor->id, true, true);
+    $politica = app(\App\Services\OriginacionPoliticaService::class);
+    $politica->crear($version, ['pm_manual'=>true,'documentos_pm'=>['composicion'],'respaldos'=>['aval'],'reserva_dias'=>30]+politicaSolicitudDatos(), $actor);
+    $datos = solicitudDatos($pm,$version);
+    $datos['fecha_estimada'] = app(FechaEmpresa::class)->hoy()->toDateString();
+    $o = null;
+    if ($oferta) {
+        $data = ['clave_creacion'=>(string) Str::uuid(),'contexto'=>[$actor->current_team_id,$actor->current_sucursal_id],'cliente_id'=>$pm->id,
+            'fecha'=>$datos['fecha_estimada'],'oferta_dias'=>30,'reserva_dias'=>30,'comisiones_opcionales'=>[]]+Arr::only($datos,['monto','metodo','plazo','periodicidad','producto_version_id']);
+        $prep = app(\App\Services\PropuestaService::class);
+        $data['huella'] = $prep->preparar($data,$actor,false)['huella'];
+        $p = $prep->preparar($data,$actor,true);
+        $svc = app(\App\Services\OfertaService::class);
+        $svc->ejecutar($actor,$p->id,'autorizar',$data);
+        $o = $svc->ejecutar($actor,$p->id,'emitir',$data+['mostrar_nombre_pdf'=>false]);
+        expect($o->documento->nombre_visible_pdf)->toBe('Transportes del Sureste');
+        app()->call([new \App\Jobs\GenerarDocumentoPdf($o->documento->documento_generado_id),'handle']);
+        $s = $svc->ejecutar($actor,$p->id,'solicitud',$data);
+        expect($svc->ejecutar($actor,$p->id,'solicitud',$data)->id)->toBe($s->id);
+    } else {
+        $this->post(route('solicitudes.store'),$datos)->assertSessionHasNoErrors();
+        $s = \App\Models\Solicitud::sole();
+    }
+    $lock = fn()=>['lock_version'=>$s->refresh()->lock_version];
+    $enviar = fn(bool $confirma=true)=>$this->post(route('solicitudes.enviar',$s),$lock()+['facultades'=>$confirma,'aceptacion'=>$o?->id]);
+    $enviar()->assertSessionHasErrors('facultades');
+    expect($o?->refresh()->ejercida_en)->toBeNull();
+    foreach ($this->getJson(route('participantes.opciones',$s))->assertOk()->json('poderes') as $poder) {
+        $this->post(route('participantes.guardar',$s),$lock()+['rol'=>'representante','poder_id'=>$poder['id'],'persona_id'=>$poder['persona_id'],'documento_id'=>$acta->id])->assertSessionHasNoErrors();
+    }
+    $enviar(false)->assertSessionHasErrors('facultades');
+    $enviar()->assertSessionHasNoErrors();
+    $reserva = $o?->refresh()->reserva_hasta;
+    $clave = 'documento_pm_composicion_0';
+    $this->get(route('clientes.expediente.show', ['cliente'=>$pm, 'pestana'=>'documentos','solicitud'=>$s->id,'requisito_pm'=>$clave]))
+        ->assertInertia(fn (Assert $page) => $page->where('requisitoPm.clase','composicion'));
+    $aprobar = fn()=>$this->post(route('solicitudes.aprobar',$s), $lock()+['motivo'=>'Crédito empresarial de prueba']);
+    $aprobar()->assertSessionHasErrors('aprobacion');
+    expect(session('errors')->first('aprobacion'))->toContain('aval')->toContain('Composición societaria');
+    $this->post(route('solicitudes.resolver',$s),$lock()+['accion'=>'devolver','motivo'=>'Agregar aval de respaldo','responsable_id'=>$actor->id,'respaldos'=>['aval']])->assertSessionHasNoErrors();
+    $enviar()->assertSessionHasErrors('participantes');
+    $archivo('composicion');
+    $aval = Persona::create(['tipo_persona'=>'fisica','nombre'=>'Roberto']);
+    \App\Services\SucursalesPersona::vincular($aval->id,$actor->current_sucursal_id);
+    $this->post(route('participantes.guardar',$s),$lock()+['rol'=>'aval','persona_id'=>$aval->id,'documento_id'=>$archivo('otro')->id])->assertSessionHasNoErrors();
+    $enviar()->assertSessionHasNoErrors();
+    expect($o?->refresh()->reserva_hasta)->toBe($reserva);
+    $this->post(route('solicitudes.dictaminar',$s),$lock()+['tipo_dictamen'=>'evaluacion','resultado'=>'favorable'])->assertSessionHasErrors('fundamento');
+    $this->post(route('solicitudes.dictaminar',$s),$lock()+solicitudDictamenDatos(0))->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.dictaminar',$s),$lock()+['resultado'=>'sin_observaciones']+solicitudDictamenDatos(0,'pld'))->assertSessionHasNoErrors();
+    $aprobar()->assertSessionHasNoErrors();
+    $paq = BulletScenario::formalizar($s->refresh(),$actor,false);
+    $firmantes = array_column($paq->snapshot['firmantes'],'id');
+    expect($firmantes)->toHaveCount(3);
+    $review = route('solicitudes.firmas.review',[$s,$paq->firmas()->sole()]);
+    $this->post($review,$lock()+['firmantes'=>array_slice($firmantes,1)]+datosRevisionFirma())->assertSessionHasErrors('firmantes');
+    $instrumento = DB::table('cliente_poderes')->where('id', $poder['id']);
+    $instrumento->update(['finalizado_en'=>app(FechaEmpresa::class)->hoy()->toDateString()]);
+    $this->post($review,$lock()+['firmantes'=>$firmantes]+datosRevisionFirma())->assertSessionHasErrors('firma');
+    expect($paq->formalizacion()->exists())->toBeFalse();
+    // Restaurar el fixture para comprobar por separado el vencimiento.
+    $instrumento->update(['finalizado_en'=>null, 'hasta'=>app(FechaEmpresa::class)->hoy()->subDay()->toDateString()]);
+    $this->post($review,$lock()+['firmantes'=>$firmantes]+datosRevisionFirma())->assertSessionHasErrors('firma');
+    $instrumento->update(['hasta'=>null]);
+    $this->post($review,$lock()+['firmantes'=>$firmantes]+datosRevisionFirma())->assertSessionHasNoErrors();
+    $this->post($review,$lock()+['firmantes'=>array_reverse($firmantes)]+datosRevisionFirma())->assertSessionHasNoErrors();
+    $this->post($review,$lock()+datosRevisionFirma())->assertSessionHasErrors('firmantes');
+    expect($paq->formalizacion()->count())->toBe(1);
+    $servicio = app(\App\Services\Credito\DesembolsoService::class);
+    $pagoInicial = BulletScenario::desembolso($s,$paq);
+    $credito = $servicio->registrar($s->refresh(),$pagoInicial,$actor);
+    expect($servicio->registrar($s->fresh(),$pagoInicial,$actor)->id)->toBe($credito->id);
+    expect($credito->cliente_id)->toBe($pm->id)->and($credito->condiciones['participantes_ids'])->toBe($firmantes)
+        ->and($credito->condiciones['financiera'])->toBe($paq->snapshot['financiera']);
+    $fila = $credito->cronogramas()->first()->snapshot['tabla'][1];
+    $fecha = $fila['fecha'];
+    $this->travelTo(\Carbon\CarbonImmutable::parse($fecha.' 12:00:00', app(FechaEmpresa::class)->zonaHoraria()));
+    // El salto de fecha de la prueba omite la actualización diaria y cruza un cierre mensual.
+    $proyecciones = app(\App\Services\Credito\ProyeccionCreditoService::class);
+    $proyecciones->sincronizar($credito);
+    $pago = ['fecha_pago' => $fecha, 'importe' => $fila['pago_total'], 'referencia' => 'PAGO-'.Str::uuid(), 'idempotency_key' => (string) Str::uuid(), 'confirmacion_qa' => true];
+    $pago['previa_hash'] = $this->postJson(route('creditos.pagos.preview', $credito), $pago)->assertOk()->json('previa_hash');
+    $this->post(route('creditos.pagos.store', $credito), $pago)->assertSessionHasNoErrors();
+    $this->assertDatabaseCount('credito_pagos', 1);
+    $this->post(route('creditos.pagos.reverse', [$credito, \App\Models\CreditoPago::sole()]), ['motivo' => 'Corrección sintética de pago de oferta.', 'idempotency_key' => (string) Str::uuid(), 'confirmacion_qa' => true])->assertSessionHasNoErrors();
+    $this->assertDatabaseCount('credito_pagos', 2);
+    $lecturas = fn () => \App\Models\CreditoLectura::where('credito_id', $credito->id)->orderBy('corte')->pluck('estado_hash')->all();
+    $proyecciones->diagnosticar($credito);
+    $antes = $lecturas();
+    expect($antes)->not->toBeEmpty();
+    app(\App\Services\Credito\ProyeccionCreditoService::class)->sincronizar($credito, reconstruir: true);
+    expect($lecturas())->toBe($antes);
+    assertDomainAudit(['solicitud.returned','solicitud.submitted','solicitud.approved','solicitud.signature_reviewed','credito.disbursed'], $actor, $s->sucursal_id, ['Transportes del Sureste','Agregar aval de respaldo','Facultades verificadas en QA']);
+})->with(['directo'=>false, 'oferta'=>true]);
+
+test('la empresa conserva su razón social y no publica datos personales legados en contrato ni revisión', function () {
+    $this->datos['datos_fiscales']['razon_social'] = 'TRANSPORTES QA S.A.';
+    $pm = altaPmPrueba($this->datos);
+    $pm->forceFill(['fecha_nacimiento'=>'1980-04-10', 'primer_nombre'=>'Persona anterior'])->save();
+    $pm->datosFiscales()->update(['curp'=>'GODE561231HDFRRN09']);
+    $pm->refresh();
+    $variables = app(\App\Services\Documentos\ResolverVariablesDocumento::class)
+        ->resolve(['cliente.nombre_completo','cliente.curp','cliente.fecha_nacimiento'], $pm);
+    expect($variables['values'])->toBe(['cliente.nombre_completo'=>'TRANSPORTES QA S.A.', 'cliente.curp'=>'', 'cliente.fecha_nacimiento'=>'']);
+    $identidad = app(\App\Services\SolicitudExpedienteService::class)->identidad($pm);
+    expect($identidad['persona'])->not->toHaveKeys(['primer_nombre','fecha_nacimiento']);
+    expect($identidad['fiscales'])->not->toHaveKey('curp');
+});
+
+test('una revisión previa conserva la comparación y la huella originales de PM', function () {
+    $pm = altaPmPrueba($this->datos);
+    $anterior = ['identidad_cliente' => [
+        'persona' => $pm->only(['primer_nombre', 'segundo_nombre', 'apellido_paterno', 'apellido_materno',
+            'fecha_nacimiento', 'ocupacion', 'actividad_economica', 'ingresos_mensuales', 'egresos_mensuales', 'origen_recursos']),
+        'fiscales' => $pm->datosFiscales->only(['tipo_persona','regimen_fiscal_id','curp','rfc','razon_social']),
+        'domicilios' => $pm->direcciones()->orderBy('id')->get(['id','tipo','pais_id','codigo_postal_id','linea_uno','linea_dos','linea_tres','division_admin_uno_id','division_admin_dos_id','division_admin_tres_id'])->toArray(),
+    ]];
+    $huella = hash('sha256', json_encode(['cliente'=>$anterior['identidad_cliente'],'documentos'=>[]], JSON_THROW_ON_ERROR));
+    $servicio = app(\App\Services\SolicitudExpedienteService::class);
+    expect($servicio->identidad($pm,$anterior))->toBe($anterior['identidad_cliente'])
+        ->and($servicio->huella($pm,$anterior))->toBe($huella)
+        ->and($servicio->huella($pm))->not->toBe($huella);
+    $pm->datosFiscales()->update(['razon_social'=>'Empresa modificada']);
+    expect($servicio->huella($pm->fresh(),$anterior))->not->toBe($huella);
 });

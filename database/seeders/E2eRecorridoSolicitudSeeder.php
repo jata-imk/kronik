@@ -23,6 +23,26 @@ final class E2eRecorridoSolicitudSeeder extends Seeder
 {
     public const FIXTURE = 'framework/testing/recorrido-solicitud-e2e.json';
 
+    private function empresa(User $operador): Cliente
+    {
+        $empresa = BulletScenario::cliente($operador);
+        $persona = \App\Models\Persona::create(['tipo_persona' => 'moral', 'nombre' => 'Transportes del Sureste QA']);
+        $empresa->forceFill(['persona_id' => $persona->id, 'primer_nombre' => null, 'apellido_paterno' => null])->save();
+        $empresa->datosFiscales()->update(['tipo_persona' => 'moral', 'razon_social' => $persona->nombre, 'rfc' => 'XAXX010101000', 'curp' => null]);
+        $empresa->direcciones()->update(['tipo' => 'fiscal']);
+        $acta = $empresa->documentos()->sole();
+        $acta->update(['tipo' => 'adicional', 'clase_pm' => 'acta', 'nombre' => 'Acta de prueba']);
+        $db = \Illuminate\Support\Facades\DB::connection();
+        $db->table('cliente_constituciones')->insert(['cliente_id' => $empresa->id, 'fecha' => '2010-01-01', 'lugar' => 'México', 'datos' => '{}']);
+        foreach (['Juan QA', 'María QA'] as $nombre) {
+            $pf = \App\Models\Persona::create(['tipo_persona' => 'fisica', 'nombre' => $nombre]);
+            $id = $db->table('cliente_participaciones')->insertGetId(['cliente_id' => $empresa->id, 'persona_id' => $pf->id, 'nombre' => $nombre, 'rol' => 'representante', 'tipo_persona' => 'fisica', 'desde' => '2020-01-01']);
+            $db->table('cliente_poderes')->insert(['participacion_id' => $id, 'documento_id' => $acta->id, 'desde' => '2020-01-01', 'facultades' => 'Prueba de representación', 'datos' => '{}']);
+        }
+
+        return $empresa;
+    }
+
     public function run(): void
     {
         if (! app()->environment('e2e') || ! filter_var(env('E2E_DATABASE'), FILTER_VALIDATE_BOOL)
@@ -48,7 +68,7 @@ final class E2eRecorridoSolicitudSeeder extends Seeder
         app(OriginacionPoliticaService::class)->crear($documental, [
             'version_anterior' => 1, 'modalidad' => 'individual', 'sic' => 'manual_permitido', 'monto_maximo' => '50000.00',
             'vigencia_dias' => 15, 'reserva_dias' => 12, 'documentos' => ['ine', 'comprobante_domicilio'], 'confirmacion' => true,
-            'criterio_capacidad' => 'Revisar ingresos y egresos sintéticos.',
+            'pm_manual' => true, 'documentos_pm' => ['fiscal'], 'criterio_capacidad' => 'Revisar ingresos y egresos sintéticos.',
         ], $operador);
         $revision = $this->solicitud($operador, $documental, 'Renata', 'Revisión');
         $fixtures['versionOferta'] = $documental->id;
@@ -58,6 +78,7 @@ final class E2eRecorridoSolicitudSeeder extends Seeder
             $clienteOferta->forceFill(['persona_id' => $persona->id])->save();
         }
         $fixtures['clienteOferta'] = $clienteOferta->id;
+        $fixtures['empresaOferta'] = $this->empresa($operador)->id;
         $fixtures['revision'] = $service->enviar($revision, $revision->lock_version, $operador)->id;
 
         $lista = $this->solicitud($operador, $producto, 'Laura', 'Aprobable');

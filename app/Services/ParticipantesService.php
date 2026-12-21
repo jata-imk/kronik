@@ -46,7 +46,7 @@ final class ParticipantesService
             foreach ($m['poderes'] as $p) {
                 $r = $m['participantes']->firstWhere('id', $p->participacion_id);
                 if ($p->acreditado && $r->rol === 'representante') {
-                    $poderes[] = ['id' => $p->id, 'nombre' => $r->nombre, 'persona_id' => $r->persona_id, 'documento_id' => $p->documento_id];
+                    $poderes[] = ['id' => $p->id, 'desde' => $p->desde, 'hasta' => $p->hasta, 'facultades' => $p->facultades, 'nombre' => $r->nombre, 'persona_id' => $r->persona_id, 'documento_id' => $p->documento_id];
                 }
             }
         }

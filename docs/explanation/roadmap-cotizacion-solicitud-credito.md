@@ -1,6 +1,6 @@
 # Roadmap de cotización a crédito para personas físicas y morales
 
-Este roadmap coordina trece incrementos para que una cotización pueda recorrerse hasta solicitud, contrato, desembolso y cartera con las condiciones autorizadas. El primer resultado comercial utilizable es el PDF informativo. La reserva de condiciones se habilita después de comprobar la continuidad financiera. Los números identifican incrementos y cada uno tiene su propia PR y sesión.
+Este roadmap coordina catorce incrementos para que una cotización pueda recorrerse hasta solicitud, contrato, desembolso y cartera con las condiciones autorizadas. El primer resultado comercial utilizable es el PDF informativo. La reserva de condiciones se habilita después de comprobar la continuidad financiera. Los números identifican incrementos y cada uno tiene su propia PR y sesión.
 
 - [ADR 0054 · Modelo, acuerdos, etapas y decisiones pendientes](adr-0054-identidad-ofertas-condiciones.md).
 - [Agent Note · Última integración y siguiente sesión](../agent-notes/cotizacion-solicitud-credito.md).
@@ -127,6 +127,12 @@ En cualquier operación que cambie crédito, pagos, saldos, obligaciones o calen
 - **Resultado, datos y alcance.** Agregar RCC PM v2 de simulación al catálogo y servicios SIC actuales. Ligar empresa, consentimiento aplicable, revisión, consulta y resultado protegido. Presentar el reporte a Evaluación bajo política que lo exija. Excluir producción.
 - **Compatibilidad, pruebas y aceptación.** Pruebas deterministas con fixtures oficiales: éxito, insuficiencia, error, reintento, consentimiento inválido y evidencia de otra empresa o revisión. Separar prueba de conexión real al sandbox con aplicación habilitada y segundo desembolso PM QA. No inferir FICO, PLD ni autorización del proveedor a partir de la simulación.
 - **Auditoría, documentación e integración.** Evento específico RCC PM, historial protegido y logs sin RFC, secretos o respuesta. Documentar configuración y criterios institucionales de suficiencia. Integrar con contrato comprobado y distinguir fixture, consulta al sandbox y ejecución integral.
+
+### 14. Configuración documental y perfil económico PF/PM
+
+[Ítem de Notion](https://app.notion.com/p/43c61db7db7f81e19f10d9171e1aba92). PR independiente después del 13. Configurar catálogo por titular, obligatoriedad, vencimientos, renovación del perfil, avisos y acceso al pendiente. Combinar expediente y producto reutilizando evidencia vigente y conservando las versiones anteriores. Auditar cambios y renovaciones. Acordar fechas de referencia, periodicidad y bloqueos al planificar. Campos personalizados fuera del alcance.
+
+Repetir PF, PM manual y PM con SIC y actualizar la [guía de presentación](../how-to/presentar-originacion-pf-pm.md).
 
 ## Cierre funcional
 

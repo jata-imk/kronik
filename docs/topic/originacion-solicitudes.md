@@ -44,3 +44,8 @@ sus documentos específicos.
 - [ADR 0061 · Participantes por operación](../explanation/adr-0061-participantes-operacion.md).
 
 - [ADR 0062 · Continuidad financiera de la revisión a cartera](../explanation/adr-0062-continuidad-financiera.md).
+
+## Empresas y respaldos
+
+- [Demostración de los recorridos PF y PM](../how-to/presentar-originacion-pf-pm.md).
+- [Decisión sobre representantes, firmas y respaldos](../explanation/adr-0066-originacion-pm-manual.md).

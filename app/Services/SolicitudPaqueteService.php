@@ -105,6 +105,9 @@ class SolicitudPaqueteService
                     ...$version->only(['encabezado_html', 'contenido_html', 'pie_html', 'contenido_hash', 'presentacion'])],
                 'variables' => $resolved['values'],
             ];
+            if (isset($revision->snapshot['representacion'])) {
+                $snapshot['firmantes'] = app(RequisitosOperacionService::class)->firmantes($revision->snapshot);
+            }
             if ($snapshot['formato'] === 3) {
                 $snapshot['tabla_hash'] = app(\App\Services\Credito\EvidenciaFinanciera::class)->hash($snapshot['tabla']);
             }
@@ -203,8 +206,10 @@ class SolicitudPaqueteService
 
     private function registrar(Solicitud $solicitud, DocumentoGenerado $documento, User $actor): void
     {
-        app(ActivityLogService::class)->log(ActivityEvent::DocumentGenerationRequested, 'Paquete QA solicitado', $solicitud,
-            ['related' => ['type' => 'documento_generado', 'id' => $documento->id]], $actor, sucursalId: $solicitud->sucursal_id);
+        if (! app(ActivityLogService::class)->log(ActivityEvent::DocumentGenerationRequested, 'Paquete QA solicitado', $solicitud,
+            ['related' => ['type' => 'documento_generado', 'id' => $documento->id]], $actor, sucursalId: $solicitud->sucursal_id)) {
+            $this->error('paquete', 'No se pudo registrar la actividad del contrato.');
+        }
     }
 
     private function error(string $key, string $message): never

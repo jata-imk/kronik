@@ -209,9 +209,9 @@ class SolicitudService
         return compact('faltantes', 'avisos');
     }
 
-    public function enviar(Solicitud $solicitud, int $version, User $actor, ?array $personalizadas = null, ?int $aceptacion = null): Solicitud
+    public function enviar(Solicitud $solicitud, int $version, User $actor, ?array $personalizadas = null, ?int $aceptacion = null, bool $facultades = false): Solicitud
     {
-        return DB::transaction(function () use ($solicitud, $version, $actor, $personalizadas, $aceptacion) {
+        return DB::transaction(function () use ($solicitud, $version, $actor, $personalizadas, $aceptacion, $facultades) {
             app(EmpresaOperacionService::class)->exigir(\App\Enums\OperacionEmpresa::Originar, $actor, $solicitud);
             $solicitud = $this->bloquear($solicitud, $actor, 'update', $version);
             if (! $solicitud->estado->editable()) {
@@ -230,7 +230,11 @@ class SolicitudService
             $oferta = Oferta::where('solicitud_id', $solicitud->id)->latest('id')->lockForUpdate()->first();
             if ($oferta) {
                 $svc = app(OfertaService::class);
-                $svc->exigir(! $cliente->esMoral(), 'La oferta requiere expediente de persona física.');
+                $tipo = $oferta->propuesta->snapshot['vista']['tipo_persona'] ?? 'fisica';
+                $svc->exigir($tipo === $cliente->datosFiscales->tipo_persona, 'El tipo de persona no corresponde a la oferta.');
+                if ($tipo === 'moral') {
+                    $svc->exigir($oferta->propuesta->snapshot['vista']['nombre'] === $cliente->denominacion(), 'La razón social del expediente difiere de la oferta. Revisa la identidad y sustituye la oferta.');
+                }
                 $producto = $svc->disponible(ProductoVersion::lockForUpdate()->findOrFail($solicitud->producto_version_id));
                 $evidenciaOferta = $svc->ejercer($oferta, $solicitud, $actor, $aceptacion);
                 $personalizadas = $oferta->propuesta->snapshot['entrada']['condiciones_personalizadas'] ?? null;
@@ -263,6 +267,7 @@ class SolicitudService
             }
             app(ParticipantesService::class)->validar($solicitud, $cliente, $participantes, true);
             $snapshot = [
+                ...app(RequisitosOperacionService::class)->envio($solicitud, $cliente, $politica?->condiciones ?? [], $participantes, $actor, $facultades, (bool) $oferta),
                 'participantes' => $participantes,
                 'acreditada' => ['persona_id' => $cliente->persona_id, 'cliente_id' => $cliente->id,
                     'nombre' => $cliente->esMoral() ? $cliente->datosFiscales->razon_social : trim(implode(' ', array_filter($cliente->only(['primer_nombre', 'segundo_nombre', 'apellido_paterno', 'apellido_materno']))))],
@@ -270,12 +275,11 @@ class SolicitudService
                 'politica_originacion' => $politica?->only(['id', 'numero', 'condiciones', 'snapshot_hash']),
                 'persona_id' => $solicitud->persona_id ?? $cliente->persona_id,
                 'avisos_expediente' => $preparacion['avisos'],
+                ...($cliente->esMoral() ? ['formato_expediente_pm' => 2] : []),
                 'identidad_cliente' => app(SolicitudExpedienteService::class)->identidad($cliente),
                 'condiciones' => $solicitud->only(self::CAMPOS),
                 'cliente_id' => $solicitud->cliente_id,
-                'cliente' => $cliente
-                    ->only(['primer_nombre', 'segundo_nombre', 'apellido_paterno', 'apellido_materno',
-                        'fecha_nacimiento', 'ocupacion', 'actividad_economica', 'ingresos_mensuales', 'egresos_mensuales', 'origen_recursos']),
+                'cliente' => app(SolicitudExpedienteService::class)->datosCliente($cliente),
                 'sucursal_id' => $solicitud->sucursal_id,
                 'producto' => $producto->snapshot,
                 'simulacion_informativa' => $simulacion,
@@ -335,6 +339,8 @@ class SolicitudService
         }
         $data = Validator::make($data, [
             'lock_version' => 'required|integer|min:0',
+            'respaldos' => 'sometimes|array|max:3',
+            'respaldos.*' => ['string', 'distinct', Rule::in(array_keys(RequisitosOperacionService::RESPALDOS))],
             'accion' => ['required', Rule::in(['devolver', 'rechazar', 'cancelar'])],
             'motivo' => ['required', 'string', 'min:10', 'max:2000', 'regex:/\S/u'],
             'responsable_id' => 'required_if:accion,devolver|nullable|integer|exists:users,id',
@@ -367,6 +373,7 @@ class SolicitudService
             $revision = $solicitud->revisiones()->latest('numero')->first();
             $resolucion = $solicitud->resoluciones()->create([
                 'solicitud_revision_id' => $revision?->id, 'actor_id' => $actor->id,
+                'evidencia' => $data['accion'] === 'devolver' && ! empty($data['respaldos']) ? ['respaldos' => array_values($data['respaldos'])] : null,
                 'responsable_id' => $responsableId, 'accion' => $data['accion'], 'motivo' => trim($data['motivo']),
             ]);
             $solicitud->update(['estado' => $estado, 'responsable_id' => $responsableId, 'lock_version' => $solicitud->lock_version + 1]);
@@ -397,7 +404,7 @@ class SolicitudService
         $pld = ($data['tipo_dictamen'] ?? null) === 'pld';
         $ability = $pld ? 'compliance' : 'evaluate';
         Gate::forUser($actor)->authorize($ability, $solicitud);
-        // Brief capture: the comment is the only free text and is required only to explain an adverse result.
+        // La evaluación manual empresarial también exige justificar un resultado favorable.
         // Methodology and sources are no longer captured; historical records keep them untouched.
         $data = Arr::only($data, ['lock_version', 'tipo_dictamen', 'resultado', 'fundamento', 'nivel_riesgo']);
         if (is_string($data['fundamento'] ?? null)) {
@@ -433,11 +440,14 @@ class SolicitudService
             if ($solicitud->producto_version_id) {
                 app(OfertaService::class)->disponible(ProductoVersion::findOrFail($solicitud->producto_version_id));
             }
+            if (isset($revision->snapshot['representacion']) && $data['resultado'] === 'favorable' && blank($data['fundamento'] ?? null)) {
+                $this->error('fundamento', 'Explica el fundamento de la evaluación manual de la empresa.');
+            }
             $dictamen = $solicitud->dictamenes()->create([
                 'solicitud_revision_id' => $revision->id, 'actor_id' => $actor->id,
                 'tipo' => $data['tipo_dictamen'], 'resultado' => $data['resultado'],
                 'contenido' => [...Arr::only($data, ['fundamento', 'nivel_riesgo']),
-                    'expediente_hash' => app(SolicitudExpedienteService::class)->huella($cliente)],
+                    'expediente_hash' => app(SolicitudExpedienteService::class)->huella($cliente, $revision->snapshot)],
             ]);
             $solicitud->update(['lock_version' => $solicitud->lock_version + 1]);
             $this->evento($solicitud, $actor, 'dictamen_registrado', ActivityEvent::ApplicationAssessmentRecorded,

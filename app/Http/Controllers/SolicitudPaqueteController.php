@@ -54,10 +54,10 @@ class SolicitudPaqueteController extends Controller
 
         return Inertia::render('Solicitudes/Paquete', [
             'solicitud' => ['id' => $solicitud->id, 'folio' => $solicitud->folio, 'estado' => $solicitud->estado->value, 'lock_version' => $solicitud->lock_version,
-                'cliente_id' => $solicitud->cliente_id, 'cliente' => trim($solicitud->cliente->primer_nombre.' '.$solicitud->cliente->apellido_paterno.' '.$solicitud->cliente->apellido_materno),
+                'cliente_id' => $solicitud->cliente_id, 'cliente' => $solicitud->cliente->denominacion(),
                 'sucursal' => $solicitud->sucursal->nombre],
             'preparacion' => $service->requisitos($solicitud, $request->user()),
-            'actual' => $actual ? [...$serialize($actual), 'tabla' => $actual->snapshot['tabla']] : null,
+            'actual' => $actual ? [...$serialize($actual), 'firmantes' => $actual->snapshot['firmantes'] ?? [], 'tabla' => $actual->snapshot['tabla']] : null,
             'firmas' => $firmas,
             'formalizacion' => $actual?->formalizacion?->only(['id', 'modo', 'created_at', 'snapshot_hash']),
             'firmaRequisitos' => $actual ? app(SolicitudFirmaService::class)->requisitos($solicitud, $actual, $request->user(),

@@ -60,7 +60,16 @@ class ClienteExpedienteController extends Controller
             ? ['url' => route('solicitudes.show', ['solicitud' => $solicitud, 'enfocar' => 'requisitos']), 'folio' => $solicitud->folio ?? 'SOL-'.$solicitud->id]
             : null;
 
+        $requisito = null;
+        if ($volver && $pestana === 'documentos' && $cliente->esMoral() && request()->filled('requisito_pm')) {
+            $foto = $solicitud->revisiones()->latest('numero')->first()?->snapshot;
+            $requisito = collect(app(\App\Services\RequisitosOperacionService::class)->documentos($cliente,
+                $foto['politica_originacion']['condiciones']['documentos_pm'] ?? [], $foto['participantes'] ?? []))
+                ->firstWhere('clave', request()->query('requisito_pm'));
+        }
+
         return $this->expediente($cliente, null, [
+            'requisitoPm' => $requisito ? \Illuminate\Support\Arr::only($requisito, ['nombre', 'clase', 'titular']) : null,
             'pestanaInicial' => is_string($pestana) && in_array($pestana, self::PESTANAS, true) ? $pestana : null,
             'volverSolicitud' => $volver,
         ]);
@@ -180,6 +189,7 @@ class ClienteExpedienteController extends Controller
             'sociedad' => $moral ? app(\App\Services\IntegracionMoralService::class)->leer($cliente, $fechaCorte) : null,
             'documentoSolicitud' => $documentoSolicitud,
             'pestanaInicial' => $contexto['pestanaInicial'] ?? null,
+            'requisitoPm' => $contexto['requisitoPm'] ?? null,
             'volverSolicitud' => $contexto['volverSolicitud'] ?? null,
             'relaciones' => $relaciones,
             'clientesDisponibles' => $this->candidatos($cliente, ''),

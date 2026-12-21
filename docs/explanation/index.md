@@ -112,3 +112,5 @@
 - [ADR 0063 · Cotizaciones informativas y conservación del PDF original](adr-0063-cotizaciones-pdf-informativo.md).
 - [ADR 0065 · Oferta PF y suspensión de originación](adr-0065-oferta-pf.md).
 - [ADR 0064 · Preparación de ofertas PF](adr-0064-preparacion-ofertas.md).
+
+- [ADR 0066 · Representación y evaluación manual empresarial](adr-0066-originacion-pm-manual.md).

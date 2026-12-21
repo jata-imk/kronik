@@ -361,3 +361,7 @@ conservan sus tareas pendientes.
 ## Evidencia financiera del crédito
 
 En condiciones de formato 2, `producto` conserva la base y `financiera.producto_efectivo` alimenta MotorPagos y MotorAnticipos. El orden contractual de los cargos se conserva por clave de concepto y se vincula al ID de cada fila. La primera tabla se verifica contra la huella guardada. Las operaciones posteriores conservan ese producto efectivo. El crédito sin formato continúa con su producto original y su versión de motor. Ver [ADR 0062](../explanation/adr-0062-continuidad-financiera.md).
+
+## Crédito empresarial en QA
+
+El crédito PM pertenece a la empresa. La representación y los respaldos no añaden capital ni obligaciones al cronograma. Cartera y pagos muestran la razón social. [Contrato de originación](originacion-solicitudes.md#crédito-empresarial-manual-y-respaldos).

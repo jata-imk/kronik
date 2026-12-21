@@ -104,6 +104,15 @@ class SolicitudFirmaService
             $solicitud = $this->bloquear($solicitud, $paquete, $actor, 'reviewSignature');
             $firma = SolicitudFirma::lockForUpdate()->findOrFail($firma->id);
             $motivo = trim($data['motivo'] ?? '');
+            if ($data['estado_firma'] === 'aceptada') {
+                $esperados = array_column($paquete->snapshot['firmantes'] ?? [], 'id');
+                $marcados = array_map('intval', $data['firmantes'] ?? []);
+                sort($esperados);
+                sort($marcados);
+                if ($esperados !== $marcados) {
+                    $this->error('Comprueba en la copia cada firma en su función correspondiente.', 'firmantes');
+                }
+            }
             if ($firma->estado !== 'recibida') {
                 if ($firma->estado === $data['estado_firma'] && $firma->revisada_por === $actor->id && ($firma->motivo ?? '') === $motivo) {
                     return;
@@ -130,6 +139,9 @@ class SolicitudFirmaService
                     'firma_id' => $firma->id, 'firma_hash' => $firma->archivo_hash, 'original_hash' => $firma->original_hash,
                     'fecha_firma' => $firma->fecha_firma->toDateString(), 'revision_id' => $paquete->solicitud_revision_id,
                     'resolucion_id' => $paquete->solicitud_resolucion_id];
+                if ($esperados) {
+                    $snapshot['firmantes'] = $paquete->snapshot['firmantes'];
+                }
                 SolicitudFormalizacion::create(['solicitud_paquete_id' => $paquete->id, 'solicitud_firma_id' => $firma->id,
                     'creada_por' => $actor->id, 'modo' => 'qa', 'snapshot' => $snapshot,
                     'snapshot_hash' => hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR))]);
@@ -210,8 +222,10 @@ class SolicitudFirmaService
     private function evento(Solicitud $solicitud, SolicitudFirma $firma, User $actor, ActivityEvent $event, string $tipo): void
     {
         $solicitud->eventos()->create(['actor_id' => $actor->id, 'tipo' => $tipo, 'datos' => ['firma_id' => $firma->id, 'paquete_id' => $firma->solicitud_paquete_id]]);
-        app(ActivityLogService::class)->log($event, $event->label(), $solicitud,
-            ['related' => ['type' => 'solicitud_firma', 'id' => $firma->id]], $actor, sucursalId: $solicitud->sucursal_id);
+        if (! app(ActivityLogService::class)->log($event, $event->label(), $solicitud,
+            ['related' => ['type' => 'solicitud_firma', 'id' => $firma->id]], $actor, sucursalId: $solicitud->sucursal_id)) {
+            $this->error('No se pudo registrar la actividad de la operación.');
+        }
     }
 
     private function error(string $message, string $field = 'firma'): never

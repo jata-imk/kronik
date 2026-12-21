@@ -36,7 +36,7 @@ function registrar() {
 
 <template>
     <AppLayout title="Registrar desembolso QA">
-        <template #card-header><PageHeader eyebrow="Operación · Cartera" title="Registrar desembolso" :description="`${solicitud.cliente.primer_nombre} ${solicitud.cliente.apellido_paterno} · ${solicitud.sucursal.nombre}`"><SolicitudRecorrido v-if="recorrido" :recorrido="recorrido" /></PageHeader></template>
+        <template #card-header><PageHeader eyebrow="Operación · Cartera" title="Registrar desembolso" :description="`${solicitud.cliente.razon_social || [solicitud.cliente.primer_nombre, solicitud.cliente.apellido_paterno].filter(Boolean).join(' ')} · ${solicitud.sucursal.nombre}`"><SolicitudRecorrido v-if="recorrido" :recorrido="recorrido" /></PageHeader></template>
         <template #card-content>
             <div class="space-y-6 p-4 md:p-6">
                 <nav class="flex flex-wrap gap-4 text-sm" aria-label="Contexto del desembolso">

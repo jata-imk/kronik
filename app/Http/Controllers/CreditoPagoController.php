@@ -18,7 +18,7 @@ class CreditoPagoController extends Controller
         Gate::authorize('pay', $credito);
         abort_unless(request()->user()->operaEnSucursal($credito->sucursal_id), 403, 'Selecciona la sucursal responsable del crédito.');
 
-        return Inertia::render('Creditos/Pago', ['credito' => $credito->load(['cliente:id,primer_nombre,apellido_paterno', 'sucursal:id,nombre']),
+        return Inertia::render('Creditos/Pago', ['credito' => $credito->load(['cliente' => fn ($q) => $q->select(['id', 'primer_nombre', 'apellido_paterno'])->conRazonSocial(), 'sucursal:id,nombre']),
             'situacion' => $service->consultar($credito), 'hoy' => app(FechaEmpresa::class)->hoy()->toDateString(),
             'capturaHistorica' => app(\App\Services\Credito\CapturaHistoricaService::class)->resumen($credito),
             'habilitado' => ! app()->isProduction() && config('originacion.qa_habilitado') === true]);
@@ -44,7 +44,7 @@ class CreditoPagoController extends Controller
             $ops[] = ['value' => 'liquidacion', 'label' => 'Liquidación total'];
         }
 
-        return Inertia::render('Creditos/Anticipo', ['credito' => $credito->load(['cliente:id,primer_nombre,apellido_paterno', 'sucursal:id,nombre']),
+        return Inertia::render('Creditos/Anticipo', ['credito' => $credito->load(['cliente' => fn ($q) => $q->select(['id', 'primer_nombre', 'apellido_paterno'])->conRazonSocial(), 'sucursal:id,nombre']),
             'politicaInteresBullet' => $credito->condiciones['producto']['reglas']['politica_interes_bullet'] ?? null,
             'situacion' => $service->consultar($credito), 'hoy' => app(FechaEmpresa::class)->hoy()->toDateString(), 'operaciones' => $ops,
             'opcionales' => collect(($credito->condiciones['financiera']['producto_efectivo'] ?? $credito->condiciones['producto'])['comisiones'])->map(fn ($c, $i) => [...$c, 'indice' => $i])->filter(fn ($c) => ! $c['obligatoria'] && in_array($c['momento_cobro'], ['evento', 'liquidacion'], true))->values(),

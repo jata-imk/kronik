@@ -83,6 +83,10 @@ final class EvidenciaFinanciera
         return $revision && $this->hash($s) === $paquete->snapshot_hash
             && ($s['revision_id'] ?? null) === $revision->id
             && ($s['revision_hash'] ?? null) === $revision->snapshot_hash
+            && (! isset($revision->snapshot['representacion']) || (
+                ($s['participantes'] ?? null) === $revision->snapshot['participantes']
+                && ($s['acreditada'] ?? null) === $revision->snapshot['acreditada']
+                && ($s['firmantes'] ?? null) === app(\App\Services\RequisitosOperacionService::class)->firmantes($revision->snapshot)))
             && ($s['oferta'] ?? null) === ($revision->snapshot['oferta'] ?? null)
             && $s['financiera'] === ($revision->snapshot['financiera'] ?? null)
             && $s['producto'] === $revision->snapshot['producto']

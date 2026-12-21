@@ -150,6 +150,8 @@ class SolicitudController extends Controller
         $disponible = $pendiente ? Cliente::where('persona_id', $solicitud->persona_id)->first() : null;
 
         return Inertia::render('Solicitudes/Show', [
+            'empresaSolicitante' => $solicitud->cliente_id && Cliente::find($solicitud->cliente_id)?->esMoral(),
+            'respaldosSolicitados' => app(\App\Services\RequisitosOperacionService::class)->devoluciones($solicitud),
             'oferta' => app(\App\Services\OfertaService::class)->resumen($solicitud, auth()->user()),
             'preparacion' => $solicitud->estado->editable()
                 ? app(SolicitudService::class)->preparacion($solicitud, Cliente::find($solicitud->cliente_id)) : null,
@@ -225,18 +227,10 @@ class SolicitudController extends Controller
         return back();
     }
 
-    public function enviar(Request $request, Solicitud $solicitud, SolicitudService $service)
+    public function enviar(\App\Http\Requests\EnviarSolicitudRequest $request, Solicitud $solicitud, SolicitudService $service)
     {
-        Gate::authorize('update', $solicitud);
-        $data = $request->validate([
-            'lock_version' => 'required|integer|min:0',
-            'aceptacion' => ['nullable', 'integer', 'min:1', 'regex:/^[1-9][0-9]*$/D', function ($campo, $valor, $fallar) {
-                if (! is_int($valor) && ! is_string($valor)) {
-                    $fallar('Confirma la aceptación de la oferta indicada.');
-                }
-            }],
-        ], ['aceptacion.*' => 'Confirma la aceptación de la oferta indicada.']);
-        $service->enviar($solicitud, $data['lock_version'], $request->user(), aceptacion: $data['aceptacion'] ?? null);
+        $data = $request->validated();
+        $service->enviar($solicitud, $data['lock_version'], $request->user(), aceptacion: $data['aceptacion'] ?? null, facultades: (bool) ($data['facultades'] ?? false));
 
         return back();
     }
@@ -252,7 +246,7 @@ class SolicitudController extends Controller
 
     public function resolver(Request $request, Solicitud $solicitud, SolicitudService $service)
     {
-        $service->resolver($solicitud, $request->only(['accion', 'motivo', 'lock_version', 'responsable_id']), $request->user());
+        $service->resolver($solicitud, $request->only(['accion', 'motivo', 'lock_version', 'responsable_id', 'respaldos']), $request->user());
 
         return back();
     }

@@ -38,6 +38,7 @@ import { useAsyncPolling } from "@/Composables/useAsyncPolling";
 import AppLayout from "@sakai-vue/layout/AppLayout.vue";
 
 const props = defineProps({
+    requisitoPm: Object,
     cliente: { type: Object, required: true },
     sociedad: { type: Object, default: null },
     relaciones: { type: Array, default: () => [] },
@@ -548,7 +549,7 @@ const openDocumentUpload = (documento = null) => {
     if (!props.can.update || (props.documentoSolicitud && (!documento || !puedeCargarDocumento(documento)))) return;
     cargaSolicitud = props.documentoSolicitud;
     selectedDocument.value = documento;
-    documentForm.defaults({ clase_pm: documento?.clase_pm ?? null, participacion_id: documento?.participacion_id ?? null, tipo: props.documentoSolicitud?.tipo ?? documento?.tipo ?? "adicional", nombre: documento?.nombre ?? "", archivo: null, reemplaza_documento_id: documento?.id ?? null, vence_en: null, notas: "" });
+    documentForm.defaults({ clase_pm: documento ? documento.clase_pm : props.requisitoPm?.clase ?? null, participacion_id: documento ? documento.participacion_id : props.requisitoPm?.titular ?? null, tipo: props.documentoSolicitud?.tipo ?? documento?.tipo ?? "adicional", nombre: documento?.nombre ?? props.requisitoPm?.nombre ?? "", archivo: null, reemplaza_documento_id: documento?.id ?? null, vence_en: null, notas: "" });
     documentForm.reset();
     documentForm.clearErrors();
     documentDialog.value = true;
@@ -1036,6 +1037,10 @@ function formatCurrency(value, currency = props.opciones.moneda) {
                     </section>
 
                     <section v-show="activeTab === 'documentos'" class="workspace-section">
+                        <aside v-if="requisitoPm" class="document-request-context">
+                            <strong>Requisito de la solicitud · {{ requisitoPm.nombre }}</strong>
+                            <p>Revisa los documentos de este titular. Para renovar un archivo usa Sustituir.</p>
+                        </aside>
                         <aside v-if="documentoSolicitud" class="document-request-context" aria-label="Requisito documental de la solicitud">
                             <p>El requisito está destacado en la lista.</p>
                             <p v-if="documentoSolicitud.historico" role="status">La versión enlazada fue sustituida. Puedes consultarla; los documentos actuales también aparecen abajo.</p>

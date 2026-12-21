@@ -1,4 +1,6 @@
 <script setup>
+import { respaldos } from "@/Components/Solicitudes/respaldos";
+const documentosEmpresa = { fiscal: "Constancia fiscal", domicilio: "Comprobante de domicilio", composicion: "Composición societaria", financiero: "Información financiera", identificacion: "Identificación de cada representante elegido" };
 import PageHeader from "@/Components/PageHeader.vue";
 import FieldHelp from "@/Components/FieldHelp.vue";
 import { Link, router, usePage } from "@inertiajs/vue3";
@@ -24,6 +26,7 @@ const datos = (politica, extra = {}) => {
     return { version_anterior: props.politica?.numero ?? 0, origen_politica_id: null, modalidad: c.modalidad ?? null, sic: c.sic ?? null,
         sic_apis: [...(c.sic_apis ?? [])], sic_sin_score: c.sic_sin_score ?? null,
         monto_maximo: c.monto_maximo == null ? null : Number(c.monto_maximo), reserva_dias: c.reserva_dias ?? "", vigencia_dias: c.vigencia_dias ?? "",
+        pm_manual: c.pm_manual ?? false, documentos_pm: [...(c.documentos_pm ?? [])], respaldos: [...(c.respaldos ?? [])],
         documentos: [...(c.documentos ?? [])], criterio_capacidad: c.criterio_capacidad ?? "", confirmacion: false, ...extra };
 };
 const form = useForm(datos(editando.value ? props.politica : props.politicaSeleccionada));
@@ -108,8 +111,22 @@ function seleccionar(id) {
                             </div>
                             <div class="flex flex-col gap-1"><label for="pol-vigencia">Vigencia de aprobación en días</label><InputText id="pol-vigencia" v-model="form.vigencia_dias" :readonly="readonly" inputmode="numeric" required /><small>Entre 1 y 365; cuenta la fecha de aprobación como primer día. No es un plazo legal predeterminado ni la fecha de activación del producto.</small></div>
                         </fieldset>
-                        <fieldset class="k-surface min-w-0 p-4 md:col-span-2"><legend class="mb-2 font-semibold">Documentos requeridos por esta política</legend><div class="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3"><div v-for="tipo in tiposDocumento" :key="tipo.value" class="mb-2 flex items-center gap-2"><Checkbox :input-id="'pol-doc-' + tipo.value" v-model="form.documentos" :disabled="readonly" :value="tipo.value" /><label :for="'pol-doc-' + tipo.value">{{ tipo.label }}</label></div></div><small>Selecciona de uno a cinco tipos del expediente que la institución exige para aprobar. No constituye un checklist legal universal.</small></fieldset>
+                        <fieldset class="k-surface min-w-0 p-4 md:col-span-2"><legend class="mb-2 font-semibold">Documentos requeridos por esta política · Persona física</legend><div class="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3"><div v-for="tipo in tiposDocumento" :key="tipo.value" class="mb-2 flex items-center gap-2"><Checkbox :input-id="'pol-doc-' + tipo.value" v-model="form.documentos" :disabled="readonly" :value="tipo.value" /><label :for="'pol-doc-' + tipo.value">{{ tipo.label }}</label></div></div><small>Selecciona de uno a cinco tipos del expediente que la institución exige para aprobar. No constituye un checklist legal universal.</small></fieldset>
                     </div>
+                    <fieldset class="k-surface space-y-3 p-4" :disabled="readonly">
+                        <legend class="font-semibold">Personas morales · QA</legend>
+                        <label class="flex gap-2"><input v-model="form.pm_manual" type="checkbox" /> Permitir evaluación manual de empresas</label>
+                        <p v-if="form.pm_manual && form.sic !== 'manual_permitido'" class="text-sm">Elige evaluación manual permitida en Requisito SIC para usar esta opción.</p>
+                        <template v-if="form.pm_manual">
+                            <p class="text-sm">Documentos adicionales necesarios para aprobar. Al enviar se validan acta y representación.</p>
+                            <label v-for="(nombre, id) in documentosEmpresa" :key="id" class="flex gap-2"><input v-model="form.documentos_pm" type="checkbox" :value="id" /> {{ nombre }}</label>
+                        </template>
+                    </fieldset>
+                    <fieldset class="k-surface space-y-3 p-4" :disabled="readonly">
+                        <legend class="font-semibold">Respaldos obligatorios para aprobar · PF y PM</legend>
+                        <label v-for="(nombre, id) in respaldos" :key="id" class="flex gap-2"><input v-model="form.respaldos" type="checkbox" :value="id" /> {{ nombre }}</label>
+                        <p class="text-sm">Se pueden incorporar durante una devolución. Cada opción marcada requiere al menos una participación vigente.</p>
+                    </fieldset>
                     <details class="k-surface p-4" :open="readonly && !!form.criterio_capacidad">
                         <summary class="cursor-pointer font-semibold">Opciones avanzadas</summary>
                         <div class="mt-3 flex flex-col gap-1"><div class="flex items-center"><label for="pol-instrucciones">Instrucciones de evaluación (opcional)</label><FieldHelp title="Instrucciones de evaluación" description="Texto opcional que verá quien registra el dictamen de Evaluación como ayuda de lectura. Si queda vacío, la aprobación y el dictamen siguen disponibles." example="Revisar ingresos y egresos documentados conforme al procedimiento interno vigente." /></div><Textarea id="pol-instrucciones" v-model="form.criterio_capacidad" :readonly="readonly" maxlength="1000" rows="3" :placeholder="readonly ? 'Sin instrucciones de evaluación' : ''" /><small>Hasta 1000 caracteres. No incluyas datos personales ni secretos.</small></div>

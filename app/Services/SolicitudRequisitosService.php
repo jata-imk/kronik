@@ -97,27 +97,58 @@ class SolicitudRequisitosService
             ->whereIn('tipo', ['creada', 'borrador_actualizado', 'enviada', 'oferta_sustituida', 'participante_alta', 'participante_retiro', 'participante_sustitucion'])->exists();
         $add('separacion', $reglas['modalidad'] === 'individual' || ! $capturo, 'En modalidad dual debe aprobar una persona que no haya capturado ni enviado la solicitud.');
         $cliente = Cliente::findOrFail($solicitud->cliente_id);
-        $sic = app(\App\Services\SICs\SicRequisito::class)->evaluar($revision->id, $cliente, $reglas,
+        $operacion = app(RequisitosOperacionService::class);
+        $pm = $cliente->esMoral();
+        $sic = $pm ? null : app(\App\Services\SICs\SicRequisito::class)->evaluar($revision->id, $cliente, $reglas,
             $paraPaquete ? ($aprobacion?->evidencia['sic'] ?? ['consulta_id' => 0]) : null);
         $add('sic', $reglas['sic'] === 'manual_permitido' || $sic !== null,
-            'La política exige SIC de la revisión vigente. Consulta en QA un servicio permitido, con consentimiento válido, y revisa su resultado. Las políticas antiguas deben definir servicios y tratamiento sin score.');
+            $pm ? 'La política exige una consulta empresarial. La evaluación manual y una consulta personal no cubren este requisito.' : 'La política exige SIC de la revisión vigente. Consulta en QA un servicio permitido, con consentimiento válido, y revisa su resultado. Las políticas antiguas deben definir servicios y tratamiento sin score.');
         if ($reglas['sic'] === 'requerido' && $sic) {
             $evidencia['sic'] = $sic;
         }
         if (! empty($revision->snapshot['participantes'])) {
             try {
                 app(ParticipantesService::class)->validar($solicitud, $cliente, $revision->snapshot['participantes'], \Illuminate\Support\Facades\DB::transactionLevel() > 0);
-                $valido = true;
+                $valido = app(ParticipantesService::class)->lista($solicitud) === $revision->snapshot['participantes'];
             } catch (\Illuminate\Validation\ValidationException) {
                 $valido = false;
             }
             $add('participantes', $valido, 'Cambió la participación o su evidencia. Devuelve y envía una nueva revisión.');
         }
-        $identidad = $this->expediente->identidad($cliente);
-        $add('persona_fisica', ($identidad['fiscales']['tipo_persona'] ?? null) === 'fisica', 'Esta entrega solo permite aprobar personas físicas con identidad fiscal registrada.');
+        $identidad = $this->expediente->identidad($cliente, $revision->snapshot);
+        $partes = $revision->snapshot['participantes'] ?? [];
+        $pedidos = $operacion->devoluciones($solicitud);
+        foreach ($operacion->faltan(array_unique([...($reglas['respaldos'] ?? []), ...$pedidos]), $partes) as $rol) {
+            $add('respaldo_'.$rol, false, 'Falta el respaldo de '.RequisitosOperacionService::RESPALDOS[$rol].'. Devuelve la solicitud para incorporarlo.');
+        }
+        if ($pm && isset($revision->snapshot['representacion'])) {
+            $sociedad = $operacion->sociedad($cliente, $partes);
+            $add('politica_pm', $operacion->habilitada($reglas), 'La política debe habilitar la evaluación manual empresarial en QA.');
+            $add('representacion', $sociedad['integrada'] && $sociedad === $revision->snapshot['representacion']['sociedad']
+                && $cliente->persona_id === $revision->snapshot['persona_id'],
+                'Revisa constitución, representantes y poderes. Devuelve para confirmar las facultades vigentes.');
+            $evidencia['representacion_hash'] = hash('sha256', json_encode($revision->snapshot['representacion'], JSON_THROW_ON_ERROR));
+            foreach ($operacion->documentos($cliente, $reglas['documentos_pm'] ?? [], $partes) as $item) {
+                $orientacionPm = ['etiqueta' => $item['nombre']];
+                if (! $item['documento'] && ! $paraPaquete && $solicitud->estado === SolicitudEstado::EnRevision && Gate::forUser($actor)->allows('view', $cliente)) {
+                    $orientacionPm['accion'] = [
+                        'ruta' => 'clientes.expediente.show', 'etiqueta' => 'Revisar '.$item['nombre'], 'tipo' => 'ver',
+                        'parametros' => ['cliente' => $cliente->id, 'pestana' => 'documentos', 'solicitud' => $solicitud->id,
+                            'requisito_pm' => $item['clave']],
+                    ];
+                }
+                $add($item['clave'], (bool) $item['documento'], 'Falta validar o renovar '.$item['nombre'].' en Documentos del expediente.', $orientacionPm);
+                if ($item['documento']) {
+                    $evidencia['documentos'][] = $item['documento'];
+                }
+            }
+        } else {
+            $add('persona_fisica', ($identidad['fiscales']['tipo_persona'] ?? null) === 'fisica' && ! isset($revision->snapshot['representacion']),
+                'Esta revisión solo permite aprobar personas físicas. Para empresas usa una política manual habilitada y reenvía con representantes.');
+        }
         $add('cliente', json_encode($identidad, JSON_THROW_ON_ERROR) === json_encode($revision->snapshot['identidad_cliente'] ?? null, JSON_THROW_ON_ERROR),
             'Los datos evaluados del cliente cambiaron. Devuelve y reenvía una nueva revisión.');
-        $huella = $this->expediente->huella($cliente);
+        $huella = $this->expediente->huella($cliente, $revision->snapshot);
         foreach (['evaluacion' => 'favorable', 'pld' => 'sin_observaciones'] as $tipo => $resultado) {
             $dictamen = $solicitud->dictamenes()->where('solicitud_revision_id', $revision->id)->where('tipo', $tipo)->latest('id')->first();
             $add($tipo, $dictamen?->resultado === $resultado, $tipo === 'pld' ? 'Cumplimiento debe concluir la revisión aplicable sin bloqueos pendientes.' : 'Falta evaluación favorable de la revisión actual.');
@@ -130,7 +161,7 @@ class SolicitudRequisitosService
             $add($tipo.'_vigente', $dictamen !== null && ($dictamen->contenido['expediente_hash'] ?? null) === $huella, $mensajeVigencia);
             $evidencia[$tipo.'_id'] = $dictamen?->id;
         }
-        foreach ($reglas['documentos'] as $tipo) {
+        foreach ($pm ? [] : $reglas['documentos'] as $tipo) {
             $documento = $this->documentos->actual($cliente, $tipo);
             $disponible = $this->documentos->archivoDisponible($documento);
             $valido = $documento?->estado === ClienteDocumentoEstado::Validado
@@ -151,6 +182,10 @@ class SolicitudRequisitosService
             foreach (['revision_id', 'revision_hash', 'expediente_hash', 'evaluacion_id', 'pld_id'] as $clave) {
                 $coincide = $coincide && isset($aprobacion->evidencia[$clave])
                     && $aprobacion->evidencia[$clave] === $evidencia[$clave];
+            }
+            if ($pm) {
+                $coincide = $coincide && ($aprobacion?->evidencia['documentos'] ?? null) === $evidencia['documentos']
+                    && ($aprobacion?->evidencia['representacion_hash'] ?? null) === ($evidencia['representacion_hash'] ?? null);
             }
             $add('evidencia_aprobada', $coincide, 'La evidencia ya no coincide con la aprobación. Devuelve y reenvía para renovar los dictámenes y la resolución.');
         }

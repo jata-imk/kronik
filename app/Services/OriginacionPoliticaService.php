@@ -60,6 +60,11 @@ class OriginacionPoliticaService
             'reserva_dias' => 'nullable|integer|min:1|max:365',
             'vigencia_dias' => 'required|integer|min:1|max:365',
             'documentos' => 'present|array|min:1|max:5',
+            'pm_manual' => 'sometimes|boolean',
+            'documentos_pm' => 'sometimes|array|max:5',
+            'documentos_pm.*' => ['string', 'distinct', Rule::in(array_keys(RequisitosOperacionService::DOCUMENTOS))],
+            'respaldos' => 'sometimes|array|max:3',
+            'respaldos.*' => ['string', 'distinct', Rule::in(array_keys(RequisitosOperacionService::RESPALDOS))],
             'documentos.*' => ['required', 'distinct', Rule::enum(ClienteDocumentoTipo::class)],
             'criterio_capacidad' => 'nullable|string|max:1000',
             'confirmacion' => 'accepted',
@@ -85,7 +90,7 @@ class OriginacionPoliticaService
             'version_retirada' => $retirada,
             'herencia_disponible' => $herenciaDisponible,
             'condiciones_resumen' => $lee && $politica && is_array($politica->condiciones)
-                ? collect($politica->condiciones)->only(['modalidad', 'sic', 'monto_maximo', 'vigencia_dias', 'reserva_dias', 'documentos'])->all()
+                ? collect($politica->condiciones)->only(['modalidad', 'sic', 'monto_maximo', 'vigencia_dias', 'reserva_dias', 'documentos', 'documentos_pm', 'pm_manual', 'respaldos'])->all()
                 : null,
             'mensaje' => $politica ? "Política vigente {$politica->numero}." : 'Política pendiente: puedes capturar y enviar solicitudes, pero cada solicitud enviada sin política deberá devolverse y reenviarse para incorporar la política a una nueva revisión antes de aprobarla.',
             'ubicacion' => "Productos crediticios › {$nombre} › Versión de producto {$version->numero} › Política de originación",
@@ -127,6 +132,21 @@ class OriginacionPoliticaService
             }
             $instrucciones = trim((string) ($data['criterio_capacidad'] ?? ''));
             $data['criterio_capacidad'] = $instrucciones === '' ? null : $instrucciones;
+            if (! empty($data['pm_manual'])) {
+                $data['pm_manual'] = true;
+                if (! app(RequisitosOperacionService::class)->habilitada($data)) {
+                    throw ValidationException::withMessages(['pm_manual' => 'Selecciona evaluación manual permitida para habilitar empresas en QA.']);
+                }
+                $data['documentos_pm'] ??= [];
+                sort($data['documentos_pm']);
+            } else {
+                unset($data['pm_manual'], $data['documentos_pm']);
+            }
+            if (! empty($data['respaldos'])) {
+                sort($data['respaldos']);
+            } else {
+                unset($data['respaldos']);
+            }
             sort($data['documentos']);
             $politica = OriginacionPolitica::create([
                 'producto_version_id' => $producto->id,
@@ -134,9 +154,13 @@ class OriginacionPoliticaService
                 'creada_por' => $actor->id, 'origen_politica_id' => $origen?->id, 'condiciones' => $data,
                 'snapshot_hash' => hash('sha256', json_encode($data, JSON_THROW_ON_ERROR)),
             ]);
-            app(ActivityLogService::class)->log($origen ? ActivityEvent::OriginationPolicyInherited : ActivityEvent::OriginationPolicyCreated,
+            $actividad = app(ActivityLogService::class)->log($origen ? ActivityEvent::OriginationPolicyInherited : ActivityEvent::OriginationPolicyCreated,
                 $origen ? 'Política de originación heredada de otra versión' : 'Política de originación versionada', $producto->producto,
                 ['related' => ['type' => 'originacion_politica', 'id' => $politica->id]], $actor);
+
+            if (! $actividad) {
+                throw ValidationException::withMessages(['politica' => 'No se pudo registrar la actividad de la política.']);
+            }
 
             return $politica;
         });

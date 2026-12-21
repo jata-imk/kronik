@@ -23,7 +23,7 @@ const viewer = ref(false);
 const archivo = ref(null);
 const initialReceipt = () => ({ archivo: null, fecha_firma: "", confirmacion_qa: false, idempotency_key: crypto.randomUUID(), lock_version: props.solicitud.lock_version });
 const recibir = useForm(initialReceipt());
-const revision = useForm({ estado_firma: "aceptada", motivo: "", confirmacion_revision: false, confirmacion_qa: false, lock_version: props.solicitud.lock_version });
+const revision = useForm({ estado_firma: "aceptada", firmantes: [], motivo: "", confirmacion_revision: false, confirmacion_qa: false, lock_version: props.solicitud.lock_version });
 const bloqueos = computed(() => props.requisitos?.requisitos.filter(r => !r.cumplido) ?? []);
 const recibirFieldKeys = new Set(["archivo", "fecha_firma", "confirmacion_qa"]);
 const revisionFieldKeys = new Set(["estado_firma", "motivo", "confirmacion_revision", "confirmacion_qa"]);
@@ -54,7 +54,7 @@ function enviar() {
 function revisar(item) {
     seleccion.value = item;
     // Inertia promotes successful submissions to defaults; never reuse a previous verdict or confirmation.
-    revision.defaults?.({ estado_firma: "aceptada", motivo: "", confirmacion_revision: false, confirmacion_qa: false, lock_version: props.solicitud.lock_version });
+    revision.defaults?.({ estado_firma: "aceptada", firmantes: [], motivo: "", confirmacion_revision: false, confirmacion_qa: false, lock_version: props.solicitud.lock_version });
     revision.reset?.();
     revision.clearErrors?.();
 }
@@ -125,6 +125,10 @@ function ver(item) { archivo.value = item; viewer.value = true; }
                     <Message v-if="revision.errors.motivo" id="firma-motivo-error" severity="error" size="small" :closable="false" class="mt-2">{{ revision.errors.motivo }}</Message>
                 </div>
                 <div v-if="revision.estado_firma === 'aceptada'">
+                    <fieldset v-if="actual?.firmantes?.length" class="mb-4 space-y-2">
+                        <legend class="font-semibold">Comprueba cada firma en la misma copia</legend>
+                        <label v-for="parte in actual.firmantes" :key="parte.id" class="flex gap-2"><input v-model="revision.firmantes" type="checkbox" :value="parte.id" /> {{ parte.nombre }} · {{ parte.funcion }}</label>
+                    </fieldset>
                     <label class="flex items-start gap-3"><Checkbox v-model="revision.confirmacion_revision" :invalid="!!revision.errors.confirmacion_revision" binary /><span>Comparé todas las páginas, condiciones, identidad y firmas con el original.</span></label>
                     <Message v-if="revision.errors.confirmacion_revision" severity="error" size="small" :closable="false" class="mt-2">{{ revision.errors.confirmacion_revision }}</Message>
                 </div>
