@@ -130,7 +130,7 @@ En cualquier operación que cambie crédito, pagos, saldos, obligaciones o calen
 
 ### 14. Configuración documental y perfil económico PF/PM
 
-[Ítem de Notion](https://app.notion.com/p/43c61db7db7f81e19f10d9171e1aba92). PR independiente después del 13. Configurar catálogo por titular, obligatoriedad, vencimientos, renovación del perfil, avisos y acceso al pendiente. Combinar expediente y producto reutilizando evidencia vigente y conservando las versiones anteriores. Auditar cambios y renovaciones. Acordar fechas de referencia, periodicidad y bloqueos al planificar. Campos personalizados fuera del alcance.
+[Ítem de Notion](https://app.notion.com/p/43c61db7db7f81e19f10d9171e1aba92). PR independiente después del 13. Configurar catálogo por titular, obligatoriedad, vencimientos, renovación del perfil, avisos y acceso al pendiente. Combinar expediente y producto reutilizando evidencia vigente y conservando las versiones anteriores. Auditar cambios y renovaciones. Consultar [ADR 0068](adr-0068-expediente-renovacion.md) y el [contrato de expediente](../reference/expediente-clientes.md#configuración-institucional). Campos personalizados fuera del alcance.
 
 Repetir PF, PM manual y PM con SIC y actualizar la [guía de presentación](../how-to/presentar-originacion-pf-pm.md).
 

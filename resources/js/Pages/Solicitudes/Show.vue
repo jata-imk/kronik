@@ -15,7 +15,7 @@ import SolicitudRecorrido from "@/Components/Solicitudes/SolicitudRecorrido.vue"
 import "../../../css/originacion.css";
 import { formatMoneyWithCents as money } from "@/Pages/ProductosCrediticios/productValidation";
 const props = defineProps({
-    reporteSicId: Number, empresaSolicitante: Boolean, respaldosSolicitados: Array, oferta: Object, avisoFiscal: String, participantes: Array, historial: Array, preparacion: Object, vinculable: Number, completar: Boolean, solicitud: Object, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
+    pendientesExpediente: Array, reporteSicId: Number, empresaSolicitante: Boolean, respaldosSolicitados: Array, oferta: Object, avisoFiscal: String, participantes: Array, historial: Array, preparacion: Object, vinculable: Number, completar: Boolean, solicitud: Object, revision: { type: Object, default: null }, can: Object, responsables: Array, resoluciones: { type: Array, default: () => [] }, dictamenes: { type: Object, default: () => ({ evaluacion: null, pld: null }) }, aprobacion: { type: Object, default: null }, enfocar: { type: String, default: null }, originacion: { type: Object, default: null }, recorrido: { type: Object, default: null } });
 const estadoSolicitud = ref(null);
 const checklist = ref(null);
 const evaluacionPanel = ref(null);
@@ -125,6 +125,13 @@ function asignar() {
                 <section v-if="respaldosSolicitados?.length && preparacion" class="k-surface space-y-2 p-4">
                     <h2 class="font-semibold">Respaldos solicitados para reenviar</h2>
                     <p v-for="rol in respaldosSolicitados" :key="rol">{{ respaldos[rol] }} · {{ participantes?.some(p => p.rol === rol) ? "Registrado, se comprobará su vigencia al enviar" : "Pendiente de agregar" }}</p>
+                </section>
+                <section v-if="pendientesExpediente?.some(r=>r.estado!=='Vigente' && (r.obligatorio || r.documento))" class="k-surface p-4 space-y-2">
+                    <h3 class="font-semibold">Actualización del expediente</h3>
+                    <p v-for="r in pendientesExpediente.filter(r=>r.estado!=='Vigente' && (r.obligatorio || r.estado!=='Faltante'))" :key="r.tipo+r.nombre">
+                        {{r.nombre}} · {{r.estado}} · {{({1:"Desde envío",2:"Desde aprobación",3:"Antes de desembolsar"})[r.desde] ?? "Aviso"}}
+                        <a class="underline" :href="route('clientes.expediente.show',{cliente:solicitud.cliente_id,solicitud:solicitud.id,pestana:r.tipo==='perfil'?'perfil':'documentos',pendiente:r.tipo})">Abrir pendiente</a>
+                    </p>
                 </section>
                 <Participantes v-if="historial" :key="[solicitud.id, solicitud.lock_version, can.update, !!preparacion].join('-')" :solicitud="solicitud" :editable="!!(preparacion && can.update && solicitud.cliente_id)" :lista="participantes" :historial="historial" />
                 <section class="rounded border border-surface-200 p-4 dark:border-surface-700">

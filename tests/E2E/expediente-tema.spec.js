@@ -66,7 +66,7 @@ async function contrast(locator, minimum, property = "color") {
 
 async function documentStatuses(rows) {
     for (const [label, icon] of [["Recibido", "pi-inbox"], ["Validado", "pi-check-circle"], ["Rechazado", "pi-times-circle"]]) {
-        const tag = rows.locator(".p-tag").filter({ hasText: label });
+        const tag = rows.locator(".p-tag").filter({ hasText: label }).first();
         await expect(tag.locator("." + icon)).toBeVisible();
         await contrast(tag, 4.5);
     }
@@ -123,7 +123,7 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
     await upload.getByRole("button", { name: "Guardar archivo" }).press("Enter");
     const highlighted = page.locator(".document-row-highlighted");
     await expect(upload).toHaveCount(0);
-    await expect(highlighted).toContainText("Falta revisar el archivo");
+    await expect(highlighted).toContainText("Validado");
     await highlighted.getByRole("button", { name: `Ver ${name}`, exact: true }).click();
     const preview = page.getByRole("img", { name });
     await expect(preview).toBeVisible();
@@ -134,7 +134,7 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
     await picture(page, testInfo, "visor-recorrido-390-oscuro", false);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.locator(".p-tag").filter({ hasText: "Recibido" }).locator(".pi-inbox")).toBeVisible();
+    await expect(page.locator(".p-tag").filter({ hasText: "Recibido" }).first().locator(".pi-inbox")).toBeVisible();
     await page.getByRole("link", { name: "Volver a la solicitud" }).press("Enter");
     await expect(page).toHaveURL(new RegExp("/solicitudes/" + requestId + "\\?enfocar=requisitos$"));
     await expect(page.getByRole("heading", { name: "Requisitos para aprobación" })).toBeFocused();
@@ -145,7 +145,7 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
     await rail.getByRole("button", { name: "Documentos" }).press("Enter");
     const rows = page.locator(".document-list").first().locator(".document-row");
     const row = text => rows.filter({ has: page.getByText(text, { exact: true }) });
-    const income = row("Comprobante de ingresos de prueba");
+    const income = row("Ingresos anteriores");
     await page.getByRole("button", { name: "Documento adicional", exact: true }).press("Enter");
     await expect(upload.locator(".p-dialog-close-button")).toBeFocused();
     await upload.getByLabel("Nombre del documento").fill("Comprobante de ingresos de prueba");
@@ -213,7 +213,7 @@ test("expediente legible en ambos temas y enlazado al visor del recorrido", asyn
             await page.keyboard.press("Escape");
             await expect(replace).toHaveCount(0);
 
-            await row("INE").getByRole("button", { name: "Revisar documento" }).press("Enter");
+            await row("Identificación anterior").getByRole("button", { name: "Revisar documento" }).press("Enter");
             const review = page.getByRole("dialog", { name: "Revisión documental" });
             await expect(review.locator(".p-dialog-close-button")).toBeFocused();
             await review.getByRole("button", { name: "Rechazar" }).press("Enter");

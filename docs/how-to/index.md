@@ -47,4 +47,5 @@
 
 - [Editar Notificaciones y comprobar texto/HTML sin envíos](editar-notificaciones.md).
 
+- [Desplegar y verificar originación PF y PM en la VPS de QA](desplegar-originacion-pf-pm-qa.md).
 - [Presentar solicitudes, ofertas y créditos PF y PM al equipo](presentar-originacion-pf-pm.md).

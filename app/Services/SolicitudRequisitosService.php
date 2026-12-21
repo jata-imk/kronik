@@ -148,6 +148,31 @@ class SolicitudRequisitosService
         }
         $add('cliente', json_encode($identidad, JSON_THROW_ON_ERROR) === json_encode($revision->snapshot['identidad_cliente'] ?? null, JSON_THROW_ON_ERROR),
             'Los datos evaluados del cliente cambiaron. Devuelve y reenvía una nueva revisión.');
+        if (isset($revision->snapshot['expediente_version'])) {
+            $pendientes = app(PendientesExpedienteService::class);
+            $controles = $pendientes->evaluar($cliente, $revision->snapshot);
+            $fase = $permisoPaquete === 'disburse' ? 3 : 2;
+            foreach ($controles as $i => $control) {
+                if ($control['desde'] > $fase) {
+                    continue;
+                }
+                // El checklist anterior conserva sus enlaces y mensajes para los requisitos base.
+                if (! $pm && in_array($control['tipo'], $reglas['documentos'] ?? [], true) && $control['titular'] === 'fisica' && $control['estado'] !== 'Vigencia por confirmar') {
+                    continue;
+                }
+                if ($pm && in_array($control['tipo'], $reglas['documentos_pm'] ?? [], true) && in_array($control['titular'], ['moral', 'representante']) && ! in_array($control['estado'], ['Vigencia por confirmar', 'Confirmar para este crédito'])) {
+                    continue;
+                }
+                $orientacion = ['etiqueta' => $control['nombre']];
+                if (! $control['ok'] && Gate::forUser($actor)->allows('view', $cliente)) {
+                    $orientacion['accion'] = ['ruta' => 'clientes.expediente.show', 'etiqueta' => 'Abrir expediente', 'tipo' => 'ver',
+                        'parametros' => ['cliente' => $cliente->id, 'solicitud' => $solicitud->id, 'pestana' => $control['tipo'] === 'perfil' ? 'perfil' : 'documentos', 'pendiente' => $control['tipo']]];
+                }
+                $add('expediente_'.$i, $control['ok'], $control['mensaje'], $orientacion);
+            }
+            $evidencia['expediente_documentos'] = $pendientes->evidencia($controles);
+            $evidencia['renovacion_id'] = collect($controles)->firstWhere('tipo', 'perfil')['renovacion'] ?? null;
+        }
         $huella = $this->expediente->huella($cliente, $revision->snapshot);
         foreach (['evaluacion' => 'favorable', 'pld' => 'sin_observaciones'] as $tipo => $resultado) {
             $dictamen = $solicitud->dictamenes()->where('solicitud_revision_id', $revision->id)->where('tipo', $tipo)->latest('id')->first();
@@ -159,8 +184,8 @@ class SolicitudRequisitosService
                     ? 'El dictamen anterior no conserva la referencia del expediente evaluado. '.$equipo.' debe revisar la evidencia actual y registrar un nuevo dictamen.'
                     : 'El expediente cambió después del dictamen (datos, domicilio o documentos, incluida su validación). '.$equipo.' debe revisar la evidencia actual y registrar un nuevo dictamen. Recargar la pantalla no lo renueva.');
             $add($tipo.'_vigente', $dictamen !== null && ($dictamen->contenido['expediente_hash'] ?? null) === $huella, $mensajeVigencia);
-            if ($tipo === 'evaluacion' && $sic && $dictamen && (!$paraPaquete || array_key_exists('reporte_sic', $dictamen->contenido))) {
-                $add('evaluacion_sic', ($dictamen->contenido['reporte_sic']??null) == $sic, 'Revisa el reporte SIC actualizado y registra nuevamente la evaluación.');
+            if ($tipo === 'evaluacion' && $sic && $dictamen && (! $paraPaquete || array_key_exists('reporte_sic', $dictamen->contenido))) {
+                $add('evaluacion_sic', ($dictamen->contenido['reporte_sic'] ?? null) == $sic, 'Revisa el reporte SIC actualizado y registra nuevamente la evaluación.');
             }
             $evidencia[$tipo.'_id'] = $dictamen?->id;
         }

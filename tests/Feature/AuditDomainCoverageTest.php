@@ -108,6 +108,8 @@ test('documentos y consentimientos auditan recepción revisión acceso y revocac
     $file = fn () => \Illuminate\Http\UploadedFile::fake()->createWithContent('RESERVADO.pdf', "%PDF-1.4\nCONTENIDO-RESERVADO\n%%EOF");
     $this->actingAs($actor)->post(route('clientes.documentos.store', $client), ['tipo' => 'ine', 'archivo' => $file()])->assertSessionHasNoErrors();
     $document = $client->documentos()->sole();
+    expect($document->estado->value)->toBe('validado');
+    $document->update(['estado'=>'recibido','configuracion'=>null,'revisado_por'=>null,'revisado_en'=>null]);
     $this->patch(route('clientes.documentos.estado.update', [$client, $document]), ['estado' => 'validado'])->assertSessionHasNoErrors();
     $this->get(route('clientes.documentos.view', [$client, $document]))->assertOk();
     $this->get(route('clientes.documentos.download', [$client, $document]))->assertOk();

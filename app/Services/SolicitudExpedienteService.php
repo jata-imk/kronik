@@ -15,6 +15,23 @@ class SolicitudExpedienteService
 
     public function huella(Cliente $cliente, ?array $revision = null): string
     {
+        if (isset($revision['expediente_version'])) {
+            $svc = app(PendientesExpedienteService::class);
+            $ids = $svc->evidencia($svc->evaluar($cliente, $revision));
+            $politica = $revision['politica_originacion']['condiciones'] ?? [];
+            foreach ($revision['participantes'] ?? [] as $p) {
+                $ids[] = $p['documento_id'];
+            }
+            if (isset($revision['representacion'])) {
+                $ids[] = $revision['representacion']['sociedad']['acta_id'];
+            }
+            if (! $cliente->esMoral() && in_array('adicional', $politica['documentos'] ?? [])) {
+                $ids[] = app(ClienteDocumentoService::class)->actual($cliente, 'adicional')?->id;
+            }
+            $documentos = $cliente->documentos()->whereIn('id', $ids)->where('es_actual', true)->orderBy('id')->get(['id', 'tipo', 'version', 'estado', 'vence_en', 'revisado_en', 'tamano_bytes', 'participacion_id', 'clase_pm', 'tipo_institucional', 'titular_persona_id']);
+
+            return hash('sha256', json_encode(['cliente' => $this->identidad($cliente, $revision), 'documentos' => $documentos->toArray()], JSON_THROW_ON_ERROR));
+        }
         $documentos = ClienteDocumento::where('cliente_id', $cliente->id)->where('es_actual', true)
             ->orderBy('id')->get(['id', 'tipo', 'version', 'estado', 'vence_en', 'revisado_en', 'tamano_bytes']);
 

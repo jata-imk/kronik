@@ -27,6 +27,29 @@ beforeEach(function () {
     Storage::disk('local')->put('convenio.pdf', 'fixture');
     $this->datos = ['rol' => 'aval', 'persona_id' => $this->persona->id, 'documento_id' => $this->doc->id, 'lock_version' => 0];
 });
+test('identificación de aval queda en el expediente y requiere confirmación exacta al enviar',function(){
+    $this->post(route('admin.configuracion-empresa.expediente'),['numero'=>0,'confirmacion'=>true,'aviso'=>null,'documental'=>'envio','economico'=>'aviso',
+        'fisica'=>null,'moral'=>null,'retirados'=>[],'nuevos'=>[],
+        'requisitos'=>[['tipo'=>'ine','titular'=>'aval','obligatorio'=>true,'modo'=>'sin','plazo'=>null]]])->assertSessionHasNoErrors();
+    $this->postJson($this->url,$this->datos)->assertRedirect();
+    $id=DB::table('solicitud_participantes')->value('id');
+    $this->post(route('solicitudes.enviar',$this->s),['lock_version'=>1])->assertSessionHasErrors('expediente');
+    $this->post(route('clientes.documentos.store',$this->c),['tipo'=>'adicional','tipo_institucional'=>'ine','participante_id'=>$id,'nombre'=>'INE',
+        'archivo'=>\Illuminate\Http\UploadedFile::fake()->createWithContent('aval.pdf',"%PDF-1.4\n% Sintético\n%%EOF")])->assertSessionHasNoErrors();
+    $doc=$this->c->documentos()->where('tipo_institucional','ine')->sole();
+    $this->post(route('solicitudes.enviar',$this->s),['lock_version'=>1])->assertSessionHasErrors('expediente');
+    $this->post(route('solicitudes.participantes.confirmar',[$this->s,$id,$this->doc]))->assertSessionHasErrors('archivo');
+    for($i=0;$i<2;$i++) $this->post(route('solicitudes.participantes.confirmar',[$this->s,$id,$doc]))->assertSessionHasNoErrors();
+    $this->assertDatabaseCount('solicitud_documentos_confirmados',1);
+    $this->post(route('solicitudes.enviar',$this->s),['lock_version'=>1])->assertSessionHasNoErrors();
+    expect($this->s->revisiones()->sole()->snapshot['expediente_envio'])->toBe([$doc->id]);
+    $this->post(route('admin.configuracion-empresa.expediente'),['numero'=>1,'confirmacion'=>true,'aviso'=>null,'documental'=>'envio','economico'=>'envio',
+        'fisica'=>['cantidad'=>1,'unidad'=>'meses'],'moral'=>null,'retirados'=>[],'nuevos'=>[],'requisitos'=>[]])->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.resolver',$this->s),['lock_version'=>$this->s->refresh()->lock_version,'accion'=>'devolver','motivo'=>'Comprobar expediente de prueba','responsable_id'=>$this->u->id])->assertSessionHasNoErrors();
+    $this->post(route('solicitudes.enviar',$this->s),['lock_version'=>$this->s->refresh()->lock_version])->assertSessionHasNoErrors();
+    expect($this->s->revisiones()->latest('numero')->first()->snapshot['expediente_version'])->toBe(1);
+    assertDomainAudit(['solicitud.documento.confirmado'],$this->u,$this->s->sucursal_id,['aval.pdf']);
+});
 test('conserva aval expreso y revisión por ID sin conversión', function () {
     $this->getJson(route('participantes.opciones', $this->s).'?q=Ana')->assertOk();
     $this->postJson($this->url, $this->datos)->assertRedirect();

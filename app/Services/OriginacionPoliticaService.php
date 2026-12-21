@@ -59,6 +59,10 @@ class OriginacionPoliticaService
             'monto_maximo' => ['required', 'numeric', 'gt:0', 'regex:/^\d{1,12}(\.\d{1,2})?$/'],
             'reserva_dias' => 'nullable|integer|min:1|max:365',
             'vigencia_dias' => 'required|integer|min:1|max:365',
+            'expediente' => 'sometimes|array',
+            'expediente.*' => 'array:tipo,titular',
+            'expediente.*.tipo' => 'required|string|max:64',
+            'expediente.*.titular' => ['required', Rule::in(ConfiguracionExpedienteService::ROLES)],
             'documentos' => 'present|array|min:1|max:5',
             'pm_via' => 'sometimes|in:ninguna,manual,sic',
             'pm_sin_historial' => 'exclude_unless:pm_via,sic|required|in:bloquear,evaluacion_manual',
@@ -92,7 +96,7 @@ class OriginacionPoliticaService
             'version_retirada' => $retirada,
             'herencia_disponible' => $herenciaDisponible,
             'condiciones_resumen' => $lee && $politica && is_array($politica->condiciones)
-                ? collect($politica->condiciones)->only(['modalidad', 'sic', 'monto_maximo', 'vigencia_dias', 'reserva_dias', 'documentos', 'documentos_pm', 'pm_manual', 'pm_via', 'pm_sin_historial', 'respaldos'])->all()
+                ? collect($politica->condiciones)->only(['modalidad', 'sic', 'monto_maximo', 'vigencia_dias', 'reserva_dias', 'documentos', 'documentos_pm', 'expediente', 'pm_manual', 'pm_via', 'pm_sin_historial', 'respaldos'])->all()
                 : null,
             'mensaje' => $politica ? "Política vigente {$politica->numero}." : 'Política pendiente: puedes capturar y enviar solicitudes, pero cada solicitud enviada sin política deberá devolverse y reenviarse para incorporar la política a una nueva revisión antes de aprobarla.',
             'ubicacion' => "Productos crediticios › {$nombre} › Versión de producto {$version->numero} › Política de originación",
@@ -154,6 +158,16 @@ class OriginacionPoliticaService
                 sort($data['respaldos']);
             } else {
                 unset($data['respaldos']);
+            }
+            if (! empty($data['expediente'])) {
+                \App\Models\EmpresaConfiguracion::where('singleton_key', 'default')->lockForUpdate()->first();
+                $catalogo = app(ConfiguracionExpedienteService::class)->leer();
+                foreach ($data['expediente'] as $r) {
+                    if (! isset($catalogo['tipos'][$r['tipo']]) || in_array($r['tipo'], $catalogo['retirados']) || ! ConfiguracionExpedienteService::compatible($r['tipo'], $r['titular'])) {
+                        throw ValidationException::withMessages(['expediente' => 'Revisa los tipos retirados o incompatibles con el titular.']);
+                    }
+                }
+                $data['expediente'] = collect($data['expediente'])->unique(fn ($r) => $r['titular'].':'.$r['tipo'])->values()->all();
             }
             sort($data['documentos']);
             $politica = OriginacionPolitica::create([

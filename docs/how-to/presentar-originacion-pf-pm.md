@@ -2,6 +2,14 @@
 
 Utiliza una instalación de pruebas con datos ficticios. Muestra primero una solicitud directa. Después compara la oferta y enseña qué ocurre cuando falta una firma. Los ejemplos ayudan a discutir el proceso con la financiera y no certifican cumplimiento normativo.
 
+## Preparar Financiera Horizonte
+
+Usa una sucursal activa, moneda y zona horaria confirmadas, folios, versiones de producto publicadas, política de originación y plantillas de contrato compatibles. Prepara usuarios de captura, evaluación, cumplimiento y aprobación, con separación de funciones cuando proceda. Mantén deshabilitados los envíos externos de comunicaciones. Conserva tres folios de crédito diferentes.
+
+1. En Configuración de empresa abre **Expediente y perfil económico**. Agrega «Carta laboral» y selecciónala para PF. Como ejemplo, deja INE obligatoria con fecha del archivo y domicilio con un mes desde recepción. Para PM elige acta sin vencimiento e información financiera con plazo. Añade identificación para el aval si la financiera la requiere. Elegir el rol no incorpora avales al crédito.
+2. Activa la revisión económica para PF y PM con los plazos que quieras demostrar. Para esta prueba usa seis meses, aviso de siete días, documentos al enviar y perfil al aprobar. Son valores ilustrativos. Revisa los cambios, confirma y publica. Abre la versión publicada en consulta. En el producto exige la carta aunque sea opcional en el expediente.
+3. Muestra el [ejemplo de configuración](../assets/originacion-14/configuracion.png) y el [expediente en móvil](../assets/originacion-14/expediente.png). En el listado incluye expedientes sin actividad para localizar a un cliente que vuelve. En Documentos comprueba titular, fecha y versión antes de sustituir. Los avisos se leen dentro de Kronik.
+
 ## 1. ¿Quién recibe el crédito?
 
 | Ejemplo | Acreditada | Quién interviene |
@@ -68,9 +76,23 @@ Si la política exige SIC empresarial, la vía manual y una consulta personal de
 
 Ejemplo sintético del reporte en [escritorio](../assets/originacion-13/rcc-1280.png) y [móvil](../assets/originacion-13/rcc-390.png). Las capturas corresponden a la simulación interna.
 
-## 8. Qué queda para las siguientes entregas
+## 8. Ejecutar y conciliar los tres créditos
 
-- El 14 permitirá configurar documentos generales, vigencias y renovación del perfil económico. Hoy cada archivo puede tener una fecha de vencimiento y el producto establece sus requisitos.
-- Los campos personalizados y las operaciones reales quedan fuera de esta demostración.
+| Folio de prueba | Qué mostrar | Resultado esperado |
+| --- | --- | --- |
+| A · Ana, persona física | Busca su identidad desde el prospecto. Recibe una INE vigente y un comprobante cuya recepción fue hace dos meses. Sustituye el comprobante y conserva el original. Solicita la carta exigida por producto. | El primer envío señala el comprobante vencido. Al regresar Ana, abre la misma identidad y confirma ingresos y empleo sin recapturar. Comprueba la nueva fecha y el historial. |
+| B · Transportes del Sureste, PM manual | Registra el acta sin fecha límite y renueva la información financiera. Comprueba las facultades de Juan y María y la firma conjunta. Usa política empresarial manual permitida. | No se pide un RCC de Juan para la empresa. La firma incompleta se devuelve. Hay un contrato y un crédito de la empresa. |
+| C · Comercializadora del Centro, PM con RCC PM v2 | Reutiliza la identidad de Juan y registra el poder de esta empresa. Registra el consentimiento aplicable y usa simulación interna. Devuelve para añadir un aval ya conocido y confirma su archivo en la solicitud. | No aparece el poder de Transportes. Se conserva la consulta compatible de esta misma solicitud tras reenviar. La evaluación usa la evidencia empresarial. |
+
+Para cada folio sigue esta secuencia y conserva las comprobaciones.
+
+1. Simula condiciones y elige comisiones. Genera la cotización y abre su PDF original desde el historial. Compara moneda, monto, fechas, comisiones, retenciones, efectivo y tabla con el resultado mostrado. Autoriza y emite la oferta vinculante con el usuario habilitado. Comprueba el vencimiento, ejerce una vez y verifica la solicitud vinculada y la fecha reservada.
+2. Completa el expediente, selecciona participantes y envía. Devuelve con texto libre y reenvía. Comprueba los números de revisión y la versión institucional. Comprueba consentimiento y resultado SIC cuando aplique. Registra Evaluación y PLD. Aprueba con las condiciones conservadas.
+3. Genera el contrato y comprueba los firmantes. Acepta la copia completa. Desembolsa solo en QA en la fecha permitida. Compara calendario, capital, efectivo y primera cuota con la evidencia aprobada. Si cambia la fecha durante una prueba, verifica primero si corresponde una nueva propuesta o revisión. Conserva las anteriores.
+4. Consulta cartera y registra el saldo. Aplica la primera cuota en la fecha admisible, compara la distribución del pago y reviértelo con motivo. Comprueba ambos movimientos y el saldo anterior al mismo corte. Mantén un pendiente documental en cartera y confirma que se puede pagar. Ejecuta el [diagnóstico y la reconstrucción](desplegar-originacion-pf-pm-qa.md#5-validar-y-registrar) para cada ID.
+
+En borradores separados conserva las entradas directas PF y PM. Comprueba una versión retirada con oferta que todavía conserva sus condiciones, una reserva agotada y el cambio de fecha. Verifica que una cotización nueva no sustituya al PDF guardado. Abre también un crédito legado y comprueba las limitaciones de su evidencia antes de comparar cifras. No asignes valores a campos desconocidos.
+
+La prueba de conexión efectiva al sandbox se registra por separado, con identidad sintética autorizada y sin publicar datos de la consulta. Una simulación interna no acredita conectividad ni coincidencia real. Quedan fuera campos personalizados, SIC productivo y dinero real.
 
 [Contrato de originación](../reference/originacion-solicitudes.md#crédito-empresarial-manual-y-respaldos) · [Expediente de empresa](../reference/expediente-clientes.md#expediente-de-persona-moral).

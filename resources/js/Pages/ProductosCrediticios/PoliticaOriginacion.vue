@@ -1,4 +1,5 @@
 <script setup>
+import RequisitosDocumentales from "@/Components/RequisitosDocumentales.vue";
 import { respaldos } from "@/Components/Solicitudes/respaldos";
 const documentosEmpresa = { fiscal: "Constancia fiscal", domicilio: "Comprobante de domicilio", composicion: "Composición societaria", financiero: "Información financiera", identificacion: "Identificación de cada representante elegido" };
 import PageHeader from "@/Components/PageHeader.vue";
@@ -9,7 +10,7 @@ import AppLayout from "@sakai-vue/layout/AppLayout.vue";
 import { computed, ref, watch } from "vue";
 import { formatMoneyWithCents as money } from "./productValidation";
 import "../../../css/originacion.css";
-const props = defineProps({ version: Object, politica: Object, politicaSeleccionada: Object, historial: Object, tiposDocumento: Array, puedeCrear: Boolean, modoPolitica: String, herencia: { type: Object, default: null } });
+const props = defineProps({ catalogoExpediente:Object, version: Object, politica: Object, politicaSeleccionada: Object, historial: Object, tiposDocumento: Array, puedeCrear: Boolean, modoPolitica: String, herencia: { type: Object, default: null } });
 const page = usePage();
 const puedeCrearAhora = computed(() => props.puedeCrear && (page.props.auth.is_super_admin || (page.props.auth.permissions?.["manage-origination-productos-crediticios"] === true && page.props.auth.permissions?.["read-productos-crediticios"] === true)));
 const editando = ref(props.modoPolitica === "nueva" && puedeCrearAhora.value);
@@ -27,6 +28,7 @@ const datos = (politica, extra = {}) => {
         sic_apis: [...(c.sic_apis ?? [])], sic_sin_score: c.sic_sin_score ?? null,
         monto_maximo: c.monto_maximo == null ? null : Number(c.monto_maximo), reserva_dias: c.reserva_dias ?? "", vigencia_dias: c.vigencia_dias ?? "",
         pm_via: c.pm_via ?? (c.pm_manual ? 'manual':'ninguna'), pm_sin_historial:c.pm_sin_historial??null, documentos_pm: [...(c.documentos_pm ?? [])], respaldos: [...(c.respaldos ?? [])],
+        expediente: (c.expediente ?? []).map(r=>({...r})),
         documentos: [...(c.documentos ?? [])], criterio_capacidad: c.criterio_capacidad ?? "", confirmacion: false, ...extra };
 };
 const form = useForm(datos(editando.value ? props.politica : props.politicaSeleccionada));
@@ -111,6 +113,11 @@ function seleccionar(id) {
                             </div>
                             <div class="flex flex-col gap-1"><label for="pol-vigencia">Vigencia de aprobación en días</label><InputText id="pol-vigencia" v-model="form.vigencia_dias" :readonly="readonly" inputmode="numeric" required /><small>Entre 1 y 365; cuenta la fecha de aprobación como primer día. No es un plazo legal predeterminado ni la fecha de activación del producto.</small></div>
                         </fieldset>
+                        <div v-if="catalogoExpediente" class="md:col-span-2 k-surface p-4">
+                            <p>Los requisitos generales se suman una sola vez. La vigencia es común para cada titular.</p>
+                            <RequisitosDocumentales v-model="form.expediente" :tipos="catalogoExpediente.tipos" :retirados="catalogoExpediente.retirados" :lectura="readonly" producto />
+                            <Message v-if="form.errors.expediente" severity="error">{{form.errors.expediente}}</Message>
+                        </div>
                         <fieldset class="k-surface min-w-0 p-4 md:col-span-2"><legend class="mb-2 font-semibold">Documentos requeridos por esta política · Persona física</legend><div class="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3"><div v-for="tipo in tiposDocumento" :key="tipo.value" class="mb-2 flex items-center gap-2"><Checkbox :input-id="'pol-doc-' + tipo.value" v-model="form.documentos" :disabled="readonly" :value="tipo.value" /><label :for="'pol-doc-' + tipo.value">{{ tipo.label }}</label></div></div><small>Selecciona de uno a cinco tipos del expediente que la institución exige para aprobar. No constituye un checklist legal universal.</small></fieldset>
                     </div>
                     <fieldset class="k-surface space-y-3 p-4" :disabled="readonly">

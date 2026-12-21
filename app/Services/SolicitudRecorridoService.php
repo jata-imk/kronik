@@ -306,7 +306,7 @@ final class SolicitudRecorridoService
                 ->map(fn ($titulo, $clave) => $pista($clave, $titulo, 'bloqueado', 'Sin política conservada'))->values()->all();
         }
 
-        $documentos = $items->filter(fn ($item, $clave) => str_starts_with($clave, 'documento_'));
+        $documentos = $items->filter(fn ($item, $clave) => str_starts_with($clave, 'documento_') || str_starts_with($clave, 'expediente_'));
         $faltantes = $documentos->where('cumplido', false);
         $primero = $faltantes->first(fn ($item) => isset($item['accion']));
         $gestiona = $primero && ($primero['accion']['tipo'] ?? 'ver') !== 'ver';

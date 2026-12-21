@@ -267,6 +267,7 @@ class SolicitudService
             }
             app(ParticipantesService::class)->validar($solicitud, $cliente, $participantes, true);
             $snapshot = [
+                ...app(PendientesExpedienteService::class)->envio($solicitud, $cliente, $participantes, $politica?->condiciones ?? []),
                 ...app(RequisitosOperacionService::class)->envio($solicitud, $cliente, $politica?->condiciones ?? [], $participantes, $actor, $facultades, (bool) $oferta),
                 'participantes' => $participantes,
                 'acreditada' => ['persona_id' => $cliente->persona_id, 'cliente_id' => $cliente->id,
@@ -406,7 +407,7 @@ class SolicitudService
         Gate::forUser($actor)->authorize($ability, $solicitud);
         // La evaluación manual empresarial también exige justificar un resultado favorable.
         // Methodology and sources are no longer captured; historical records keep them untouched.
-        $data = Arr::only($data, ['reporte_sic_id','lock_version', 'tipo_dictamen', 'resultado', 'fundamento', 'nivel_riesgo']);
+        $data = Arr::only($data, ['reporte_sic_id', 'lock_version', 'tipo_dictamen', 'resultado', 'fundamento', 'nivel_riesgo']);
         if (is_string($data['fundamento'] ?? null)) {
             // Unicode-aware trim so a non-breaking space cannot pass as an explanation.
             $comentario = preg_replace('/^[\s\p{Z}]+|[\s\p{Z}]+$/u', '', $data['fundamento']) ?? trim($data['fundamento']);
@@ -415,7 +416,7 @@ class SolicitudService
         $adverso = $pld ? 'bloqueada' : 'desfavorable';
         $data = Validator::make($data, [
             'lock_version' => 'required|integer|min:0',
-            'reporte_sic_id'=>['nullable','integer','min:1'],
+            'reporte_sic_id' => ['nullable', 'integer', 'min:1'],
             'tipo_dictamen' => ['required', Rule::in(['evaluacion', 'pld'])],
             'resultado' => ['required', Rule::in($pld ? ['sin_observaciones', 'pendiente', 'bloqueada'] : ['favorable', 'pendiente', 'desfavorable'])],
             'fundamento' => [Rule::requiredIf(($data['resultado'] ?? null) === $adverso), 'nullable', 'string', 'max:4000'],
@@ -451,12 +452,12 @@ class SolicitudService
                 $this->error('reporte_sic_id', 'Necesitas permiso para consultar el historial crediticio y el expediente del cliente antes de evaluar este reporte.');
             }
             if (! $pld && $data['resultado'] === 'favorable' && (int) ($reporte['consulta_id'] ?? 0) !== (int) ($data['reporte_sic_id'] ?? 0)) {
-                $this->error('reporte_sic_id','El reporte SIC cambió. Actualiza la solicitud y revisa el resultado antes de dictaminar.');
+                $this->error('reporte_sic_id', 'El reporte SIC cambió. Actualiza la solicitud y revisa el resultado antes de dictaminar.');
             }
             $dictamen = $solicitud->dictamenes()->create([
                 'solicitud_revision_id' => $revision->id, 'actor_id' => $actor->id,
                 'tipo' => $data['tipo_dictamen'], 'resultado' => $data['resultado'],
-                'contenido' => [...($pld?[]:['reporte_sic'=>$reporte]),...Arr::only($data, ['fundamento', 'nivel_riesgo']),
+                'contenido' => [...($pld ? [] : ['reporte_sic' => $reporte]), ...Arr::only($data, ['fundamento', 'nivel_riesgo']),
                     'expediente_hash' => app(SolicitudExpedienteService::class)->huella($cliente, $revision->snapshot)],
             ]);
             $solicitud->update(['lock_version' => $solicitud->lock_version + 1]);

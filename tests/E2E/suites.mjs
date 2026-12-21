@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 // The existing CI coverage and fixture boundaries are explicit, independent of filenames/globs.
 export const scenarios = [
     { id: "recorrido", shard: 1, flags: ["E2E_RECORRIDO_SOLICITUD", "E2E_SIC_FIXTURES"], specs: ["expediente-tema.spec.js", "recorrido-solicitud.spec.js"] },
+    { id: "expediente-configuracion", shard: 4, flags: [], specs: ["expediente-configuracion.spec.js"] },
     { id: "calendario", shard: 1, flags: [], specs: ["calendario-crediticio.spec.js"] },
     { id: "navegacion", shard: 2, flags: [], specs: ["menubar.spec.js", "menubar-navegacion.spec.js", "sidebar.spec.js"] },
     { id: "gracia", shard: 2, flags: [], specs: ["dias-gracia.spec.js"] },

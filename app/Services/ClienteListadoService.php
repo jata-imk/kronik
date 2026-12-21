@@ -14,6 +14,8 @@ final class ClienteListadoService
         $consulta = app(ConsultaSucursal::class);
         $clienteService = app(ClienteService::class);
         $filters = $request->validate([
+            'pendiente' => 'nullable|in:faltante,vence,vencido,perfil,revision,rechazado,desconocido',
+            'inactivos' => 'nullable|boolean',
             'buscar' => 'nullable|string|max:100',
             'por_pagina' => ['nullable', 'integer', Rule::in([10, 25, 50])],
             'columnas' => 'nullable|string|max:4096|json',
@@ -21,6 +23,15 @@ final class ClienteListadoService
             'direccion' => ['nullable', Rule::in(['asc', 'desc'])],
         ]);
         $query = $consulta->aplicar($clienteService->query(), $scope);
+        $filters['verOperaciones'] = $request->user()->can('viewAny', \App\Models\Credito::class);
+        if (! empty($filters['pendiente'])) {
+            $this->filtrarPendientes($query, $filters['pendiente']);
+            if ($filters['verOperaciones'] && empty($filters['inactivos'])) {
+                $solicitudes = $consulta->aplicar(\App\Models\Solicitud::query(), $scope)->whereIn('estado', ['borrador', 'devuelta', 'en_revision', 'aprobada', 'formalizada'])->select('cliente_id');
+                $creditos = $consulta->aplicar(\App\Models\Credito::query(), $scope)->where('estado', 'activo')->select('cliente_id');
+                $query->where(fn ($q) => $q->whereIn('clientes.id', $solicitudes)->orWhereIn('clientes.id', $creditos));
+            }
+        }
         if ($buscar = $filters['buscar'] ?? null) {
             $this->buscar($query, $buscar);
         }
@@ -69,6 +80,58 @@ final class ClienteListadoService
             ->paginate($filters['por_pagina'] ?? 25)->withQueryString();
 
         return [$clientes, $filters];
+    }
+
+    private function filtrarPendientes($query, string $filtro): void
+    {
+        $config = app(ConfiguracionExpedienteService::class)->leer();
+        $hoy = app(FechaEmpresa::class)->hoy();
+        $dia = $hoy->toDateString();
+        $aviso = $config['aviso'] === null ? $hoy->subDay()->toDateString() : $hoy->addDays((int) $config['aviso'])->toDateString();
+        if ($filtro === 'perfil') {
+            $titulares = array_filter(['fisica', 'moral'], fn ($rol) => ! empty($config[$rol]));
+            $query->where(function ($q) use ($titulares) {
+                $q->whereHas('datosFiscales', fn ($f) => $f->whereIn('tipo_persona', $titulares));
+                if (in_array('fisica', $titulares)) {
+                    $q->orWhereDoesntHave('datosFiscales');
+                }
+            })
+                ->whereNotExists(fn ($q) => $q->from('cliente_renovaciones as r')->whereColumn('r.cliente_id', 'clientes.id')
+                    ->where('r.id', fn ($last) => $last->from('cliente_renovaciones')->selectRaw('max(id)')->whereColumn('cliente_id', 'clientes.id'))
+                    ->where('r.vence', '>', $aviso));
+
+            return;
+        }
+        if ($filtro === 'faltante') {
+            $query->where(function ($q) use ($config) {
+                $q->whereRaw('1 = 0');
+                foreach ($config['requisitos'] as $r) {
+                    if (! $r['obligatorio'] || ! in_array($r['titular'], ['fisica', 'moral'])) {
+                        continue;
+                    }
+                    $q->orWhere(fn ($q) => $q->where(function ($q) use ($r) {
+                        $q->whereHas('datosFiscales', fn ($f) => $f->where('tipo_persona', $r['titular']));
+                        if ($r['titular'] === 'fisica') {
+                            $q->orWhereDoesntHave('datosFiscales');
+                        }
+                    })
+                        ->whereDoesntHave('documentos', fn ($d) => $d->where('es_actual', true)->whereNull('participacion_id')->whereNull('titular_persona_id')->whereNotNull('path')
+                            ->whereRaw('COALESCE(tipo_institucional,clase_pm,tipo) = ?', [$r['tipo']])));
+                }
+            });
+
+            return;
+        }
+        $query->whereHas('documentos', function ($d) use ($dia, $aviso, $filtro, $config) {
+            $d->where('es_actual', true)->whereNotNull('path');
+            match ($filtro) {
+                'vence' => $d->where('estado', 'validado')->whereBetween('vence_en', [$dia, $aviso]),
+                'vencido' => $d->where(fn ($f) => $f->where('estado', 'vencido')->orWhere(fn ($f) => $f->where('estado', 'validado')->where('vence_en', '<', $dia))),
+                'desconocido' => $d->whereNull('configuracion')->whereNull('vence_en')->where('estado', 'validado')
+                    ->whereIn(\Illuminate\Support\Facades\DB::raw('COALESCE(tipo_institucional,clase_pm,tipo)'), collect($config['requisitos'])->whereIn('modo', ['archivo', 'plazo'])->pluck('tipo')),
+                default => $d->where('estado', $filtro === 'revision' ? 'recibido' : 'rechazado')
+            };
+        });
     }
 
     private function buscar(\Illuminate\Database\Eloquent\Builder $query, string $text, bool $soloNombre = false): void

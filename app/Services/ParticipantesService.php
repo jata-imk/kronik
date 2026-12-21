@@ -65,6 +65,9 @@ final class ParticipantesService
         $hoy = app(FechaEmpresa::class)->hoy()->toDateString();
         $this->exigir($d && $d->es_actual && $d->estado->value === 'validado' && $docs->vigente($d, $hoy) && $docs->archivoDisponible($d));
         $a = ['persona_id' => $id, 'nombre' => $p->nombre, 'rol' => $rol, 'documento_id' => $d->id, 'version' => $d->version, 'vence' => $d->vence_en?->toDateString()];
+        if ($d->titular_persona_id) {
+            $this->exigir($d->titular_persona_id == $id && $d->rol_titular === $rol);
+        }
         if ($d->participacion_id) {
             $this->exigir(DB::table('cliente_participaciones')->where(['cliente_id' => $c->id, 'persona_id' => $id, 'id' => $d->participacion_id])->exists());
         }
@@ -140,7 +143,7 @@ final class ParticipantesService
     public function validar(Solicitud $s, Cliente $c, array $lista, bool $lock): void
     {
         foreach ($lista as $a) {
-            $this->exigir($a == ['id' => $a['id']] + $this->resolver($s,$c,$a,$lock));
+            $this->exigir($a == ['id' => $a['id']] + $this->resolver($s, $c, $a, $lock));
         }
     }
 }

@@ -999,6 +999,7 @@ test('oferta PF autoriza emite vincula una sola vez y conserva plazos', function
     app()->call([new GenerarDocumentoPdf($emitida->documento->documento_generado_id), 'handle']);
     $service = app(\App\Services\SolicitudService::class);
     $s->refresh();
+    \Tests\Support\ExpedienteHorizonte::preparar($this,$s->cliente);
     app(ProductoVersionService::class)->retirar($version);
     expect(fn () => $service->enviar($s, $s->lock_version, $actor))->toThrow(ValidationException::class);
     expect($o->refresh()->ejercida_en)->toBeNull();
@@ -1036,12 +1037,22 @@ test('oferta PF autoriza emite vincula una sola vez y conserva plazos', function
     $fila = $credito->cronogramas()->first()->snapshot['tabla'][1];
     $fecha = $fila['fecha'];
     $this->travelTo(\Carbon\CarbonImmutable::parse($fecha.' 12:00:00', app(FechaEmpresa::class)->zonaHoraria()));
+    // El salto del reloj omite la sincronización diaria y puede cruzar cierres mensuales.
+    $proyecciones=app(\App\Services\Credito\ProyeccionCreditoService::class);
+    $proyecciones->sincronizar($credito);
     $pago = ['fecha_pago' => $fecha, 'importe' => $fila['pago_total'], 'referencia' => 'PAGO-'.Str::uuid(), 'idempotency_key' => (string) Str::uuid(), 'confirmacion_qa' => true];
     $pago['previa_hash'] = $this->postJson(route('creditos.pagos.preview', $credito), $pago)->assertOk()->json('previa_hash');
     $this->post(route('creditos.pagos.store', $credito), $pago)->assertSessionHasNoErrors();
     $this->assertDatabaseCount('credito_pagos', 1);
     $this->post(route('creditos.pagos.reverse', [$credito, \App\Models\CreditoPago::sole()]), ['motivo' => 'Corrección sintética de pago de oferta.', 'idempotency_key' => (string) Str::uuid(), 'confirmacion_qa' => true])->assertSessionHasNoErrors();
     $this->assertDatabaseCount('credito_pagos', 2);
+    $proyecciones->diagnosticar($credito);
+    $lecturas=fn()=>\App\Models\CreditoLectura::where('credito_id',$credito->id)->orderBy('corte')->pluck('estado_hash')->all();
+    $antes=$lecturas();
+    expect($antes)->not->toBeEmpty();
+    $proyecciones->sincronizar($credito,reconstruir:true);
+    expect($lecturas())->toBe($antes);
+    $proyecciones->diagnosticar($credito);
 });
 
 test('oferta PF separa emisión de autorización y renueva un borrador vencido', function () {

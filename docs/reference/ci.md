@@ -48,7 +48,7 @@ comprobaciones. El resto conserva la selección por rutas.
 | Spec E2E habitual aislado (`tests/E2E/<spec>.spec.js`) | Documentación, build, PDF real, guardas y solo el escenario E2E afectado (`e2e_mode=selective`) |
 | Vue, JS, CSS o recursos de un módulo mapeado (en PR) | Documentación, build, Vitest, PDF real, guardas y solo los escenarios E2E de ese módulo (`e2e_mode=selective`) |
 | PHP/tests de un módulo mapeado (en PR) | Documentación, build, Pest completo, concurrencias MariaDB, PDF real, guardas y solo los escenarios E2E de ese módulo (`e2e_mode=selective`) |
-| Archivos compartidos/transversales, modelos centrales, rutas no mapeadas o `push` a rama base | Documentación, build, suites aplicables (o todas), PDF real, guardas y 22 specs E2E en 6 particiones (`e2e_mode=habitual`) |
+| Archivos compartidos/transversales, modelos centrales, rutas no mapeadas o `push` a rama base | Documentación, build, suites aplicables (o todas), PDF real, guardas y 24 specs E2E en 6 particiones (`e2e_mode=habitual`) |
 | Etiqueta `ci:completo` | Todas las comprobaciones y los 44 specs E2E en 6 particiones (`e2e_mode=full`) |
 
 El clasificador de `.github/scripts/changes.mjs` compara la PR acumulada contra su
@@ -57,7 +57,7 @@ renombres, sin separar nombres por espacios. Un diff irresoluble ejecuta todas
 las comprobaciones habituales; no interpreta un error como ausencia de cambios.
 `.env.example` es configuración. La presencia de documentación no exime de pruebas.
 Cualquier ruta de código no mapeada explícitamente en `moduleScenarioRules` cae
-de forma conservadora (`fail-safe`) a los 22 specs E2E habituales.
+de forma conservadora (`fail-safe`) a los 24 specs E2E habituales.
 
 El job `test` exige éxito de clasificación, documentación y cada dependencia
 seleccionada, y verifica coherencia entre `e2e_mode`, `e2e_scenarios` y
@@ -95,15 +95,14 @@ nombre anterior `test`; no se modifica la protección de ramas desde el código.
 
 ### Cobertura habitual y ampliada
 
-`tests/E2E/suites.mjs` es el manifiesto ejecutable. Conserva los 22 specs del CI
-anterior y sus quince grupos de fixtures. La distribución inicial por tiempos es:
+`tests/E2E/suites.mjs` es el manifiesto ejecutable. La suite habitual tiene 24 archivos en 17 grupos con datos aislados.
 
 | Partición | Escenarios habituales |
 | --- | --- |
 | 1 | Recorrido/apariencia y calendario |
-| 2 | Menubar/sidebar y días de gracia |
+| 2 | Menubar/sidebar, cotizaciones y días de gracia |
 | 3 | Bullet/productos Bullet y política de originación |
-| 4 | Histórico y tablero |
+| 4 | Histórico, tablero y configuración de expedientes |
 | 5 | Originación dual y RFC genéricos |
 | 6 | Notificaciones/comunicaciones/editor/versiones, checklist, resumen SIC, solicitudes del cliente y quitar pantalla |
 
@@ -119,7 +118,7 @@ node tests/E2E/suite.mjs --suite=ci --shard=1/6
 node tests/E2E/suite.mjs --suite=full --list
 ```
 
-La suite `full` incluye los 44 archivos existentes: los 22 habituales más
+La suite `full` incluye los 46 archivos existentes, con los 24 habituales más
 administración, auditoría, autenticación, clientes, consulta administrativa,
 contexto de sucursal, documentos QA y plantillas, estatus de empresa, bitácora,
 folios, invitaciones, portada, permisos, productos, responsive, roles, SIC QA y
@@ -129,7 +128,7 @@ recibe base propia. SIC QA habilita exclusivamente su gateway sintético;
 Los contratos verifican cobertura única y unión de las seis particiones.
 
 Para solicitar `full` en GitHub, añadir `ci:completo` a la PR; retirarla vuelve a
-los 22 habituales. No se necesita una acción programada ni habilitar un workflow
+los 24 habituales. No se necesita una acción programada ni habilitar un workflow
 nuevo en `main` para comprobar esta rama. Las duraciones de `full` se informan
 separadas del objetivo de seis minutos del CI habitual.
 
@@ -184,7 +183,7 @@ su propio check `test`.
 Las pruebas unitarias PHP comprueban reglas/cálculos; las de componente Vue,
 interacciones y estados aislados; las Feature, rutas/permisos/transacciones; E2E,
 la integración visible en navegador. No toda repetición entre capas añade valor.
-Esta entrega no retira los 22 specs aprobados ni declara migraciones no realizadas.
+Esta entrega no retira los 24 specs aprobados ni declara migraciones no realizadas.
 
 | Candidato a consolidar | Sustitución a evaluar y límite |
 | --- | --- |
